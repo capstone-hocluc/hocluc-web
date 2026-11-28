@@ -20,7 +20,6 @@ export default function AiSettingsScreen() {
           <ConsoleTabsTrigger value="labelling">Gán nhãn</ConsoleTabsTrigger>
         </ConsoleTabsList>
         <ConsoleTabsContent value="system">
-          <p className="text-sm text-text-secondary">Soạn đề, đọc đề, giải và trợ lý</p>
           <AiProviderSection />
         </ConsoleTabsContent>
         <ConsoleTabsContent value="compose">

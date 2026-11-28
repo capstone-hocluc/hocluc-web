@@ -3,7 +3,7 @@ import ConfirmDialog from '../../console/confirm-dialog'
 import Notice from '../../console/notice'
 import { useAiSettings } from '../../../hooks/useAiSettings'
 import AiSettingsSkeleton from './AiSettingsSkeleton'
-import ProviderList from './ProviderList'
+import ProviderTable from './ProviderTable'
 
 export default function AiProviderSection() {
   const state = useAiSettings()
@@ -18,7 +18,8 @@ export default function AiProviderSection() {
           Máy chủ chưa có khóa mã hóa cho cấu hình AI. Không thể lưu khóa mới.
         </Notice>
       )}
-      <ProviderList state={state} onDisable={() => setConfirmingDisable(true)} />
+      {state.statusError && <Notice tone="warning">{state.statusError}</Notice>}
+      <ProviderTable state={state} onDisable={() => setConfirmingDisable(true)} />
       {confirmingDisable && (
         <ConfirmDialog
           title="Tắt AI của hệ thống?"

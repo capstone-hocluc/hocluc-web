@@ -4,12 +4,18 @@ import Field, { fieldControlClass } from '../../console/form-field'
 import Notice from '../../console/notice'
 import Skeleton from '../../ui/Skeleton'
 import { useJevSettings } from '../../../hooks/useJevSettings'
+import typesafe from '../../../assets/ai-providers/typesafe.svg'
 
 export default function JevSettingsCard() {
   const state = useJevSettings()
   return (
     <Card className="flex flex-col gap-5">
-      <h2 className="text-lg font-semibold text-text-primary">Gán nhãn (TypeSafe Jev)</h2>
+      <h2 className="flex items-center gap-3 text-lg font-semibold text-text-primary">
+        <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-white p-2">
+          <img src={typesafe} alt="" className="size-full object-contain" />
+        </span>
+        Gán nhãn (TypeSafe Jev)
+      </h2>
       <p className="text-sm text-text-secondary">Gán nhãn dạng câu và kỹ năng</p>
       {state.loading ? (
         <Skeleton className="h-40" />

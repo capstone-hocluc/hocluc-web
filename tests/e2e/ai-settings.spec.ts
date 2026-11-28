@@ -38,6 +38,38 @@ test('administrator loads, switches, tests and saves provider settings', async (
         },
       })
     }
+    if (url.pathname.endsWith('/status')) {
+      const none = { calls: 0, failures: 0, inputTokens: 0, outputTokens: 0 }
+      const used = { calls: 1200, failures: 3, inputTokens: 450000, outputTokens: 80000 }
+      return response(
+        ['anthropic', 'openai', 'gemini', 'bedrock', 'cloudflare', 'compatible'].map(
+          (provider) => ({
+            provider,
+            inUse: provider === active,
+            configured: provider === active || provider === 'openai' || provider === 'gemini',
+            health: provider === 'openai' ? 'OK' : provider === 'gemini' ? 'ERROR' : 'UNKNOWN',
+            lastSuccessAt: provider === 'openai' ? '2026-11-28T03:00:00Z' : null,
+            lastFailureAt: provider === 'gemini' ? '2026-11-28T04:00:00Z' : null,
+            lastError: provider === 'gemini' ? 'Gemini HTTP 429' : null,
+            today: provider === 'openai' ? { ...used, calls: 40 } : none,
+            week: provider === 'openai' ? used : none,
+            month: provider === 'openai' ? used : none,
+            models:
+              provider === 'openai'
+                ? [
+                    {
+                      model: 'saved-model',
+                      calls: 1200,
+                      failures: 3,
+                      inputTokens: 450000,
+                      outputTokens: 80000,
+                    },
+                  ]
+                : [],
+          })
+        )
+      )
+    }
     if (url.pathname.endsWith('/models')) {
       modelsAsked = request.postDataJSON() as Record<string, unknown>
       return response([
@@ -90,7 +122,20 @@ test('administrator loads, switches, tests and saves provider settings', async (
     page.getByRole('switch', { name: 'Dùng Google Gemini', exact: true })
   ).not.toBeChecked()
   await expect(page.getByLabel('Khóa API', { exact: true })).toHaveCount(0)
-  await page.getByRole('button', { name: /^OpenAI( Đang dùng)?$/ }).click()
+  const rows = page.getByRole('row')
+  await expect(rows.nth(1)).toContainText('OpenAI')
+  await expect(rows.nth(1)).toContainText('Đang dùng')
+  await expect(rows.nth(1)).toContainText('Hoạt động')
+  await expect(rows.nth(1)).toContainText('1.200 · 3 lỗi')
+  await expect(rows.nth(2)).toContainText('Google Gemini')
+  await expect(rows.nth(2)).toContainText('Đã cấu hình')
+  await expect(rows.nth(2)).toContainText('Lỗi')
+  await expect(rows.nth(2)).toContainText('Gemini HTTP 429')
+  await expect(rows.nth(3)).toContainText('Chưa cấu hình')
+  await page.getByRole('button', { name: 'OpenAI', exact: true }).click()
+  const panel = page.getByRole('region', { name: 'OpenAI' })
+  await expect(panel.getByText('40 lượt')).toBeVisible()
+  await expect(panel.getByRole('cell', { name: 'saved-model' })).toBeVisible()
   await expect(page.getByLabel('Khóa API', { exact: true })).toHaveAttribute(
     'placeholder',
     'Đã lưu ••••1234'

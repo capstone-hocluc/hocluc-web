@@ -4,6 +4,7 @@ import {
   type AiConnectionResult,
   type AiModelOption,
   type AiProvider,
+  type AiProviderStatus,
   type AiSettings,
   type AiSettingsForm,
 } from '../services/aiSettingsService'
@@ -50,7 +51,20 @@ export function useAiSettings() {
   const [models, setModels] = useState<AiModelOption[] | null>(null)
   const [loadingModels, setLoadingModels] = useState(false)
   const [modelsError, setModelsError] = useState('')
+  const [statuses, setStatuses] = useState<Partial<Record<AiProvider, AiProviderStatus>>>({})
+  const [statusError, setStatusError] = useState('')
   const sequence = useRef(0)
+
+  /** Health and usage per provider; the page still works without them. */
+  const refreshStatus = useCallback(async () => {
+    try {
+      const list = await aiSettingsService.status()
+      setStatuses(Object.fromEntries(list.map((status) => [status.provider, status])))
+      setStatusError('')
+    } catch (e) {
+      setStatusError(errorText(e, 'Không tải được trạng thái nhà cung cấp.'))
+    }
+  }, [])
 
   const clearFeedback = () => {
     setError('')
@@ -82,7 +96,7 @@ export function useAiSettings() {
   useEffect(() => {
     let cancelled = false
     const currentSequence = sequence
-    aiSettingsService
+    const settings = aiSettingsService
       .get()
       .then((data) => {
         if (cancelled) return
@@ -92,9 +106,17 @@ export function useAiSettings() {
       .catch((e: unknown) => {
         if (!cancelled) setError(errorText(e, 'Không thể tải cấu hình AI.'))
       })
-      .finally(() => {
-        if (!cancelled) setLoading(false)
+    const status = aiSettingsService
+      .status()
+      .then((list) => {
+        if (!cancelled) setStatuses(Object.fromEntries(list.map((item) => [item.provider, item])))
       })
+      .catch((e: unknown) => {
+        if (!cancelled) setStatusError(errorText(e, 'Không tải được trạng thái nhà cung cấp.'))
+      })
+    void Promise.all([settings, status]).finally(() => {
+      if (!cancelled) setLoading(false)
+    })
     return () => {
       cancelled = true
       currentSequence.current++
@@ -126,6 +148,7 @@ export function useAiSettings() {
       setError(errorText(e, 'Không thể lưu cấu hình AI.'))
     } finally {
       setBusy(false)
+      void refreshStatus()
     }
   }
 
@@ -150,6 +173,7 @@ export function useAiSettings() {
       setError(errorText(e, 'Không thể bật nhà cung cấp này.'))
     } finally {
       setBusy(false)
+      void refreshStatus()
     }
   }
 
@@ -164,6 +188,7 @@ export function useAiSettings() {
       setError(errorText(e, 'Không thể tắt AI.'))
     } finally {
       setBusy(false)
+      void refreshStatus()
     }
   }
 
@@ -176,6 +201,8 @@ export function useAiSettings() {
       setError(errorText(e, 'Không thể kiểm tra kết nối.'))
     } finally {
       setBusy(false)
+      // The check is a real call, so it moves the provider's health.
+      void refreshStatus()
     }
   }
 
@@ -211,6 +238,8 @@ export function useAiSettings() {
     models,
     loadingModels,
     modelsError,
+    statuses,
+    statusError,
     loadModels,
     toggleDetails,
     update,

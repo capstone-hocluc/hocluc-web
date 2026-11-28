@@ -45,6 +45,29 @@ export interface AiModelOption {
   name: string
   vision: boolean | null
 }
+export interface AiUsageTotals {
+  calls: number
+  failures: number
+  inputTokens: number
+  outputTokens: number
+}
+export interface AiModelUsage extends AiUsageTotals {
+  model: string
+}
+/** A provider's health from its latest call (`ERROR` when the latest one failed) and its use over 30 days. */
+export interface AiProviderStatus {
+  provider: AiProvider
+  inUse: boolean
+  configured: boolean
+  health: 'OK' | 'ERROR' | 'UNKNOWN'
+  lastSuccessAt: string | null
+  lastFailureAt: string | null
+  lastError: string | null
+  today: AiUsageTotals
+  week: AiUsageTotals
+  month: AiUsageTotals
+  models: AiModelUsage[]
+}
 const endpoint = '/api/v1/admin/ai-settings'
 
 export const aiSettingsService = {
@@ -54,6 +77,11 @@ export const aiSettingsService = {
       { auth: true }
     )
     if (!response.data) throw new Error('Không thể tải cấu hình AI.')
+    return response.data
+  },
+  async status() {
+    const response = await request<AiProviderStatus[]>(`${endpoint}/status`, { auth: true })
+    if (!response.data) throw new Error('Không tải được trạng thái nhà cung cấp.')
     return response.data
   },
   async save(form: AiSettingsForm) {
