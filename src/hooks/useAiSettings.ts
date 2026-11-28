@@ -25,98 +25,169 @@ function makeForm(provider: AiProvider, settings?: AiSettings): AiSettingsForm {
     sessionToken: '',
   }
 }
+
+function errorText(e: unknown, fallback: string) {
+  return e instanceof Error ? e.message : fallback
+}
+
+/**
+ * The system AI: one provider is in use at a time. The list opens one provider's details at a time; saving a
+ * provider also puts it in use, and turning the one in use off stops the system AI.
+ */
 export function useAiSettings() {
   const [form, setForm] = useState(() => makeForm('anthropic'))
+  const [expanded, setExpanded] = useState<AiProvider | null>(null)
   const [active, setActive] = useState<AiSettings['provider']>('none')
   const [secrets, setSecrets] = useState<Record<string, string>>({})
   const [secretSavingAvailable, setSecretSavingAvailable] = useState(true)
   const [loading, setLoading] = useState(true)
+  const [loadingDetails, setLoadingDetails] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
   const [result, setResult] = useState<AiConnectionResult | null>(null)
   const sequence = useRef(0)
-  const load = useCallback(async (provider?: AiProvider) => {
-    const id = ++sequence.current
-    setLoading(true)
+
+  const clearFeedback = () => {
     setError('')
     setMessage('')
     setResult(null)
+  }
+
+  const showDetails = useCallback(async (provider: AiProvider) => {
+    const id = ++sequence.current
+    setLoadingDetails(true)
     try {
       const data = await aiSettingsService.get(provider)
       if (id !== sequence.current) return
-      const selected = provider ?? (data.provider === 'none' ? 'anthropic' : data.provider)
       setActive(data.provider)
       setSecretSavingAvailable(data.secretSavingAvailable)
-      setForm(
-        makeForm(selected, !provider || data.selectedProvider === provider ? data : undefined)
-      )
-      setSecrets(data.secrets ?? {})
+      setForm(makeForm(provider, data.selectedProvider === provider ? data : undefined))
+      setSecrets(data.selectedProvider === provider ? (data.secrets ?? {}) : {})
     } catch (e) {
-      if (id === sequence.current)
-        setError(e instanceof Error ? e.message : 'Không thể tải cấu hình AI.')
+      if (id === sequence.current) setError(errorText(e, 'Không thể tải cấu hình AI.'))
     } finally {
-      if (id === sequence.current) setLoading(false)
+      if (id === sequence.current) setLoadingDetails(false)
     }
   }, [])
+
   useEffect(() => {
     let cancelled = false
     const currentSequence = sequence
-    void Promise.resolve().then(() => {
-      if (!cancelled) void load()
-    })
+    aiSettingsService
+      .get()
+      .then((data) => {
+        if (cancelled) return
+        setActive(data.provider)
+        setSecretSavingAvailable(data.secretSavingAvailable)
+      })
+      .catch((e: unknown) => {
+        if (!cancelled) setError(errorText(e, 'Không thể tải cấu hình AI.'))
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
     return () => {
       cancelled = true
       currentSequence.current++
     }
-  }, [load])
+  }, [])
+
+  const toggleDetails = (provider: AiProvider | null) => {
+    clearFeedback()
+    setExpanded(provider)
+    if (provider) void showDetails(provider)
+  }
+
   const update = <K extends keyof AiSettingsForm>(key: K, value: AiSettingsForm[K]) => {
     setForm((current) => ({ ...current, [key]: value }))
     setResult(null)
     setMessage('')
   }
+
   const save = async () => {
     setBusy(true)
-    setError('')
-    setMessage('')
+    clearFeedback()
     try {
       const data = await aiSettingsService.save(form)
       setActive(data.provider)
       setSecrets(data.secrets ?? {})
       setForm(makeForm(form.provider, data))
-      setMessage('Đã lưu cấu hình AI.')
+      setMessage('Đã lưu và đang dùng nhà cung cấp này.')
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Không thể lưu cấu hình AI.')
+      setError(errorText(e, 'Không thể lưu cấu hình AI.'))
     } finally {
       setBusy(false)
     }
   }
+
+  /** Puts a provider in use with its saved settings; one never saved opens its details to be filled in. */
+  const enable = async (provider: AiProvider) => {
+    setBusy(true)
+    clearFeedback()
+    try {
+      const saved = await aiSettingsService.get(provider)
+      if (saved.selectedProvider !== provider || !saved.model) {
+        setExpanded(provider)
+        await showDetails(provider)
+        setError('Nhập thông tin kết nối rồi bấm "Lưu và bật".')
+        return
+      }
+      const data = await aiSettingsService.save(makeForm(provider, saved))
+      setActive(data.provider)
+      setMessage('Đã bật nhà cung cấp này.')
+    } catch (e) {
+      setExpanded(provider)
+      await showDetails(provider)
+      setError(errorText(e, 'Không thể bật nhà cung cấp này.'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const disable = async () => {
+    setBusy(true)
+    clearFeedback()
+    try {
+      const data = await aiSettingsService.disable()
+      setActive(data.provider)
+      setMessage('Đã tắt AI của hệ thống.')
+    } catch (e) {
+      setError(errorText(e, 'Không thể tắt AI.'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
   const test = async () => {
     setBusy(true)
-    setError('')
-    setResult(null)
-    setMessage('')
+    clearFeedback()
     try {
       setResult(await aiSettingsService.test(form))
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Không thể kiểm tra kết nối.')
+      setError(errorText(e, 'Không thể kiểm tra kết nối.'))
     } finally {
       setBusy(false)
     }
   }
+
   return {
     form,
+    expanded,
     active,
     secrets,
     secretSavingAvailable,
     loading,
+    loadingDetails,
     busy,
     error,
     message,
     result,
-    load,
+    toggleDetails,
     update,
     save,
+    enable,
+    disable,
     test,
   }
 }

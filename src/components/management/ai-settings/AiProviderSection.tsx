@@ -1,14 +1,13 @@
-import Button from '../../console/button'
-import Card from '../../console/card'
+import { useState } from 'react'
+import ConfirmDialog from '../../console/confirm-dialog'
 import Notice from '../../console/notice'
 import { useAiSettings } from '../../../hooks/useAiSettings'
-import ProviderPicker from './ProviderPicker'
-import { providers } from './providers'
-import AiProviderForm from './AiProviderForm'
 import AiSettingsSkeleton from './AiSettingsSkeleton'
+import ProviderList from './ProviderList'
 
 export default function AiProviderSection() {
   const state = useAiSettings()
+  const [confirmingDisable, setConfirmingDisable] = useState(false)
   if (state.loading) return <AiSettingsSkeleton />
   return (
     <>
@@ -19,50 +18,21 @@ export default function AiProviderSection() {
           Máy chủ chưa có khóa mã hóa cho cấu hình AI. Không thể lưu khóa mới.
         </Notice>
       )}
-      <ProviderPicker
-        selected={state.form.provider}
-        active={state.active}
-        disabled={state.busy}
-        onSelect={(provider) => void state.load(provider)}
-      />
-      <Card className="flex flex-col gap-6">
-        <h2 className="text-lg font-semibold text-text-primary">
-          {providers.find((provider) => provider.id === state.form.provider)?.label}
-        </h2>
-        {(state.form.provider === 'openai' ||
-          state.form.provider === 'cloudflare' ||
-          state.form.provider === 'compatible') && (
-          <Notice tone="info">
-            PDF được chuyển thành ảnh; chọn model hỗ trợ ảnh để đọc đề thi.
-          </Notice>
-        )}
-        {state.form.provider === 'bedrock' && (
-          <Notice tone="info">
-            Tích hợp Bedrock hiện dùng model Claude hỗ trợ Messages API.
-          </Notice>
-        )}
-        <AiProviderForm
-          form={state.form}
-          secrets={state.secrets}
-          disabled={state.busy}
-          onChange={state.update}
+      <ProviderList state={state} onDisable={() => setConfirmingDisable(true)} />
+      {confirmingDisable && (
+        <ConfirmDialog
+          title="Tắt AI của hệ thống?"
+          description="Soạn đề, đọc đề, giải bài và trợ lý sẽ ngừng cho tới khi bật lại một nhà cung cấp. Cấu hình đã lưu vẫn được giữ."
+          cancelLabel="Huỷ"
+          confirmLabel="Tắt AI"
+          variant="danger"
+          busy={state.busy}
+          onCancel={() => setConfirmingDisable(false)}
+          onConfirm={() => {
+            void state.disable().then(() => setConfirmingDisable(false))
+          }}
         />
-        {state.result && (
-          <Notice tone={state.result.ok ? 'info' : 'danger'}>
-            {state.result.ok
-              ? `Kết nối thành công · ${state.result.model} · ${state.result.latencyMs} ms`
-              : state.result.error}
-          </Notice>
-        )}
-        <div className="flex flex-wrap gap-3">
-          <Button appearance="outline" disabled={state.busy} onClick={() => void state.test()}>
-            Kiểm tra kết nối
-          </Button>
-          <Button disabled={state.busy} onClick={() => void state.save()}>
-            Lưu
-          </Button>
-        </div>
-      </Card>
+      )}
     </>
   )
 }

@@ -62,12 +62,18 @@ test('administrator loads, switches, tests and saves provider settings', async (
   })
   await page.goto('/console/admin/ai-settings')
   await expect(page.getByRole('heading', { name: 'Cấu hình AI' })).toBeVisible()
+  await expect(page.getByRole('switch', { name: 'Dùng OpenAI', exact: true })).toBeChecked()
+  await expect(page.getByRole('switch', { name: 'Dùng Google Gemini', exact: true })).not.toBeChecked()
+  await expect(page.getByLabel('Khóa API', { exact: true })).toHaveCount(0)
+  await page.getByRole('button', { name: /^OpenAI( Đang dùng)?$/ }).click()
   await expect(page.getByLabel('Khóa API', { exact: true })).toHaveAttribute(
     'placeholder',
     'Đã lưu ••••1234'
   )
-  await expect(page.getByRole('radio', { name: /OpenAI/ }).first()).toBeChecked()
-  await page.getByText('Cloudflare Workers AI', { exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Lưu', exact: true })).toBeVisible()
+  await page.getByRole('button', { name: /Cloudflare Workers AI/ }).click()
+  await expect(page.getByLabel('Khóa API', { exact: true })).toHaveCount(1)
+  await expect(page.getByRole('button', { name: 'Lưu và bật' })).toBeVisible()
   await page.getByLabel('Account ID').fill('fake-account')
   await page.getByLabel('Khóa API', { exact: true }).fill('fake-token-5678')
   await page.getByLabel('Model', { exact: true }).fill('fake-model')
@@ -76,18 +82,32 @@ test('administrator loads, switches, tests and saves provider settings', async (
   shouldFail = true
   await page.getByRole('button', { name: 'Kiểm tra kết nối', exact: true }).click()
   await expect(page.getByText('Không thể kết nối.')).toBeVisible()
-  await page.getByRole('button', { name: 'Lưu', exact: true }).click()
-  await expect(page.getByText('Đã lưu cấu hình AI.')).toBeVisible()
+  await page.getByRole('button', { name: 'Lưu và bật' }).click()
+  await expect(page.getByText('Đã lưu và đang dùng nhà cung cấp này.')).toBeVisible()
   expect(saved).toMatchObject({
     provider: 'cloudflare',
     accountId: 'fake-account',
     apiKey: 'fake-token-5678',
     model: 'fake-model',
   })
-  await expect(
-    page.getByRole('radio', { name: /Cloudflare Workers AI/ }).locator('..')
-  ).toContainText('Đang hoạt động')
+  await expect(page.getByRole('switch', { name: 'Dùng Cloudflare Workers AI', exact: true })).toBeChecked()
+  await expect(page.getByRole('switch', { name: 'Dùng OpenAI', exact: true })).not.toBeChecked()
   await expect(page.getByLabel('Khóa API', { exact: true })).toHaveValue('')
+
+  await page.getByRole('switch', { name: 'Dùng Cloudflare Workers AI', exact: true }).click()
+  await page.getByRole('button', { name: 'Tắt AI' }).click()
+  await expect(page.getByText('Đã tắt AI của hệ thống.')).toBeVisible()
+  expect(saved).toEqual({ provider: 'none' })
+  await expect(page.getByRole('switch', { name: 'Dùng Cloudflare Workers AI', exact: true })).not.toBeChecked()
+
+  await page.getByRole('switch', { name: 'Dùng OpenAI', exact: true }).click()
+  await expect(page.getByText('Đã bật nhà cung cấp này.')).toBeVisible()
+  expect(saved).toMatchObject({ provider: 'openai', model: 'saved-model', apiKey: '' })
+  await expect(page.getByRole('switch', { name: 'Dùng OpenAI', exact: true })).toBeChecked()
+
+  await page.getByRole('switch', { name: 'Dùng Google Gemini', exact: true }).click()
+  await expect(page.getByText('Nhập thông tin kết nối rồi bấm "Lưu và bật".')).toBeVisible()
+  await expect(page.getByRole('switch', { name: 'Dùng OpenAI', exact: true })).toBeChecked()
   await expect(page.getByRole('heading', { name: 'Thông số soạn đề' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Gán nhãn (TypeSafe Jev)' })).toBeHidden()
   await page.getByRole('tab', { name: 'Gán nhãn' }).click()

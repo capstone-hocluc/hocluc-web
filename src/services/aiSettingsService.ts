@@ -55,6 +55,16 @@ export const aiSettingsService = {
     if (!response.data) throw new Error('Không thể lưu cấu hình AI.')
     return response.data
   },
+  /** Turns the system AI off; each provider's saved settings stay for when it is turned on again. */
+  async disable() {
+    const response = await request<AiSettings>(endpoint, {
+      auth: true,
+      method: 'PUT',
+      body: { provider: 'none' },
+    })
+    if (!response.data) throw new Error('Không thể tắt AI.')
+    return response.data
+  },
   async test(form: AiSettingsForm) {
     const response = await request<AiConnectionResult>(`${endpoint}/test`, {
       auth: true,
