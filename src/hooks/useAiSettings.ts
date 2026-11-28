@@ -60,6 +60,10 @@ export function useAiSettings() {
 
   const showDetails = useCallback(async (provider: AiProvider) => {
     const id = ++sequence.current
+    // A list fetched for the provider open before, or still on its way, does not belong to this one.
+    setModels(null)
+    setModelsError('')
+    setLoadingModels(false)
     setLoadingDetails(true)
     try {
       const data = await aiSettingsService.get(provider)
@@ -99,8 +103,6 @@ export function useAiSettings() {
 
   const toggleDetails = (provider: AiProvider | null) => {
     clearFeedback()
-    setModels(null)
-    setModelsError('')
     setExpanded(provider)
     if (provider) void showDetails(provider)
   }

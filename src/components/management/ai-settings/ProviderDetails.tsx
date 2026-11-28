@@ -10,7 +10,7 @@ export default function ProviderDetails({ state }: { state: AiSettingsState }) {
   if (state.loadingDetails) return <Skeleton className="h-72 w-full" />
   const provider = state.form.provider
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-5">
       {(provider === 'openai' || provider === 'cloudflare' || provider === 'compatible') && (
         <Notice tone="info">PDF được chuyển thành ảnh; chọn model hỗ trợ ảnh để đọc đề thi.</Notice>
       )}

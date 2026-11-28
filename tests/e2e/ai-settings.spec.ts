@@ -159,6 +159,8 @@ test('administrator loads, switches, tests and saves provider settings', async (
 
   await page.getByRole('switch', { name: 'Dùng Google Gemini', exact: true }).click()
   await expect(page.getByText('Nhập thông tin kết nối rồi bấm "Lưu và bật".')).toBeVisible()
+  await expect(page.getByLabel('Model', { exact: true })).toHaveValue('')
+  await expect(page.getByText('2 model', { exact: true })).toHaveCount(0)
   await expect(page.getByRole('switch', { name: 'Dùng OpenAI', exact: true })).toBeChecked()
   await expect(page.getByRole('heading', { name: 'Thông số soạn đề' })).toBeHidden()
   await expect(page.getByRole('heading', { name: 'Gán nhãn (TypeSafe Jev)' })).toBeHidden()

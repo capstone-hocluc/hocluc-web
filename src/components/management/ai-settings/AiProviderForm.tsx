@@ -42,71 +42,73 @@ export default function AiProviderForm({
     </Field>
   )
   return (
-    <div className="grid gap-5 sm:grid-cols-2">
-      {form.provider !== 'bedrock' &&
-        field('apiKey', form.provider === 'compatible' ? 'Khóa API (tùy chọn)' : 'Khóa API', true)}
-      {form.provider === 'bedrock' && (
-        <>
-          {field('accessKeyId', 'Access key ID', true)}
-          {field('secretAccessKey', 'Secret access key', true)}
-          {field('sessionToken', 'Session token (tùy chọn)', true)}
-          {field('region', 'Khu vực AWS')}
-        </>
-      )}
-      {form.provider === 'cloudflare' && field('accountId', 'Account ID')}
-      {form.provider === 'compatible' && field('baseUrl', 'Địa chỉ API')}
-      {form.provider === 'openai' && (
-        <>
-          {field('organization', 'Organization ID (tùy chọn)')}
-          {field('project', 'Project ID (tùy chọn)')}
-        </>
-      )}
-      <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
-        <Button appearance="outline" disabled={disabled || loadingModels} onClick={onLoadModels}>
-          {loadingModels ? 'Đang lấy danh sách...' : 'Lấy danh sách model'}
-        </Button>
-        {models && models.length > 0 && (
-          <span className="text-sm text-text-secondary">{models.length} model</span>
+    <div className="flex flex-col gap-5">
+      <div className="grid items-end gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {form.provider !== 'bedrock' &&
+          field(
+            'apiKey',
+            form.provider === 'compatible' ? 'Khóa API (tùy chọn)' : 'Khóa API',
+            true
+          )}
+        {form.provider === 'bedrock' && (
+          <>
+            {field('accessKeyId', 'Access key ID', true)}
+            {field('secretAccessKey', 'Secret access key', true)}
+            {field('sessionToken', 'Session token (tùy chọn)', true)}
+            {field('region', 'Khu vực AWS')}
+          </>
         )}
+        {form.provider === 'cloudflare' && field('accountId', 'Account ID')}
+        {form.provider === 'compatible' && field('baseUrl', 'Địa chỉ API')}
+        {form.provider === 'openai' && (
+          <>
+            {field('organization', 'Organization ID (tùy chọn)')}
+            {field('project', 'Project ID (tùy chọn)')}
+          </>
+        )}
+        <div className="flex items-center gap-3">
+          <Button appearance="outline" disabled={disabled || loadingModels} onClick={onLoadModels}>
+            {loadingModels ? 'Đang lấy danh sách...' : 'Lấy danh sách model'}
+          </Button>
+          {models && models.length > 0 && (
+            <span className="text-sm text-text-secondary">{models.length} model</span>
+          )}
+        </div>
       </div>
-      {modelsError && (
-        <div className="sm:col-span-2">
-          <Notice tone="danger">{modelsError}</Notice>
-        </div>
-      )}
-      <ModelField
-        label="Model"
-        value={form.model}
-        models={models}
-        disabled={disabled}
-        onChange={(value, model) => {
-          onChange('model', value)
-          if (readsImagesAsPages && model?.vision != null) onChange('vision', model.vision)
-        }}
-      />
-      <ModelField
-        label="Model kiểm tra lại đề (tùy chọn)"
-        value={form.reviewModel}
-        models={models}
-        optional
-        disabled={disabled}
-        onChange={(value) => onChange('reviewModel', value)}
-      />
-      <ModelField
-        label="Model kiểm tra lần hai (tùy chọn)"
-        value={form.secondReviewModel}
-        models={models}
-        optional
-        disabled={disabled}
-        onChange={(value) => onChange('secondReviewModel', value)}
-      />
+      {modelsError && <Notice tone="danger">{modelsError}</Notice>}
+      <div className="grid gap-4 lg:grid-cols-3">
+        <ModelField
+          label="Model"
+          value={form.model}
+          models={models}
+          disabled={disabled}
+          onChange={(value, model) => {
+            onChange('model', value)
+            if (readsImagesAsPages && model?.vision != null) onChange('vision', model.vision)
+          }}
+        />
+        <ModelField
+          label="Model kiểm tra lại đề (tùy chọn)"
+          value={form.reviewModel}
+          models={models}
+          optional
+          disabled={disabled}
+          onChange={(value) => onChange('reviewModel', value)}
+        />
+        <ModelField
+          label="Model kiểm tra lần hai (tùy chọn)"
+          value={form.secondReviewModel}
+          models={models}
+          optional
+          disabled={disabled}
+          onChange={(value) => onChange('secondReviewModel', value)}
+        />
+      </div>
       {readsImagesAsPages && chosen?.vision === false && (
-        <div className="sm:col-span-2">
-          <Notice tone="warning">Model này không đọc được ảnh nên không đọc được đề PDF.</Notice>
-        </div>
+        <Notice tone="warning">Model này không đọc được ảnh nên không đọc được đề PDF.</Notice>
       )}
       {readsImagesAsPages && (
-        <label className="flex items-center gap-3 self-end py-3 text-sm font-medium text-text-primary">
+        <label className="flex items-center gap-3 text-sm font-medium text-text-primary">
           <input
             type="checkbox"
             checked={form.vision}
