@@ -7,6 +7,8 @@ import { cn } from '../../lib/cn'
 export interface SearchSelectOption {
   id: string
   label: string
+  /** What the field shows once this option is picked, when that differs from its line in the list. */
+  selectedLabel?: string
 }
 
 export interface SearchSelectPage {
@@ -158,7 +160,7 @@ export default function SearchSelectField({
     busyMoreRef.current = false
     setBusyMore(false)
     // The trigger label is derived from the current value, so a form reset clears it too.
-    setPicked({ id: option.id, label: option.label })
+    setPicked({ id: option.id, label: option.selectedLabel ?? option.label })
     setOpen(false)
     setTerm('')
     onChange(option.id)
@@ -173,7 +175,7 @@ export default function SearchSelectField({
   }
 
   if (!open) {
-    const label = picked && picked.id === value ? picked.label : value ? selectedLabel ?? '' : ''
+    const label = picked && picked.id === value ? picked.label : value ? (selectedLabel ?? '') : ''
     return (
       <button
         type="button"
@@ -231,7 +233,9 @@ export default function SearchSelectField({
           </Command.Empty>
         )}
         {!failed && stale && (
-          <Command.Empty className="px-3 py-2 text-sm text-text-tertiary">Đang tìm...</Command.Empty>
+          <Command.Empty className="px-3 py-2 text-sm text-text-tertiary">
+            Đang tìm...
+          </Command.Empty>
         )}
         {!failed && !stale && options.length === 0 && (
           <Command.Empty className="px-3 py-2 text-sm text-text-tertiary">

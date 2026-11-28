@@ -44,7 +44,7 @@ export default function ModelField({
       )
       .map((model) => ({ id: model.id, label: optionLabel(model) }))
     if (term && !list.some((model) => model.id === term)) {
-      options.unshift({ id: term, label: `Dùng "${term}"` })
+      options.unshift({ id: term, label: `Dùng "${term}"`, selectedLabel: term })
     }
     if (optional && !term) options.unshift({ id: '', label: 'Không dùng' })
     return { options, last: true }

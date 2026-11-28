@@ -14,7 +14,7 @@ export interface ProviderRow {
 const SETUP_ORDER: Record<ProviderSetup, number> = { inUse: 0, configured: 1, unset: 2 }
 
 export const SETUP_LABEL: Record<ProviderSetup, string> = {
-  inUse: 'Đang dùng',
+  inUse: 'Đang hoạt động',
   configured: 'Đã cấu hình',
   unset: 'Chưa cấu hình',
 }

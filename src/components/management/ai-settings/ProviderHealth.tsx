@@ -11,7 +11,7 @@ export default function ProviderHealth({ status }: { status?: AiProviderStatus }
     )
   }
   return status.health === 'OK' ? (
-    <Status tone="success">Hoạt động</Status>
+    <Status tone="success">Tốt</Status>
   ) : (
     <Status tone="danger">Lỗi</Status>
   )

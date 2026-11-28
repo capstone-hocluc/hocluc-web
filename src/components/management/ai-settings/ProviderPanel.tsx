@@ -16,9 +16,13 @@ export default function ProviderPanel({
   return (
     <section
       aria-label={provider.label}
-      className="flex flex-col gap-5 border-t border-card-border bg-background-gray-secondary/40 p-5"
+      className="flex flex-col gap-4 border-t border-card-border bg-background-gray-secondary/40 px-5 py-4"
     >
-      {provider.status && <ProviderUsage status={provider.status} />}
+      {/* Nothing to show for a provider that has never been called. */}
+      {provider.status &&
+        (provider.status.month.calls > 0 || provider.status.health !== 'UNKNOWN') && (
+          <ProviderUsage status={provider.status} />
+        )}
       <ProviderDetails state={state} />
     </section>
   )

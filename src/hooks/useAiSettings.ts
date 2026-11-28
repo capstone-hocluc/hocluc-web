@@ -32,6 +32,13 @@ function makeForm(provider: AiProvider, settings?: AiSettings): AiSettingsForm {
 const TYPE_MODEL_HINT =
   'Bạn vẫn có thể tự nhập tên model, kèm tiền tố nếu router yêu cầu (ví dụ nhà-cung-cấp/tên-model).'
 
+/** A 404 is this server lacking the status page, which the admin should read as such. */
+function statusErrorText(e: unknown) {
+  return e instanceof ApiError && e.status === 404
+    ? 'Máy chủ chưa hỗ trợ xem trạng thái và lượt dùng của nhà cung cấp.'
+    : errorText(e, 'Không tải được trạng thái nhà cung cấp.')
+}
+
 function errorText(e: unknown, fallback: string) {
   return e instanceof Error ? e.message : fallback
 }
@@ -66,7 +73,7 @@ export function useAiSettings() {
       setStatuses(Object.fromEntries(list.map((status) => [status.provider, status])))
       setStatusError('')
     } catch (e) {
-      setStatusError(errorText(e, 'Không tải được trạng thái nhà cung cấp.'))
+      setStatusError(statusErrorText(e))
     }
   }, [])
 
@@ -116,7 +123,7 @@ export function useAiSettings() {
         if (!cancelled) setStatuses(Object.fromEntries(list.map((item) => [item.provider, item])))
       })
       .catch((e: unknown) => {
-        if (!cancelled) setStatusError(errorText(e, 'Không tải được trạng thái nhà cung cấp.'))
+        if (!cancelled) setStatusError(statusErrorText(e))
       })
     void Promise.all([settings, status]).finally(() => {
       if (!cancelled) setLoading(false)

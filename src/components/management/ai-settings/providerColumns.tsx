@@ -69,7 +69,9 @@ export function providerColumns({
         const setup = row.original.setup
         if (setup === 'unset')
           return <span className="whitespace-nowrap text-text-subtle">{SETUP_LABEL.unset}</span>
-        return <Status tone={setup === 'inUse' ? 'info' : 'neutral'}>{SETUP_LABEL[setup]}</Status>
+        return (
+          <Status tone={setup === 'inUse' ? 'success' : 'neutral'}>{SETUP_LABEL[setup]}</Status>
+        )
       },
     },
     {

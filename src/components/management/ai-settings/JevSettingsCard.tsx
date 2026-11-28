@@ -57,21 +57,18 @@ export default function JevSettingsCard() {
               />
             </Field>
           </div>
-          {state.result && (
-            <Notice tone={state.result.ok ? 'info' : 'danger'}>
-              {state.result.ok
-                ? `Kết nối Jev thành công · ${state.result.model} · ${state.result.latencyMs} ms`
-                : state.result.error}
-            </Notice>
-          )}
-          <div className="flex flex-wrap gap-3">
+          {state.result && !state.result.ok && <Notice tone="danger">{state.result.error}</Notice>}
+          <div className="flex flex-wrap justify-end gap-3">
             <Button
               variant={state.result ? (state.result.ok ? 'success' : 'danger') : 'primary'}
               appearance={state.result?.ok ? 'fill' : 'outline'}
+              title={state.result?.ok ? state.result.model : undefined}
               disabled={state.busy}
               onClick={() => void state.test()}
             >
-              Kiểm tra kết nối Jev
+              {state.result?.ok
+                ? `Đã kết nối Jev · ${state.result.latencyMs} ms`
+                : 'Kiểm tra kết nối Jev'}
             </Button>
             <Button disabled={state.busy} onClick={() => void state.save()}>
               Lưu Jev

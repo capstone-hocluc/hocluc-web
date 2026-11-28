@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import Button from '../../console/button'
 import Field, { fieldControlClass } from '../../console/form-field'
 import { RefreshCw } from '../../console/icons'
@@ -15,6 +16,7 @@ export default function AiProviderForm({
   modelsError,
   onLoadModels,
   onChange,
+  actions,
 }: {
   form: AiSettingsForm
   secrets: Record<string, string>
@@ -24,6 +26,8 @@ export default function AiProviderForm({
   modelsError: string
   onLoadModels: () => void
   onChange: <K extends keyof AiSettingsForm>(key: K, value: AiSettingsForm[K]) => void
+  /** Buttons on the last row, at its right end. */
+  actions: ReactNode
 }) {
   // These providers get a PDF as page images, so the model has to read images.
   const readsImagesAsPages =
@@ -43,7 +47,7 @@ export default function AiProviderForm({
     </Field>
   )
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-4">
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {form.provider !== 'bedrock' &&
           field(
@@ -67,9 +71,6 @@ export default function AiProviderForm({
             {field('project', 'Project ID (tùy chọn)')}
           </>
         )}
-      </div>
-      {modelsError && <Notice tone="danger">{modelsError}</Notice>}
-      <div className="grid gap-4 lg:grid-cols-3">
         <ModelField
           label="Model"
           value={form.model}
@@ -117,20 +118,25 @@ export default function AiProviderForm({
           onChange={(value) => onChange('secondReviewModel', value)}
         />
       </div>
+      {modelsError && <Notice tone="danger">{modelsError}</Notice>}
       {readsImagesAsPages && chosen?.vision === false && (
         <Notice tone="warning">Model này không đọc được ảnh nên không đọc được đề PDF.</Notice>
       )}
-      {readsImagesAsPages && (
-        <label className="flex items-center gap-3 text-sm font-medium text-text-primary">
-          <input
-            type="checkbox"
-            checked={form.vision}
-            disabled={disabled}
-            onChange={(event) => onChange('vision', event.target.checked)}
-          />{' '}
-          Model hỗ trợ ảnh
-        </label>
-      )}
+      <div className="flex flex-wrap items-center gap-3">
+        {readsImagesAsPages && (
+          <label className="flex items-center gap-3 text-sm font-medium text-text-primary">
+            <input
+              type="checkbox"
+              checked={form.vision}
+              disabled={disabled}
+              onChange={(event) => onChange('vision', event.target.checked)}
+            />
+            Model hỗ trợ ảnh
+            <span className="font-normal text-text-tertiary">· cần để đọc đề PDF</span>
+          </label>
+        )}
+        <div className="ml-auto flex flex-wrap gap-3">{actions}</div>
+      </div>
     </div>
   )
 }
