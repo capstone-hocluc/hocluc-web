@@ -236,6 +236,8 @@ test('administrator loads, switches, tests and saves provider settings', async (
   await expect(page.getByRole('button', { name: 'TypeSafe Jev' })).toBeHidden()
   await page.getByRole('tab', { name: 'Gán nhãn' }).click()
   await expect(page.getByLabel('Khóa API Jev')).toHaveAttribute('placeholder', 'Đã lưu ••••9999')
+  // A saved value reads gray until it is edited.
+  await expect(page.getByLabel('Model Jev')).toHaveClass(/text-text-tertiary/)
   await page.getByRole('button', { name: 'Kiểm tra kết nối Jev' }).click()
   await expect(page.getByRole('button', { name: 'Đã kết nối Jev · 18 ms' })).toBeVisible()
   await page.getByRole('button', { name: 'Lưu Jev' }).click()
@@ -244,7 +246,9 @@ test('administrator loads, switches, tests and saves provider settings', async (
   await expect(page.getByLabel('Số phần chạy song song')).toBeVisible()
   await expect(page.getByRole('switch', { name: 'Dùng OpenAI', exact: true })).toBeHidden()
   await expect(page.getByRole('cell', { name: '1 – 20', exact: true })).toBeVisible()
+  await expect(page.getByLabel('Số phần chạy song song')).toHaveClass(/text-text-tertiary/)
   await page.getByLabel('Số phần chạy song song').fill('5')
+  await expect(page.getByLabel('Số phần chạy song song')).not.toHaveClass(/text-text-tertiary/)
   await page.getByRole('button', { name: 'Lưu thông số' }).click()
   await expect(page.getByText('Đã lưu thông số soạn đề.')).toBeVisible()
   expect(composeSaved).toMatchObject({ parallelism: 5 })

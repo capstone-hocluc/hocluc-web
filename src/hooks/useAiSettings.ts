@@ -49,6 +49,8 @@ function errorText(e: unknown, fallback: string) {
  */
 export function useAiSettings() {
   const [form, setForm] = useState(() => makeForm('anthropic'))
+  /** The open provider's settings as the server holds them; null for one never saved. */
+  const [saved, setSaved] = useState<AiSettingsForm | null>(null)
   const [expanded, setExpanded] = useState<AiProvider | null>(null)
   const [active, setActive] = useState<AiSettings['provider']>('none')
   const [secrets, setSecrets] = useState<Record<string, string>>({})
@@ -95,7 +97,9 @@ export function useAiSettings() {
       if (id !== sequence.current) return
       setActive(data.provider)
       setSecretSavingAvailable(data.secretSavingAvailable)
-      setForm(makeForm(provider, data.selectedProvider === provider ? data : undefined))
+      const stored = data.selectedProvider === provider ? makeForm(provider, data) : null
+      setForm(stored ?? makeForm(provider))
+      setSaved(stored)
       setSecrets(data.selectedProvider === provider ? (data.secrets ?? {}) : {})
     } catch (e) {
       if (id === sequence.current) setError(errorText(e, 'Không thể tải cấu hình AI.'))
@@ -153,7 +157,9 @@ export function useAiSettings() {
       const data = await aiSettingsService.save(form)
       setActive(data.provider)
       setSecrets(data.secrets ?? {})
-      setForm(makeForm(form.provider, data))
+      const stored = makeForm(form.provider, data)
+      setForm(stored)
+      setSaved(stored)
       setMessage('Đã lưu và đang dùng nhà cung cấp này.')
     } catch (e) {
       setError(errorText(e, 'Không thể lưu cấu hình AI.'))
@@ -243,6 +249,7 @@ export function useAiSettings() {
 
   return {
     form,
+    saved,
     expanded,
     active,
     secrets,

@@ -1,4 +1,5 @@
 import { useId, type ReactNode } from 'react'
+import { cn } from '../../../lib/cn'
 import { fieldControlClass } from '../../console/form-field'
 import SearchSelectField, { type SearchSelectOption } from '../../console/search-select-field'
 import type { AiModelOption } from '../../../services/aiSettingsService'
@@ -14,6 +15,7 @@ function optionLabel(model: AiModelOption) {
 export default function ModelField({
   label,
   value,
+  saved,
   models,
   optional,
   disabled,
@@ -23,6 +25,8 @@ export default function ModelField({
 }: {
   label: string
   value: string
+  /** The value is the saved one, shown gray. */
+  saved?: boolean
   models: AiModelOption[] | null
   optional?: boolean
   disabled: boolean
@@ -51,6 +55,7 @@ export default function ModelField({
   }
 
   const known = models?.find((model) => model.id === value)
+  const savedClass = saved ? 'text-text-tertiary' : undefined
   return (
     <div className="flex flex-col gap-2 text-sm font-medium text-text-primary">
       <div className="flex items-center justify-between gap-2">
@@ -68,6 +73,7 @@ export default function ModelField({
               placeholder={optional ? 'Không dùng' : 'Chọn model'}
               searchPlaceholder="Tìm model hoặc nhập tên"
               disabled={disabled}
+              triggerClassName={savedClass}
               loadPage={loadPage}
               onChange={(next) =>
                 onChange(
@@ -79,7 +85,7 @@ export default function ModelField({
           ) : (
             <input
               id={id}
-              className={fieldControlClass}
+              className={cn(fieldControlClass, savedClass)}
               autoComplete="off"
               value={value}
               disabled={disabled}

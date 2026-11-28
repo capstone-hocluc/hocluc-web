@@ -1,3 +1,4 @@
+import { cn } from '../../../lib/cn'
 import Button from '../../console/button'
 import Field, { fieldControlClass } from '../../console/form-field'
 import Notice from '../../console/notice'
@@ -8,6 +9,11 @@ type JevState = ReturnType<typeof useJevSettings>
 /** Jev's connection settings, right under its row. */
 export default function JevPanel({ state }: { state: JevState }) {
   const result = state.result
+  const controlClass = (key: 'baseUrl' | 'model') =>
+    cn(
+      fieldControlClass,
+      state.form[key] !== '' && state.form[key] === state.saved[key] && 'text-text-tertiary'
+    )
   return (
     <section
       aria-label="TypeSafe Jev"
@@ -16,7 +22,7 @@ export default function JevPanel({ state }: { state: JevState }) {
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <Field label="Địa chỉ Jev">
           <input
-            className={fieldControlClass}
+            className={controlClass('baseUrl')}
             value={state.form.baseUrl}
             disabled={state.busy}
             onChange={(e) => state.update('baseUrl', e.target.value)}
@@ -24,7 +30,7 @@ export default function JevPanel({ state }: { state: JevState }) {
         </Field>
         <Field label="Model Jev">
           <input
-            className={fieldControlClass}
+            className={controlClass('model')}
             value={state.form.model}
             disabled={state.busy}
             onChange={(e) => state.update('model', e.target.value)}

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { cn } from '../../../lib/cn'
 import Button from '../../console/button'
 import Field, { fieldControlClass } from '../../console/form-field'
 import { RefreshCw } from '../../console/icons'
@@ -10,6 +11,7 @@ import ModelField from './ModelField'
 type TextField = Exclude<keyof AiSettingsForm, 'provider' | 'vision'>
 export default function AiProviderForm({
   form,
+  saved,
   secrets,
   disabled,
   models,
@@ -20,6 +22,8 @@ export default function AiProviderForm({
   actions,
 }: {
   form: AiSettingsForm
+  /** The settings as saved; a field still holding its saved value reads gray. */
+  saved: AiSettingsForm | null
   secrets: Record<string, string>
   disabled: boolean
   models: AiModelOption[] | null
@@ -34,10 +38,11 @@ export default function AiProviderForm({
   const readsImagesAsPages =
     form.provider === 'openai' || form.provider === 'cloudflare' || form.provider === 'compatible'
   const chosen = models?.find((model) => model.id === form.model)
+  const isSaved = (key: TextField) => form[key] !== '' && form[key] === saved?.[key]
   const field = (key: TextField, label: string, secret = false) => (
     <Field key={key} label={label}>
       <input
-        className={fieldControlClass}
+        className={cn(fieldControlClass, isSaved(key) && 'text-text-tertiary')}
         type={secret ? 'password' : 'text'}
         autoComplete="off"
         value={form[key]}
@@ -75,6 +80,7 @@ export default function AiProviderForm({
         <ModelField
           label="Model"
           value={form.model}
+          saved={isSaved('model')}
           models={models}
           disabled={disabled}
           note={
@@ -105,6 +111,7 @@ export default function AiProviderForm({
         <ModelField
           label="Model kiểm tra lại đề (tùy chọn)"
           value={form.reviewModel}
+          saved={isSaved('reviewModel')}
           models={models}
           optional
           disabled={disabled}
@@ -113,6 +120,7 @@ export default function AiProviderForm({
         <ModelField
           label="Model kiểm tra lần hai (tùy chọn)"
           value={form.secondReviewModel}
+          saved={isSaved('secondReviewModel')}
           models={models}
           optional
           disabled={disabled}

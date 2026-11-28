@@ -1,4 +1,5 @@
 import type { ColumnDef } from '@tanstack/react-table'
+import { cn } from '../../../lib/cn'
 import Button from '../../console/button'
 import DataTable from '../../console/data-table'
 import { fieldControlClass } from '../../console/form-field'
@@ -11,6 +12,14 @@ import SettingsTableFrame from './SettingsTableFrame'
 export default function ComposeSettingsSection() {
   const state = useComposeSettings()
   if (state.loading) return <ComposeSettingsSkeleton />
+  // A value still equal to the one loaded from the server reads gray until it is changed.
+  const controlClass = (key: ComposeField['key']) => {
+    const stored = state.settings?.values[key] ?? ''
+    return cn(
+      fieldControlClass,
+      stored !== '' && state.form[key] === stored && 'text-text-tertiary'
+    )
+  }
 
   const columns: ColumnDef<ComposeField>[] = [
     {
@@ -28,7 +37,7 @@ export default function ComposeSettingsSection() {
           <input
             type="url"
             aria-label={field.label}
-            className={fieldControlClass}
+            className={controlClass(field.key)}
             value={state.form.mathSandboxUrl}
             disabled={state.busy}
             onChange={(e) => state.update('mathSandboxUrl', e.target.value)}
@@ -40,7 +49,7 @@ export default function ComposeSettingsSection() {
             min={field.min}
             max={field.max}
             step={field.step}
-            className={fieldControlClass}
+            className={controlClass(field.key)}
             value={state.form[field.key]}
             disabled={state.busy}
             onChange={(e) => state.update(field.key, Number(e.target.value))}

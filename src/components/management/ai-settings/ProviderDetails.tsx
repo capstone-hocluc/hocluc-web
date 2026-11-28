@@ -17,6 +17,7 @@ export default function ProviderDetails({ state }: { state: AiSettingsState }) {
       )}
       <AiProviderForm
         form={state.form}
+        saved={state.saved}
         secrets={state.secrets}
         disabled={state.busy}
         models={state.models}
