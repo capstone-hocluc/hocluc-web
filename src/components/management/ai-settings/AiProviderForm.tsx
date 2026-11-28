@@ -1,5 +1,6 @@
 import Button from '../../console/button'
 import Field, { fieldControlClass } from '../../console/form-field'
+import { RefreshCw } from '../../console/icons'
 import Notice from '../../console/notice'
 import type { AiModelOption, AiSettingsForm } from '../../../services/aiSettingsService'
 import ModelField from './ModelField'
@@ -43,7 +44,7 @@ export default function AiProviderForm({
   )
   return (
     <div className="flex flex-col gap-5">
-      <div className="grid items-end gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {form.provider !== 'bedrock' &&
           field(
             'apiKey',
@@ -66,14 +67,6 @@ export default function AiProviderForm({
             {field('project', 'Project ID (tùy chọn)')}
           </>
         )}
-        <div className="flex items-center gap-3">
-          <Button appearance="outline" disabled={disabled || loadingModels} onClick={onLoadModels}>
-            {loadingModels ? 'Đang lấy danh sách...' : 'Lấy danh sách model'}
-          </Button>
-          {models && models.length > 0 && (
-            <span className="text-sm text-text-secondary">{models.length} model</span>
-          )}
-        </div>
       </div>
       {modelsError && <Notice tone="danger">{modelsError}</Notice>}
       <div className="grid gap-4 lg:grid-cols-3">
@@ -82,6 +75,26 @@ export default function AiProviderForm({
           value={form.model}
           models={models}
           disabled={disabled}
+          note={
+            loadingModels
+              ? 'Đang lấy danh sách...'
+              : models && models.length > 0
+                ? `${models.length} model`
+                : undefined
+          }
+          action={
+            <Button
+              appearance="outline"
+              size="icon"
+              className="size-10 shrink-0"
+              aria-label="Lấy danh sách model"
+              title="Lấy danh sách model"
+              disabled={disabled || loadingModels}
+              onClick={onLoadModels}
+            >
+              <RefreshCw size={16} className={loadingModels ? 'animate-spin' : undefined} />
+            </Button>
+          }
           onChange={(value, model) => {
             onChange('model', value)
             if (readsImagesAsPages && model?.vision != null) onChange('vision', model.vision)
