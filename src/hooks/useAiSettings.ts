@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { ApiError } from '../lib/api'
 import {
   aiSettingsService,
   type AiConnectionResult,
@@ -27,6 +28,9 @@ function makeForm(provider: AiProvider, settings?: AiSettings): AiSettingsForm {
     sessionToken: '',
   }
 }
+
+const TYPE_MODEL_HINT =
+  'Bạn vẫn có thể tự nhập tên model, kèm tiền tố nếu router yêu cầu (ví dụ nhà-cung-cấp/tên-model).'
 
 function errorText(e: unknown, fallback: string) {
   return e instanceof Error ? e.message : fallback
@@ -215,9 +219,16 @@ export function useAiSettings() {
       const list = await aiSettingsService.models(form)
       if (id !== sequence.current) return
       setModels(list)
-      if (list.length === 0) setModelsError('Nhà cung cấp không trả về model nào.')
+      if (list.length === 0)
+        setModelsError(`Nhà cung cấp không trả về model nào. ${TYPE_MODEL_HINT}`)
     } catch (e) {
-      if (id === sequence.current) setModelsError(errorText(e, 'Không lấy được danh sách model.'))
+      if (id !== sequence.current) return
+      // A 404 is this server lacking the listing, not the provider refusing it.
+      const reason =
+        e instanceof ApiError && e.status === 404
+          ? 'Máy chủ chưa hỗ trợ lấy danh sách model.'
+          : errorText(e, 'Không lấy được danh sách model.')
+      setModelsError(`${reason} ${TYPE_MODEL_HINT}`)
     } finally {
       if (id === sequence.current) setLoadingModels(false)
     }

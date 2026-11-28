@@ -9,6 +9,7 @@ test('administrator loads, switches, tests and saves provider settings', async (
   let jevSaved: Record<string, unknown> | null = null
   let composeSaved: Record<string, unknown> | null = null
   let modelsAsked: Record<string, unknown> | null = null
+  let modelsMissing = true
   await page.route('**/api/v1/admin/ai-settings**', async (route) => {
     const request = route.request(),
       url = new URL(request.url())
@@ -71,6 +72,14 @@ test('administrator loads, switches, tests and saves provider settings', async (
       )
     }
     if (url.pathname.endsWith('/models')) {
+      if (modelsMissing) {
+        modelsMissing = false
+        return route.fulfill({
+          status: 404,
+          contentType: 'application/json',
+          body: JSON.stringify({ success: false, status: 404, message: 'Resource not found.' }),
+        })
+      }
       modelsAsked = request.postDataJSON() as Record<string, unknown>
       return response([
         { id: 'fake-model', name: 'Fake Model', vision: false },
@@ -146,6 +155,11 @@ test('administrator loads, switches, tests and saves provider settings', async (
   await expect(page.getByRole('button', { name: 'Lưu và bật' })).toBeVisible()
   await page.getByLabel('Account ID').fill('fake-account')
   await page.getByLabel('Khóa API', { exact: true }).fill('fake-token-5678')
+  await page.getByRole('button', { name: 'Lấy danh sách model' }).click()
+  await expect(
+    page.getByText(/^Máy chủ chưa hỗ trợ lấy danh sách model\. Bạn vẫn có thể tự nhập/)
+  ).toBeVisible()
+  await expect(page.getByLabel('Model', { exact: true })).toBeEditable()
   await page.getByRole('button', { name: 'Lấy danh sách model' }).click()
   await expect(page.getByText('2 model', { exact: true })).toBeVisible()
   expect(modelsAsked).toMatchObject({
