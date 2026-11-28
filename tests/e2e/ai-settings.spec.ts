@@ -8,6 +8,7 @@ test('administrator loads, switches, tests and saves provider settings', async (
   let saved: Record<string, unknown> | null = null
   let jevSaved: Record<string, unknown> | null = null
   let composeSaved: Record<string, unknown> | null = null
+  let modelsAsked: Record<string, unknown> | null = null
   await page.route('**/api/v1/admin/ai-settings**', async (route) => {
     const request = route.request(),
       url = new URL(request.url())
@@ -19,8 +20,30 @@ test('administrator loads, switches, tests and saves provider settings', async (
         body: JSON.stringify({ success: true, status: 200, data }),
       })
     if (url.pathname.endsWith('/compose')) {
-      if (request.method() === 'PUT') composeSaved = request.postDataJSON() as Record<string, unknown>
-      return response({ source: 'database', values: composeSaved ?? { reuseRatio: 0.2, maxCellsPerCall: 30, minHardShare: 0.2, maxRepairAttempts: 1, maxAnswerRewrites: 1, consecutiveFailureLimit: 3, similarityThreshold: 0.7, parallelism: 3, maxTokensPerJob: 3000000, mathSandboxUrl: '' } })
+      if (request.method() === 'PUT')
+        composeSaved = request.postDataJSON() as Record<string, unknown>
+      return response({
+        source: 'database',
+        values: composeSaved ?? {
+          reuseRatio: 0.2,
+          maxCellsPerCall: 30,
+          minHardShare: 0.2,
+          maxRepairAttempts: 1,
+          maxAnswerRewrites: 1,
+          consecutiveFailureLimit: 3,
+          similarityThreshold: 0.7,
+          parallelism: 3,
+          maxTokensPerJob: 3000000,
+          mathSandboxUrl: '',
+        },
+      })
+    }
+    if (url.pathname.endsWith('/models')) {
+      modelsAsked = request.postDataJSON() as Record<string, unknown>
+      return response([
+        { id: 'fake-model', name: 'Fake Model', vision: false },
+        { id: 'fake-reader', name: 'fake-reader', vision: true },
+      ])
     }
     if (url.pathname.endsWith('/jev/test'))
       return response({ ok: true, model: 'jev-test', latencyMs: 18 })
@@ -63,7 +86,9 @@ test('administrator loads, switches, tests and saves provider settings', async (
   await page.goto('/console/admin/ai-settings')
   await expect(page.getByRole('heading', { name: 'Cấu hình AI' })).toBeVisible()
   await expect(page.getByRole('switch', { name: 'Dùng OpenAI', exact: true })).toBeChecked()
-  await expect(page.getByRole('switch', { name: 'Dùng Google Gemini', exact: true })).not.toBeChecked()
+  await expect(
+    page.getByRole('switch', { name: 'Dùng Google Gemini', exact: true })
+  ).not.toBeChecked()
   await expect(page.getByLabel('Khóa API', { exact: true })).toHaveCount(0)
   await page.getByRole('button', { name: /^OpenAI( Đang dùng)?$/ }).click()
   await expect(page.getByLabel('Khóa API', { exact: true })).toHaveAttribute(
@@ -76,7 +101,28 @@ test('administrator loads, switches, tests and saves provider settings', async (
   await expect(page.getByRole('button', { name: 'Lưu và bật' })).toBeVisible()
   await page.getByLabel('Account ID').fill('fake-account')
   await page.getByLabel('Khóa API', { exact: true }).fill('fake-token-5678')
-  await page.getByLabel('Model', { exact: true }).fill('fake-model')
+  await page.getByRole('button', { name: 'Lấy danh sách model' }).click()
+  await expect(page.getByText('2 model', { exact: true })).toBeVisible()
+  expect(modelsAsked).toMatchObject({
+    provider: 'cloudflare',
+    accountId: 'fake-account',
+    apiKey: 'fake-token-5678',
+  })
+  await page.getByRole('button', { name: 'Model', exact: true }).click()
+  await page.getByRole('option', { name: 'fake-reader' }).click()
+  await expect(page.getByRole('checkbox')).toBeChecked()
+  await page.getByRole('button', { name: 'Model', exact: true }).click()
+  await page.getByRole('option', { name: 'Fake Model · fake-model' }).click()
+  await expect(page.getByRole('button', { name: 'Model', exact: true })).toHaveText(
+    'Fake Model · fake-model'
+  )
+  await expect(
+    page.getByText('Model này không đọc được ảnh nên không đọc được đề PDF.')
+  ).toBeVisible()
+  await expect(page.getByRole('checkbox')).not.toBeChecked()
+  await page.getByRole('button', { name: 'Model kiểm tra lại đề (tùy chọn)' }).click()
+  await page.getByPlaceholder('Tìm model hoặc nhập tên').fill('typed-review')
+  await page.getByRole('option', { name: 'Dùng "typed-review"' }).click()
   await page.getByRole('button', { name: 'Kiểm tra kết nối', exact: true }).click()
   await expect(page.getByText('Kết nối thành công · fake-model · 42 ms')).toBeVisible()
   shouldFail = true
@@ -89,8 +135,12 @@ test('administrator loads, switches, tests and saves provider settings', async (
     accountId: 'fake-account',
     apiKey: 'fake-token-5678',
     model: 'fake-model',
+    reviewModel: 'typed-review',
+    vision: false,
   })
-  await expect(page.getByRole('switch', { name: 'Dùng Cloudflare Workers AI', exact: true })).toBeChecked()
+  await expect(
+    page.getByRole('switch', { name: 'Dùng Cloudflare Workers AI', exact: true })
+  ).toBeChecked()
   await expect(page.getByRole('switch', { name: 'Dùng OpenAI', exact: true })).not.toBeChecked()
   await expect(page.getByLabel('Khóa API', { exact: true })).toHaveValue('')
 
@@ -98,7 +148,9 @@ test('administrator loads, switches, tests and saves provider settings', async (
   await page.getByRole('button', { name: 'Tắt AI' }).click()
   await expect(page.getByText('Đã tắt AI của hệ thống.')).toBeVisible()
   expect(saved).toEqual({ provider: 'none' })
-  await expect(page.getByRole('switch', { name: 'Dùng Cloudflare Workers AI', exact: true })).not.toBeChecked()
+  await expect(
+    page.getByRole('switch', { name: 'Dùng Cloudflare Workers AI', exact: true })
+  ).not.toBeChecked()
 
   await page.getByRole('switch', { name: 'Dùng OpenAI', exact: true }).click()
   await expect(page.getByText('Đã bật nhà cung cấp này.')).toBeVisible()

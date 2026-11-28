@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   aiSettingsService,
   type AiConnectionResult,
+  type AiModelOption,
   type AiProvider,
   type AiSettings,
   type AiSettingsForm,
@@ -46,6 +47,9 @@ export function useAiSettings() {
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
   const [result, setResult] = useState<AiConnectionResult | null>(null)
+  const [models, setModels] = useState<AiModelOption[] | null>(null)
+  const [loadingModels, setLoadingModels] = useState(false)
+  const [modelsError, setModelsError] = useState('')
   const sequence = useRef(0)
 
   const clearFeedback = () => {
@@ -95,6 +99,8 @@ export function useAiSettings() {
 
   const toggleDetails = (provider: AiProvider | null) => {
     clearFeedback()
+    setModels(null)
+    setModelsError('')
     setExpanded(provider)
     if (provider) void showDetails(provider)
   }
@@ -171,6 +177,23 @@ export function useAiSettings() {
     }
   }
 
+  const loadModels = async () => {
+    // Opening another provider moves the sequence on, so a late answer is dropped.
+    const id = sequence.current
+    setLoadingModels(true)
+    setModelsError('')
+    try {
+      const list = await aiSettingsService.models(form)
+      if (id !== sequence.current) return
+      setModels(list)
+      if (list.length === 0) setModelsError('Nhà cung cấp không trả về model nào.')
+    } catch (e) {
+      if (id === sequence.current) setModelsError(errorText(e, 'Không lấy được danh sách model.'))
+    } finally {
+      if (id === sequence.current) setLoadingModels(false)
+    }
+  }
+
   return {
     form,
     expanded,
@@ -183,6 +206,10 @@ export function useAiSettings() {
     error,
     message,
     result,
+    models,
+    loadingModels,
+    modelsError,
+    loadModels,
     toggleDetails,
     update,
     save,

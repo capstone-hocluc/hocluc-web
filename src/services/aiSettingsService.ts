@@ -39,6 +39,12 @@ export interface AiConnectionResult {
   latencyMs?: number
   error?: string
 }
+/** A chat model a provider offers; `vision` is null when the provider does not say whether it reads images. */
+export interface AiModelOption {
+  id: string
+  name: string
+  vision: boolean | null
+}
 const endpoint = '/api/v1/admin/ai-settings'
 
 export const aiSettingsService = {
@@ -73,6 +79,17 @@ export const aiSettingsService = {
       timeoutMs: 330_000,
     })
     if (!response.data) throw new Error('Không thể kiểm tra kết nối.')
+    return response.data
+  },
+  /** The provider's chat models, read with the keys on the form or, where a key is blank, the saved one. */
+  async models(form: AiSettingsForm) {
+    const response = await request<AiModelOption[]>(`${endpoint}/models`, {
+      auth: true,
+      method: 'POST',
+      body: form,
+      timeoutMs: 60_000,
+    })
+    if (!response.data) throw new Error('Không lấy được danh sách model.')
     return response.data
   },
 }

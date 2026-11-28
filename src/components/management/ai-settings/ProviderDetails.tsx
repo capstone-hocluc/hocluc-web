@@ -21,6 +21,10 @@ export default function ProviderDetails({ state }: { state: AiSettingsState }) {
         form={state.form}
         secrets={state.secrets}
         disabled={state.busy}
+        models={state.models}
+        loadingModels={state.loadingModels}
+        modelsError={state.modelsError}
+        onLoadModels={() => void state.loadModels()}
         onChange={state.update}
       />
       {state.result && (
