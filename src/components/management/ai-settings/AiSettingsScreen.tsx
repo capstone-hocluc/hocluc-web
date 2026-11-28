@@ -6,8 +6,8 @@ import {
   ConsoleTabsTrigger,
 } from '../../console/tabs'
 import AiProviderSection from './AiProviderSection'
-import JevSettingsCard from './JevSettingsCard'
-import ComposeSettingsCard from './ComposeSettingsCard'
+import JevSettingsSection from './JevSettingsSection'
+import ComposeSettingsSection from './ComposeSettingsSection'
 
 export default function AiSettingsScreen() {
   return (
@@ -23,10 +23,10 @@ export default function AiSettingsScreen() {
           <AiProviderSection />
         </ConsoleTabsContent>
         <ConsoleTabsContent value="compose">
-          <ComposeSettingsCard />
+          <ComposeSettingsSection />
         </ConsoleTabsContent>
         <ConsoleTabsContent value="labelling">
-          <JevSettingsCard />
+          <JevSettingsSection />
         </ConsoleTabsContent>
       </ConsoleTabs>
     </section>

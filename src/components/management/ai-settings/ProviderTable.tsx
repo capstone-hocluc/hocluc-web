@@ -2,6 +2,7 @@ import DataTable from '../../console/data-table'
 import type { useAiSettings } from '../../../hooks/useAiSettings'
 import { providerColumns } from './providerColumns'
 import ProviderPanel from './ProviderPanel'
+import SettingsTableFrame from './SettingsTableFrame'
 import { providerRows } from './providerStatus'
 
 type AiSettingsState = ReturnType<typeof useAiSettings>
@@ -21,7 +22,7 @@ export default function ProviderTable({
     onSwitch: (provider, on) => (on ? void state.enable(provider) : onDisable()),
   })
   return (
-    <div className="overflow-hidden rounded-xl border border-card-border bg-card-background">
+    <SettingsTableFrame>
       <DataTable
         columns={columns}
         data={providerRows(state.active, state.statuses)}
@@ -37,6 +38,6 @@ export default function ProviderTable({
               : undefined
         }
       />
-    </div>
+    </SettingsTableFrame>
   )
 }

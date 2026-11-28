@@ -1,15 +1,16 @@
 import type { ColumnDef } from '@tanstack/react-table'
 import Button from '../../console/button'
-import Card from '../../console/card'
 import DataTable from '../../console/data-table'
 import { fieldControlClass } from '../../console/form-field'
 import Notice from '../../console/notice'
-import Skeleton from '../../ui/Skeleton'
 import { useComposeSettings } from '../../../hooks/useComposeSettings'
 import { composeFields, type ComposeField } from './composeFields'
+import ComposeSettingsSkeleton from './ComposeSettingsSkeleton'
+import SettingsTableFrame from './SettingsTableFrame'
 
-export default function ComposeSettingsCard() {
+export default function ComposeSettingsSection() {
   const state = useComposeSettings()
+  if (state.loading) return <ComposeSettingsSkeleton />
 
   const columns: ColumnDef<ComposeField>[] = [
     {
@@ -56,29 +57,20 @@ export default function ComposeSettingsCard() {
   ]
 
   return (
-    <Card className="flex flex-col gap-5">
-      <h2 className="text-lg font-semibold text-text-primary">Thông số soạn đề</h2>
-      <p className="text-sm text-text-secondary">
-        Nguồn: {state.settings?.source === 'database' ? 'Đã lưu' : 'Môi trường'}
-      </p>
-      {state.loading ? (
-        <div className="flex flex-col gap-2">
-          {composeFields.map((field) => (
-            <Skeleton key={field.key} className="h-12" />
-          ))}
-        </div>
-      ) : (
-        <>
-          {state.error && <Notice tone="danger">{state.error}</Notice>}
-          {state.message && <Notice>{state.message}</Notice>}
-          <DataTable columns={columns} data={composeFields} getRowKey={(field) => field.key} />
-          <div className="flex flex-wrap gap-3">
-            <Button disabled={state.busy} onClick={() => void state.save()}>
-              Lưu thông số
-            </Button>
-          </div>
-        </>
-      )}
-    </Card>
+    <div className="flex flex-col gap-4">
+      {state.error && <Notice tone="danger">{state.error}</Notice>}
+      {state.message && <Notice>{state.message}</Notice>}
+      <SettingsTableFrame>
+        <DataTable columns={columns} data={composeFields} getRowKey={(field) => field.key} />
+      </SettingsTableFrame>
+      <div className="flex flex-wrap items-center gap-3">
+        <span className="text-sm text-text-tertiary">
+          Nguồn: {state.settings?.source === 'database' ? 'Đã lưu' : 'Môi trường'}
+        </span>
+        <Button className="ml-auto" disabled={state.busy} onClick={() => void state.save()}>
+          Lưu thông số
+        </Button>
+      </div>
+    </div>
   )
 }
