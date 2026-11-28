@@ -3,6 +3,7 @@ import Button from '../../console/button'
 import Field, { fieldControlClass } from '../../console/form-field'
 import { RefreshCw } from '../../console/icons'
 import Notice from '../../console/notice'
+import { Checkbox } from '../../tailgrids/core/checkbox'
 import type { AiModelOption, AiSettingsForm } from '../../../services/aiSettingsService'
 import ModelField from './ModelField'
 
@@ -119,23 +120,27 @@ export default function AiProviderForm({
         />
       </div>
       {modelsError && <Notice tone="danger">{modelsError}</Notice>}
-      {readsImagesAsPages && chosen?.vision === false && (
-        <Notice tone="warning">Model này không đọc được ảnh nên không đọc được đề PDF.</Notice>
-      )}
       <div className="flex flex-wrap items-center gap-3">
-        {readsImagesAsPages && (
-          <label className="flex items-center gap-3 text-sm font-medium text-text-primary">
-            <input
-              type="checkbox"
-              checked={form.vision}
-              disabled={disabled}
-              onChange={(event) => onChange('vision', event.target.checked)}
-            />
-            Model hỗ trợ ảnh
-            <span className="font-normal text-text-tertiary">· cần để đọc đề PDF</span>
-          </label>
+        {readsImagesAsPages && !form.vision && (
+          <Notice tone="warning" className="min-w-0 flex-1">
+            {chosen?.vision === false
+              ? 'Model này không đọc được ảnh nên không đọc được đề PDF.'
+              : 'Chưa bật "Model hỗ trợ ảnh" nên không đọc được đề PDF.'}
+          </Notice>
         )}
-        <div className="ml-auto flex flex-wrap gap-3">{actions}</div>
+        <div className="ml-auto flex flex-wrap items-center gap-3">
+          {readsImagesAsPages && (
+            <Checkbox
+              className="mr-2 text-sm font-medium text-text-primary"
+              isSelected={form.vision}
+              isDisabled={disabled}
+              onChange={(selected) => onChange('vision', selected)}
+            >
+              Model hỗ trợ ảnh
+            </Checkbox>
+          )}
+          {actions}
+        </div>
       </div>
     </div>
   )

@@ -153,6 +153,9 @@ test('administrator loads, switches, tests and saves provider settings', async (
   await page.getByRole('button', { name: /Cloudflare Workers AI/ }).click()
   await expect(page.getByLabel('Khóa API', { exact: true })).toHaveCount(1)
   await expect(page.getByRole('button', { name: 'Lưu và bật' })).toBeVisible()
+  await expect(
+    page.getByText('Chưa bật "Model hỗ trợ ảnh" nên không đọc được đề PDF.')
+  ).toBeVisible()
   await page.getByLabel('Account ID').fill('fake-account')
   await page.getByLabel('Khóa API', { exact: true }).fill('fake-token-5678')
   await page.getByRole('button', { name: 'Lấy danh sách model' }).click()
@@ -170,6 +173,7 @@ test('administrator loads, switches, tests and saves provider settings', async (
   await page.getByRole('button', { name: 'Model', exact: true }).click()
   await page.getByRole('option', { name: 'fake-reader' }).click()
   await expect(page.getByRole('checkbox')).toBeChecked()
+  await expect(page.getByText('nên không đọc được đề PDF.')).toHaveCount(0)
   await page.getByRole('button', { name: 'Model', exact: true }).click()
   await page.getByRole('option', { name: 'Fake Model · fake-model' }).click()
   await expect(page.getByRole('button', { name: 'Model', exact: true })).toHaveText(
