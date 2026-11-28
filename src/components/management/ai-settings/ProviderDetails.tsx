@@ -35,7 +35,12 @@ export default function ProviderDetails({ state }: { state: AiSettingsState }) {
         </Notice>
       )}
       <div className="flex flex-wrap gap-3">
-        <Button appearance="outline" disabled={state.busy} onClick={() => void state.test()}>
+        <Button
+          variant={state.result ? (state.result.ok ? 'success' : 'danger') : 'primary'}
+          appearance={state.result?.ok ? 'fill' : 'outline'}
+          disabled={state.busy}
+          onClick={() => void state.test()}
+        >
           Kiểm tra kết nối
         </Button>
         <Button disabled={state.busy} onClick={() => void state.save()}>
