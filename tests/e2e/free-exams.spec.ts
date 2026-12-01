@@ -389,7 +389,7 @@ test('Student login defaults to competency profile and uses the requested sideba
   await dialog.getByRole('button', { name: 'Đăng nhập', exact: true }).click()
   await expect(page).toHaveURL('/student/learning-profile')
   const sidebar = page.getByRole('navigation', { name: 'Điều hướng học sinh', exact: true })
-  await expect(sidebar.getByRole('button')).toHaveText(['Hồ sơ năng lực', 'Khóa học', 'Luyện đề', 'Hỏi Mentor', 'Tài khoản'])
+  await expect(sidebar.getByRole('button')).toHaveText(['Hồ sơ năng lực', 'Lộ trình học', 'Khóa học', 'Luyện đề', 'Hỏi Mentor', 'Tài khoản'])
   await expect(sidebar.getByRole('button', { name: 'Hồ sơ năng lực', exact: true })).toHaveAttribute('aria-current', 'page')
   await sidebar.getByRole('button', { name: 'Khóa học', exact: true }).click()
   await expect(page).toHaveURL('/student/courses')
