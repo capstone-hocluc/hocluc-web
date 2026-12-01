@@ -1,0 +1,422 @@
+import { expect, test } from '@playwright/test'
+import type { Course } from '../../src/services/courseService'
+import { CHAT_ID, installChatFixture } from './chat-fixture'
+import { fixtureProblems, IDS, installCrudFixture } from './core-crud-fixture'
+import {
+  buildEmptyPersonalRoadmap,
+  buildPersonalRoadmap,
+  installPersonalRoadmapRoutes,
+  PERSONAL_ROADMAP_IDS,
+} from './personal-roadmap-fixture'
+import { installQuizFixture, QUIZ_IDS } from './quiz-permissions-fixture'
+
+test('student navigates via menu entry and sees populated personal roadmap with next step, phases, weak skills and review queue', async ({
+  page,
+}) => {
+  const quiz = await installQuizFixture(page, 'STUDENT')
+  const roadmap = await installPersonalRoadmapRoutes(page)
+
+  await page.goto('/student/learning-profile', { waitUntil: 'domcontentloaded' })
+  const sidebar = page.getByRole('navigation', { name: 'Điều hướng học sinh', exact: true })
+  const menuEntry = sidebar.getByRole('button', { name: 'Lộ trình học', exact: true })
+  await expect(menuEntry).toBeVisible()
+  await menuEntry.click()
+  await expect(page).toHaveURL('/student/roadmap')
+
+  await expect(page.getByRole('heading', { name: 'Lộ trình học', exact: true })).toBeVisible()
+
+  const nextStep = page.getByRole('region', { name: 'Bài học tiếp theo', exact: true })
+  await expect(nextStep).toContainText('Bài 1: Khảo sát hàm số bậc hai')
+  await expect(nextStep).toContainText('Kỹ năng Hàm số bậc hai đang dưới ngưỡng đạt.')
+  await expect(nextStep.getByRole('button', { name: 'Học ngay', exact: true })).toBeVisible()
+
+  await expect(page.getByRole('heading', { name: 'Giai đoạn 1: Nền tảng', exact: true })).toBeVisible()
+  await expect(page.getByText('2/3 bài', { exact: true })).toBeVisible()
+  await expect(page.getByText('Bài 1: Khảo sát hàm số bậc hai', { exact: true }).nth(1)).toBeVisible()
+  await expect(page.getByText('Cần củng cố', { exact: true }).first()).toBeVisible()
+  await expect(page.getByText('Bài 2: Tập xác định và tính đơn điệu', { exact: true })).toBeVisible()
+  await expect(page.getByText('Hoàn thành', { exact: true })).toBeVisible()
+
+  // PENDING lesson is shown without a state badge, while SKIPPED_MASTERED starts collapsed.
+  await expect(page.getByText('Bài 4: Đề tổng hợp chương', { exact: true })).toBeVisible()
+  await expect(page.getByText('Chưa học', { exact: true })).toHaveCount(0)
+  await expect(page.getByText('Bài 3: Hoán vị và tổ hợp', { exact: true })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Đã vững (1 bài bỏ qua)', exact: true }).click()
+  await expect(page.getByText('Bài 3: Hoán vị và tổ hợp', { exact: true })).toBeVisible()
+  await expect(
+    page.getByText('Bạn đã vững toàn bộ kỹ năng trong bài này.', { exact: true })
+  ).toBeVisible()
+
+  const weakPanel = page.locator('aside section', {
+    has: page.getByRole('heading', { name: 'Kỹ năng cần củng cố', exact: true }),
+  })
+  await expect(weakPanel).toContainText('Hàm số bậc hai')
+  await expect(weakPanel).toContainText('35%')
+  await expect(weakPanel).toContainText('Chặn 1 kỹ năng')
+  await expect(weakPanel).toContainText('Nền: TOAN-DAISO-00')
+  await expect(weakPanel).toContainText('Sai 7/10 câu khảo sát parabol và cực trị.')
+
+  const reviewPanel = page.locator('aside section', {
+    has: page.getByRole('heading', { name: 'Cần ôn tập', exact: true }),
+  })
+  await expect(reviewPanel).toContainText('Biến đổi đại số cơ bản')
+  await expect(reviewPanel).toContainText('Nguy cơ quên 72%')
+  await expect(reviewPanel.getByRole('button', { name: 'Ôn ngay', exact: true })).toBeVisible()
+
+  // Switching enrolled course requests the roadmap for that courseId.
+  await page.getByRole('button', { name: 'Chọn khóa học trong lộ trình', exact: true }).click()
+  await page.getByRole('option', { name: 'ĐGNL Tăng tốc 2027', exact: true }).click()
+  await expect
+    .poll(() =>
+      roadmap.requests.some(
+        (req) =>
+          req.path === '/api/v1/learning/roadmap/me' &&
+          req.courseId === PERSONAL_ROADMAP_IDS.courseSecond
+      )
+    )
+    .toBe(true)
+
+  expect(quiz.unmatched).toEqual([])
+  expect(quiz.pageErrors).toEqual([])
+})
+
+test('student roadmap shows layout-matched loading skeleton while request is pending', async ({
+  page,
+}) => {
+  await installQuizFixture(page, 'STUDENT')
+  const roadmap = await installPersonalRoadmapRoutes(page)
+  let release!: () => void
+  roadmap.roadmapGate = new Promise<void>((resolve) => {
+    release = resolve
+  })
+
+  await page.goto('/student/roadmap', { waitUntil: 'domcontentloaded' })
+  const skeleton = page.getByRole('status', { name: 'Đang tải lộ trình học', exact: true })
+  await expect(skeleton).toBeVisible()
+
+  release()
+  await expect(skeleton).toHaveCount(0)
+  await expect(page.getByRole('region', { name: 'Bài học tiếp theo', exact: true })).toBeVisible()
+})
+
+test('student roadmap renders empty state when student has no enrolled course or graded attempts', async ({
+  page,
+}) => {
+  const quiz = await installQuizFixture(page, 'STUDENT')
+  const roadmap = await installPersonalRoadmapRoutes(page)
+  roadmap.roadmap = buildEmptyPersonalRoadmap()
+
+  await page.goto('/student/roadmap', { waitUntil: 'domcontentloaded' })
+  await expect(
+    page.getByRole('region', { name: 'Đánh giá năng lực đầu vào', exact: true })
+  ).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Làm đề đánh giá', exact: true })).toBeVisible()
+  await expect(page.getByText('Bạn chưa đăng ký khóa học nào', { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Khám phá khóa học', exact: true })).toBeVisible()
+
+  // Enrolled course with no phases or graded attempts shows empty notices in both panels.
+  roadmap.roadmap = buildPersonalRoadmap({
+    phases: [],
+    weakSkills: [],
+    reviewQueue: [],
+    nextAction: {
+      type: 'TAKE_PLACEMENT',
+      reason: 'Chưa có bài làm đã chấm.',
+      courseId: PERSONAL_ROADMAP_IDS.courseMain,
+      lessonId: null,
+      lessonTitle: null,
+      quizId: null,
+      quizTitle: null,
+      skillCode: null,
+      skillNameVi: null,
+    },
+  })
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  await expect(page.getByText('Khóa học này chưa có bài học nào.', { exact: true })).toBeVisible()
+  await expect(page.getByText('Chưa phát hiện kỹ năng cần củng cố.', { exact: true })).toBeVisible()
+  await expect(page.getByText('Chưa có kỹ năng đến hạn ôn tập.', { exact: true })).toBeVisible()
+
+  expect(quiz.pageErrors).toEqual([])
+})
+
+test('student roadmap shows error state on API failure and recovers on retry', async ({ page }) => {
+  await installQuizFixture(page, 'STUDENT')
+  const roadmap = await installPersonalRoadmapRoutes(page)
+  roadmap.roadmapStatus = 500
+
+  await page.goto('/student/roadmap', { waitUntil: 'domcontentloaded' })
+  await expect(page.getByText('Không thể tải lộ trình học', { exact: true })).toBeVisible()
+
+  roadmap.roadmapStatus = 200
+  await page.getByRole('button', { name: 'Thử lại', exact: true }).click()
+  await expect(page.getByRole('region', { name: 'Bài học tiếp theo', exact: true })).toBeVisible()
+})
+
+test('non-student roles cannot open the student roadmap page', async ({ page }) => {
+  const quiz = await installQuizFixture(page, 'STAFF')
+  const roadmap = await installPersonalRoadmapRoutes(page)
+
+  await page.goto('/student/roadmap', { waitUntil: 'domcontentloaded' })
+  await expect(
+    page.getByRole('heading', { name: 'Trang này dành cho học viên', exact: true })
+  ).toBeVisible()
+  expect(roadmap.requests.filter((r) => r.path.startsWith('/api/v1/learning/roadmap'))).toHaveLength(
+    0
+  )
+  await page.getByRole('button', { name: 'Về khu vực của tôi', exact: true }).click()
+  await expect(page).not.toHaveURL(/\/student\/roadmap/)
+  expect(quiz.pageErrors).toEqual([])
+})
+
+test('learning profile shows skill mastery summary card and suggested courses show weak-skill counts', async ({
+  page,
+}) => {
+  const quiz = await installQuizFixture(page, 'STUDENT')
+  await installPersonalRoadmapRoutes(page)
+
+  // Provide student goals and BE-shaped suggested courses on top of quiz fixture.
+  await page.route('**/api/v1/users/profiles', (route) =>
+    route.fulfill({
+      json: {
+        success: true,
+        status: 200,
+        data: {
+          id: QUIZ_IDS.user,
+          role: 'STUDENT',
+          displayName: 'Học viên QA',
+          firstName: 'Học viên',
+          lastName: 'QA',
+          email: 'student@example.invalid',
+          status: 'ACTIVE',
+          emailVerified: true,
+          studentProfile: { targetExam: 'VNUHCM_DGNL', targetExamYear: 2027 },
+        },
+      },
+    })
+  )
+  await page.route('**/api/v1/courses/my', (route) =>
+    route.fulfill({ json: { success: true, status: 200, data: [] } })
+  )
+  const suggested: Course[] = [
+    {
+      id: PERSONAL_ROADMAP_IDS.courseMain,
+      title: 'ĐGNL Toàn diện 2027',
+      description: 'Khóa ôn tổng hợp',
+      courseType: 'MAIN',
+      track: 'COMBINED',
+      targetExam: 'VNUHCM_DGNL',
+      price: 2990000,
+      recommended: true,
+      purchased: false,
+      matchedWeakSkillCount: 2,
+      totalWeakSkillCount: 3,
+      matchedWeakSkillNames: ['Hàm số bậc hai', 'Bất phương trình bậc hai', 'Xác suất'],
+      recommendationReason: 'Phù hợp củng cố 2/3 kỹ năng yếu trọng tâm.',
+    },
+  ]
+  await page.route('**/api/v1/courses/main/suggested', (route) =>
+    route.fulfill({ json: { success: true, status: 200, data: suggested } })
+  )
+
+  await page.goto('/student/learning-profile', { waitUntil: 'domcontentloaded' })
+
+  const masteryCard = page.getByRole('region', { name: 'Mức độ nắm vững kỹ năng', exact: true })
+  await expect(masteryCard).toBeVisible()
+  await expect(masteryCard).toContainText('Đã vững')
+  await expect(masteryCard).toContainText('Đang cải thiện')
+  await expect(masteryCard).toContainText('Cần củng cố')
+  await expect(masteryCard).toContainText('Chưa đủ dữ liệu')
+  await expect(masteryCard).toContainText('Hàm số bậc hai')
+  await expect(masteryCard).toContainText('35%')
+
+  const suggestedSection = page.getByRole('region', { name: 'Khóa học đề xuất cho bạn', exact: true })
+  await expect(suggestedSection).toContainText('Khớp 2/3 kỹ năng yếu')
+  await expect(suggestedSection).toContainText('Phù hợp củng cố 2/3 kỹ năng yếu trọng tâm.')
+
+  await masteryCard.getByRole('button', { name: 'Xem lộ trình học', exact: true }).click()
+  await expect(page).toHaveURL('/student/roadmap')
+
+  expect(quiz.unmatched).toEqual([])
+  expect(quiz.pageErrors).toEqual([])
+})
+
+for (const [role, path] of [
+  ['ADMINISTRATOR', '/console/admin/learners'],
+  ['STAFF', '/console/staff/learners'],
+  ['MANAGER', '/console/manager/learners'],
+] as const) {
+  test(`${role} views the Năng lực & Lộ trình tab in student user detail dialog`, async ({ page }) => {
+    const crud = await installCrudFixture(page, role)
+    crud.users[IDS.student] = {
+      id: IDS.student,
+      role: 'STUDENT',
+      status: 'ACTIVE',
+      firstName: 'Học viên',
+      lastName: 'QA',
+      displayName: 'Học viên QA',
+      email: 'student@example.invalid',
+      emailVerified: true,
+    }
+    const roadmap = await installPersonalRoadmapRoutes(page)
+
+    await page.goto(path, { waitUntil: 'domcontentloaded' })
+    await page.getByRole('row', { name: /Học viên QA/ }).click()
+
+    const dialog = page.getByRole('dialog', { name: 'Chi tiết tài khoản', exact: true })
+    const diagnosticTab = dialog.getByRole('tab', { name: 'Năng lực & Lộ trình', exact: true })
+    await expect(diagnosticTab).toBeVisible()
+    await diagnosticTab.click()
+
+    await expect(dialog.getByText('Đã vững', { exact: true }).first()).toBeVisible()
+    await expect(dialog.getByText('Đang cải thiện', { exact: true }).first()).toBeVisible()
+    await expect(dialog.getByText('Cần củng cố', { exact: true }).first()).toBeVisible()
+    await expect(dialog.getByText('Cần ôn tập', { exact: true }).first()).toBeVisible()
+
+    // Weak skills sub-tab
+    await expect(dialog.getByRole('tab', { name: 'Điểm yếu (2)', exact: true })).toHaveAttribute(
+      'aria-selected',
+      'true'
+    )
+    const weakTabPanel = dialog.getByRole('tabpanel', { name: 'Điểm yếu (2)', exact: true })
+    await expect(weakTabPanel.getByText('Hàm số bậc hai', { exact: true })).toBeVisible()
+    await expect(weakTabPanel.getByText('Chặn 1 kỹ năng', { exact: true })).toBeVisible()
+
+    // All skills sub-tab
+    await dialog.getByRole('tab', { name: 'Kỹ năng (3)', exact: true }).click()
+    await expect(dialog.getByRole('button', { name: /Lọc theo môn học/ })).toBeVisible()
+    await expect(dialog.getByText('Hoán vị và tổ hợp', { exact: true })).toBeVisible()
+
+    // Roadmap sub-tab
+    await dialog.getByRole('tab', { name: 'Lộ trình', exact: true }).click()
+    await expect(dialog.getByText('Giai đoạn 1: Nền tảng', { exact: true })).toBeVisible()
+    await expect(dialog.getByText('Hàng đợi ôn tập', { exact: true })).toBeVisible()
+    await expect(dialog.getByText('Nguy cơ quên 72%', { exact: true })).toBeVisible()
+
+    expect(
+      roadmap.requests.some(
+        (req) => req.path === `/api/v1/learning/mastery/students/${IDS.student}`
+      )
+    ).toBe(true)
+    expect(
+      roadmap.requests.some(
+        (req) => req.path === `/api/v1/learning/roadmap/students/${IDS.student}`
+      )
+    ).toBe(true)
+    expect(fixtureProblems(page)).toMatchObject({
+      unmatchedRequests: [],
+      pageErrors: [],
+      consoleErrors: [],
+    })
+  })
+}
+
+test('non-student user detail dialog does not expose the Năng lực & Lộ trình tab', async ({
+  page,
+}) => {
+  await installCrudFixture(page, 'ADMINISTRATOR')
+  const roadmap = await installPersonalRoadmapRoutes(page)
+  await page.goto('/console/admin/users', { waitUntil: 'domcontentloaded' })
+  await page.getByRole('row', { name: /Giáo viên QA/ }).click()
+  const dialog = page.getByRole('dialog', { name: 'Chi tiết tài khoản', exact: true })
+  await expect(dialog.getByRole('tab', { name: 'Năng lực & Lộ trình', exact: true })).toHaveCount(0)
+  expect(roadmap.requests).toHaveLength(0)
+})
+
+test('TEACHER has no access to student user list or diagnostic tab', async ({ page }) => {
+  const quiz = await installQuizFixture(page, 'TEACHER')
+  const roadmap = await installPersonalRoadmapRoutes(page)
+  await page.goto('/console/teacher/learners', { waitUntil: 'domcontentloaded' })
+  await expect(page.getByRole('heading', { name: 'Không gian giảng dạy', exact: true })).toBeVisible()
+  await expect(page.locator('aside nav').getByRole('button', { name: 'Học viên', exact: true })).toHaveCount(0)
+  expect(roadmap.requests).toHaveLength(0)
+  expect(quiz.pageErrors).toEqual([])
+})
+
+test('MENTOR has no access to admin student user list or diagnostic tab', async ({ page }) => {
+  const quiz = await installQuizFixture(page, 'MENTOR')
+  const roadmap = await installPersonalRoadmapRoutes(page)
+  await page.goto('/console/mentor/learners', { waitUntil: 'domcontentloaded' })
+  await expect(
+    page.getByRole('heading', { name: '403 · Không có quyền truy cập', exact: true })
+  ).toBeVisible()
+  expect(roadmap.requests).toHaveLength(0)
+  expect(quiz.pageErrors).toEqual([])
+})
+
+test('mentor assigned students screen loads real students from API and opens diagnostic dialog', async ({
+  page,
+}) => {
+  const quiz = await installQuizFixture(page, 'MENTOR')
+  const roadmap = await installPersonalRoadmapRoutes(page)
+
+  await page.goto('/console/mentor/students', { waitUntil: 'domcontentloaded' })
+  await expect(page.getByRole('heading', { name: 'Học viên', exact: true })).toBeVisible()
+  await expect(page.getByText('Nguyễn Minh An', { exact: true })).toBeVisible()
+  await expect(page.getByText('minhan@example.invalid', { exact: true })).toBeVisible()
+  await expect(page.getByText('2 kỹ năng', { exact: true })).toBeVisible()
+  await expect(page.getByText('Hàm số bậc hai', { exact: true })).toBeVisible()
+  await expect(page.getByText('1 kỹ năng', { exact: true })).toBeVisible()
+
+  await page.getByText('Nguyễn Minh An', { exact: true }).click()
+  const dialog = page.getByRole('dialog', {
+    name: 'Năng lực học viên · Nguyễn Minh An',
+    exact: true,
+  })
+  await expect(dialog).toBeVisible()
+  await expect(
+    dialog.getByText('Sai 7/10 câu khảo sát parabol và cực trị.', { exact: true })
+  ).toBeVisible()
+  await dialog.getByRole('button', { name: 'Đóng', exact: true }).click()
+  await expect(dialog).toHaveCount(0)
+
+  // Empty API response renders empty state instead of hardcoded mock students.
+  roadmap.mentorStudents = []
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  await expect(page.getByText('Chưa có học viên nào được phân công.', { exact: true })).toBeVisible()
+  expect(roadmap.requests.some((req) => req.path === '/api/v1/learning/mentor/students')).toBe(true)
+  expect(quiz.pageErrors).toEqual([])
+})
+
+test('mentor opens Năng lực học viên dialog from chat workspace', async ({ page }) => {
+  const mentorChat = await installChatFixture(page, 'MENTOR')
+  const mentorRoadmap = await installPersonalRoadmapRoutes(page)
+
+  await page.goto(`/console/mentor/chat?conversationId=${CHAT_ID}`, {
+    waitUntil: 'domcontentloaded',
+  })
+  const openBtn = page.getByRole('button', { name: 'Năng lực học viên', exact: true })
+  await expect(openBtn).toBeVisible()
+  await openBtn.click()
+
+  const dialog = page.getByRole('dialog', {
+    name: 'Năng lực học viên · Học viên QA',
+    exact: true,
+  })
+  await expect(dialog).toBeVisible()
+  await expect(
+    dialog
+      .getByRole('tabpanel', { name: 'Điểm yếu (2)', exact: true })
+      .getByText('Hàm số bậc hai', { exact: true })
+  ).toBeVisible()
+  await dialog.getByRole('tab', { name: 'Lộ trình', exact: true }).click()
+  await expect(dialog.getByText('Giai đoạn 1: Nền tảng', { exact: true })).toBeVisible()
+  expect(
+    mentorRoadmap.requests.some((req) => req.path === '/api/v1/learning/mastery/students/student')
+  ).toBe(true)
+  expect(
+    mentorRoadmap.requests.some((req) => req.path === '/api/v1/learning/roadmap/students/student')
+  ).toBe(true)
+  expect(mentorChat.unmatched).toEqual([])
+  expect(mentorChat.pageErrors).toEqual([])
+})
+
+test('student does not see Năng lực học viên button in chat workspace', async ({ page }) => {
+  const studentChat = await installChatFixture(page, 'STUDENT')
+  await installPersonalRoadmapRoutes(page)
+  await page.goto(`/student/chat?conversationId=${CHAT_ID}`, { waitUntil: 'domcontentloaded' })
+  await page.getByRole('button', { name: /Bài toán xác suất QA/ }).click()
+  await expect(page.getByText('Lời giải riêng tư QA', { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Năng lực học viên', exact: true })).toHaveCount(0)
+  expect(studentChat.unmatched).toEqual([])
+  expect(studentChat.pageErrors).toEqual([])
+})

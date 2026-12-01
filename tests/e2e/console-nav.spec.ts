@@ -45,7 +45,7 @@ const EXPECTED_MENU: Record<MenuRole, SidebarGroup[]> = {
   ],
   MENTOR: [
     { label: '', items: ['Tổng quan'] },
-    { label: 'Hỗ trợ', items: ['Hỏi Mentor'] },
+    { label: 'Hỗ trợ', items: ['Hỏi Mentor', 'Học viên'] },
   ],
   // The administrator owns no classes of its own; the system is last for it too.
   ADMINISTRATOR: [
@@ -73,9 +73,7 @@ const TAB_ONLY_PAGES = [
   'Ghi danh',
   'Sao',
 ]
-// "Học viên" is a real page for STAFF, MANAGER and ADMINISTRATOR; MENTOR's copy is unfinished.
 const ALSO_HIDDEN: Partial<Record<MenuRole, string[]>> = {
-  MENTOR: ['Học viên'],
   TEACHER: ['Trợ lý AI', 'Bài kiểm tra', 'Bài thi thử', 'Bài làm học viên', 'Duyệt lời giải AI'],
 }
 
@@ -149,7 +147,6 @@ test('TEACHER: opening removed quiz, AI or assignment URLs lands on teacher home
 
 for (const [role, pageKey, title] of [
   ['ADMINISTRATOR', 'audit-log', 'Nhật ký hoạt động'],
-  ['MENTOR', 'students', 'Học viên'],
 ] as const) {
   test(`${role}: unfinished ${pageKey} stays out of the menu but opens "Đang phát triển"`, async ({ page }) => {
     await installQuizFixture(page, role)
