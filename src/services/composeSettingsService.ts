@@ -1,5 +1,5 @@
 import { request } from '../lib/api'
-export interface ComposeValues { reuseRatio: number; maxCellsPerCall: number; minHardShare: number; maxRepairAttempts: number; maxAnswerRewrites: number; consecutiveFailureLimit: number; similarityThreshold: number; parallelism: number; maxTokensPerJob: number; mathSandboxUrl: string }
+export interface ComposeValues { reuseRatio: number; maxCellsPerCall: number; minHardShare: number; maxRepairAttempts: number; maxAnswerRewrites: number; consecutiveFailureLimit: number; similarityThreshold: number; parallelism: number; maxTokensPerJob: number; mathSandboxUrl: string | null }
 export interface ComposeSettings { values: ComposeValues; source: 'environment' | 'database' }
 const endpoint = '/api/v1/admin/ai-settings/compose'
 export const composeSettingsService = {

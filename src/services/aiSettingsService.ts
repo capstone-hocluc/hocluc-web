@@ -3,17 +3,17 @@ import { request } from '../lib/api'
 export type AiProvider = 'anthropic' | 'openai' | 'gemini' | 'bedrock' | 'cloudflare' | 'compatible'
 export interface AiSettings {
   provider: AiProvider | 'none'
-  selectedProvider?: AiProvider
+  selectedProvider?: AiProvider | 'none' | null
   source: 'environment' | 'database'
   secretSavingAvailable: boolean
-  model?: string
-  reviewModel?: string
-  secondReviewModel?: string
-  baseUrl?: string
-  region?: string
-  accountId?: string
-  organization?: string
-  project?: string
+  model?: string | null
+  reviewModel?: string | null
+  secondReviewModel?: string | null
+  baseUrl?: string | null
+  region?: string | null
+  accountId?: string | null
+  organization?: string | null
+  project?: string | null
   vision?: boolean
   secrets?: Record<string, string>
 }
@@ -37,7 +37,7 @@ export interface AiConnectionResult {
   ok: boolean
   model: string
   latencyMs?: number
-  error?: string
+  error?: string | null
 }
 /** A chat model a provider offers; `vision` is null when the provider does not say whether it reads images. */
 export interface AiModelOption {

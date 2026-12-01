@@ -18,9 +18,11 @@ export function useJevSettings() {
       .get()
       .then((data) => {
         if (cancelled) return
-        setForm({ baseUrl: data.baseUrl, model: data.model, apiKey: '' })
-        setSaved({ baseUrl: data.baseUrl, model: data.model })
-        setMasked(data.maskedApiKey)
+        const baseUrl = data.baseUrl ?? ''
+        const model = data.model ?? ''
+        setForm({ baseUrl, model, apiKey: '' })
+        setSaved({ baseUrl, model })
+        setMasked(data.maskedApiKey ?? '')
         setAvailable(data.secretSavingAvailable)
       })
       .catch((reason: unknown) => {
@@ -45,9 +47,11 @@ export function useJevSettings() {
     setMessage('')
     try {
       const data = await jevSettingsService.save(form)
-      setForm({ baseUrl: data.baseUrl, model: data.model, apiKey: '' })
-      setSaved({ baseUrl: data.baseUrl, model: data.model })
-      setMasked(data.maskedApiKey)
+      const baseUrl = data.baseUrl ?? ''
+      const model = data.model ?? ''
+      setForm({ baseUrl, model, apiKey: '' })
+      setSaved({ baseUrl, model })
+      setMasked(data.maskedApiKey ?? '')
       setMessage('Đã lưu cấu hình gán nhãn.')
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Không thể lưu cấu hình gán nhãn.')

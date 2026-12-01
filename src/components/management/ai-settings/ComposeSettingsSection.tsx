@@ -38,7 +38,7 @@ export default function ComposeSettingsSection() {
             type="url"
             aria-label={field.label}
             className={controlClass(field.key)}
-            value={state.form.mathSandboxUrl}
+            value={state.form.mathSandboxUrl ?? ''}
             disabled={state.busy}
             onChange={(e) => state.update('mathSandboxUrl', e.target.value)}
           />
