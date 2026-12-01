@@ -1,14 +1,31 @@
 import Skeleton from '../../ui/Skeleton'
+import { providers } from './providers'
+
 export default function AiSettingsSkeleton() {
   return (
-    <div aria-label="Đang tải cấu hình AI" className="flex flex-col gap-5">
-      <Skeleton className="h-9 w-44" />
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        {Array.from({ length: 6 }, (_, i) => (
-          <Skeleton key={i} className="h-24" />
-        ))}
+    <div
+      aria-label="Đang tải cấu hình AI"
+      className="divide-y divide-card-border overflow-hidden rounded-xl border border-card-border"
+    >
+      <div className="flex items-center gap-6 bg-background-gray-secondary px-4 py-3">
+        <Skeleton className="h-3 w-24" />
+        <Skeleton className="h-3 w-16" />
+        <Skeleton className="h-3 w-16" />
+        <Skeleton className="h-3 w-24" />
+        <Skeleton className="h-3 w-24" />
+        <Skeleton className="ml-auto h-3 w-8" />
       </div>
-      <Skeleton className="h-96 w-full" />
+      {providers.map((provider) => (
+        <div key={provider.id} className="flex items-center gap-6 px-4 py-3.5">
+          <Skeleton className="size-9 shrink-0" />
+          <Skeleton className="h-4 w-40" />
+          <Skeleton className="h-6 w-20" />
+          <Skeleton className="h-6 w-20" />
+          <Skeleton className="h-4 w-16" />
+          <Skeleton className="h-4 w-24" />
+          <Skeleton className="ml-auto h-6 w-11 rounded-full" />
+        </div>
+      ))}
     </div>
   )
 }

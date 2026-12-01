@@ -3,17 +3,17 @@ import { request } from '../lib/api'
 export type AiProvider = 'anthropic' | 'openai' | 'gemini' | 'bedrock' | 'cloudflare' | 'compatible'
 export interface AiSettings {
   provider: AiProvider | 'none'
-  selectedProvider?: AiProvider
+  selectedProvider?: AiProvider | 'none' | null
   source: 'environment' | 'database'
   secretSavingAvailable: boolean
-  model?: string
-  reviewModel?: string
-  secondReviewModel?: string
-  baseUrl?: string
-  region?: string
-  accountId?: string
-  organization?: string
-  project?: string
+  model?: string | null
+  reviewModel?: string | null
+  secondReviewModel?: string | null
+  baseUrl?: string | null
+  region?: string | null
+  accountId?: string | null
+  organization?: string | null
+  project?: string | null
   vision?: boolean
   secrets?: Record<string, string>
 }
@@ -37,7 +37,36 @@ export interface AiConnectionResult {
   ok: boolean
   model: string
   latencyMs?: number
-  error?: string
+  error?: string | null
+}
+/** A chat model a provider offers; `vision` is null when the provider does not say whether it reads images. */
+export interface AiModelOption {
+  id: string
+  name: string
+  vision: boolean | null
+}
+export interface AiUsageTotals {
+  calls: number
+  failures: number
+  inputTokens: number
+  outputTokens: number
+}
+export interface AiModelUsage extends AiUsageTotals {
+  model: string
+}
+/** A provider's health from its latest call (`ERROR` when the latest one failed) and its use over 30 days. */
+export interface AiProviderStatus {
+  provider: AiProvider
+  inUse: boolean
+  configured: boolean
+  health: 'OK' | 'ERROR' | 'UNKNOWN'
+  lastSuccessAt: string | null
+  lastFailureAt: string | null
+  lastError: string | null
+  today: AiUsageTotals
+  week: AiUsageTotals
+  month: AiUsageTotals
+  models: AiModelUsage[]
 }
 const endpoint = '/api/v1/admin/ai-settings'
 
@@ -50,9 +79,24 @@ export const aiSettingsService = {
     if (!response.data) throw new Error('Không thể tải cấu hình AI.')
     return response.data
   },
+  async status() {
+    const response = await request<AiProviderStatus[]>(`${endpoint}/status`, { auth: true })
+    if (!response.data) throw new Error('Không tải được trạng thái nhà cung cấp.')
+    return response.data
+  },
   async save(form: AiSettingsForm) {
     const response = await request<AiSettings>(endpoint, { auth: true, method: 'PUT', body: form })
     if (!response.data) throw new Error('Không thể lưu cấu hình AI.')
+    return response.data
+  },
+  /** Turns the system AI off; each provider's saved settings stay for when it is turned on again. */
+  async disable() {
+    const response = await request<AiSettings>(endpoint, {
+      auth: true,
+      method: 'PUT',
+      body: { provider: 'none' },
+    })
+    if (!response.data) throw new Error('Không thể tắt AI.')
     return response.data
   },
   async test(form: AiSettingsForm) {
@@ -63,6 +107,17 @@ export const aiSettingsService = {
       timeoutMs: 330_000,
     })
     if (!response.data) throw new Error('Không thể kiểm tra kết nối.')
+    return response.data
+  },
+  /** The provider's chat models, read with the keys on the form or, where a key is blank, the saved one. */
+  async models(form: AiSettingsForm) {
+    const response = await request<AiModelOption[]>(`${endpoint}/models`, {
+      auth: true,
+      method: 'POST',
+      body: form,
+      timeoutMs: 60_000,
+    })
+    if (!response.data) throw new Error('Không lấy được danh sách model.')
     return response.data
   },
 }

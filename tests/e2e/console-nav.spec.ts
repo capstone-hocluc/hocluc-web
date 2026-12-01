@@ -53,7 +53,11 @@ const EXPECTED_MENU: Record<MenuRole, SidebarGroup[]> = {
     { label: 'Đào tạo', items: ['Khóa học', 'Bài kiểm tra', 'Ngân hàng câu hỏi'] },
     { label: 'Học viên & thanh toán', items: ['Học viên', 'Thanh toán'] },
     { label: 'Vận hành', items: ['Phân công Mentor'] },
-    { label: 'Hệ thống', items: ['Nhân sự & phân quyền', 'Cấu hình AI'] },
+    { label: 'Hệ thống', items: ['Nhân sự & phân quyền'] },
+    {
+      label: 'Cấu hình hệ thống',
+      items: ['Ngưỡng AI', 'Giá và Sao', 'Zoom', 'Email', 'SePay', 'Cấu hình AI'],
+    },
   ],
 }
 

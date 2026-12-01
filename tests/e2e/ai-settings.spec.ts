@@ -1,31 +1,124 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { installQuizFixture } from './quiz-permissions-fixture'
 
-test('administrator loads, switches, tests and saves provider settings', async ({ page }) => {
-  await installQuizFixture(page, 'ADMINISTRATOR')
-  let active = 'openai'
-  let shouldFail = false
-  let saved: Record<string, unknown> | null = null
-  let jevSaved: Record<string, unknown> | null = null
-  let composeSaved: Record<string, unknown> | null = null
-  await page.route('**/api/v1/admin/ai-settings**', async (route) => {
-    const request = route.request(),
-      url = new URL(request.url())
-    const selected = url.searchParams.get('provider') ?? active
+const PROVIDERS = ['anthropic', 'openai', 'gemini', 'bedrock', 'cloudflare', 'compatible'] as const
+
+interface AiSettingsRouteOptions {
+  active?: string
+  configured?: string[]
+  statusUnsupported?: boolean
+  modelsUnsupported?: boolean
+}
+
+function installAiSettingsRoutes(page: Page, options: AiSettingsRouteOptions = {}) {
+  const state = {
+    active: options.active ?? 'openai',
+    configured: new Set(options.configured ?? ['openai', 'gemini']),
+    shouldFail: false,
+    modelsMissing: options.modelsUnsupported ?? false,
+    statusUnsupported: options.statusUnsupported ?? false,
+    saved: null as Record<string, unknown> | null,
+    testAsked: null as Record<string, unknown> | null,
+    jevSaved: null as Record<string, unknown> | null,
+    composeSaved: null as Record<string, unknown> | null,
+    modelsAsked: null as Record<string, unknown> | null,
+    systemGate: null as Promise<void> | null,
+    composeGate: null as Promise<void> | null,
+    jevGate: null as Promise<void> | null,
+  }
+
+  void page.route('**/api/v1/admin/ai-settings**', async (route) => {
+    const request = route.request()
+    const url = new URL(request.url())
     const response = (data: unknown) =>
       route.fulfill({
         status: 200,
         contentType: 'application/json',
         body: JSON.stringify({ success: true, status: 200, data }),
       })
+    const notFound = () =>
+      route.fulfill({
+        status: 404,
+        contentType: 'application/json',
+        body: JSON.stringify({ success: false, status: 404, message: 'Resource not found.' }),
+      })
+
     if (url.pathname.endsWith('/compose')) {
-      if (request.method() === 'PUT') composeSaved = request.postDataJSON() as Record<string, unknown>
-      return response({ source: 'database', values: composeSaved ?? { reuseRatio: 0.2, maxCellsPerCall: 30, minHardShare: 0.2, maxRepairAttempts: 1, maxAnswerRewrites: 1, consecutiveFailureLimit: 3, similarityThreshold: 0.7, parallelism: 3, maxTokensPerJob: 3000000, mathSandboxUrl: '' } })
+      if (state.composeGate) await state.composeGate
+      if (request.method() === 'PUT') {
+        state.composeSaved = request.postDataJSON() as Record<string, unknown>
+      }
+      return response({
+        source: 'database',
+        values: state.composeSaved ?? {
+          reuseRatio: 0.2,
+          maxCellsPerCall: 30,
+          minHardShare: 0.2,
+          maxRepairAttempts: 1,
+          maxAnswerRewrites: 1,
+          consecutiveFailureLimit: 3,
+          similarityThreshold: 0.7,
+          parallelism: 3,
+          maxTokensPerJob: 3000000,
+          mathSandboxUrl: '',
+        },
+      })
     }
-    if (url.pathname.endsWith('/jev/test'))
-      return response({ ok: true, model: 'jev-test', latencyMs: 18 })
+
+    if (url.pathname.endsWith('/status')) {
+      if (state.systemGate) await state.systemGate
+      if (state.statusUnsupported) return notFound()
+      const none = { calls: 0, failures: 0, inputTokens: 0, outputTokens: 0 }
+      const used = { calls: 1200, failures: 3, inputTokens: 450000, outputTokens: 80000 }
+      return response(
+        PROVIDERS.map((provider) => ({
+          provider,
+          inUse: provider === state.active,
+          configured: provider === state.active || state.configured.has(provider),
+          health: provider === 'openai' ? 'OK' : provider === 'gemini' ? 'ERROR' : 'UNKNOWN',
+          lastSuccessAt: provider === 'openai' ? '2026-11-28T03:00:00Z' : null,
+          lastFailureAt: provider === 'gemini' ? '2026-11-28T04:00:00Z' : null,
+          lastError: provider === 'gemini' ? 'Gemini HTTP 429' : null,
+          today: provider === 'openai' ? { ...used, calls: 40 } : none,
+          week: provider === 'openai' ? used : none,
+          month: provider === 'openai' ? used : none,
+          models:
+            provider === 'openai'
+              ? [
+                  {
+                    model: 'saved-model',
+                    calls: 1200,
+                    failures: 3,
+                    inputTokens: 450000,
+                    outputTokens: 80000,
+                  },
+                ]
+              : [],
+        }))
+      )
+    }
+
+    if (url.pathname.endsWith('/models')) {
+      if (state.modelsMissing) {
+        if (!options.modelsUnsupported) state.modelsMissing = false
+        return notFound()
+      }
+      state.modelsAsked = request.postDataJSON() as Record<string, unknown>
+      return response([
+        { id: 'fake-model', name: 'Fake Model', vision: false },
+        { id: 'fake-reader', name: 'fake-reader', vision: true },
+      ])
+    }
+
+    if (url.pathname.endsWith('/jev/test')) {
+      return response({ ok: true, model: 'jev-test', latencyMs: 18, error: null })
+    }
+
     if (url.pathname.endsWith('/jev')) {
-      if (request.method() === 'PUT') jevSaved = request.postDataJSON() as Record<string, unknown>
+      if (state.jevGate) await state.jevGate
+      if (request.method() === 'PUT') {
+        state.jevSaved = request.postDataJSON() as Record<string, unknown>
+      }
       return response({
         baseUrl: 'https://example.invalid',
         model: 'jev-test',
@@ -34,75 +127,318 @@ test('administrator loads, switches, tests and saves provider settings', async (
         source: 'database',
       })
     }
-    if (url.pathname.endsWith('/test'))
+
+    if (url.pathname.endsWith('/test')) {
+      state.testAsked = request.postDataJSON() as Record<string, unknown>
       return response(
-        shouldFail
-          ? { ok: false, model: 'fake-model', error: 'Không thể kết nối.' }
-          : { ok: true, model: 'fake-model', latencyMs: 42 }
+        state.shouldFail
+          ? { ok: false, model: 'fake-model', latencyMs: 12, error: 'Không thể kết nối.' }
+          : { ok: true, model: 'fake-model', latencyMs: 42, error: null }
       )
+    }
+
+    if (state.systemGate) await state.systemGate
+
     if (request.method() === 'PUT') {
-      saved = request.postDataJSON() as Record<string, unknown>
-      active = String(saved.provider)
+      state.saved = request.postDataJSON() as Record<string, unknown>
+      state.active = String(state.saved.provider)
+      if (state.active !== 'none') state.configured.add(state.active)
       return response({
-        ...saved,
-        provider: active,
+        provider: state.active,
+        selectedProvider: state.active,
         source: 'database',
         secretSavingAvailable: true,
-        secrets: { apiKey: '••••5678' },
+        model: (state.saved.model as string | undefined) ?? null,
+        reviewModel: (state.saved.reviewModel as string | undefined) ?? null,
+        secondReviewModel: (state.saved.secondReviewModel as string | undefined) ?? null,
+        baseUrl: (state.saved.baseUrl as string | undefined) ?? null,
+        region: (state.saved.region as string | undefined) ?? null,
+        accountId: (state.saved.accountId as string | undefined) ?? null,
+        organization: (state.saved.organization as string | undefined) ?? null,
+        project: (state.saved.project as string | undefined) ?? null,
+        vision: Boolean(state.saved.vision),
+        secrets: state.active === 'none' ? {} : { apiKey: '••••5678' },
       })
     }
+
+    const requested = url.searchParams.get('provider')
+    // Mirrors AiSettingsService.get(): when no DB row exists, selectedProvider is null.
+    if (state.active === 'none' && !requested && state.configured.size === 0) {
+      return response({
+        provider: 'none',
+        selectedProvider: null,
+        source: 'environment',
+        secretSavingAvailable: true,
+        model: null,
+        reviewModel: null,
+        secondReviewModel: null,
+        baseUrl: null,
+        region: null,
+        accountId: null,
+        organization: null,
+        project: null,
+        vision: false,
+        secrets: {},
+      })
+    }
+
+    const selected = requested ?? state.active
+    const hasSavedOpenAi = selected === 'openai' && state.configured.has('openai')
     return response({
-      provider: active,
+      provider: state.active,
       selectedProvider: selected,
       source: 'database',
       secretSavingAvailable: true,
-      model: selected === 'openai' ? 'saved-model' : '',
-      secrets: selected === 'openai' ? { apiKey: '••••1234' } : {},
+      model: hasSavedOpenAi ? 'saved-model' : null,
+      reviewModel: null,
+      secondReviewModel: null,
+      baseUrl: null,
+      region: null,
+      accountId: null,
+      organization: null,
+      project: null,
+      vision: false,
+      secrets: hasSavedOpenAi ? { apiKey: '••••1234' } : {},
     })
   })
+
+  return state
+}
+
+test('administrator loads, switches, tests and saves provider settings', async ({ page }) => {
+  await installQuizFixture(page, 'ADMINISTRATOR')
+  const state = installAiSettingsRoutes(page, { modelsUnsupported: false })
+  state.modelsMissing = true
+
   await page.goto('/console/admin/ai-settings')
   await expect(page.getByRole('heading', { name: 'Cấu hình AI' })).toBeVisible()
+  await expect(page.getByRole('switch', { name: 'Dùng OpenAI', exact: true })).toBeChecked()
+  await expect(
+    page.getByRole('switch', { name: 'Dùng Google Gemini', exact: true })
+  ).not.toBeChecked()
+  await expect(page.getByLabel('Khóa API', { exact: true })).toHaveCount(0)
+
+  const rows = page.getByRole('row')
+  await expect(rows.nth(1)).toContainText('OpenAI')
+  await expect(rows.nth(1)).toContainText('Đang hoạt động')
+  await expect(rows.nth(1)).toContainText('Tốt')
+  await expect(rows.nth(1)).toContainText('1.200 · 3 lỗi')
+  await expect(rows.nth(1)).toContainText(/530\s*N/)
+  await expect(rows.nth(2)).toContainText('Google Gemini')
+  await expect(rows.nth(2)).toContainText('Đã cấu hình')
+  await expect(rows.nth(2)).toContainText('Lỗi')
+  await expect(rows.nth(2)).toContainText('Gemini HTTP 429')
+  await expect(rows.nth(3)).toContainText('Chưa cấu hình')
+
+  await page.getByRole('button', { name: 'OpenAI', exact: true }).click()
+  const panel = page.getByRole('region', { name: 'OpenAI' })
+  await expect(panel.getByText('40 lượt')).toBeVisible()
+  await expect(panel.getByRole('cell', { name: 'saved-model' })).toBeVisible()
   await expect(page.getByLabel('Khóa API', { exact: true })).toHaveAttribute(
     'placeholder',
     'Đã lưu ••••1234'
   )
-  await expect(page.getByRole('radio', { name: /OpenAI/ }).first()).toBeChecked()
-  await page.getByText('Cloudflare Workers AI', { exact: true }).click()
+  await expect(page.getByLabel('Model', { exact: true })).toHaveClass(/text-text-tertiary/)
+  await page.getByLabel('Model', { exact: true }).fill('edited-model')
+  await expect(page.getByLabel('Model', { exact: true })).not.toHaveClass(/text-text-tertiary/)
+  await expect(page.getByRole('button', { name: 'Lưu', exact: true })).toBeVisible()
+
+  await page.getByRole('button', { name: /Cloudflare Workers AI/ }).click()
+  await expect(page.getByLabel('Khóa API', { exact: true })).toHaveCount(1)
+  await expect(page.getByRole('button', { name: 'Lưu và bật' })).toBeVisible()
+  await expect(
+    page.getByText('Chưa bật "Model hỗ trợ ảnh" nên không đọc được đề PDF.')
+  ).toBeVisible()
+
   await page.getByLabel('Account ID').fill('fake-account')
   await page.getByLabel('Khóa API', { exact: true }).fill('fake-token-5678')
-  await page.getByLabel('Model', { exact: true }).fill('fake-model')
+  await page.getByRole('button', { name: 'Lấy danh sách model' }).click()
+  await expect(
+    page.getByText(/^Máy chủ chưa hỗ trợ lấy danh sách model\. Bạn vẫn có thể tự nhập/)
+  ).toBeVisible()
+  await expect(page.getByLabel('Model', { exact: true })).toBeEditable()
+
+  await page.getByRole('button', { name: 'Lấy danh sách model' }).click()
+  await expect(page.getByText('2 model', { exact: true })).toBeVisible()
+  expect(state.modelsAsked).toMatchObject({
+    provider: 'cloudflare',
+    accountId: 'fake-account',
+    apiKey: 'fake-token-5678',
+  })
+
+  await page.getByRole('button', { name: 'Model', exact: true }).click()
+  await page.getByRole('option', { name: 'fake-reader' }).click()
+  await expect(page.getByRole('checkbox')).toBeChecked()
+  await expect(page.getByText('nên không đọc được đề PDF.')).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'Model', exact: true }).click()
+  await page.getByRole('option', { name: 'Fake Model · fake-model' }).click()
+  await expect(page.getByRole('button', { name: 'Model', exact: true })).toHaveText(
+    'Fake Model · fake-model'
+  )
+  await expect(
+    page.getByText('Model này không đọc được ảnh nên không đọc được đề PDF.')
+  ).toBeVisible()
+  await expect(page.getByRole('checkbox')).not.toBeChecked()
+
+  await page.getByRole('button', { name: 'Model kiểm tra lại đề (tùy chọn)' }).click()
+  await page.getByPlaceholder('Tìm model hoặc nhập tên').fill('typed-review')
+  await page.getByRole('option', { name: 'Dùng "typed-review"' }).click()
+  await expect(
+    page.getByRole('button', { name: 'Model kiểm tra lại đề (tùy chọn)', exact: true })
+  ).toHaveText('typed-review')
+
   await page.getByRole('button', { name: 'Kiểm tra kết nối', exact: true }).click()
-  await expect(page.getByText('Kết nối thành công · fake-model · 42 ms')).toBeVisible()
-  shouldFail = true
-  await page.getByRole('button', { name: 'Kiểm tra kết nối', exact: true }).click()
+  const connected = page.getByRole('button', { name: 'Đã kết nối · 42 ms', exact: true })
+  await expect(connected).toBeVisible()
+  expect(state.testAsked).toMatchObject({ provider: 'cloudflare', model: 'fake-model' })
+  await page.getByRole('region', { name: 'Cloudflare Workers AI' })
+  await expect(page.getByText('Kết nối thành công')).toHaveCount(0)
+
+  state.shouldFail = true
+  await connected.click()
   await expect(page.getByText('Không thể kết nối.')).toBeVisible()
-  await page.getByRole('button', { name: 'Lưu', exact: true }).click()
-  await expect(page.getByText('Đã lưu cấu hình AI.')).toBeVisible()
-  expect(saved).toMatchObject({
+  await expect(page.getByRole('button', { name: 'Kiểm tra kết nối', exact: true })).toBeVisible()
+
+  await page.getByRole('button', { name: 'Lưu và bật' }).click()
+  await expect(page.getByText('Đã lưu và đang dùng nhà cung cấp này.')).toBeVisible()
+  expect(state.saved).toMatchObject({
     provider: 'cloudflare',
     accountId: 'fake-account',
     apiKey: 'fake-token-5678',
     model: 'fake-model',
+    reviewModel: 'typed-review',
+    vision: false,
   })
   await expect(
-    page.getByRole('radio', { name: /Cloudflare Workers AI/ }).locator('..')
-  ).toContainText('Đang hoạt động')
+    page.getByRole('switch', { name: 'Dùng Cloudflare Workers AI', exact: true })
+  ).toBeChecked()
+  await expect(page.getByRole('switch', { name: 'Dùng OpenAI', exact: true })).not.toBeChecked()
   await expect(page.getByLabel('Khóa API', { exact: true })).toHaveValue('')
+
+  await page.getByRole('switch', { name: 'Dùng Cloudflare Workers AI', exact: true }).click()
+  await page.getByRole('button', { name: 'Tắt AI' }).click()
+  await expect(page.getByText('Đã tắt AI của hệ thống.')).toBeVisible()
+  expect(state.saved).toEqual({ provider: 'none' })
+  await expect(
+    page.getByRole('switch', { name: 'Dùng Cloudflare Workers AI', exact: true })
+  ).not.toBeChecked()
+
+  await page.getByRole('switch', { name: 'Dùng OpenAI', exact: true }).click()
+  await expect(page.getByText('Đã bật nhà cung cấp này.')).toBeVisible()
+  expect(state.saved).toMatchObject({ provider: 'openai', model: 'saved-model', apiKey: '' })
+  await expect(page.getByRole('switch', { name: 'Dùng OpenAI', exact: true })).toBeChecked()
+
+  await page.getByRole('switch', { name: 'Dùng Google Gemini', exact: true }).click()
+  await expect(page.getByText('Nhập thông tin kết nối rồi bấm "Lưu và bật".')).toBeVisible()
+  await expect(page.getByLabel('Model', { exact: true })).toHaveValue('')
+  await expect(page.getByText('2 model', { exact: true })).toHaveCount(0)
+  await expect(page.getByRole('switch', { name: 'Dùng OpenAI', exact: true })).toBeChecked()
+  await expect(page.getByLabel('Số phần chạy song song')).toBeHidden()
+  await expect(page.getByRole('button', { name: 'TypeSafe Jev' })).toBeHidden()
+
+  await page.getByRole('tab', { name: 'Gán nhãn' }).click()
   await expect(page.getByLabel('Khóa API Jev')).toHaveAttribute('placeholder', 'Đã lưu ••••9999')
+  // A saved value reads gray until it is edited.
+  await expect(page.getByLabel('Model Jev')).toHaveClass(/text-text-tertiary/)
   await page.getByRole('button', { name: 'Kiểm tra kết nối Jev' }).click()
-  await expect(page.getByText('Kết nối Jev thành công · jev-test · 18 ms')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Đã kết nối Jev · 18 ms' })).toBeVisible()
   await page.getByRole('button', { name: 'Lưu Jev' }).click()
   await expect(page.getByText('Đã lưu cấu hình gán nhãn.')).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Thông số soạn đề' })).toBeVisible()
-  await page.getByLabel('Số phần chạy song song (1–20)').fill('5')
+
+  await page.getByRole('tab', { name: 'Soạn đề' }).click()
+  await expect(page.getByLabel('Số phần chạy song song')).toBeVisible()
+  await expect(page.getByRole('switch', { name: 'Dùng OpenAI', exact: true })).toBeHidden()
+  await expect(page.getByRole('cell', { name: '1 – 20', exact: true })).toBeVisible()
+  await expect(page.getByLabel('Số phần chạy song song')).toHaveClass(/text-text-tertiary/)
+  await page.getByLabel('Số phần chạy song song').fill('5')
+  await expect(page.getByLabel('Số phần chạy song song')).not.toHaveClass(/text-text-tertiary/)
   await page.getByRole('button', { name: 'Lưu thông số' }).click()
   await expect(page.getByText('Đã lưu thông số soạn đề.')).toBeVisible()
-  expect(composeSaved).toMatchObject({ parallelism: 5 })
-  expect(jevSaved).toMatchObject({
+  expect(state.composeSaved).toMatchObject({ parallelism: 5 })
+  expect(state.jevSaved).toMatchObject({
     baseUrl: 'https://example.invalid',
     model: 'jev-test',
     apiKey: '',
   })
+})
+
+test('page still works and shows unsupported messages when /status and /models return 404, including null selectedProvider', async ({
+  page,
+}) => {
+  await installQuizFixture(page, 'ADMINISTRATOR')
+  const state = installAiSettingsRoutes(page, {
+    active: 'none',
+    configured: [],
+    statusUnsupported: true,
+    modelsUnsupported: true,
+  })
+
+  await page.goto('/console/admin/ai-settings')
+  await expect(
+    page.getByText('Máy chủ chưa hỗ trợ xem trạng thái và lượt dùng của nhà cung cấp.')
+  ).toBeVisible()
+  await expect(page.getByRole('switch', { name: 'Dùng OpenAI', exact: true })).not.toBeChecked()
+  await expect(page.getByText('Chưa cấu hình', { exact: true })).toHaveCount(6)
+
+  await page.getByRole('button', { name: 'OpenAI', exact: true }).click()
+  await page.getByLabel('Khóa API', { exact: true }).fill('sk-fallback-test')
+  await page.getByRole('button', { name: 'Lấy danh sách model' }).click()
+  await expect(
+    page.getByText(/^Máy chủ chưa hỗ trợ lấy danh sách model\. Bạn vẫn có thể tự nhập/)
+  ).toBeVisible()
+
+  const modelInput = page.getByLabel('Model', { exact: true })
+  await expect(modelInput).toBeEditable()
+  await modelInput.fill('gpt-4.1-mini')
+  await page.getByRole('button', { name: 'Lưu và bật' }).click()
+  await expect(page.getByText('Đã lưu và đang dùng nhà cung cấp này.')).toBeVisible()
+  expect(state.saved).toMatchObject({
+    provider: 'openai',
+    model: 'gpt-4.1-mini',
+    apiKey: 'sk-fallback-test',
+  })
+  await expect(page.getByRole('switch', { name: 'Dùng OpenAI', exact: true })).toBeChecked()
+})
+
+test('all three AI settings tabs display table-shaped loading skeletons while loading', async ({
+  page,
+}) => {
+  await installQuizFixture(page, 'ADMINISTRATOR')
+  const state = installAiSettingsRoutes(page)
+  let releaseSystem!: () => void
+  let releaseCompose!: () => void
+  let releaseJev!: () => void
+  state.systemGate = new Promise<void>((resolve) => {
+    releaseSystem = resolve
+  })
+  state.composeGate = new Promise<void>((resolve) => {
+    releaseCompose = resolve
+  })
+  state.jevGate = new Promise<void>((resolve) => {
+    releaseJev = resolve
+  })
+
+  await page.goto('/console/admin/ai-settings')
+  const systemSkeleton = page.getByLabel('Đang tải cấu hình AI', { exact: true })
+  await expect(systemSkeleton).toBeVisible()
+  releaseSystem()
+  await expect(systemSkeleton).toHaveCount(0)
+  await expect(page.getByRole('switch', { name: 'Dùng OpenAI', exact: true })).toBeVisible()
+
+  await page.getByRole('tab', { name: 'Soạn đề' }).click()
+  const composeSkeleton = page.getByLabel('Đang tải thông số soạn đề', { exact: true })
+  await expect(composeSkeleton).toBeVisible()
+  releaseCompose()
+  await expect(composeSkeleton).toHaveCount(0)
+  await expect(page.getByLabel('Số phần chạy song song')).toBeVisible()
+
+  await page.getByRole('tab', { name: 'Gán nhãn' }).click()
+  const jevSkeleton = page.getByLabel('Đang tải cấu hình gán nhãn', { exact: true })
+  await expect(jevSkeleton).toBeVisible()
+  releaseJev()
+  await expect(jevSkeleton).toHaveCount(0)
+  await expect(page.getByLabel('Model Jev')).toBeVisible()
 })
 
 test('staff cannot open the page or see its menu entry', async ({ page }) => {

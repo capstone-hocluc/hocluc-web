@@ -3,6 +3,8 @@ import { jevSettingsService, type JevInput, type JevResult } from '../services/j
 
 export function useJevSettings() {
   const [form, setForm] = useState<JevInput>({ baseUrl: '', model: '', apiKey: '' })
+  /** The address and model as the server holds them. */
+  const [saved, setSaved] = useState({ baseUrl: '', model: '' })
   const [masked, setMasked] = useState('')
   const [available, setAvailable] = useState(true)
   const [loading, setLoading] = useState(true)
@@ -16,8 +18,11 @@ export function useJevSettings() {
       .get()
       .then((data) => {
         if (cancelled) return
-        setForm({ baseUrl: data.baseUrl, model: data.model, apiKey: '' })
-        setMasked(data.maskedApiKey)
+        const baseUrl = data.baseUrl ?? ''
+        const model = data.model ?? ''
+        setForm({ baseUrl, model, apiKey: '' })
+        setSaved({ baseUrl, model })
+        setMasked(data.maskedApiKey ?? '')
         setAvailable(data.secretSavingAvailable)
       })
       .catch((reason: unknown) => {
@@ -42,8 +47,11 @@ export function useJevSettings() {
     setMessage('')
     try {
       const data = await jevSettingsService.save(form)
-      setForm({ baseUrl: data.baseUrl, model: data.model, apiKey: '' })
-      setMasked(data.maskedApiKey)
+      const baseUrl = data.baseUrl ?? ''
+      const model = data.model ?? ''
+      setForm({ baseUrl, model, apiKey: '' })
+      setSaved({ baseUrl, model })
+      setMasked(data.maskedApiKey ?? '')
       setMessage('Đã lưu cấu hình gán nhãn.')
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Không thể lưu cấu hình gán nhãn.')
@@ -64,5 +72,18 @@ export function useJevSettings() {
       setBusy(false)
     }
   }
-  return { form, masked, available, loading, busy, error, message, result, update, save, test }
+  return {
+    form,
+    saved,
+    masked,
+    available,
+    loading,
+    busy,
+    error,
+    message,
+    result,
+    update,
+    save,
+    test,
+  }
 }

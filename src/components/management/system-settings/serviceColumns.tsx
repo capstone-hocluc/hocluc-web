@@ -1,0 +1,82 @@
+import type { ColumnDef } from '@tanstack/react-table'
+import { cn } from '../../../lib/cn'
+import { ChevronRight, Landmark, Mail, Video } from '../../console/icons'
+import Status from '../../console/status'
+import Switch from '../../console/switch'
+export interface ServiceRow {
+  id: string
+}
+interface Options {
+  name: string
+  open: boolean
+  toggle: () => void
+  summary: [string, string][]
+  result: boolean | null
+  enabled?: boolean
+  busy: boolean
+  setEnabled?: (value: boolean) => void
+}
+export function serviceColumns(o: Options): ColumnDef<ServiceRow>[] {
+  return [
+    {
+      id: 'service',
+      header: 'Dịch vụ',
+      cell: () => (
+        <button
+          type="button"
+          aria-expanded={o.open}
+          onClick={o.toggle}
+          className="flex items-center gap-3 rounded-lg text-left focus-visible:ring-2 focus-visible:ring-input-primary-focus-border"
+        >
+          <ChevronRight
+            size={16}
+            aria-hidden="true"
+            className={cn('text-icon-tertiary transition-transform', o.open && 'rotate-90')}
+          />
+          <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-white p-1.5">
+            {o.name === 'SePay' ? (
+              <Landmark size={20} />
+            ) : o.name === 'Zoom' ? (
+              <Video size={20} />
+            ) : (
+              <Mail size={20} />
+            )}
+          </span>
+          <span className="font-semibold">{o.name}</span>
+        </button>
+      ),
+      meta: { className: 'min-w-56' },
+    },
+    ...o.summary.map(([label, value], i): ColumnDef<ServiceRow> => ({
+      id: 'summary' + i,
+      header: label,
+      cell: () => value || '—',
+    })),
+    {
+      id: 'connection',
+      header: 'Kết nối',
+      cell: () =>
+        o.result === null ? (
+          '—'
+        ) : (
+          <Status tone={o.result ? 'success' : 'danger'}>{o.result ? 'Tốt' : 'Lỗi'}</Status>
+        ),
+    },
+    ...(o.setEnabled
+      ? [
+          {
+            id: 'enabled',
+            header: 'Bật',
+            cell: () => (
+              <Switch
+                aria-label={`Bật ${o.name}`}
+                checked={o.enabled}
+                disabled={o.busy}
+                onCheckedChange={o.setEnabled}
+              />
+            ),
+          },
+        ]
+      : []),
+  ]
+}

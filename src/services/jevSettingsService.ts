@@ -1,9 +1,9 @@
 import { request } from '../lib/api'
 
 export interface JevSettings {
-  baseUrl: string
-  model: string
-  maskedApiKey: string
+  baseUrl: string | null
+  model: string | null
+  maskedApiKey: string | null
   secretSavingAvailable: boolean
   source: string
 }
@@ -16,7 +16,7 @@ export interface JevResult {
   ok: boolean
   model: string
   latencyMs: number
-  error?: string
+  error?: string | null
 }
 const endpoint = '/api/v1/admin/ai-settings/jev'
 export const jevSettingsService = {
