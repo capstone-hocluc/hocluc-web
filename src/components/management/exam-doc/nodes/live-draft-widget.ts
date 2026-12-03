@@ -23,6 +23,12 @@ interface LiveDraft {
 
 const NOTHING: LiveDraft = { shown: null, key: '', set: null }
 
+/**
+ * The widget's side: before the node at its place and before a page spacer pushing that node (side -1), so a sheet
+ * break between the words and the node falls after the words. A spacer pushing the words themselves goes before it.
+ */
+export const LIVE_DRAFT_SIDE = -2
+
 /** Set with a transaction meta: what to show (`LiveDraftShown`), or null to show nothing. */
 export const liveDraftKey = new PluginKey<LiveDraft>('examLiveDraft')
 
@@ -78,7 +84,7 @@ export const LiveDraftWidget = Extension.create({
       key,
       set: DecorationSet.create(doc, [
         Decoration.widget(questionInsertPos(doc, shown.partId), () => draftElement(shown), {
-          side: -1,
+          side: LIVE_DRAFT_SIDE,
           ignoreSelection: true,
           key,
         }),

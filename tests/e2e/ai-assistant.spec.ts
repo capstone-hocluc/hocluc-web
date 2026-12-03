@@ -5070,3 +5070,52 @@ test.describe('PDF from the server', () => {
     expect(bodies[0].html).not.toContain('exam-page-break')
   })
 })
+
+test('the words being written never straddle two sheets: they move to the next sheet as a whole', async ({ page }) => {
+  test.setTimeout(150_000)
+  await installAiFixture(page, 'MANAGER', {
+    conversations: [savedExam],
+    // No end line: the words are the last thing on the sheet, with no block after them that a page break could push.
+    documents: { 'conv-9': { ...examDocument(), content: { ...examContent, content: examContent.content.slice(0, -1) } } },
+    messages: {
+      'conv-9': [{ id: 'user-1', conversationId: 'conv-9', role: 'USER', mode: 'compose', content: 'Soạn đề ĐGNL đầy đủ', createdAt: new Date(Date.now() - 95_000).toISOString() }],
+    },
+    runningAfter: '41',
+  })
+  await openSavedExam(page)
+  const live = docEditor(page).locator('[data-live-draft]')
+  await expect(live).toContainText('Tập nghiệm của phương trình')
+
+  /** The sheet the live words start on, and whether they stay inside that sheet's text area. */
+  const placement = () =>
+    docEditor(page).evaluate((root) => {
+      const box = root.querySelector(':scope > [data-live-draft]')
+      if (!(box instanceof HTMLElement)) return null
+      const zoom = root instanceof HTMLElement && root.offsetWidth > 0 ? root.getBoundingClientRect().width / root.offsetWidth : 1
+      const mm = 96 / 25.4
+      const pitch = 297 * mm + 24
+      const textHeight = (297 - 40) * mm
+      const top = (box.getBoundingClientRect().top - root.getBoundingClientRect().top) / zoom
+      const bottom = top + box.getBoundingClientRect().height / zoom
+      // Rounding puts a block up to a pixel or two off the sheet's edge.
+      const slack = 2
+      const sheet = Math.floor((top + slack) / pitch)
+      const gaps = Array.from(root.children).filter((c) => c.classList.contains('exam-doc-page-gap')).map((g) => ({ at: Math.round((g.getBoundingClientRect().top - root.getBoundingClientRect().top) / zoom), h: Math.round(g.getBoundingClientRect().height / zoom), next: (g.nextElementSibling?.getAttribute('data-live-draft') !== null ? 'LIVE' : (g.nextElementSibling?.textContent ?? '').slice(0, 20)) }))
+      return { sheet, top: Math.round(top), bottom: Math.round(bottom), gaps, inside: top >= sheet * pitch - slack && bottom <= sheet * pitch + textHeight + slack }
+    })
+
+  // Lines added above push the words down the sheet until they cross onto the next one.
+  await caretAtEndOf(page, EXAM_STEMS[0])
+  const first = await placement()
+  expect(first).not.toBeNull()
+  let moved = false
+  for (let step = 0; step < 45 && !moved; step++) {
+    await page.keyboard.press('Enter')
+    // The live words re-measure at most every 900 ms.
+    await page.waitForTimeout(1_100)
+    const now = await placement()
+    expect(now?.inside, `step ${step}: the live words cross a sheet edge ${JSON.stringify(now)}`).toBe(true)
+    moved = (now?.sheet ?? 0) > (first?.sheet ?? 0)
+  }
+  expect(moved, 'the live words reached the next sheet').toBe(true)
+})
