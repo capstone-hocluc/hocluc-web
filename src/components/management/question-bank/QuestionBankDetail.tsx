@@ -8,6 +8,7 @@ import {
   approveBankReading,
   changeBankQuestionStatus,
   getBankQuestion,
+  patternFitsSubject,
   relabelBankQuestion,
   type BankPatternChoice,
   type BankQuestionDetail,
@@ -179,8 +180,8 @@ function LabelPanel({
               const needle = term.toLocaleLowerCase('vi')
               return {
                 options: patterns
-                  // The server only accepts a pattern of the question's own subject.
-                  .filter(p => !question.categoryId || p.categoryId === question.categoryId)
+                  // The server only accepts a pattern of the question's subject or of a subject under it.
+                  .filter(p => !question.categoryId || patternFitsSubject(p, question.categoryId))
                   .filter(p => `${p.code} ${p.nameVi} ${p.domainNameVi ?? ''}`.toLocaleLowerCase('vi').includes(needle))
                   .map(p => ({ id: p.code, label: `${partLabel(p.partCode)} · ${p.nameVi}` })),
                 last: true,
