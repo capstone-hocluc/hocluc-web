@@ -12,6 +12,8 @@ import {
 export const STAGE_TITLES: Record<string, string> = {
   explore: 'Khảo sát ngân hàng câu hỏi',
   plan: 'Lập ma trận đề',
+  /** The plan step of a short set of questions, which is not shaped like an exam. */
+  set: 'Chọn dạng câu',
   write: 'Soạn câu hỏi',
   lookup: 'Tra cứu',
   revise: 'Sửa câu hỏi',
@@ -220,6 +222,9 @@ export function stepStages(
     ]
   }
   let next = stages
+  // A short set is planned without the bank survey: the survey listed before the run started never happens.
+  const shortSet = stageId === 'plan' && event.data.set === true
+  if (shortSet) next = next.filter((stage) => stage.id !== 'explore' || (stage.items?.length ?? 0) > 0)
   if (mode !== 'ask' && (stageId === 'explore' || stageId === 'plan' || stageId === 'write')) {
     next = finishBefore(next, stageId, at)
   }
@@ -230,10 +235,13 @@ export function stepStages(
   if (stageId === 'plan' && event.data.status === 'done') {
     const cells = event.data.cells ?? 0
     detail = `${cells} câu${event.data.degraded ? ' · rút gọn' : ''}${event.data.mimic ? ' · theo đề mẫu' : ''}`
-    notes = (event.data.notes ?? []).filter((note) => typeof note === 'string' && note.trim() !== '')
+    const patterns = shortSet
+      ? (event.data.patterns ?? []).filter((pattern) => pattern?.name).map((pattern) => `${pattern.name} · ${pattern.count} câu`)
+      : []
+    notes = [...patterns, ...(event.data.notes ?? [])].filter((note) => typeof note === 'string' && note.trim() !== '')
   }
   return withStage(next, stageId, {
-    title: STAGE_TITLES[stageId] ?? stageId,
+    title: shortSet ? STAGE_TITLES.set : STAGE_TITLES[stageId] ?? stageId,
     state: event.data.status === 'done' ? 'done' : 'running',
     ...(detail !== undefined ? { detail } : {}),
     ...(notes?.length ? { notes } : {}),
