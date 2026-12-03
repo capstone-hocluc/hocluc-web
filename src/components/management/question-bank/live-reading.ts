@@ -54,7 +54,7 @@ export const STAGE_LABELS: Record<BankIngestStage, string> = {
   STRUCTURE: 'Đọc cấu trúc đề',
   QUESTIONS: 'Đọc câu hỏi',
   KEY_TABLE: 'Đọc bảng đáp án trong đề',
-  REVIEW: 'Gemini soát và Luna đọc lại',
+  REVIEW: 'Soát và đọc lại câu chưa khớp',
   FIGURES: 'Cắt hình',
   KEY: 'Ghép đáp án',
   STORE: 'Lưu và lọc câu trùng',
@@ -166,7 +166,7 @@ export function applyEvent(state: LiveReading, event: BankStreamEvent): LiveRead
         checking: checking ?? null,
         rewriting: rewriting ?? null,
         log: first
-          ? note(state, 'Gemini bắt đầu soát từng câu')
+          ? note(state, 'Bắt đầu soát từng câu')
           : newPerson
             ? note(state, `${needsPerson} câu chờ người duyệt bản đọc`, 'warning')
             : state.log,
