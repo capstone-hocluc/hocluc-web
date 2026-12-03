@@ -4,6 +4,7 @@ import ConsoleDialog from '../dialog'
 import Notice from '../notice'
 import type { Course } from '../../../services/courseService'
 import type { UserSummary } from '../../../services/userService'
+import type { LiveTimetableResponse } from '../../../services/liveClassService'
 import { useLiveTimetableWizard } from '../../../hooks/useLiveTimetableWizard'
 import WizardStepTeacher from './wizard-step-teacher'
 import WizardStepSlots from './wizard-step-slots'
@@ -16,7 +17,7 @@ interface Props {
   teachers: UserSummary[]
   initialCourseId?: string
   onClose: () => void
-  onCreated: () => void
+  onCreated: (result: LiveTimetableResponse) => void
 }
 
 const STEPS = [

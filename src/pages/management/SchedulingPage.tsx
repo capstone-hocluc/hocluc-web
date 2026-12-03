@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Plus } from '../../components/console/icons'
 import Button from '../../components/console/button'
 import ConfirmDialog from '../../components/console/confirm-dialog'
@@ -33,6 +33,7 @@ function teacherNameOf(t: { displayName?: string; firstName?: string; lastName?:
 
 export default function SchedulingPage({ role, navigation }: Props) {
   const s = useManagementSchedule()
+  const [creationWarning, setCreationWarning] = useState<string[]>([])
   const canSchedule = role === 'STAFF' || role === 'MANAGER'
   const canEditAttendance = can(role, 'ATTENDANCE_WRITE')
 
@@ -47,6 +48,7 @@ export default function SchedulingPage({ role, navigation }: Props) {
               onClick={() => {
                 s.setMutationError('')
                 s.setNotice('')
+                setCreationWarning([])
                 s.setWizardOpen(true)
               }}
             >
@@ -58,6 +60,7 @@ export default function SchedulingPage({ role, navigation }: Props) {
       />
       {navigation}
 
+      {creationWarning.length > 0 && <Notice tone="warning">{creationWarning.join(" · ")}</Notice>}
       {s.notice && <Notice tone="info">{s.notice}</Notice>}
       {s.mutationError && <Notice tone="danger">{s.mutationError}</Notice>}
       {s.zoomReconnectCount > 0 && (
@@ -175,9 +178,12 @@ export default function SchedulingPage({ role, navigation }: Props) {
         teachers={s.teachers}
         initialCourseId={s.courseFilter || undefined}
         onClose={() => s.setWizardOpen(false)}
-        onCreated={() => {
+        onCreated={(result) => {
           s.setWizardOpen(false)
-          s.setNotice('Đã tạo lịch dạy trực tuyến.')
+          const warnings = result.warnings ?? []
+          const skipped = result.missingSessions ?? 0
+          setCreationWarning(skipped || warnings.length ? [`Đã tạo lịch, bỏ qua ${skipped} buổi.`, ...warnings] : [])
+          s.setNotice(skipped || warnings.length ? '' : 'Đã tạo lịch dạy trực tuyến.')
           s.reloadClasses()
         }}
       />

@@ -83,14 +83,14 @@ export const ROLE_PERMISSIONS: Record<UserRole, Permission[]> = {
     'ENROLLMENT_WRITE',
     'SUPPORT_HANDLE',
   ],
-  // Other modules retain the Manager read-only policy; quiz is the verified BE exception.
   MANAGER: [
+    'TAXONOMY_WRITE',
     'TAXONOMY_ACTIVATE',
     'BANK_AUTHOR',
     'BANK_REVIEW',
     'COURSE_READ',
     // Quiz authoring is explicitly allowed by TeacherQuizController + Actor.isStaff.
-    // This does not grant writes to courses, taxonomy or other subject capabilities.
+    // This does not grant writes to courses or other subject capabilities.
     'QUIZ_READ',
     'QUIZ_WRITE',
     'SCHEDULE_READ',
