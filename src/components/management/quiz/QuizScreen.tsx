@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { ApiError } from '../../../lib/api'
 import { getErrorMessage } from '../../../lib/errors'
 import { usePageResource } from '../../../hooks/usePageResource'
-import { ArrowLeft, Copy, Eye, KeyRound, Pencil, Plus, Send, Trash2, X } from '../../console/icons'
+import { Copy, Eye, KeyRound, Pencil, Plus, Send, Trash2, X } from '../../console/icons'
 import {
   deleteTeacherQuiz,
   duplicateTeacherQuiz,
@@ -33,14 +33,12 @@ interface TeacherQuizProps {
   editorId?: string | null
   /** Opens a quiz in the editor (an id) or goes back to the list (null), through the address. */
   onEditorChange: (id: string | null) => void
-  course: { id: string; name: string }
-  onBack: () => void
   onAction: (message: string) => void
   startCreating?: boolean
 }
 
-export default function QuizScreen({ navigation, course, onBack, onAction, startCreating = false, readOnly = true, editorId = null, onEditorChange }: TeacherQuizProps) {
-  const quizzes = usePageResource(() => getTeacherQuizzes(course.id || undefined), [course.id])
+export default function QuizScreen({ navigation, onAction, startCreating = false, readOnly = true, editorId = null, onEditorChange }: TeacherQuizProps) {
+  const quizzes = usePageResource(() => getTeacherQuizzes(), [])
   const [creating, setCreating] = useState(!readOnly && startCreating)
   const [viewingId, setViewingId] = useState<string | null>(null)
   const [busyId, setBusyId] = useState<string | null>(null)
@@ -99,11 +97,10 @@ export default function QuizScreen({ navigation, course, onBack, onAction, start
 
   return (
     <section className="flex min-w-0 flex-col gap-5">
-      {course.id && <Button appearance="ghost" size="sm" className="self-start" onClick={onBack}><ArrowLeft size={16} />Quay lại lớp học</Button>}
       <PageHeading title="Bài kiểm tra" readOnly={readOnly}
         action={!readOnly && <Button onClick={() => setCreating(true)}><Plus size={16} />Tạo bài kiểm tra</Button>} />
       {navigation}
-      <QuizCatalog scope={course.id} items={quizItems} status={quizzes.status}
+      <QuizCatalog items={quizItems} status={quizzes.status}
         errorMessage={quizzes.errorMessage} onRetry={refresh} readOnly={readOnly}
         renderActions={(quiz) => <RowActions>
                   <IconAction label="Xem nội dung" icon={Eye} onClick={() => setViewingId(quiz.id)} />
@@ -158,7 +155,7 @@ export default function QuizScreen({ navigation, course, onBack, onAction, start
         </RowActions>} />
 
       {!readOnly && creating && (
-        <QuizCreateDialog routeCourseId={course.id} onClose={() => { setCreating(false); if (startCreating) onEditorChange(null) }}
+        <QuizCreateDialog onClose={() => { setCreating(false); if (startCreating) onEditorChange(null) }}
           onCreated={(created) => {
             setCreating(false)
             refresh()

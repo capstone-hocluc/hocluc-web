@@ -32,7 +32,7 @@ export function quizPagePath(page: string): string {
 
 export function quizMenuPage(page: string): string {
   if (/^placements(?:-|$)/.test(page)) return 'placements'
-  if (/^(quizzes(?:-|$)|quiz-)/.test(page)) return 'quizzes'
+  if (/^quizzes(?:-|$)/.test(page)) return 'quizzes'
   if (/^mock-exams(?:-|$)/.test(page)) return 'mock-exams'
   return page
 }

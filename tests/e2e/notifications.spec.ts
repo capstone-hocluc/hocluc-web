@@ -81,7 +81,10 @@ const sse = (...events: [name: string, data: unknown][]) =>
 for (const [role, area] of [['STAFF', 'staff'], ['MANAGER', 'manager'], ['ADMINISTRATOR', 'admin'], ['TEACHER', 'teacher'], ['MENTOR', 'mentor'], ['STUDENT', 'student']] as const) {
   test(`${role}: notification feed and read state use the authenticated API`, async ({ page }) => {
     const { state, base } = await fixture(page, role)
-    await page.goto(role === 'STUDENT' ? '/student/assessments/placement' : `/console/${area}/quizzes`)
+    const path = role === 'STUDENT'
+      ? '/student/assessments/placement'
+      : `/console/${area}/${role === 'TEACHER' ? 'dashboard' : 'quizzes'}`
+    await page.goto(path)
     await expect(visibleBell(page)).toHaveAccessibleDescription('3 thông báo chưa đọc')
     if (role === 'STUDENT') {
       expect(await visibleBell(page).evaluate(element => parseFloat(getComputedStyle(element).borderRadius) >= element.clientHeight / 2)).toBe(true)
@@ -214,7 +217,7 @@ test('role switch closes the notification detail and discards its old content', 
   await page.evaluate(token => {
     localStorage.setItem('hocluc.accessToken', token)
     window.dispatchEvent(new Event('hocluc:tokens-changed'))
-    window.dispatchEvent(new CustomEvent('hl-navigate', { detail: { path: '/console/teacher/quizzes' } }))
+    window.dispatchEvent(new CustomEvent('hl-navigate', { detail: { path: '/console/teacher/dashboard' } }))
   }, quizToken('TEACHER'))
   await expect(page.getByRole('dialog', { name: 'Chi tiết thông báo', exact: true })).toHaveCount(0)
   await expect(visibleBell(page)).toHaveAccessibleDescription('1 thông báo chưa đọc')
@@ -234,7 +237,7 @@ test('active-role change drops old feed and rejects a late count response', asyn
   await page.evaluate(token => {
     localStorage.setItem('hocluc.accessToken', token)
     window.dispatchEvent(new Event('hocluc:tokens-changed'))
-    window.dispatchEvent(new CustomEvent('hl-navigate', { detail: { path: '/console/teacher/quizzes' } }))
+    window.dispatchEvent(new CustomEvent('hl-navigate', { detail: { path: '/console/teacher/dashboard' } }))
   }, quizToken('TEACHER'))
   await expect(visibleBell(page)).toHaveAccessibleDescription('1 thông báo chưa đọc')
   release()

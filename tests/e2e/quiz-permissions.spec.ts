@@ -304,18 +304,17 @@ test('Quiz type and hierarchy changes preserve content and clear invalid child t
   expect(state.unmatched).toEqual([]); expect(state.pageErrors).toEqual([])
 })
 
-test('Teacher redirects to home when opening removed quiz, exam or attempt URLs', async ({ page }) => {
+test('Removed teacher quiz and exam URLs show the console 404', async ({ page }) => {
   test.setTimeout(60_000)
   const state = await installQuizFixture(page, 'TEACHER')
   for (const url of [
     '/console/teacher/quizzes',
     '/console/teacher/mock-exams',
-    '/console/teacher/attempts',
     `/console/teacher/quizzes/${QUIZ_IDS.quiz}`,
   ]) {
     await page.goto(url)
-    await expect(page).toHaveURL(/\/console\/teacher\/dashboard$/)
-    await expect(page.getByRole('heading', { name: '403 · Không có quyền truy cập' })).toHaveCount(0)
+    await expect(page).toHaveURL(url)
+    await expect(page.getByRole('heading', { name: 'Không tìm thấy trang', exact: true })).toBeVisible()
   }
   expect(state.requests.filter(r => r.path.startsWith('/api/v1/teacher/quizzes') || r.path.startsWith('/api/v1/teacher/questions') || r.path.startsWith('/api/v1/teacher/attempts'))).toEqual([])
   expect(state.unmatched).toEqual([]); expect(state.pageErrors).toEqual([])
@@ -352,7 +351,7 @@ test('Teacher course list uses BE assignment scope and stays read-only without q
   expect(state.unmatched).toEqual([]); expect(state.pageErrors).toEqual([])
 })
 
-test('Teacher direct editor URLs, including the legacy URL, redirect home before mounting editors', async ({ page }) => {
+test('Removed teacher editor URLs show the console 404 before mounting editors', async ({ page }) => {
   // five full page loads, each fetching every dev module through the fixture's route
   test.setTimeout(60_000)
   const state = await installQuizFixture(page, 'TEACHER')
@@ -360,8 +359,8 @@ test('Teacher direct editor URLs, including the legacy URL, redirect home before
     '/console/teacher/mock-exams/new', `/console/teacher/mock-exams/${QUIZ_IDS.exam}/edit`,
     `/console/teacher/my-courses/${QUIZ_IDS.course}/quiz/new`]) {
     await page.goto(url)
-    await expect(page).toHaveURL(/\/console\/teacher\/dashboard$/)
-    await expect(page.getByRole('heading', { name: '403 · Không có quyền truy cập' })).toHaveCount(0)
+    await expect(page).toHaveURL(url)
+    await expect(page.getByRole('heading', { name: 'Không tìm thấy trang', exact: true })).toBeVisible()
   }
   expect(state.requests.filter(r => r.path.startsWith('/api/v1/teacher/quizzes') || r.path.startsWith('/api/v1/teacher/questions') || r.path.startsWith('/api/v1/teacher/attempts'))).toEqual([])
   expect(state.pageErrors).toEqual([])
@@ -403,7 +402,7 @@ test('a late save after the role changed is discarded and sends no follow-up que
   release()
   await (await lateResponse).finished()
   await page.goto('/console/teacher/quizzes')
-  await expect(page).toHaveURL(/\/console\/teacher\/dashboard$/)
+  await expect(page.getByRole('heading', { name: 'Không tìm thấy trang', exact: true })).toBeVisible()
   expect(writes(state)).toHaveLength(1)
   expect(state.pageErrors).toEqual([])
 })

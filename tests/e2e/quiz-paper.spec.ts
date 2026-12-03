@@ -9,7 +9,7 @@ const question = (id: string, sequence: number, text: string, options: ReturnTyp
 })
 
 test('a quiz is read on the A4 sheets of the exam workspace or as a dense list, answers beside the questions', async ({ page }) => {
-  const state = await installQuizFixture(page, 'TEACHER')
+  const state = await installQuizFixture(page, 'STAFF')
   await page.route(`**/api/v1/teacher/quizzes/${QUIZ_IDS.quiz}`, async route => {
     if (route.request().method() !== 'GET') return route.fallback()
     return route.fulfill({
@@ -35,8 +35,9 @@ test('a quiz is read on the A4 sheets of the exam workspace or as a dense list, 
       },
     })
   })
-  await page.goto('/console/teacher/quizzes')
-  await page.getByRole('button', { name: 'Xem nội dung', exact: true }).click()
+  await page.goto('/console/staff/quizzes')
+  const viewQuiz = page.getByRole('row', { name: /Quiz được giao/ }).getByRole('button', { name: 'Xem nội dung', exact: true })
+  await viewQuiz.click()
 
   // The sheets come first: the title, time, part, shared passage and numbered questions as the assistant lays them out.
   await expect(page.getByRole('tab', { name: 'Giấy A4', exact: true })).toHaveAttribute('aria-selected', 'true')
@@ -76,7 +77,7 @@ test('a quiz is read on the A4 sheets of the exam workspace or as a dense list, 
 
   // The choice is kept for the next quiz opened.
   await page.getByRole('button', { name: 'Quay lại danh sách' }).click()
-  await page.getByRole('button', { name: 'Xem nội dung', exact: true }).click()
+  await viewQuiz.click()
   await expect(page.getByRole('tab', { name: 'Danh sách', exact: true })).toHaveAttribute('aria-selected', 'true')
   await expect(page.getByRole('list', { name: 'Câu hỏi và lời giải' })).toBeVisible()
   expect(state.unmatched).toEqual([]); expect(state.pageErrors).toEqual([])

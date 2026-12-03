@@ -127,26 +127,34 @@ test('a page deleted from the menu opens the 404 screen in place', async ({ page
   expect(new URL(page.url()).pathname).toBe('/console/staff/reports')
 })
 
-test('TEACHER: opening removed quiz, AI or assignment URLs lands on teacher home without 403 or fetches', async ({ page }) => {
+test('Removed teacher course, quiz and assignment URLs show the console 404', async ({ page }) => {
   test.setTimeout(60_000)
   const state = await installQuizFixture(page, 'TEACHER')
   await page.setViewportSize({ width: 1440, height: 900 })
 
   for (const removedPath of [
-    '/console/teacher/quizzes',
-    '/console/teacher/mock-exams',
-    '/console/teacher/attempts',
-    '/console/teacher/ai-assistant',
-    '/console/teacher/solution-queue',
-    `/console/teacher/my-courses/${QUIZ_IDS.course}/assignments`,
+    '/teacher/my-courses',
+    '/teacher/mock-exams',
+    `/teacher/my-courses/${QUIZ_IDS.course}/quiz`,
+    `/teacher/my-courses/${QUIZ_IDS.course}/quiz/new`,
+    `/teacher/my-courses/${QUIZ_IDS.course}/assignments`,
   ]) {
     await page.goto(removedPath)
-    await expect(page).toHaveURL(/\/console\/teacher\/dashboard$/)
-    await expect(page.getByRole('heading', { name: '403 · Không có quyền truy cập' })).toHaveCount(0)
+    await expect(page).toHaveURL(`/console${removedPath}`)
+    await expect(page.getByRole('heading', { name: 'Không tìm thấy trang', exact: true })).toBeVisible()
   }
 
   expect(state.requests.filter((r) => r.path.startsWith('/api/v1/teacher/quizzes') || r.path.includes('/ai/'))).toEqual([])
   expect(state.pageErrors).toEqual([])
+})
+
+test('Unknown staff student and batch detail URLs show the console 404', async ({ page }) => {
+  await installQuizFixture(page, 'STAFF')
+  for (const path of ['/staff/students/missing', '/staff/batches/missing']) {
+    await page.goto(path)
+    await expect(page).toHaveURL(`/console${path}`)
+    await expect(page.getByRole('heading', { name: 'Không tìm thấy trang', exact: true })).toBeVisible()
+  }
 })
 
 for (const [role, pageKey, title] of [

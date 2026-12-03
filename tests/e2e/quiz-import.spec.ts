@@ -199,7 +199,7 @@ test('active-role switch removes import and Teacher cannot invoke import service
 test('Teacher direct editor URL denies access before exposing import', async ({ page }) => {
   const state = await installQuizFixture(page, 'TEACHER')
   await page.goto(`/console/teacher/quizzes/${QUIZ_IDS.quiz}/edit`)
-  await expect(page.getByRole('heading', { name: '403 · Không có quyền truy cập' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Không tìm thấy trang', exact: true })).toBeVisible()
   await expect(entry(page)).toHaveCount(0)
   expect(state.requests.filter(r => r.path.startsWith('/api/v1/teacher/quizzes/'))).toEqual([])
 })

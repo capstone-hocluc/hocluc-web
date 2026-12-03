@@ -32,7 +32,7 @@ function deadlineLabel(value: string | null) {
 }
 
 /** Shared presentation only; each screen retains its existing permission/state handlers. */
-export default function QuizCatalog({ items, status, errorMessage, onRetry, readOnly, exam = false, placement = false, scope = '', renderActions }: {
+export default function QuizCatalog({ items, status, errorMessage, onRetry, readOnly, exam = false, placement = false, renderActions }: {
   items: TeacherQuizRecord[]
   status: ResourceStatus
   errorMessage: string
@@ -40,11 +40,10 @@ export default function QuizCatalog({ items, status, errorMessage, onRetry, read
   readOnly: boolean
   exam?: boolean
   placement?: boolean
-  scope?: string
   renderActions: (quiz: TeacherQuizRecord) => ReactNode
 }) {
   const { identity } = useQuizAccess()
-  const storageKey = `hocluc.quiz-filters:${identity}:${placement ? 'placement' : exam ? 'exam' : 'course'}:${scope}`
+  const storageKey = `hocluc.quiz-filters:${identity}:${placement ? 'placement' : exam ? 'exam' : 'course'}:`
   const [filters, setFilters] = useState(() => readFilters(storageKey))
   const updateFilter = (key: keyof CatalogFilters, value: string) => {
     const next = { ...filters, [key]: value }

@@ -68,20 +68,6 @@ for (const [role, area] of [['STAFF', 'staff'], ['MANAGER', 'manager'], ['ADMINI
   })
 }
 
-test('Teacher assessment tabs keep assigned read scope and deny placement direct URLs', async ({ page }) => {
-  const state = await installQuizFixture(page, 'TEACHER')
-  await page.goto('/console/teacher/quizzes')
-  await expect(page.getByRole('tab')).toHaveCount(3)
-  await expect(page.getByRole('tab', { name: 'Đánh giá đầu vào', exact: true })).toHaveCount(0)
-  await expect(page.getByRole('tab', { name: 'Bài làm học viên', exact: true })).toBeVisible()
-  await page.getByRole('tab', { name: 'Thi thử', exact: true }).click()
-  await expect(page).toHaveURL(/\/console\/teacher\/mock-exams$/)
-  await expect(page.getByRole('button', { name: 'Tạo đề thi thử', exact: true })).toHaveCount(0)
-  await page.goto('/console/teacher/placements')
-  await expect(page.getByRole('heading', { name: '403 · Không có quyền truy cập', exact: true })).toBeVisible()
-  expect(state.requests.filter(request => request.method !== 'GET')).toEqual([])
-  expect(state.unmatched).toEqual([]); expect(state.pageErrors).toEqual([])
-})
 function seedPlacement(base: TeacherQuizRecord, id: string, title: string, createdAt: string): TeacherQuizRecord {
   return { ...base, id, title, type: 'PLACEMENT', courseId: null, courseTitle: null, chapterId: null, chapterTitle: null,
     lessonId: null, lessonTitle: null, passingPercentage: null, status: 'PUBLISHED', createdAt }
@@ -148,12 +134,15 @@ test('Staff publication appears in the free catalog and starts the selected pape
   expect(state.requests.some(request => request.path === '/api/v1/assessments/placement')).toBe(false)
 })
 
-for (const [role, area] of [['TEACHER','teacher'],['MENTOR','mentor']] as const) {
-  test(`${role}: placement menu and direct authoring URLs are denied`, async ({ page }) => {
+for (const [role, area, heading] of [
+  ['TEACHER', 'teacher', 'Không tìm thấy trang'],
+  ['MENTOR', 'mentor', '403 · Không có quyền truy cập'],
+] as const) {
+  test(`${role}: placement menu is hidden and direct URLs show the console error`, async ({ page }) => {
     const state = await installQuizFixture(page, role)
     for (const suffix of ['', '/new', `/${createdId}/edit`]) {
       await page.goto(`/console/${area}/placements${suffix}`)
-      await expect(page.getByRole('heading', { name: '403 · Không có quyền truy cập', exact: true })).toBeVisible()
+      await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible()
       await expect(page.getByRole('button', { name: 'Đánh giá đầu vào', exact: true })).toHaveCount(0)
     }
     expect(state.requests.some(r => r.path.startsWith('/api/v1/teacher/'))).toBe(false)

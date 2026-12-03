@@ -10,8 +10,8 @@ async function openMenu(page: Page, label: string) {
 // A menu closed by a choice fades out. Opening the next menu straight away, before it has faded, must not leave the
 // first one stuck on the page over the content.
 test('a select menu closed by a choice leaves the page even when the next menu opens at once', async ({ page }) => {
-  await installQuizFixture(page, 'TEACHER')
-  await page.goto('/console/teacher/quizzes')
+  await installQuizFixture(page, 'STAFF')
+  await page.goto('/console/staff/quizzes')
   const types = ['Kiểm tra cuối bài', 'Quiz nhanh']
   const statuses = ['Bản nháp', 'Đã xuất bản']
   for (let round = 0; round < 6; round++) {

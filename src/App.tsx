@@ -31,6 +31,7 @@ import type { UserProfile } from './services/userService'
 import { parseStudentRoute, studentRoutes, toStudentPath } from './lib/studentRoutes'
 import { CONSOLE_LOGIN_PATH, TEACHER_SCHEDULE_PATH, isConsoleLoginPath, isConsolePath, quizPagePath, stripConsolePrefix, teacherLiveRoomId, toConsolePath } from './lib/console-routes'
 import { NotFoundStatusPage } from './components/console/status-page'
+import { isKnownPage } from './lib/console-nav'
 import ThemeProvider from './components/common/ThemeProvider'
 import { runWithUnsavedActionGuard } from './hooks/useUnsavedActionGuard'
 import PurchaseGuard from './components/purchase/PurchaseGuard'
@@ -72,7 +73,7 @@ function App() {
       replaceHistoryEntry(`/console/${areaRoot[1]}/dashboard${window.location.search}`)
       return `${areaRoot[1]}-dashboard`
     }
-    const quizRoute = path.match(/^\/(admin|staff|manager|teacher|mentor)\/(quizzes|mock-exams|placements)(?:\/(new|[0-9a-f-]+)(?:\/(edit))?)?$/i)
+    const quizRoute = path.match(/^\/(admin|staff|manager|mentor)\/(quizzes|mock-exams|placements)(?:\/(new|[0-9a-f-]+)(?:\/(edit))?)?$/i)
     if (quizRoute) {
       const [, area, screen, target, edit] = quizRoute
       const page = !target ? screen : target === 'new' ? `${screen}-new` : `${screen}-${edit ? 'edit' : 'view'}-${target}`
@@ -96,29 +97,20 @@ function App() {
   if (path === '/teacher/dashboard') return 'teacher-dashboard'
     if (path === '/teacher/schedule') return 'teacher-schedule'
     if (path === '/teacher/availability') return 'teacher-availability'
-    if (path === '/teacher/my-courses') return 'teacher-courses'
-    if (path === '/teacher/mock-exams') return 'teacher-mock-exams'
-    if (/^\/teacher\/my-courses\/[^/]+\/quiz$/.test(path)) {
-      return `teacher-quiz-${path.split('/')[3]}`
-    }
-    if (/^\/teacher\/my-courses\/[^/]+\/quiz\/new$/.test(path)) {
-      return `teacher-quiz-new-${path.split('/')[3]}`
-    }
-    if (/^\/teacher\/my-courses\/[^/]+\/assignments$/.test(path)) {
-      return `teacher-assignments-${path.split('/')[3]}`
-    }
     if (path === '/staff/students') return 'staff-students'
-    if (path === '/staff/students/hs-24091') return 'staff-detail'
     if (path === '/staff/enrollments') return 'staff-enrollments'
     if (path === '/staff/schedules') return 'staff-schedules'
     if (path === '/staff/tuition') return 'staff-tuition'
     if (path === '/staff/invoices') return 'staff-invoices'
     if (path === '/staff/payments') return 'staff-payments'
     if (path === '/staff/batches') return 'staff-batches'
-    if (path === '/staff/batches/batch-12a-k24') return 'staff-batch-detail'
     if (path === '/staff/users') return 'staff-users'
     const rolePage = path.match(/^\/(admin|staff|manager|mentor|teacher)\/([a-z-]+)$/)
-    if (rolePage) return `${rolePage[1]}-${rolePage[2]}`
+    if (rolePage) {
+      const [, area, page] = rolePage
+      if (area === 'teacher' && (!isKnownPage(page) || ['quizzes', 'mock-exams', 'placements'].includes(page))) return null
+      return `${area}-${page}`
+    }
     if (path === '/onboarding') return null
     if (path === '/verify-email') return 'verify-email'
     if (path === '/forgot-password') return 'forgot-password'
@@ -247,14 +239,12 @@ function App() {
         dashboard: '/staff/dashboard',
         users: '/staff/users',
         students: '/staff/students',
-        detail: '/staff/students/hs-24091',
         enrollments: '/staff/enrollments',
         schedules: '/staff/schedules',
         tuition: '/staff/tuition',
         invoices: '/staff/invoices',
         payments: '/staff/payments',
         batches: '/staff/batches',
-        'batch-detail': '/staff/batches/batch-12a-k24',
       },
       manager: {
         profile: '/manager/profile',
@@ -285,7 +275,6 @@ function App() {
     const paths: Record<string, string> = {
       dashboard: '/teacher/dashboard',
       profile: '/teacher/profile',
-      courses: '/teacher/my-courses',
       schedule: '/teacher/schedule',
       availability: '/teacher/availability',
     }

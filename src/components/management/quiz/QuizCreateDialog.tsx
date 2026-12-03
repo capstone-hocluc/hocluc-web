@@ -27,12 +27,11 @@ function LoadError({ message, onRetry }: { message: string; onRetry: () => void 
  * Makes a lesson or chapter quiz draft from where it goes and its name, then hands it to the question editor. Type and
  * place cannot change afterwards. A request with no clear answer is not sent again from here.
  */
-export default function QuizCreateDialog({ routeCourseId, onClose, onCreated }: {
-  routeCourseId: string
+export default function QuizCreateDialog({ onClose, onCreated }: {
   onClose: () => void
   onCreated: (quiz: TeacherQuizRecord) => void
 }) {
-  const target = useQuizTarget(routeCourseId)
+  const target = useQuizTarget()
   const [title, setTitle] = useState('')
   const [duration, setDuration] = useState('30')
   const [attempts, setAttempts] = useState('1')
