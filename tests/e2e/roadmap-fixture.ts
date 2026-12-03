@@ -1,3 +1,4 @@
+import { signIn } from './support/sign-in'
 import type { Page } from '@playwright/test'
 import type {
   CourseDetail,
@@ -372,10 +373,6 @@ export async function installRoadmapFixture(page: Page, seed: RoadmapSeed = {}) 
       return
     state.consoleErrors.push(message.text())
   })
-  await page.addInitScript(() => {
-    localStorage.setItem('hocluc.accessToken', 'local-fixture-token-not-a-real-credential')
-    localStorage.removeItem('hocluc.refreshToken')
-  })
   await page.route('**/*', async (route) => {
     const request = route.request()
     const url = new URL(request.url())
@@ -448,5 +445,6 @@ export async function installRoadmapFixture(page: Page, seed: RoadmapSeed = {}) 
     state.unmatchedRequests.push(`${method} ${request.url()}`)
     return answer(null, 501, `Unexpected fixture route: ${method} ${path}`)
   })
+  await signIn(page, 'local-fixture-token-not-a-real-credential')
   return state
 }

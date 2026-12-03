@@ -1,3 +1,4 @@
+import { signIn } from './support/sign-in'
 import type { Page } from '@playwright/test'
 import type { ChatConversation, ChatMessage, MentorWorkingHours } from '../../src/types/chat'
 
@@ -120,9 +121,6 @@ export async function installChatFixture(page: Page, role = 'STUDENT', options: 
     sendSocketFrame(body: string) { socketBridge.send(body) },
   }
   page.on('pageerror', error => state.pageErrors.push(error.message))
-  await page.addInitScript(({ access }: { access: string }) => {
-    localStorage.setItem('hocluc.accessToken', access)
-  }, localStorageFixture.value)
   await page.context().addCookies([{ name: 'hocluc_refresh', value: `refresh-${role}`, domain: '127.0.0.1', path: '/api/v1/auth', httpOnly: true, sameSite: 'Lax' }])
   // Download links open in a popup that has no page-level route; fulfil them at
   // the context level so the short-lived URL never reaches the dev server.
@@ -210,16 +208,6 @@ export async function installChatFixture(page: Page, role = 'STUDENT', options: 
     if (contentAttachment) {
       if (authorization !== `Bearer ${sentinelAccess}`) return answer(null, 401, 'Access token is required.')
       return route.fulfill({ status: 200, contentType: 'application/pdf', body: 'fixture-download' })
-    }
-    if (path === '/api/v1/auth/refresh') {
-      const refresh = (await request.allHeaders()).cookie?.match(/(?:^|;\s*)hocluc_refresh=([^;]+)/)?.[1] ?? ''
-      if (!/^(refresh|rotated)-/.test(refresh)) return answer(null, 401, 'Refresh cookie không hợp lệ.')
-      const account = refresh.replace(/^(refresh|rotated)-/, '')
-      const nextAccess = `fixture.${encodeToken(tokens[account] ?? tokens.STUDENT)}.fixture`
-      sentinelAccess = nextAccess
-      localStorageFixture.value = { access: nextAccess, refresh: `rotated-${account}` }
-      return route.fulfill({ json: { success: true, status: 200, data: { accessToken: nextAccess } },
-        headers: { 'set-cookie': `hocluc_refresh=rotated-${account}; HttpOnly; Path=/api/v1/auth; SameSite=Lax` } })
     }
     // Test-only probe used by the transport race tests: a delayed check against
     // the currently issued token, so a sibling refresh can rotate it mid-flight.
@@ -385,6 +373,21 @@ export async function installChatFixture(page: Page, role = 'STUDENT', options: 
     }
     state.unmatched.push(`${method} ${path}`)
     return answer(null, 501, 'Unmatched fixture request')
+  })
+  await signIn(page, () => sentinelAccess, async route => {
+    const request = route.request()
+    const url = new URL(request.url())
+    state.timeline.push(`${request.method()} ${url.pathname}`)
+    state.requests.push({ method: request.method(), path: url.pathname, query: Object.fromEntries(url.searchParams.entries()),
+      body: request.postDataJSON() ?? {}, authorization: request.headers()['authorization'] ?? null })
+    const refresh = (await request.allHeaders()).cookie?.match(/(?:^|;\s*)hocluc_refresh=([^;]+)/)?.[1] ?? ''
+    if (!/^(refresh|rotated)-/.test(refresh)) return route.fulfill({ status: 401, json: { success: false, message: 'Refresh cookie không hợp lệ.' } })
+    const account = refresh.replace(/^(refresh|rotated)-/, '')
+    const nextAccess = `fixture.${encodeToken(tokens[account] ?? tokens.STUDENT)}.fixture`
+    sentinelAccess = nextAccess
+    localStorageFixture.value = { access: nextAccess, refresh: `rotated-${account}` }
+    await route.fulfill({ json: { success: true, status: 200, data: { accessToken: nextAccess } },
+      headers: { 'set-cookie': `hocluc_refresh=rotated-${account}; HttpOnly; Path=/api/v1/auth; SameSite=Lax` } })
   })
   return state
 }

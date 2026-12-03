@@ -1,3 +1,4 @@
+import { signIn } from './support/sign-in'
 import { expect, type Page } from '@playwright/test'
 import type { UserRole } from '../../src/services/userService'
 import type { TeacherQuizRecord, TeacherQuizQuestion, TeacherQuizType, TeacherQuizSection } from '../../src/services/teacherQuizService'
@@ -42,7 +43,7 @@ const question = (): TeacherQuizQuestion => ({
 /** Browser tests with BE-shaped, fail-closed fixtures; never a live BE authorization test. */
 export async function installQuizFixture(page: Page, role: UserRole, { authenticated = true, trackLessonProgress = false } = {}) {
   const state = {
-    role, deniedQuiz: '', denyNextWrite: false, denyNextOrder: false, nextQuestion: 2,
+    role, sessionToken: quizToken(role), deniedQuiz: '', denyNextWrite: false, denyNextOrder: false, nextQuestion: 2,
     denyWriteStatus: 403, denyWriteMessage: 'Không có quyền ghi quiz.',
     requests: [] as Array<{ method: string; path: string; query: string; body: Record<string, unknown>; role: string }>,
     unmatched: [] as string[], pageErrors: [] as string[],
@@ -71,9 +72,6 @@ export async function installQuizFixture(page: Page, role: UserRole, { authentic
     return [{ ...state.quizzes[0], type: 'LESSON', locked, lockReason: locked ? 'LESSON_NOT_COMPLETED' : null }]
   }
   page.on('pageerror', error => state.pageErrors.push(error.message))
-  if (authenticated) await page.addInitScript((token) => {
-    if (!localStorage.getItem('hocluc.accessToken')) localStorage.setItem('hocluc.accessToken', token)
-  }, quizToken(role))
   await page.route('**/*', async route => {
     const request = route.request(), url = new URL(request.url()), path = url.pathname
     if (!path.startsWith('/api/')) {
@@ -315,6 +313,7 @@ export async function installQuizFixture(page: Page, role: UserRole, { authentic
     state.unmatched.push(`${method} ${path}`)
     return answer(null, 501, 'Fixture has no handler')
   })
+  if (authenticated) await signIn(page, () => state.sessionToken)
   return state
 }
 

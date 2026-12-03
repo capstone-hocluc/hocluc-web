@@ -121,9 +121,10 @@ test('Staff publication appears in the free catalog and starts the selected pape
   test.setTimeout(60_000)
   const state = await installQuizFixture(page, 'STAFF')
   await createPlacement(page, 'staff')
-  await page.evaluate(token => {
-    localStorage.setItem('hocluc.accessToken', token)
-    window.dispatchEvent(new Event('hocluc:tokens-changed'))
+  state.sessionToken = quizToken('STUDENT')
+  await page.evaluate(async token => {
+    const path = '/src/lib/api.ts'
+    ;(await import(path)).setTokens({ accessToken: token })
   }, quizToken('STUDENT'))
   await page.goto('/free-exams')
   await expect(page.getByRole('heading', { name: 'Đầu vào QA', exact: true })).toBeVisible()

@@ -610,7 +610,7 @@ async function installAiFixture(page: Page, role: UserRole = 'MANAGER', options:
         mode: body.mode,
         content: body.content,
         // As the server marks a request the assistant proposed, sent once the teacher agreed.
-        ...(body.config?.confirmed && body.config?.agreed ? { agreed: true } : {}),
+        ...((body.config as { confirmed?: boolean; agreed?: boolean } | undefined)?.confirmed && (body.config as { agreed?: boolean } | undefined)?.agreed ? { agreed: true } : {}),
         createdAt: stamp,
       })
       if (state.mode !== 'ask') {
@@ -5049,7 +5049,7 @@ test.describe('PDF from the server', () => {
       // No error is shown, and the person stays signed in on the same page
       await expect(page.getByText('Không tạo được tệp PDF')).toHaveCount(0)
       expect(page.url()).toBe(before)
-      expect(await page.evaluate(() => localStorage.getItem('hocluc.accessToken'))).toBeTruthy()
+      expect(await page.evaluate(async () => { const path = '/src/lib/api.ts'; return (await import(path)).getAccessToken() })).toBeTruthy()
     })
   }
 
