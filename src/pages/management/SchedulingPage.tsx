@@ -182,7 +182,7 @@ export default function SchedulingPage({ role, navigation }: Props) {
           s.setWizardOpen(false)
           const warnings = result.warnings ?? []
           const skipped = result.missingSessions ?? 0
-          setCreationWarning(skipped || warnings.length ? [`Đã tạo lịch, bỏ qua ${skipped} buổi.`, ...warnings] : [])
+          setCreationWarning(skipped || warnings.length ? [skipped ? `Đã tạo lịch, bỏ qua ${skipped} buổi.` : 'Đã tạo lịch.', ...warnings] : [])
           s.setNotice(skipped || warnings.length ? '' : 'Đã tạo lịch dạy trực tuyến.')
           s.reloadClasses()
         }}
