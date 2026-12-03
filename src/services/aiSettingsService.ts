@@ -50,9 +50,19 @@ export interface AiUsageTotals {
   failures: number
   inputTokens: number
   outputTokens: number
+  costUsd?: number | null
+  costComplete?: boolean
 }
 export interface AiModelUsage extends AiUsageTotals {
   model: string
+  inputUsdPerMillion?: number | null
+  outputUsdPerMillion?: number | null
+}
+interface AiModelPrice {
+  provider: AiProvider
+  model: string
+  inputUsdPerMillion: number
+  outputUsdPerMillion: number
 }
 /** A provider's health from its latest call (`ERROR` when the latest one failed) and its use over 30 days. */
 export interface AiProviderStatus {
@@ -82,6 +92,15 @@ export const aiSettingsService = {
   async status() {
     const response = await request<AiProviderStatus[]>(`${endpoint}/status`, { auth: true })
     if (!response.data) throw new Error('Không tải được trạng thái nhà cung cấp.')
+    return response.data
+  },
+  async savePrice(price: AiModelPrice) {
+    const response = await request<AiModelPrice & { updatedAt: string }>(`${endpoint}/prices`, {
+      auth: true,
+      method: 'PUT',
+      body: price,
+    })
+    if (!response.data) throw new Error('Không thể lưu giá model.')
     return response.data
   },
   async save(form: AiSettingsForm) {

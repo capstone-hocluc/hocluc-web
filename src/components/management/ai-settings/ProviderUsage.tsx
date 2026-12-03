@@ -1,7 +1,10 @@
+import { useMemo, useState } from 'react'
 import type { ColumnDef } from '@tanstack/react-table'
+import Button from '../../console/button'
 import DataTable from '../../console/data-table'
 import type { AiModelUsage, AiProviderStatus } from '../../../services/aiSettingsService'
-import { formatCount, formatTime, formatTokens } from './providerStatus'
+import ModelPriceDialog from './ModelPriceDialog'
+import { formatCount, formatTime, formatTokens, formatUsd } from './providerStatus'
 
 const modelColumns: ColumnDef<AiModelUsage>[] = [
   {
@@ -25,7 +28,52 @@ const modelColumns: ColumnDef<AiModelUsage>[] = [
 ]
 
 /** What the provider has been used for: totals by period, its latest answer and failure, and each model. */
-export default function ProviderUsage({ status }: { status: AiProviderStatus }) {
+export default function ProviderUsage({
+  status,
+  refreshStatus,
+}: {
+  status: AiProviderStatus
+  refreshStatus: () => Promise<void>
+}) {
+  const [editingModel, setEditingModel] = useState<AiModelUsage | null>(null)
+  const columns = useMemo<ColumnDef<AiModelUsage>[]>(
+    () => [
+      ...modelColumns,
+      {
+        id: 'price',
+        header: 'Giá / triệu token',
+        cell: ({ row }) => {
+          const model = row.original
+          const { inputUsdPerMillion, outputUsdPerMillion } = model
+          return (
+            <div className="flex flex-wrap items-center gap-x-2">
+              <span title="Giá token vào / ra" className="whitespace-nowrap">
+                {inputUsdPerMillion == null || outputUsdPerMillion == null
+                  ? 'Chưa có giá'
+                  : `${formatUsd(inputUsdPerMillion)} / ${formatUsd(outputUsdPerMillion)}`}
+              </span>
+              {model.model && (
+                <Button
+                  appearance="ghost"
+                  size="sm"
+                  aria-label={`Sửa giá ${model.model}`}
+                  onClick={() => setEditingModel(model)}
+                >
+                  Sửa giá
+                </Button>
+              )}
+            </div>
+          )
+        },
+      },
+      {
+        id: 'cost',
+        header: 'Chi phí (USD)',
+        cell: ({ row }) => (row.original.costUsd == null ? '—' : formatUsd(row.original.costUsd)),
+      },
+    ],
+    []
+  )
   const periods = [
     { label: 'Hôm nay', totals: status.today },
     { label: '7 ngày', totals: status.week },
@@ -49,6 +97,18 @@ export default function ProviderUsage({ status }: { status: AiProviderStatus }) 
                 <span className="text-danger"> · {formatCount(totals.failures)} lỗi</span>
               )}
             </dd>
+            <dd
+              className="text-sm font-medium text-text-primary"
+              title={
+                totals.costUsd != null && totals.costComplete === false
+                  ? 'Một số model chưa có giá.'
+                  : undefined
+              }
+            >
+              {totals.costUsd == null
+                ? '—'
+                : `${totals.costComplete === false ? '≥ ' : ''}${formatUsd(totals.costUsd)}`}
+            </dd>
           </div>
         ))}
       </dl>
@@ -62,7 +122,15 @@ export default function ProviderUsage({ status }: { status: AiProviderStatus }) 
         </p>
       )}
       {status.models.length > 0 && (
-        <DataTable columns={modelColumns} data={status.models} getRowKey={(row) => row.model} />
+        <DataTable columns={columns} data={status.models} getRowKey={(row) => row.model} />
+      )}
+      {editingModel && (
+        <ModelPriceDialog
+          provider={status.provider}
+          model={editingModel}
+          refreshStatus={refreshStatus}
+          onClose={() => setEditingModel(null)}
+        />
       )}
     </section>
   )

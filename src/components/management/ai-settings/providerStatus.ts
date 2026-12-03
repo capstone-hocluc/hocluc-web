@@ -36,9 +36,11 @@ export function providerRows(
 
 const counts = new Intl.NumberFormat('vi-VN')
 const compact = new Intl.NumberFormat('vi-VN', { notation: 'compact', maximumFractionDigits: 1 })
+const usd = new Intl.NumberFormat('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 4 })
 
 export const formatCount = (value: number) => counts.format(value)
 export const formatTokens = (value: number) => compact.format(value)
+export const formatUsd = (value: number) => `$${usd.format(value)}`
 
 export function formatTime(value: string | null) {
   if (!value) return '—'

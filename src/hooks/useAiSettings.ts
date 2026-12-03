@@ -265,6 +265,7 @@ export function useAiSettings() {
     modelsError,
     statuses,
     statusError,
+    refreshStatus,
     loadModels,
     toggleDetails,
     update,
