@@ -3,9 +3,12 @@ import { cn } from '../../../lib/cn'
 import { fieldControlClass } from '../../console/form-field'
 import SearchSelectField, { type SearchSelectOption } from '../../console/search-select-field'
 import type { AiModelOption } from '../../../services/aiSettingsService'
+import { readableModelName } from './model-name'
 
+/** The model's name and its id; a provider that lists ids only (an OpenAI-compatible router) gets a name read from the id. */
 function optionLabel(model: AiModelOption) {
-  return model.name && model.name !== model.id ? `${model.name} · ${model.id}` : model.id
+  const name = model.name && model.name !== model.id ? model.name : readableModelName(model.id)
+  return name !== model.id ? `${name} · ${model.id}` : model.id
 }
 
 /**
