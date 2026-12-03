@@ -81,7 +81,10 @@ export interface StartAttemptResult {
 
 export interface SavedAttemptAnswer {
   questionId: string
-  selectedOptionId: string
+  /** The choice on a single-answer question. */
+  selectedOptionId: string | null
+  /** The options ticked on a multiple-answer question. */
+  selectedOptionIds?: string[] | null
 }
 
 export interface QuizAttemptDetail {
@@ -108,9 +111,11 @@ export interface QuizAttemptDetail {
   answers: SavedAttemptAnswer[]
 }
 
+/** A single-answer question sends its choice; a multiple-answer question sends every option ticked (none = unanswered). */
 export interface SaveQuizAnswerRequest {
   questionId: string
-  selectedOptionId: string
+  selectedOptionId?: string | null
+  selectedOptionIds?: string[]
 }
 
 export interface QuizReviewOption {
@@ -124,12 +129,14 @@ export interface QuizReviewQuestion {
   questionId: string
   sequence: number
   questionText: string
+  questionType?: string
   imageUrl: string | null
   categoryId: string | null
   categoryName: string | null
   explanation: string | null
   options: QuizReviewOption[]
   selectedOptionId: string | null
+  selectedOptionIds?: string[] | null
   answered: boolean
   correct: boolean
 }

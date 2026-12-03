@@ -1,10 +1,12 @@
 import { CheckCircle2, XCircle } from '../console/icons'
 import type { QuizReviewQuestion } from '../../services/assessmentService'
+import { pickedOptionIds } from '../../lib/quiz-answers'
 import { bySequence } from '../../lib/sequence'
 import { cn } from '../../lib/cn'
 import Card from '../ui/Card'
 import StatusBadge from '../ui/StatusBadge'
 import MathText from '../ui/MathText'
+import ReviewOptionRow from './ReviewOptionRow'
 
 interface QuizReviewQuestionCardProps {
   question: QuizReviewQuestion
@@ -15,6 +17,7 @@ interface QuizReviewQuestionCardProps {
 // true - this component always reveals correctness, by design.
 function QuizReviewQuestionCard({ question, index }: QuizReviewQuestionCardProps) {
   const verdict = !question.answered ? 'unanswered' : question.correct ? 'correct' : 'incorrect'
+  const picked = pickedOptionIds(question)
 
   return (
     <Card
@@ -61,40 +64,9 @@ function QuizReviewQuestionCard({ question, index }: QuizReviewQuestionCardProps
       </p>
 
       <div className="flex flex-col gap-2.5">
-        {bySequence(question.options).map((option, optionIndex) => {
-          const isSelected = option.optionId === question.selectedOptionId
-          const isWrongPick = isSelected && !option.correct
-          return (
-            <div
-              key={option.optionId}
-              className={cn(
-                'flex min-h-12 items-center gap-3 rounded-xl border px-4 py-2.5 text-[15px]',
-                option.correct
-                  ? 'border-success bg-badge-success-bg font-semibold text-badge-success-text'
-                  : isWrongPick
-                    ? 'border-danger-line bg-badge-danger-bg font-semibold text-badge-danger-text'
-                    : 'border-line bg-surface font-semibold text-text-body'
-              )}
-            >
-              <span
-                aria-hidden="true"
-                className={cn(
-                  'grid size-8 shrink-0 place-items-center rounded-lg text-sm font-bold',
-                  option.correct
-                    ? 'bg-success text-white'
-                    : isWrongPick
-                      ? 'bg-danger text-white'
-                      : 'bg-surface-sky text-text-body'
-                )}
-              >
-                {String.fromCharCode(65 + optionIndex)}
-              </span>
-              <span className="min-w-0 flex-1"><MathText>{option.optionText}</MathText></span>
-              {option.correct && <CheckCircle2 size={18} className="shrink-0" />}
-              {isWrongPick && <XCircle size={18} className="shrink-0" />}
-            </div>
-          )
-        })}
+        {bySequence(question.options).map((option, optionIndex) => (
+          <ReviewOptionRow key={option.optionId} option={option} index={optionIndex} picked={picked.includes(option.optionId)} />
+        ))}
       </div>
 
       {question.explanation && (

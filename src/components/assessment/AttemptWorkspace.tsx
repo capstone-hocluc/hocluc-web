@@ -67,9 +67,9 @@ function AttemptWorkspace({ session, questions, title = 'Bài thi', onExit, onVi
         {questions.map((question, index) => <div key={question.id} className={styles.question} tabIndex={-1}
           ref={element => { if (element) questionRefs.current.set(question.id, element); else questionRefs.current.delete(question.id) }}
           onFocusCapture={() => setCurrentIndex(index)}>
-          <QuizQuestionCard question={question} index={index} total={questions.length} selectedOptionId={selectedAnswers[question.id] || null}
+          <QuizQuestionCard question={question} index={index} total={questions.length} selectedOptionIds={selectedAnswers[question.id] ?? []}
             saving={session.savingQuestionIds.has(question.id)} saveFailed={session.failedQuestionIds.has(question.id)} disabled={inputsDisabled}
-            onSelectOption={optionId => { setCurrentIndex(index); session.selectOption(question.id, optionId) }} />
+            onChange={optionIds => { setCurrentIndex(index); session.chooseOptions(question, optionIds) }} />
         </div>)}
         <div className={styles.endAction}><Button disabled={inputsDisabled} onClick={() => session.setShowSubmitDialog(true)}>Nộp bài</Button></div>
       </div>
