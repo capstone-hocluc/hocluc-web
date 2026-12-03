@@ -89,10 +89,8 @@ export function getStudentNavKey(route: StudentRoute | null): StudentNavKey | nu
     case 'placement-review':
       return 'assessments'
     case 'courses':
-    case 'course-detail':
     case 'course-study':
     case 'lesson':
-    case 'activity':
     case 'quiz':
     case 'quiz-attempt':
     case 'attempt-review':

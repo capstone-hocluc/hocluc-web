@@ -3,7 +3,7 @@
 // pick the page), and legacy-URL normalisation.
 //
 //   /student/dashboard | learning-profile | profile
-//   /student/courses[/:courseId[/study[/lessons/:lessonId] | /:activityType/:activityId]]
+//   /student/courses[/:courseId/study[/lessons/:lessonId]]
 //   /student/assessments/quizzes/:quizId[/attempts/:attemptId]
 //   /student/assessments/attempts/:attemptId/review
 //   /student/assessments/placement[/result | /attempts/:attemptId[/review]]
@@ -22,13 +22,10 @@ export const studentRoutes = {
   profile: (section?: 'personal' | 'student' | 'security' | 'wallet' | 'orders') =>
     section ? `/student/profile?section=${enc(section)}` : '/student/profile',
   courses: () => '/student/courses',
-  courseDetail: (courseId: string) => `/student/courses/${enc(courseId)}`,
   courseStudy: (courseId: string, tab?: 'exams') =>
     `/student/courses/${enc(courseId)}/study${tab ? `?tab=${tab}` : ''}`,
   lesson: (courseId: string, lessonId: string) =>
     `/student/courses/${enc(courseId)}/study/lessons/${enc(lessonId)}`,
-  activity: (courseId: string, activityType: string, activityId: string) =>
-    `/student/courses/${enc(courseId)}/${enc(activityType)}/${enc(activityId)}`,
   quiz: (quizId: string) => `/student/assessments/quizzes/${enc(quizId)}`,
   quizAttempt: (quizId: string, attemptId: string) =>
     `/student/assessments/quizzes/${enc(quizId)}/attempts/${enc(attemptId)}`,
@@ -58,10 +55,8 @@ export type StudentRoute =
   | { name: 'wallet' }
   | { name: 'profile' }
   | { name: 'courses' }
-  | { name: 'course-detail'; courseId: string }
   | { name: 'course-study'; courseId: string }
   | { name: 'lesson'; courseId: string; lessonId: string }
-  | { name: 'activity'; courseId: string; activityType: string; activityId: string }
   | { name: 'quiz'; quizId: string }
   | { name: 'quiz-attempt'; quizId: string; attemptId: string }
   | { name: 'attempt-review'; attemptId: string }
@@ -80,6 +75,9 @@ function segmentsOf(path: string) {
 //   /assessments/...                   ->  /student/assessments/...
 // /courses/:id (public course detail) is deliberately NOT mapped.
 export function toStudentPath(path: string) {
+  const oldCoursePath = path.match(/^(\/student\/courses\/[^/?#]+)\/?([?#].*)?$/)
+  if (oldCoursePath) return `${oldCoursePath[1]}/study${oldCoursePath[2] ?? ''}`
+
   const parts = path.split('/').filter(Boolean)
   const isLegacyStudy =
     parts[0] === 'courses' &&
@@ -124,13 +122,11 @@ export function parseStudentRoute(path: string): StudentRoute | null {
     case 'courses': {
       if (rest.length === 0) return { name: 'courses' }
       const courseId = a
-      if (rest.length === 1) return { name: 'course-detail', courseId }
       if (b === 'study') {
         if (rest.length === 2) return { name: 'course-study', courseId }
         if (rest.length === 4 && c === 'lessons') return { name: 'lesson', courseId, lessonId: d }
         return null
       }
-      if (rest.length === 3) return { name: 'activity', courseId, activityType: b, activityId: c }
       return null
     }
     case 'assessments': {

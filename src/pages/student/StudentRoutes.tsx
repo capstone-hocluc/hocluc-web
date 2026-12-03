@@ -12,9 +12,6 @@ import StudentRoadmapPage from './StudentRoadmapPage'
 import StudentDashboard from './StudentDashboard'
 import MyCourses from './MyCourses'
 import StudentAssessments from './StudentAssessments'
-import CourseDetail from './CourseDetail'
-import LearningActivity from './LearningActivity'
-import VideoLearningPage from './VideoLearningPage'
 import LearningProfile from './LearningProfile'
 import AccountProfile, { type AccountSection } from './AccountProfile'
 import CourseStudyPage from '../course/CourseStudyPage'
@@ -180,38 +177,6 @@ function StudentRoutes({
             }
             onOpenQuiz={(quizId) => navigateQuiz(studentRoutes.quiz(quizId), studentRoutes.lesson(route.courseId, route.lessonId))}
             onOpenTutor={() => openTutor()}
-          />
-        )
-      case 'course-detail':
-        return (
-          <CourseDetail
-            courseId={route.courseId}
-            onBack={() => navigate(studentRoutes.courses())}
-            onOpenActivity={(courseId, type, activityId) =>
-              navigate(studentRoutes.activity(courseId, type, activityId))
-            }
-          />
-        )
-      case 'activity':
-        if (route.activityType === 'lessons') {
-          return (
-            <VideoLearningPage
-              courseId={route.courseId}
-              activityId={route.activityId}
-              onBackCourse={() => navigate(studentRoutes.courseDetail(route.courseId))}
-              onCourses={() => navigate(studentRoutes.courses())}
-              onNavigateActivity={(courseId, type, activityId) =>
-                navigate(studentRoutes.activity(courseId, type, activityId))
-              }
-            />
-          )
-        }
-        return (
-          <LearningActivity
-            courseId={route.courseId}
-            routeType={route.activityType}
-            activityId={route.activityId}
-            onBack={() => navigate(studentRoutes.courseDetail(route.courseId))}
           />
         )
       case 'quiz':

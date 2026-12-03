@@ -8,7 +8,6 @@ import type { CourseStudy, MyCourseEnrollment } from '../services/courseService'
 import type { CourseCompetency } from '../services/freeExamService'
 import type { StudentApiSnapshot } from '../services/studentService'
 import type { UserProfile } from '../services/userService'
-import type { LessonDetail } from '../services/lessonService'
 import { findFirstLesson } from '../components/student/course/studyUtils'
 import { formatExamLabel, formatCourseTrack } from './courseFormat'
 import { bySequence } from './sequence'
@@ -229,65 +228,3 @@ export function buildLearningProfileViewModel(
 }
 
 // ------------------------------------------------------------ video learning
-
-const lessonStatusToActivity: Record<string, string> = {
-  COMPLETED: 'completed',
-  IN_PROGRESS: 'in-progress',
-}
-
-export interface VideoActivity {
-  id: string
-  title: string
-  type: string
-  status: string
-  duration: string
-  videoUrl?: string | null
-}
-
-export interface VideoLessonItem {
-  activity: VideoActivity
-  chapterTitle: string
-  subjectTitle: string
-}
-
-// Same shape the prototype player reads from data/courseLookup, built from real
-// data: GET /lessons/{id} (title, video, duration, previous/next) and
-// GET /courses/{id}/study (course title + lesson list for the drawer).
-// The AI panel and the fake controls stay prototype (no backend for them).
-export function buildRealVideoSource(lesson: LessonDetail, study: CourseStudy) {
-  const items: VideoLessonItem[] = bySequence(study.phases).flatMap((phase) =>
-    bySequence(phase.sections).flatMap((section) =>
-      bySequence(section.chapters).flatMap((chapter) =>
-        bySequence(chapter.lessons).map((item) => ({
-          activity: {
-            id: item.id,
-            title: item.title,
-            type: item.contentType === 'VIDEO' ? 'Video' : 'Bài học',
-            status: lessonStatusToActivity[item.status] || 'available',
-            duration: `${Math.max(1, Math.round((item.durationSeconds || 0) / 60))} phút`,
-          },
-          chapterTitle: chapter.title,
-          subjectTitle: section.title,
-        }))
-      )
-    )
-  )
-  const found = items.find((item) => item.activity.id === lesson.id)
-  const current: VideoLessonItem = {
-    chapterTitle: lesson.chapterTitle || found?.chapterTitle || '',
-    subjectTitle: lesson.sectionCourseTitle || found?.subjectTitle || '',
-    activity: {
-      ...(found?.activity ?? { id: lesson.id, status: 'available' }),
-      title: lesson.title,
-      type: lesson.contentType === 'VIDEO' ? 'Video' : 'Bài học',
-      duration: `${Math.max(1, Math.round((lesson.durationSeconds || 0) / 60))} phút`,
-    },
-  }
-  const byId = (id: string | null) => items.find((item) => item.activity.id === id) || null
-  return {
-    lesson,
-    context: { ...current, course: { title: study.title } },
-    lessons: items,
-    adjacent: { previous: byId(lesson.previousLessonId), next: byId(lesson.nextLessonId) },
-  }
-}

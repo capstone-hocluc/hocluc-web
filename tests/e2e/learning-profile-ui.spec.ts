@@ -752,6 +752,18 @@ test('Overview shows aggregated competency and learning shows the subject breakd
   await expect(page.getByRole('list', { name: 'Kết quả theo lĩnh vực' })).toContainText('33.33%')
 })
 
+test('The old course address opens the study page and Back returns to My courses', async ({ page }) => {
+  await installQuizFixture(page, 'STUDENT')
+  await page.goto('/student/courses')
+  await page.goto(`/student/courses/${QUIZ_IDS.course}`)
+
+  await expect(page).toHaveURL(`/student/courses/${QUIZ_IDS.course}/study`)
+  await expect(page.getByRole('heading', { name: 'Khóa học Student', exact: true })).toBeVisible()
+
+  await page.goBack()
+  await expect(page).toHaveURL('/student/courses')
+})
+
 test('My courses links to the catalog and AI returns to its course or lesson after reload', async ({ page }, testInfo) => {
   const state = await installQuizFixture(page, 'STUDENT', { trackLessonProgress: true })
   await page.route((url) => url.pathname === '/api/v1/courses/my', (route) => route.fulfill({ json: { success: true, data: [
