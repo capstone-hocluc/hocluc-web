@@ -40,7 +40,7 @@ const DEV_ACCOUNTS = [
   { label: 'Teacher', email: 'teacher@gmail.com' },
   { label: 'Mentor', email: 'mentor@gmail.com' },
 ] as const
-const DEV_PASSWORD = '123456'
+const DEV_PASSWORD = 'hocluc@2026'
 
 // Console accounts may use internal addresses, so only the shape is checked here; the server decides the rest.
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+$/

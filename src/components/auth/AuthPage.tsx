@@ -24,7 +24,7 @@ import {
 
 // Tạm thời, chỉ chạy local: đăng nhập nhanh bằng tài khoản dev. Không hiện ở bản production.
 const DEV_LEARNERS = [{ label: 'Học viên', email: 'student@gmail.com' }] as const
-const DEV_PASSWORD = '123456'
+const DEV_PASSWORD = 'hocluc@2026'
 
 const DEFAULT_ALLOWED_ROLES: readonly UserRole[] = ['STUDENT']
 
