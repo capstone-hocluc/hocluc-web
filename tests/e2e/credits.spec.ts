@@ -1,3 +1,4 @@
+import { signIn } from './support/sign-in'
 import { expect, test, type Page } from '@playwright/test'
 
 /** Student credits: wallet, pack purchase hand-off, and the photo solver, against BE-shaped fixtures. */
@@ -29,9 +30,6 @@ async function install(page: Page, role = 'STUDENT') {
     adminWrites: [] as Array<{ method: string; path: string; body: unknown }>,
   }
   page.on('pageerror', (error) => state.pageErrors.push(error.message))
-  await page.addInitScript((value) => {
-    if (!localStorage.getItem('hocluc.accessToken')) localStorage.setItem('hocluc.accessToken', value)
-  }, tokenFor(role))
   await page.route('**/*', async (route) => {
     const request = route.request()
     const url = new URL(request.url())
@@ -143,6 +141,7 @@ async function install(page: Page, role = 'STUDENT') {
     state.unmatched.push(`${method} ${path}`)
     return answer(null, 404)
   })
+  await signIn(page, tokenFor(role))
   return state
 }
 

@@ -390,9 +390,9 @@ test('a late save after the role changed is discarded and sends no follow-up que
   state.writeGate = new Promise<void>(resolve => { release = resolve })
   await page.getByRole('button', { name: 'Lưu thay đổi', exact: true }).click()
   await expect.poll(() => writes(state).length).toBe(1)
-  await page.evaluate(token => {
-    localStorage.setItem('hocluc.accessToken', token)
-    window.dispatchEvent(new Event('hocluc:tokens-changed'))
+  await page.evaluate(async token => {
+    const path = '/src/lib/api.ts'
+    ;(await import(path)).setTokens({ accessToken: token })
   }, quizToken('TEACHER'))
   // Profile invalidation now lets the outer management guard block the old role's URL.
   await expect(page.getByRole('heading', { name: 'Bạn không có quyền truy cập' })).toBeVisible()

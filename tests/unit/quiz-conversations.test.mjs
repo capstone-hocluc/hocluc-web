@@ -3,27 +3,30 @@ import { after, before, test } from 'node:test'
 import { createServer } from 'vite'
 
 let vite
+let api
 let service
 let quizDraft
 
 before(async () => {
+  const values = new Map()
+  globalThis.localStorage = { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value), removeItem: key => values.delete(key) }
+  globalThis.window = new EventTarget()
   vite = await createServer({ configFile: false, optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true, watch: null, ws: false } })
+  api = await vite.ssrLoadModule('/src/lib/api.ts')
   service = await vite.ssrLoadModule('/src/services/aiAssistantService.ts')
   quizDraft = await vite.ssrLoadModule('/src/components/management/quiz/quiz-assistant-draft.ts')
 })
 
-after(async () => { await vite?.close() })
+after(async () => { await vite?.close(); delete globalThis.localStorage; delete globalThis.window })
 
 function mockRequest(t, handler, role = 'STAFF') {
   const token = `stub.${Buffer.from(JSON.stringify({ sub: 'test', role: `ROLE_${role}` })).toString('base64url')}.stub`
-  const storage = { getItem: (key) => key === 'hocluc.accessToken' ? token : null }
+  api.setTokens({ accessToken: token })
   t.mock.method(globalThis, 'fetch', async (input, request) => {
     const { pathname, searchParams } = new URL(input)
     const { status = 200, data, message } = handler(pathname, searchParams, request)
     return Response.json({ success: status < 400, status, data, message }, { status })
   })
-  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: storage })
-  t.after(() => { delete globalThis.localStorage })
 }
 
 test('lists quiz conversations separately from standalone workspace conversations', async (t) => {
