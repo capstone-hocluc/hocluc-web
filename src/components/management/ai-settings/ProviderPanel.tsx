@@ -21,7 +21,7 @@ export default function ProviderPanel({
       {/* Nothing to show for a provider that has never been called. */}
       {provider.status &&
         (provider.status.month.calls > 0 || provider.status.health !== 'UNKNOWN') && (
-          <ProviderUsage status={provider.status} />
+          <ProviderUsage status={provider.status} refreshStatus={state.refreshStatus} />
         )}
       <ProviderDetails state={state} />
     </section>

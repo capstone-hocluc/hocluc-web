@@ -10,6 +10,8 @@ interface AiSettingsRouteOptions {
   modelsUnsupported?: boolean
 }
 
+const priceError = 'Giá chỉ được có tối đa 4 chữ số thập phân.'
+
 function installAiSettingsRoutes(page: Page, options: AiSettingsRouteOptions = {}) {
   const state = {
     active: options.active ?? 'openai',
@@ -22,6 +24,13 @@ function installAiSettingsRoutes(page: Page, options: AiSettingsRouteOptions = {
     jevSaved: null as Record<string, unknown> | null,
     composeSaved: null as Record<string, unknown> | null,
     modelsAsked: null as Record<string, unknown> | null,
+    priceSaved: null as {
+      provider: string
+      model: string
+      inputUsdPerMillion: number
+      outputUsdPerMillion: number
+    } | null,
+    priceStatus: 200,
     systemGate: null as Promise<void> | null,
     composeGate: null as Promise<void> | null,
     jevGate: null as Promise<void> | null,
@@ -68,8 +77,12 @@ function installAiSettingsRoutes(page: Page, options: AiSettingsRouteOptions = {
     if (url.pathname.endsWith('/status')) {
       if (state.systemGate) await state.systemGate
       if (state.statusUnsupported) return notFound()
-      const none = { calls: 0, failures: 0, inputTokens: 0, outputTokens: 0 }
+      const none = { calls: 0, failures: 0, inputTokens: 0, outputTokens: 0, costUsd: null }
       const used = { calls: 1200, failures: 3, inputTokens: 450000, outputTokens: 80000 }
+      const addedCost = state.priceSaved
+        ? (50000 * state.priceSaved.inputUsdPerMillion + 10000 * state.priceSaved.outputUsdPerMillion) /
+          1000000
+        : null
       return response(
         PROVIDERS.map((provider) => ({
           provider,
@@ -79,23 +92,55 @@ function installAiSettingsRoutes(page: Page, options: AiSettingsRouteOptions = {
           lastSuccessAt: provider === 'openai' ? '2026-11-28T03:00:00Z' : null,
           lastFailureAt: provider === 'gemini' ? '2026-11-28T04:00:00Z' : null,
           lastError: provider === 'gemini' ? 'Gemini HTTP 429' : null,
-          today: provider === 'openai' ? { ...used, calls: 40 } : none,
-          week: provider === 'openai' ? used : none,
-          month: provider === 'openai' ? used : none,
+          today: provider === 'openai' ? { ...none, calls: 40 } : none,
+          week:
+            provider === 'openai'
+              ? { calls: 1100, failures: 3, inputTokens: 400000, outputTokens: 70000, costUsd: 1.36 }
+              : none,
+          month:
+            provider === 'openai'
+              ? { ...used, costUsd: 1.36 + (addedCost ?? 0), costComplete: addedCost != null }
+              : none,
           models:
             provider === 'openai'
               ? [
                   {
                     model: 'saved-model',
-                    calls: 1200,
+                    calls: 1100,
                     failures: 3,
-                    inputTokens: 450000,
-                    outputTokens: 80000,
+                    inputTokens: 400000,
+                    outputTokens: 70000,
+                    inputUsdPerMillion: 2,
+                    outputUsdPerMillion: 8,
+                    costUsd: 1.36,
                   },
+                  {
+                    model: 'unpriced-model',
+                    calls: 99,
+                    failures: 0,
+                    inputTokens: 50000,
+                    outputTokens: 10000,
+                    inputUsdPerMillion: state.priceSaved?.inputUsdPerMillion ?? null,
+                    outputUsdPerMillion: state.priceSaved?.outputUsdPerMillion ?? null,
+                    costUsd: addedCost,
+                  },
+                  { ...none, model: '', calls: 1, costUsd: undefined },
                 ]
               : [],
         }))
       )
+    }
+
+    if (url.pathname.endsWith('/prices') && request.method() === 'PUT') {
+      if (state.priceStatus === 404) return notFound()
+      if (state.priceStatus === 400) {
+        return route.fulfill({
+          status: 400,
+          json: { success: false, status: 400, message: priceError },
+        })
+      }
+      state.priceSaved = request.postDataJSON() as NonNullable<typeof state.priceSaved>
+      return response({ ...state.priceSaved, updatedAt: '2026-11-28T04:00:00Z' })
     }
 
     if (url.pathname.endsWith('/models')) {
@@ -233,7 +278,7 @@ test('administrator loads, switches, tests and saves provider settings', async (
   await page.getByRole('button', { name: 'OpenAI', exact: true }).click()
   const panel = page.getByRole('region', { name: 'OpenAI' })
   await expect(panel.getByText('40 lượt')).toBeVisible()
-  await expect(panel.getByRole('cell', { name: 'saved-model' })).toBeVisible()
+  await expect(panel.getByRole('cell', { name: 'saved-model', exact: true })).toBeVisible()
   await expect(page.getByLabel('Khóa API', { exact: true })).toHaveAttribute(
     'placeholder',
     'Đã lưu ••••1234'
@@ -361,6 +406,83 @@ test('administrator loads, switches, tests and saves provider settings', async (
     model: 'jev-test',
     apiKey: '',
   })
+})
+
+test('administrator sees usage costs and can price a model', async ({ page }) => {
+  await installQuizFixture(page, 'ADMINISTRATOR')
+  const state = installAiSettingsRoutes(page)
+
+  await page.goto('/console/admin/ai-settings')
+  await page.getByRole('button', { name: 'OpenAI', exact: true }).click()
+  const usage = page.getByRole('region', { name: 'Lượt dùng' })
+  const today = usage.locator('dl > div').filter({ hasText: 'Hôm nay' })
+  const week = usage.locator('dl > div').filter({ hasText: '7 ngày' })
+  const month = usage.locator('dl > div').filter({ hasText: '30 ngày' })
+  await expect(today.getByText('—', { exact: true })).toBeVisible()
+  await expect(week.getByText('$1,36', { exact: true })).toBeVisible()
+  await expect(month.getByText('≥ $1,36', { exact: true })).toHaveAttribute(
+    'title',
+    'Một số model chưa có giá.'
+  )
+
+  const priced = usage.getByRole('row').filter({ hasText: 'saved-model' })
+  await expect(priced.getByText('$2,00 / $8,00', { exact: true })).toBeVisible()
+  await expect(priced.getByRole('cell', { name: '$1,36', exact: true })).toBeVisible()
+  const unpriced = usage.getByRole('row').filter({ hasText: 'unpriced-model' })
+  await expect(unpriced.getByText('Chưa có giá', { exact: true })).toBeVisible()
+  await expect(unpriced.getByRole('cell', { name: '—', exact: true })).toBeVisible()
+  await expect(usage.getByRole('row', { name: /Không rõ/ }).getByRole('button')).toHaveCount(0)
+
+  const dialog = page.getByRole('dialog')
+  const input = dialog.getByLabel('Giá token vào (USD / triệu token)')
+  const output = dialog.getByLabel('Giá token ra (USD / triệu token)')
+  await priced.getByRole('button', { name: 'Sửa giá saved-model' }).click()
+  await expect(input).toHaveValue('2')
+  await expect(output).toHaveValue('8')
+  await dialog.getByRole('button', { name: 'Hủy', exact: true }).click()
+  await expect(dialog).toBeHidden()
+
+  await unpriced.getByRole('button', { name: 'Sửa giá unpriced-model' }).click()
+  await expect(input).toHaveValue('')
+  await expect(output).toHaveValue('')
+  const save = dialog.getByRole('button', { name: 'Lưu', exact: true })
+  await save.click()
+  await expect(dialog.getByRole('alert')).toHaveText('Nhập cả hai mức giá từ 0 trở lên.')
+  expect(state.priceSaved).toBeNull()
+  await input.fill('0')
+  await output.fill('15.25')
+  await save.click()
+  await expect(dialog).toBeHidden()
+  expect(state.priceSaved).toEqual({
+    provider: 'openai',
+    model: 'unpriced-model',
+    inputUsdPerMillion: 0,
+    outputUsdPerMillion: 15.25,
+  })
+  await expect(unpriced.getByText('$0,00 / $15,25', { exact: true })).toBeVisible()
+  await expect(unpriced.getByRole('cell', { name: '$0,1525', exact: true })).toBeVisible()
+  await expect(month.getByText('$1,5125', { exact: true })).toBeVisible()
+})
+
+test('price dialog shows validation and unsupported errors from the server', async ({ page }) => {
+  await installQuizFixture(page, 'ADMINISTRATOR')
+  const state = installAiSettingsRoutes(page)
+  state.priceStatus = 400
+
+  await page.goto('/console/admin/ai-settings')
+  await page.getByRole('button', { name: 'OpenAI', exact: true }).click()
+  await page.getByRole('button', { name: 'Sửa giá unpriced-model' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Giá model unpriced-model' })
+  await dialog.getByLabel('Giá token vào (USD / triệu token)').fill('1.12345')
+  await dialog.getByLabel('Giá token ra (USD / triệu token)').fill('2')
+  const save = dialog.getByRole('button', { name: 'Lưu', exact: true })
+  await save.click()
+  await expect(dialog.getByRole('alert')).toHaveText(priceError)
+  await expect(dialog.getByLabel('Giá token vào (USD / triệu token)')).toHaveValue('1.12345')
+
+  state.priceStatus = 404
+  await save.click()
+  await expect(dialog.getByRole('alert')).toHaveText('Máy chủ chưa hỗ trợ lưu giá model.')
 })
 
 test('page still works and shows unsupported messages when /status and /models return 404, including null selectedProvider', async ({
