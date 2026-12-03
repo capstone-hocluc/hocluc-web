@@ -181,9 +181,9 @@ test('active-role switch removes import and Teacher cannot invoke import service
   await installQuizFixture(page, 'STAFF')
   await page.goto(editUrl)
   await choose(page)
-  await page.evaluate(token => {
-    localStorage.setItem('hocluc.accessToken', token)
-    window.dispatchEvent(new Event('hocluc:tokens-changed'))
+  await page.evaluate(async token => {
+    const path = '/src/lib/api.ts'
+    ;(await import(path)).setTokens({ accessToken: token })
   }, quizToken('TEACHER'))
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(entry(page)).toHaveCount(0)

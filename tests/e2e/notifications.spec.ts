@@ -214,9 +214,9 @@ test('role switch closes the notification detail and discards its old content', 
   await page.getByRole('button', { name: 'Xem thông báo: Thông báo QA 1', exact: true }).click()
   await expect(page.getByRole('dialog', { name: 'Chi tiết thông báo', exact: true })).toBeVisible()
   state.items = [{ ...item(99), title: 'Thông báo của Teacher' }]
-  await page.evaluate(token => {
-    localStorage.setItem('hocluc.accessToken', token)
-    window.dispatchEvent(new Event('hocluc:tokens-changed'))
+  await page.evaluate(async token => {
+    const path = '/src/lib/api.ts'
+    ;(await import(path)).setTokens({ accessToken: token })
     window.dispatchEvent(new CustomEvent('hl-navigate', { detail: { path: '/console/teacher/dashboard' } }))
   }, quizToken('TEACHER'))
   await expect(page.getByRole('dialog', { name: 'Chi tiết thông báo', exact: true })).toHaveCount(0)
@@ -234,9 +234,9 @@ test('active-role change drops old feed and rejects a late count response', asyn
   await expect.poll(() => state.requests.filter(r => r.path.endsWith('/unread-count')).length).toBeGreaterThan(0)
   await expect.poll(() => waiting().map(stream => stream.role)).toEqual(['ROLE_STAFF'])
   state.items = [{ ...item(99), title: 'Thông báo của Teacher' }]
-  await page.evaluate(token => {
-    localStorage.setItem('hocluc.accessToken', token)
-    window.dispatchEvent(new Event('hocluc:tokens-changed'))
+  await page.evaluate(async token => {
+    const path = '/src/lib/api.ts'
+    ;(await import(path)).setTokens({ accessToken: token })
     window.dispatchEvent(new CustomEvent('hl-navigate', { detail: { path: '/console/teacher/dashboard' } }))
   }, quizToken('TEACHER'))
   await expect(visibleBell(page)).toHaveAccessibleDescription('1 thông báo chưa đọc')

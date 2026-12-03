@@ -437,6 +437,10 @@ export type AiStreamEvent =
         cells?: number | null
         degraded?: boolean | null
         mimic?: boolean | null
+        /** A short set of questions, not an exam: planned without the bank survey, shown as its question patterns. */
+        set?: boolean | null
+        /** The question patterns a short set got, with how many questions each. */
+        patterns?: { name: string; count: number }[] | null
         /** What the plan changed about the request, e.g. a count cut to the exam's size. */
         notes?: string[] | null
         /** When the server stored this step, in epoch milliseconds (absent from an older server). */
