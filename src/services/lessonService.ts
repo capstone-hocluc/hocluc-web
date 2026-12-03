@@ -1,4 +1,4 @@
-import { request } from '../lib/api'
+import { API_BASE_URL, getAccessToken, request } from '../lib/api'
 
 export interface LessonQuiz {
   id: string
@@ -107,4 +107,15 @@ export async function updateLessonProgress(
   )
   if (!response.data) throw new Error('Không thể cập nhật tiến độ bài học.')
   return response.data
+}
+
+/** Sends a final checkpoint while the document is leaving. */
+export function keepaliveLessonProgress(lessonId: string, payload: UpdateLessonProgressRequest): Promise<Response> | null {
+  const token = getAccessToken()
+  if (!token) return null
+  return fetch(`${API_BASE_URL}/api/v1/lessons/${encodeURIComponent(lessonId)}/progress`, {
+    method: 'PUT', keepalive: true, credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify(payload),
+  })
 }

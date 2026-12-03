@@ -8,6 +8,7 @@ import {
   previewLiveTimetable,
   zoomErrorMessage,
   type LiveTimetablePreviewSession,
+  type LiveTimetableResponse,
   type LiveTimetableSlot,
 } from '../services/liveClassService'
 import { getTeacherAvailability } from '../services/teacherAvailabilityService'
@@ -22,7 +23,7 @@ interface Params {
   courses: Course[]
   teachers: UserSummary[]
   initialCourseId?: string
-  onCreated: () => void
+  onCreated: (result: LiveTimetableResponse) => void
 }
 
 function formatTeacherLabel(t?: UserSummary): string {
@@ -236,7 +237,7 @@ export function useLiveTimetableWizard({
     setErrorMessage('')
     try {
       let num = 0
-      await createLiveTimetable(courseId, {
+      const result = await createLiveTimetable(courseId, {
         teacherId,
         subjectId,
         title: title.trim(),
@@ -254,7 +255,7 @@ export function useLiveTimetableWizard({
           }
         }),
       })
-      onCreated()
+      onCreated(result)
     } catch (error) {
       setErrorMessage(zoomErrorMessage(error, getErrorMessage(error)))
     } finally {

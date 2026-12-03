@@ -151,8 +151,8 @@ test('staff schedules without capacity, views admissions, corrects attendance fr
           },
         ],
         requestedSessions: 1,
-        missingSessions: 0,
-        warnings: [],
+        missingSessions: 1,
+        warnings: ['Giảng viên bận'],
       })
     )
   })
@@ -209,6 +209,7 @@ test('staff schedules without capacity, views admissions, corrects attendance fr
   await expect(wizard.getByText(/chỗ/)).toHaveCount(0)
   await wizard.getByRole('button', { name: 'Tạo 1 buổi', exact: true }).click()
   await expect(wizard).toBeHidden()
+  await expect(page.getByRole('status').filter({ hasText: 'bỏ qua 1 buổi' })).toContainText('Giảng viên bận')
   expect('capacity' in previewBodies[0]).toBe(false)
   expect('capacity' in createBodies[0]).toBe(false)
 
