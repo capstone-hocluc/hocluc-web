@@ -2,6 +2,7 @@ import { useEffect, useRef, type ReactNode } from 'react'
 import { getAccessToken } from '../../lib/api'
 import { useSessionRestore } from '../../hooks/useSessionRestore'
 import { useCurrentUser } from '../../hooks/useCurrentUser'
+import { roleHome } from '../../lib/role-home'
 import type { UserRole } from '../../services/userService'
 import { AuthErrorStatusPage, MaintenanceStatusPage, NoAccessStatusPage } from '../console/status-page'
 
@@ -64,7 +65,7 @@ function ManagementRouteGuard({
 
   if (status === 'idle' || status === 'loading' || !profile) return <LoadingState />
 
-  if (!allowedRoles.includes(profile.role as ManagementRole)) return <NoAccessStatusPage onExit={onExit} />
+  if (!allowedRoles.includes(profile.role as ManagementRole)) return <NoAccessStatusPage onExit={onExit} onHome={() => { window.location.href = roleHome(profile.role) }} />
 
   return <>{children}</>
 }

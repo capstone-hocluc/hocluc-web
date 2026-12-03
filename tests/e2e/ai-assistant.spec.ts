@@ -610,7 +610,7 @@ async function installAiFixture(page: Page, role: UserRole = 'MANAGER', options:
         mode: body.mode,
         content: body.content,
         // As the server marks a request the assistant proposed, sent once the teacher agreed.
-        ...(body.config?.confirmed && body.config?.agreed ? { agreed: true } : {}),
+        ...((body.config as { confirmed?: boolean; agreed?: boolean } | undefined)?.confirmed && (body.config as { agreed?: boolean } | undefined)?.agreed ? { agreed: true } : {}),
         createdAt: stamp,
       })
       if (state.mode !== 'ask') {
@@ -881,14 +881,14 @@ const documentSaves = (state: AiFixtureState, conversationId: string) =>
 async function openAssistant(page: Page) {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/console/manager/ai-assistant')
+  // Wait for the restored session and lazy editor before checking its controls.
+  await expect(docEditor(page)).toHaveAttribute('contenteditable', 'true', { timeout: 15_000 })
   await expect(page.getByRole('complementary', { name: 'Trợ lý AI' })).toBeVisible()
   // The compose settings sit behind the "Tùy chọn" chip; its title sums them up, with no subject in it.
   await expect(page.getByRole('button', { name: 'Tùy chọn', exact: true })).toHaveAttribute(
     'title',
     '5 câu · VACT 2025 · Dùng lại 20% · Lời giải đầy đủ'
   )
-  // The new exam's sheet takes edits once its document is ready; a click before that would not place the caret.
-  await expect(docEditor(page)).toHaveAttribute('contenteditable', 'true')
 }
 
 async function sendCompose(page: Page, text = 'Soạn 2 câu đại số cơ bản') {
@@ -2390,6 +2390,8 @@ const assistantOnExam = (events: [string, unknown][], end: Record<string, unknow
 })
 
 test('a paper the teacher asks the assistant to load from the chat is loaded at once, its reading pinned in the chat', async ({ page }) => {
+  // The reload restores the cookie session and mounts the editor a second time.
+  test.setTimeout(60_000)
   const exam = { key: `ai-assistant/${savedExam.id}/de-2025.pdf`, name: 'de-2025.pdf', contentType: 'application/pdf', size: 8 }
   const { state, bank } = await installAiFixture(page, 'MANAGER', assistantOnExam(
     [['tool', { tool: 'import_paper', arguments: { year: 2025 } }]],
@@ -5049,7 +5051,7 @@ test.describe('PDF from the server', () => {
       // No error is shown, and the person stays signed in on the same page
       await expect(page.getByText('Không tạo được tệp PDF')).toHaveCount(0)
       expect(page.url()).toBe(before)
-      expect(await page.evaluate(() => localStorage.getItem('hocluc.accessToken'))).toBeTruthy()
+      expect(await page.evaluate(async () => { const path = '/src/lib/api.ts'; return (await import(path)).getAccessToken() })).toBeTruthy()
     })
   }
 

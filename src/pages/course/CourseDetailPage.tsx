@@ -26,7 +26,8 @@ import LandingLink from '../../components/landing-page/LandingLink'
 import { formatCoursePrice } from '../../components/landing-page/landing-course-format'
 import { PublicFooter, PublicHeader } from '../../components/landing-page/PublicChrome'
 import { landingHero } from '../../data/landing-content'
-import { ApiError } from '../../lib/api'
+import { ApiError, accessTokenRole, getAccessToken, restoreCookieSession } from '../../lib/api'
+import { loginPathFor } from '../../lib/auth-return-to'
 import { formatExamLabel } from '../../lib/courseFormat'
 import { introVideoSource } from '../../lib/introVideo'
 import { getErrorMessage } from '../../lib/errors'
@@ -133,15 +134,25 @@ function CourseDetailPage({ courseId, onBackToCatalog, onStartLearning, onGoToCa
 
   useEffect(() => {
     let cancelled = false
-    getCourseDetail(courseId)
+    restoreCookieSession().catch(() => null).then(() => getCourseDetail(courseId))
       .then((response) => {
         if (cancelled) return
         if (!response.data) {
           setStatus('not-found')
           return
         }
-        setCourse(response.data)
+        const loadedCourse = response.data
+        setCourse(loadedCourse)
         setStatus('ready')
+        if (sessionStorage.getItem('hocluc.pendingCartCourse') === courseId && accessTokenRole() === 'STUDENT') {
+          sessionStorage.removeItem('hocluc.pendingCartCourse')
+          if (!loadedCourse.inCart && !loadedCourse.purchased) {
+            void addCartItem(courseId).then(result => {
+              if (!cancelled) setCourse(current => current?.id === courseId ? { ...current, inCart: result.data ? result.data.items.some(item => item.courseId === courseId) : true } : current)
+              if (!cancelled) showSuccessToast('Đã thêm khóa học vào giỏ hàng.')
+            }).catch(error => { if (!cancelled) showErrorToast(getErrorMessage(error)) })
+          }
+        }
       })
       .catch((error) => {
         if (cancelled) return
@@ -159,6 +170,12 @@ function CourseDetailPage({ courseId, onBackToCatalog, onStartLearning, onGoToCa
 
   const handleAddToCart = async () => {
     if (!course || addingToCart) return
+    if (!getAccessToken()) {
+      sessionStorage.setItem('hocluc.pendingCartCourse', course.id)
+      window.dispatchEvent(new CustomEvent('hl-navigate', { detail: { path: loginPathFor(`/courses/${course.id}`) } }))
+      return
+    }
+    if (accessTokenRole() !== 'STUDENT') return
     setAddingToCart(true)
     try {
       const response = await addCartItem(course.id)
@@ -211,7 +228,7 @@ function CourseDetailPage({ courseId, onBackToCatalog, onStartLearning, onGoToCa
     }
   }, [course])
 
-  const buy = course && (
+  const buy = course && (!getAccessToken() || accessTokenRole() === 'STUDENT') && (
     <BuyAction
       course={course}
       adding={addingToCart}

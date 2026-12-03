@@ -28,18 +28,8 @@ const DEV_PASSWORD = 'hocluc@2026'
 
 const DEFAULT_ALLOWED_ROLES: readonly UserRole[] = ['STUDENT']
 
-// What the backend's Google sign-in refusals mean for a learner; its own messages are English.
-const GOOGLE_ERRORS: Record<string, string> = {
-  GOOGLE_LOGIN_NOT_CONFIGURED: 'Đăng nhập bằng Google đang tạm tắt. Vui lòng dùng email và mật khẩu.',
-  INVALID_GOOGLE_TOKEN: 'Phiên đăng nhập Google đã hết hạn. Vui lòng thử lại.',
-  GOOGLE_ACCOUNT_NOT_STUDENT: 'Email này thuộc tài khoản nhân sự. Vui lòng đăng nhập ở trang quản lý.',
-  GOOGLE_ACCOUNT_CONFLICT: 'Email này đã gắn với một tài khoản Google khác.',
-  USER_NOT_ACTIVE: 'Tài khoản đang bị khoá. Vui lòng liên hệ hỗ trợ.',
-}
-
 function googleErrorText(error: unknown) {
-  const code = error instanceof ApiError ? error.code : undefined
-  return (code && GOOGLE_ERRORS[code]) || getErrorMessage(error) || 'Đăng nhập với Google không thành công. Vui lòng thử lại.'
+  return getErrorMessage(error)
 }
 
 function AuthPage({
@@ -66,6 +56,7 @@ function AuthPage({
   })
   const [loginLoading, setLoginLoading] = useState(false)
   const [loginError, setLoginError] = useState('')
+  const [inactiveAccount, setInactiveAccount] = useState(false)
   const [googleLoading, setGoogleLoading] = useState(false)
   // Shown under the Google button on both tabs: one sign-in serves login and registration alike.
   const [googleError, setGoogleError] = useState('')
@@ -433,6 +424,7 @@ function AuthPage({
 
     setLoginErrors(nextErrors)
     setLoginError('')
+    setInactiveAccount(false)
     if (Object.keys(nextErrors).length) return
 
     setLoginLoading(true)
@@ -448,6 +440,7 @@ function AuthPage({
     } catch (error) {
       const fieldErrors = error?.errors && typeof error.errors === 'object' ? error.errors : {}
       setLoginErrors(fieldErrors)
+      setInactiveAccount(error instanceof ApiError && error.code === 'USER_NOT_ACTIVE')
       setLoginError(
         getErrorMessage(error) || 'Đăng nhập không thành công. Vui lòng kiểm tra email và mật khẩu.'
       )
@@ -1038,6 +1031,19 @@ function AuthPage({
               <small className="hl-auth-error" role="alert">
                 {loginError}
               </small>
+            )}
+            {!isSignup && inactiveAccount && (
+              <button type="button" className="hl-auth-forgot" disabled={loginLoading} onClick={async () => {
+                setLoginLoading(true)
+                try {
+                  const email = authEmail.trim()
+                  await resendOtp({ email })
+                  setPendingAuthEmail('verification', email)
+                  setVerificationInputEmail(email)
+                  switchMode('verify-email')
+                } catch (error) { setLoginError(getErrorMessage(error)) }
+                finally { setLoginLoading(false) }
+              }}>Xác nhận email</button>
             )}
             {isSignup && registerSuccess && (
               <div className="hl-auth-success" role="status">

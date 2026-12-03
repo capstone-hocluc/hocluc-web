@@ -25,7 +25,7 @@ import TeacherDashboard from './components/teacher/TeacherDashboard'
 import { useCurrentUser } from './hooks/useCurrentUser'
 import { logout } from './services/authService.ts'
 import { getErrorMessage } from './lib/errors'
-import { accessTokenRole } from './lib/api'
+import { accessTokenRole, restoreCookieSession } from './lib/api'
 import { showErrorToast } from './lib/toastBus'
 import type { UserProfile } from './services/userService'
 import { parseStudentRoute, studentRoutes, toStudentPath } from './lib/studentRoutes'
@@ -58,7 +58,10 @@ function replaceHistoryEntry(path: string) {
 }
 
 function App() {
-  const { clearCurrentUser } = useCurrentUser()
+  const { clearCurrentUser, loadCurrentUser } = useCurrentUser()
+  useEffect(() => {
+    void restoreCookieSession().then(token => token ? loadCurrentUser() : null).catch(() => {})
+  }, [loadCurrentUser])
   const getAuthMode = useCallback(() => {
     const rawPath = window.location.pathname.replace(/\/$/, '')
     if (isConsoleLoginPath(rawPath)) {
@@ -614,9 +617,9 @@ function App() {
         onGoToOrders={() => navigateTo('/orders')}
       />
     )
-  // A console URL that matches no screen must not fall through to the public landing page.
-  if (!authMode && isConsolePath(currentPath)) {
-    return <NotFoundStatusPage onHome={() => navigateTo(managementLoginPath())} />
+  // URLs that match no screen have their own error page.
+  if (!authMode && currentPath !== '/') {
+    return <NotFoundStatusPage onHome={() => navigateTo('/')} />
   }
   // Login, signup, verification and recovery float over the landing page as one
   // dialog; the URL still reflects the step so refresh and links keep working.

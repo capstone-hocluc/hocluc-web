@@ -1,3 +1,4 @@
+import { signIn } from './support/sign-in'
 import { expect, test, type Page, type Route } from '@playwright/test'
 import { IDS, fixtureProblems, installCrudFixture } from './core-crud-fixture'
 import { installRoadmapFixture, roadmapProblems, roadmapStudy, ROADMAP_IDS } from './roadmap-fixture'
@@ -47,11 +48,6 @@ interface Summary {
 
 async function installPublic(page: Page, summary: Summary, role?: string) {
   const writes: Array<{ method: string; body: unknown }> = []
-  if (role) {
-    await page.addInitScript((value) => {
-      if (!localStorage.getItem('hocluc.accessToken')) localStorage.setItem('hocluc.accessToken', value)
-    }, tokenFor(role))
-  }
   await page.route('**/api/v1/**', (route) => respond(route, []))
   await page.route('**/api/v1/auth/refresh', (route) =>
     route.fulfill({
@@ -86,6 +82,7 @@ async function installPublic(page: Page, summary: Summary, role?: string) {
     summary.mine = { id: 'mine', rating: 4, comment: 'Ổn', hidden: false, hiddenReason: null, updatedAt: '2026-11-21T03:00:00Z' }
     await respond(route, summary.mine)
   })
+  if (role) await signIn(page, tokenFor(role))
   return writes
 }
 

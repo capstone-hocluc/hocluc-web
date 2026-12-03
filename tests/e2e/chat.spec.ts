@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { CHAT_ID, CHAT_ID_2, MENTOR_ID, SUBJECT_ID, SUBJECT_ID_2, installChatFixture } from './chat-fixture'
 import { mkdir } from 'node:fs/promises'
+import { signIn } from './support/sign-in'
 
 /** A console select is a button that renders its options only while open. */
 async function pick(page: Page, scope: Page | Locator, label: RegExp, option: string) {
@@ -65,7 +66,7 @@ test('manager deep link renders metadata without requesting transcript', async (
   await expect(page.getByText('Lời giải riêng tư QA', { exact: true })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Đổi Mentor', exact: true })).toHaveCount(0)
   expect(state.requests.filter(request => request.path.endsWith('/messages'))).toHaveLength(0)
-  expect(state.requests.filter(request => request.method !== 'GET')).toHaveLength(0)
+  expect(state.requests.filter(request => request.path.startsWith('/api/v1/chat/') && request.method !== 'GET')).toHaveLength(0)
   expect(state.unmatched).toEqual([])
   expect(state.pageErrors).toEqual([])
 })
@@ -115,7 +116,7 @@ test('expired student keeps readable history but cannot create or send', async (
   await expect(page.getByRole('button', { name: 'Yêu cầu mới', exact: true })).toBeDisabled()
   await expect(page.getByLabel('Tin nhắn', { exact: true })).toBeDisabled()
   await expect(page.getByRole('button', { name: 'Gửi', exact: true })).toBeDisabled()
-  expect(state.requests.filter(request => request.method === 'POST')).toHaveLength(0)
+  expect(state.requests.filter(request => request.path.startsWith('/api/v1/chat/') && request.method === 'POST')).toHaveLength(0)
   expect(state.unmatched).toEqual([])
   expect(state.pageErrors).toEqual([])
 })
@@ -217,12 +218,12 @@ test('missing backend shows unavailable and does not invent conversations', asyn
 test('concurrent HTTP and socket token preparation performs a single refresh', async ({ page }) => {
   await installChatFixture(page)
   await page.goto('/student/chat')
+  await expect(page.getByRole('button', { name: 'Yêu cầu mới', exact: true })).toBeEnabled()
   let refreshes = 0
   const encoded = Buffer.from(JSON.stringify({ sub: 'student', role: 'STUDENT', exp: Math.floor(Date.now() / 1000) + 3600 })).toString('base64')
-  await page.route('**/api/v1/auth/refresh', async route => {
+  await signIn(page, () => {
     refreshes++
-    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ success: true, status: 200,
-      data: { accessToken: `new.${encoded}.fixture` } }) })
+    return `new.${encoded}.fixture`
   })
   await page.route('**/api/v1/chat/probe-fixture', route => {
     const refreshed = route.request().headers().authorization === `Bearer new.${encoded}.fixture`
@@ -233,7 +234,7 @@ test('concurrent HTTP and socket token preparation performs a single refresh', a
     const source = '/src/lib/api.ts'
     const api = await import(source)
     const expired = btoa(JSON.stringify({ sub: 'student', role: 'STUDENT', exp: 1 }))
-    localStorage.setItem('hocluc.accessToken', `old.${expired}.fixture`)
+    api.setTokens({ accessToken: `old.${expired}.fixture` })
     const results = await Promise.all([api.request('/api/v1/chat/probe-fixture', { auth: true }), api.ensureFreshAccessToken(true), api.ensureFreshAccessToken()])
     return { ready: results[0].data.ready, tokens: results.slice(1) }
   })
@@ -258,9 +259,9 @@ test('slow 401 from a sibling request retries with the rotated token and one sha
   const state = await installChatFixture(page)
   await page.goto('/student/chat')
   await expect(page.getByRole('button', { name: 'Yêu cầu mới', exact: true })).toBeEnabled()
-  // The stored token no longer matches the one the server currently issues, so
+  // The in-memory token no longer matches the one the server currently issues, so
   // the first probe attempt gets a delayed 401 while a sibling may refresh first.
-  await page.evaluate(() => localStorage.setItem('hocluc.accessToken', 'stale.fixture.token'))
+  await page.evaluate(async () => { const path = '/src/lib/api.ts'; (await import(path)).setTokens({ accessToken: 'stale.fixture.token' }) })
   const results = await page.evaluate(async () => {
     // @ts-expect-error - Vite serves this module path only inside the browser.
     const api = await import('/src/lib/api.ts')
@@ -282,7 +283,7 @@ test('slow 401 from a sibling request retries with the rotated token and one sha
   expect(probes[1].authorization).toContain('stale.fixture.token')
   expect(new Set(probes.slice(2).map(request => request.authorization)).size).toBe(1)
   expect(probes[2].authorization).not.toContain('stale.fixture.token')
-  expect(state.requests.filter(request => request.path === '/api/v1/auth/refresh')).toHaveLength(1)
+  expect(state.requests.filter(request => request.path === '/api/v1/auth/refresh')).toHaveLength(2)
   expect(state.unmatched).toEqual([])
   expect(state.pageErrors).toEqual([])
 })
@@ -312,14 +313,14 @@ test('account switch during a pending send never replays the mutation with the n
   const postsBefore = state.requests.filter(request => request.method === 'POST' && request.path.endsWith('/messages')).length
   state.sendDelayMs = 500
   await page.getByRole('button', { name: 'Gửi', exact: true }).click()
-  await page.evaluate((sub) => {
+  await page.evaluate(async (sub) => {
     const encoded = btoa(JSON.stringify({ sub, role: 'MENTOR', exp: Math.floor(Date.now() / 1000) + 3600 }))
-    localStorage.setItem('hocluc.accessToken', `fixture.${encoded}.fixture`)
-    window.dispatchEvent(new StorageEvent('storage', { key: 'hocluc.accessToken' }))
+    const path = '/src/lib/api.ts'
+    ;(await import(path)).setTokens({ accessToken: `fixture.${encoded}.fixture` })
   }, '40000000-0000-0000-0000-000000000003')
   await page.waitForTimeout(700)
   expect(state.requests.filter(request => request.method === 'POST' && request.path.endsWith('/messages'))).toHaveLength(postsBefore + 1)
-  expect(state.requests.filter(request => request.path === '/api/v1/auth/refresh')).toHaveLength(0)
+  expect(state.requests.filter(request => request.path === '/api/v1/auth/refresh')).toHaveLength(1)
   expect(state.unmatched).toEqual([])
 })
 
@@ -328,10 +329,7 @@ test('logout stops socket reconnects and does not repopulate purged session data
   await page.goto(`/student/chat/${CHAT_ID}`)
   await expect(page.getByText('Lời giải riêng tư QA', { exact: true })).toBeVisible()
   await expect.poll(() => state.socketAttempts).toBeGreaterThan(0)
-  await page.evaluate(() => {
-    localStorage.clear()
-    window.dispatchEvent(new StorageEvent('storage', { key: 'hocluc.accessToken' }))
-  })
+  await page.evaluate(async () => { const path = '/src/lib/api.ts'; (await import(path)).clearTokens() })
   await expect(page.getByText('Lời giải riêng tư QA', { exact: true })).toHaveCount(0)
   await page.waitForTimeout(600)
   const frozen = state.socketAttempts
@@ -789,10 +787,10 @@ test('switching account clears manager metadata and assignment draft', async ({ 
   await page.getByRole('button', { name: 'Đổi Mentor', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'Phân công Mentor', exact: true })
   await dialog.getByRole('textbox', { name: 'Lý do phân công', exact: true }).fill('Lý do nháp đổi phiên QA')
-  await page.evaluate(() => {
+  await page.evaluate(async () => {
     const encoded = btoa(JSON.stringify({ sub: '88888888-8888-8888-8888-888888888888', role: 'STAFF', exp: Math.floor(Date.now() / 1000) + 3600 }))
-    localStorage.setItem('hocluc.accessToken', `fixture.${encoded}.fixture`)
-    window.dispatchEvent(new StorageEvent('storage', { key: 'hocluc.accessToken' }))
+    const path = '/src/lib/api.ts'
+    ;(await import(path)).setTokens({ accessToken: `fixture.${encoded}.fixture` })
   })
   await expect(dialog).toHaveCount(0)
   await page.getByRole('button', { name: 'Đổi Mentor', exact: true }).click()
@@ -1224,7 +1222,7 @@ test('capability-level send restriction disables the composer with its reason', 
   await expect(page.getByLabel('Tin nhắn', { exact: true })).toBeDisabled()
   await expect(page.getByRole('button', { name: 'Gửi', exact: true })).toBeDisabled()
   await expect(page.getByLabel('Đính kèm ảnh hoặc PDF', { exact: true })).toBeDisabled()
-  expect(state.requests.filter(request => request.method === 'POST')).toHaveLength(0)
+  expect(state.requests.filter(request => request.path.startsWith('/api/v1/chat/') && request.method === 'POST')).toHaveLength(0)
   expect(state.unmatched).toEqual([])
   expect(state.pageErrors).toEqual([])
 })
@@ -1383,7 +1381,7 @@ test('a connected socket rotates JWT without losing draft or subsequent events',
   state.sendSocketFrame(JSON.stringify({ type: 'message.created', eventId: 'rotation-evt', conversationId: CHAT_ID, sequence: 2 }))
   await expect(page.getByText('Sự kiện sau JWT rotation QA', { exact: true })).toBeVisible()
   expect(state.requests.filter(request => request.path.endsWith('/messages')).at(-1)?.authorization).toBe(`Bearer ${rotated}`)
-  expect(state.requests.filter(request => request.path.endsWith('/auth/refresh'))).toHaveLength(0)
+  expect(state.requests.filter(request => request.path.endsWith('/auth/refresh'))).toHaveLength(1)
   expect(state.pageErrors).toEqual([])
   expect(state.unmatched).toEqual([])
 })
@@ -1752,10 +1750,7 @@ test('closing or unmounting request modal while sending does not crash', async (
   await dialog.getByLabel('Tiêu đề yêu cầu', { exact: true }).fill('Unmount giữa chừng QA')
   await dialog.getByLabel('Nội dung yêu cầu', { exact: true }).fill('Nội dung unmount QA')
   await dialog.getByRole('button', { name: 'Tạo yêu cầu', exact: true }).click()
-  await page.evaluate(() => {
-    localStorage.clear()
-    window.dispatchEvent(new StorageEvent('storage', { key: 'hocluc.accessToken' }))
-  })
+  await page.evaluate(async () => { const path = '/src/lib/api.ts'; (await import(path)).clearTokens() })
   await page.waitForTimeout(600)
   expect(state.pageErrors).toEqual([])
 })
