@@ -9,6 +9,7 @@ import ConsoleSheet from '../console/sheet'
 import StatCard from '../ui/StatCard'
 import Status from '../console/status'
 import { usePageResource } from '../../hooks/usePageResource'
+import { pickedOptionIds } from '../../lib/quiz-answers'
 import {
   getTeacherAttemptReview,
   getTeacherQuizAttempts,
@@ -90,7 +91,7 @@ function AttemptReviewSheet({ row, onClose }: { row: AttemptRow | null; onClose:
                   {question.imageUrl && <img src={question.imageUrl} alt="" className="mt-2 max-h-48 rounded-lg" />}
                   <ul className="mt-2 space-y-1">
                     {question.options.map((option) => {
-                      const picked = option.optionId === question.selectedOptionId
+                      const picked = pickedOptionIds(question).includes(option.optionId)
                       return (
                         <li
                           key={option.optionId}

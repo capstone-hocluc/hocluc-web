@@ -473,6 +473,7 @@ export interface TeacherAttemptReviewQuestion {
   explanation: string | null
   options: TeacherAttemptReviewOption[]
   selectedOptionId: string | null
+  selectedOptionIds?: string[] | null
   answered: boolean
   correct: boolean
 }
