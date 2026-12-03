@@ -187,3 +187,31 @@ test('entering live room without admission sends student back to schedule', asyn
   expect(state.unmatched).toEqual([])
   expect(state.pageErrors).toEqual([])
 })
+
+test('schedule refreshes on a live class notification and polls in the start window', async ({ page }) => {
+  await page.clock.install()
+  const now = Date.now()
+  const options: ScheduleOptions = { classes: [makeClass('refresh', { startTime: new Date(now).toISOString(), endTime: new Date(now + HOUR).toISOString(), joinPrice: 0 })] }
+  await installStudentSchedule(page, options)
+  let fetches = 0
+  page.on('request', request => { if (new URL(request.url()).pathname === '/api/v1/live-classes') fetches++ })
+  let send: ((body: string) => void) | undefined
+  await page.route('**/api/v1/notifications/stream', async route => {
+    const body = await new Promise<string>(resolve => { send = resolve })
+    await route.fulfill({ status: 200, contentType: 'text/event-stream', body }).catch(() => undefined)
+  })
+  await page.goto('/student/schedule')
+  const agenda = page.getByRole('region', { name: 'Lịch 7 ngày tới' })
+  await expect(agenda.getByRole('button', { name: /^Bắt đầu / })).toBeVisible()
+  await expect.poll(() => Boolean(send)).toBe(true)
+  options.classes[0] = { ...options.classes[0], status: 'LIVE', joinable: true }
+  send!(`event: notification\ndata: ${JSON.stringify({ id: 'n1', type: 'LIVE_CLASS', entityType: 'LIVE_CLASS', title: 'Lớp học', read: false, createdAt: new Date().toISOString() })}\n\n`)
+  await expect(agenda.getByRole('button', { name: 'Tham gia', exact: true })).toBeEnabled()
+  options.classes[0] = { ...options.classes[0], status: 'SCHEDULED', joinable: false }
+  await page.clock.fastForward(30_000)
+  await expect(agenda.getByRole('button', { name: /^Bắt đầu / })).toBeVisible()
+  const beforeHidden = fetches
+  await page.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, value: true }); document.dispatchEvent(new Event('visibilitychange')) })
+  await page.clock.fastForward(60_000)
+  expect(fetches).toBe(beforeHidden)
+})

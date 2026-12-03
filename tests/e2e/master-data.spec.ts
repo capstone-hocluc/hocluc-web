@@ -6,8 +6,8 @@ const version = (status: string) => ({
   importedAt: '2026-10-20T08:00:00Z', sourceFilename: 'toan.xlsx', activatedAt: null,
 })
 
-async function install(page: Page, importAnswer: 'ok' | 'invalid') {
-  const state = await installQuizFixture(page, 'STAFF')
+async function install(page: Page, importAnswer: 'ok' | 'invalid', role: 'STAFF' | 'MANAGER' = 'STAFF') {
+  const state = await installQuizFixture(page, role)
   let versions = [] as ReturnType<typeof version>[]
   const calls: string[] = []
   await page.route('**/api/v1/admin/master-data/**', async route => {
@@ -87,4 +87,18 @@ test('a rejected workbook shows where each error is', async ({ page }) => {
   await expect(row.getByRole('cell', { name: 'code', exact: true })).toBeVisible()
   await expect(row.getByRole('cell', { name: 'Mã bị trùng' })).toBeVisible()
   expect(state.unmatched).toEqual([]); expect(state.pageErrors).toEqual([])
+})
+
+test('manager can open the label set and activate a draft', async ({ page }) => {
+  const { calls } = await install(page, 'ok', 'MANAGER')
+  await page.goto('/console/manager/taxonomy')
+  await page.getByRole('button', { name: 'Nhập file Excel' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('File Excel').setInputFiles(workbook)
+  await dialog.getByRole('button', { name: 'Nhập file', exact: true }).click()
+  await dialog.getByRole('button', { name: 'Xem bản nháp' }).click()
+  await page.getByRole('button', { name: 'Kích hoạt' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Kích hoạt' }).click()
+  await expect(versionBar(page).getByText('Đang dùng', { exact: true })).toBeVisible()
+  expect(calls).toContain('POST /api/v1/admin/master-data/versions/v-1/activate')
 })

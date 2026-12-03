@@ -2,7 +2,7 @@
 
 Implementation branch: `feature/mentor-student-chat`. Worktree: `W:/CapstoneProject/.worktrees/mentor-chat-fe`.
 
-Enable with `VITE_MENTOR_CHAT_ENABLED=true` only when the chat backend is available. The default is disabled (`VITE_MENTOR_CHAT_ENABLED=false`); no production code path substitutes fixture conversations, and HTTP 404/501/network failures remain visible to the user. The chat screens, services and socket must not be reached while the flag is off.
+Mentor chat is enabled by default. Set `VITE_MENTOR_CHAT_ENABLED=false` to disable it; no production code path substitutes fixture conversations, and HTTP 404/501/network failures remain visible to the user. The chat screens, services and socket must not be reached while the flag is off.
 
 ## Baseline (phase 1, 2026-10-11)
 
@@ -42,7 +42,7 @@ Validation on 2026-10-11: **66 chat passed**, app/e2e typecheck, lint, build and
 Current evidence and remaining rollout constraints: `W:/CapstoneProject/plans/261010-2302-mentor-student-chat/reports/261012-live-integration-progress.md`. The same-origin paced real-browser scenario has passed; this does not replace backend expiry/storage tests or certify load, multinode security, every browser edge case, or business-policy rollout. Feature flags remain disabled outside isolated test processes; no merge, push or deployment is implied.
 ## Frontend integration status (2026-10-13)
 
-The mentor chat frontend is integrated in this branch and is ready to merge into `dev`. The student chat route, mentor workspace, management queue and assignment screen are wired into the app navigation and existing UI systems. The chat feature flag remains `VITE_MENTOR_CHAT_ENABLED=false` by default; enable it in an environment only after the backend chat feature is configured.
+The mentor chat frontend is integrated in this branch and is ready to merge into `dev`. The student chat route, mentor workspace, management queue and assignment screen are wired into the app navigation and existing UI systems. Mentor chat is enabled by default; set `VITE_MENTOR_CHAT_ENABLED=false` to disable it.
 
 Management mentor selection is subject-scoped: `GET /api/v1/chat/management/mentors` includes the selected `conversationId`, so the backend resolves the subject and only returns eligible mentors. Attachment downloads use the authenticated API client to fetch protected content with the current bearer token; signed storage URLs are validated against the API origin and expected content route before use.
 

@@ -5,6 +5,7 @@ import {
   getMyLiveAttendanceSummary,
   type ConsoleLiveClass,
 } from '../services/liveClassService'
+import type { UserNotification } from '../services/notificationService'
 import { addLocalDays, localDateTimeToInstant, localToday } from '../lib/scheduling'
 
 export function useStudentSchedule() {
@@ -33,7 +34,28 @@ export function useStudentSchedule() {
     getMyLiveAttendanceSummary
   )
 
+  const reloadClasses = classesResource.reload
   const classes = useMemo(() => classesResource.data ?? [], [classesResource.data])
+
+  useEffect(() => {
+    const onNotification = (event: Event) => {
+      const notification = (event as CustomEvent<UserNotification>).detail
+      if (notification?.type === 'LIVE_CLASS' || notification?.entityType === 'LIVE_CLASS' || notification?.entityType === 'RECURRING_CLASS') reloadClasses()
+    }
+    window.addEventListener('hl-notification', onNotification)
+    return () => window.removeEventListener('hl-notification', onNotification)
+  }, [reloadClasses])
+
+  useEffect(() => {
+    const refresh = () => {
+      if (document.hidden) return
+      const now = Date.now()
+      if (classes.some(c => c.status !== 'CANCELLED' && c.status !== 'COMPLETED' && Date.parse(c.startTime) - 15 * 60_000 <= now && Date.parse(c.endTime) >= now)) reloadClasses()
+    }
+    const timer = window.setInterval(refresh, 30_000)
+    document.addEventListener('visibilitychange', refresh)
+    return () => { window.clearInterval(timer); document.removeEventListener('visibilitychange', refresh) }
+  }, [classes, reloadClasses])
 
   const upcoming7Days = useMemo(() => {
     const today = localToday()
@@ -74,7 +96,7 @@ export function useStudentSchedule() {
     attendance: attendanceResource.data,
     attendanceStatus: attendanceResource.status,
     reload: () => {
-      classesResource.reload()
+      reloadClasses()
       attendanceResource.reload()
     },
   }

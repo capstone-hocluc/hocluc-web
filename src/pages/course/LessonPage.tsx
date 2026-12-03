@@ -11,7 +11,7 @@ import Skeleton from '../../components/ui/Skeleton'
 import Button from '../../components/ui/Button'
 import { ArrowLeft, BookOpen, X } from '../../components/console/icons'
 import { usePageResource } from '../../hooks/usePageResource'
-import { getLesson, updateLessonProgress, type LessonProgress } from '../../services/lessonService'
+import { getLesson, updateLessonProgress, keepaliveLessonProgress, type LessonProgress } from '../../services/lessonService'
 import { refreshCredits } from '../../lib/credits'
 import { getErrorMessage } from '../../lib/errors'
 import { showErrorToast, showSuccessToast } from '../../lib/toastBus'
@@ -36,6 +36,7 @@ function LessonPage({ courseId, lessonId, onBackToStudy, onNavigateLesson, onOpe
   const watchedByVideoRef = useRef<Record<string, number>>({})
 
   const watchSecondsRef = useRef(0)
+  const checkpointRef = useRef<{ lessonId: string; owned: boolean; videoId: string; seconds: number; sent: number; duration: number | null } | null>(null)
   const {
     data: lesson,
     setData: setLesson,
@@ -50,6 +51,7 @@ function LessonPage({ courseId, lessonId, onBackToStudy, onNavigateLesson, onOpe
       setSelectedVideoId(activeVideoRef.current)
       watchedByVideoRef.current = Object.fromEntries((data.progress?.videos ?? []).map(video => [video.videoId, Math.max(0, video.watchedSeconds)]))
       watchSecondsRef.current = watchedByVideoRef.current[activeVideoRef.current] ?? (data.progress?.videos ? 0 : Math.max(0, data.progress?.watchDurationSeconds ?? 0))
+      checkpointRef.current = { lessonId: data.id, owned: data.owned, videoId: activeVideoRef.current, seconds: watchSecondsRef.current, sent: watchSecondsRef.current, duration: initialVideo?.durationSeconds ?? data.durationSeconds }
     },
   })
 
@@ -62,6 +64,28 @@ function LessonPage({ courseId, lessonId, onBackToStudy, onNavigateLesson, onOpe
     mountedRef.current = true
     return () => { mountedRef.current = false }
   }, [])
+
+  useEffect(() => {
+    const flush = () => {
+      const checkpoint = checkpointRef.current
+      if (!checkpoint || checkpoint.lessonId !== lessonId || !checkpoint.owned || checkpoint.seconds <= checkpoint.sent) return
+      const seconds = checkpoint.duration && checkpoint.duration > 0 ? Math.min(checkpoint.seconds, checkpoint.duration) : checkpoint.seconds
+      if (seconds <= checkpoint.sent) return
+      const previous = checkpoint.sent
+      checkpoint.sent = seconds
+      const request = keepaliveLessonProgress(checkpoint.lessonId, { completed: false, watchDurationSeconds: seconds, ...(checkpoint.videoId ? { videoId: checkpoint.videoId } : {}) })
+      if (!request) { checkpoint.sent = previous; return }
+      void request.then(response => { if (!response.ok && checkpoint.sent === seconds) checkpoint.sent = previous }).catch(() => { if (checkpoint.sent === seconds) checkpoint.sent = previous })
+    }
+    const onHidden = () => { if (document.hidden) flush() }
+    document.addEventListener('visibilitychange', onHidden)
+    window.addEventListener('pagehide', flush)
+    return () => {
+      document.removeEventListener('visibilitychange', onHidden)
+      window.removeEventListener('pagehide', flush)
+      flush()
+    }
+  }, [lessonId])
 
   const clampWatchSeconds = () => {
     let seconds = Math.max(0, Math.floor(watchSecondsRef.current))
@@ -78,6 +102,9 @@ function LessonPage({ courseId, lessonId, onBackToStudy, onNavigateLesson, onOpe
     const pending = savingRef.current
     const videoId = activeVideoRef.current
     const seconds = clampWatchSeconds()
+    const checkpoint = checkpointRef.current
+    const previousSent = checkpoint?.sent ?? 0
+    if (checkpoint && checkpoint.lessonId === lesson.id && checkpoint.videoId === videoId) checkpoint.sent = Math.max(checkpoint.sent, seconds)
 
     const saving = (async () => {
       const previous = await pending
@@ -87,6 +114,7 @@ function LessonPage({ courseId, lessonId, onBackToStudy, onNavigateLesson, onOpe
           watchDurationSeconds: seconds,
           ...(videoId ? { videoId } : {}),
         })
+        if (checkpoint && checkpoint.lessonId === lesson.id && checkpoint.videoId === videoId) checkpoint.sent = Math.max(checkpoint.sent, seconds)
         setLesson((prev) => (prev ? { ...prev, progress: updated } : prev))
         if (updated.status === 'COMPLETED' && (previous ?? lesson.progress)?.status !== 'COMPLETED') {
           void refreshCredits()
@@ -98,6 +126,7 @@ function LessonPage({ courseId, lessonId, onBackToStudy, onNavigateLesson, onOpe
         }
         return updated
       } catch (error) {
+        if (checkpoint && checkpoint.sent === seconds) checkpoint.sent = previousSent
         showErrorToast(getErrorMessage(error))
         return null
       }
@@ -114,6 +143,7 @@ function LessonPage({ courseId, lessonId, onBackToStudy, onNavigateLesson, onOpe
     const current = videoRef.current?.currentTime ?? 0
     watchSecondsRef.current = Math.max(watchSecondsRef.current, Math.floor(current))
     if (activeVideoRef.current) watchedByVideoRef.current[activeVideoRef.current] = watchSecondsRef.current
+    if (checkpointRef.current) checkpointRef.current.seconds = watchSecondsRef.current
   }
 
   const handlePause = () => {
@@ -145,6 +175,7 @@ function LessonPage({ courseId, lessonId, onBackToStudy, onNavigateLesson, onOpe
     if (mountedRef.current) {
       activeVideoRef.current = id
       watchSecondsRef.current = watchedByVideoRef.current[id] ?? 0
+      checkpointRef.current = { lessonId: lesson.id, owned: lesson.owned, videoId: id, seconds: watchSecondsRef.current, sent: watchSecondsRef.current, duration: lesson.videos?.find(video => video.id === id)?.durationSeconds ?? lesson.durationSeconds }
       setSelectedVideoId(id)
       setSwitchingVideo(false)
     }

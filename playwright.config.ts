@@ -22,7 +22,7 @@ export default defineConfig({
     command: 'npm run dev -- --host 127.0.0.1 --port 5192 --strictPort',
     url: 'http://127.0.0.1:5192',
     reuseExistingServer: false,
-    env: { VITE_API_BASE_URL: 'http://127.0.0.1:1', VITE_DEV_API_PROXY: 'false', VITE_MENTOR_CHAT_ENABLED: 'true' },
+    env: { VITE_API_BASE_URL: 'http://127.0.0.1:1', VITE_DEV_API_PROXY: 'false' },
     timeout: 60_000,
   },
 })

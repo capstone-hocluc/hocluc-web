@@ -8,6 +8,12 @@ async function pick(page: Page, scope: Page | Locator, label: RegExp, option: st
   await page.getByRole('option', { name: option, exact: true }).click()
 }
 
+test('mentor chat is enabled when the flag is unset', async ({ page }) => {
+  await installChatFixture(page, 'MENTOR')
+  await page.goto(`/mentor/chat?conversationId=${CHAT_ID}`)
+  await expect(page.getByText('Lời giải riêng tư QA', { exact: true })).toBeVisible()
+})
+
 test('NextAdmin mentor chat separates sender bubbles and uses real avatar initials', async ({ page }) => {
   const state = await installChatFixture(page, 'MENTOR')
   const peer = state.injectMessage(CHAT_ID, 2, 'Câu hỏi từ học sinh', 'Học viên QA')
