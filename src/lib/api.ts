@@ -410,7 +410,12 @@ export function restoreCookieSession(): Promise<string | null> {
   if (!restorePromise) {
     restorePromise = ensureFreshAccessToken(false, false).catch(error => {
       if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
-        clearTokens()
+        if (getAccessToken() || localStorage.getItem(SESSION_REVISION_KEY)) {
+          clearTokens()
+        } else {
+          // A guest's first cookie check must leave in-flight public requests valid.
+          localStorage.setItem(COOKIE_SESSION_BLOCKED_KEY, '1')
+        }
         return null
       }
       if (error instanceof ApiError && error.status === 409) return getAccessToken()

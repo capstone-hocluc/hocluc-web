@@ -48,7 +48,7 @@ export default function StatusPage({ tone, icon: Icon, code, title, description,
   )
 }
 
-/** A console URL that matches no screen at all. */
+/** A URL that matches no screen. */
 export function NotFoundStatusPage({ onHome }: { onHome: () => void }) {
   return (
     <StatusPage
@@ -60,7 +60,7 @@ export function NotFoundStatusPage({ onHome }: { onHome: () => void }) {
       actions={
         <Button onClick={onHome}>
           <ArrowLeft size={18} aria-hidden />
-          Về trang đăng nhập
+          Về trang chủ
         </Button>
       }
     />

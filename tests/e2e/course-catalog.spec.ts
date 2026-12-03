@@ -1,4 +1,5 @@
 import { test, expect, type Route } from '@playwright/test'
+import { signIn } from './support/sign-in'
 
 const respond = (route: Route, data: unknown = []) =>
   route.fulfill({
@@ -159,10 +160,7 @@ test('guest returns to the course and adds it to the cart after login', async ({
 
 test('personnel do not see purchase controls', async ({ page }) => {
   const token = `fixture.${Buffer.from(JSON.stringify({ sub: 'staff', role: 'ROLE_STAFF', exp: 4102444800 })).toString('base64url')}.fixture`
-  await page.route('**/api/v1/auth/refresh', route => route.fulfill({
-    headers: { 'access-control-allow-origin': 'http://127.0.0.1:5192', 'access-control-allow-credentials': 'true' },
-    json: { success: true, data: { accessToken: token } },
-  }))
+  await signIn(page, token)
   await page.route('**/api/v1/users/profiles', route => respond(route, { id: 'staff', role: 'STAFF', email: 'staff@example.test', displayName: 'Nhân viên' }))
   await page.goto('/courses/fixture-long')
   await expect(page.getByRole('heading', { name: /Luyện thi kiểm thử/ }).first()).toBeVisible()

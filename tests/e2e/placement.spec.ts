@@ -122,10 +122,6 @@ test('Staff publication appears in the free catalog and starts the selected pape
   const state = await installQuizFixture(page, 'STAFF')
   await createPlacement(page, 'staff')
   state.sessionToken = quizToken('STUDENT')
-  await page.evaluate(async token => {
-    const path = '/src/lib/api.ts'
-    ;(await import(path)).setTokens({ accessToken: token })
-  }, quizToken('STUDENT'))
   await page.goto('/free-exams')
   await expect(page.getByRole('heading', { name: 'Đầu vào QA', exact: true })).toBeVisible()
   await page.getByRole('link', { name: 'Làm bài miễn phí' }).click()

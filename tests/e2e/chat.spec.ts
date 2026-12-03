@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { CHAT_ID, CHAT_ID_2, MENTOR_ID, SUBJECT_ID, SUBJECT_ID_2, installChatFixture } from './chat-fixture'
 import { mkdir } from 'node:fs/promises'
+import { signIn } from './support/sign-in'
 
 /** A console select is a button that renders its options only while open. */
 async function pick(page: Page, scope: Page | Locator, label: RegExp, option: string) {
@@ -220,10 +221,9 @@ test('concurrent HTTP and socket token preparation performs a single refresh', a
   await expect(page.getByRole('button', { name: 'Yêu cầu mới', exact: true })).toBeEnabled()
   let refreshes = 0
   const encoded = Buffer.from(JSON.stringify({ sub: 'student', role: 'STUDENT', exp: Math.floor(Date.now() / 1000) + 3600 })).toString('base64')
-  await page.route('**/api/v1/auth/refresh', async route => {
+  await signIn(page, () => {
     refreshes++
-    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ success: true, status: 200,
-      data: { accessToken: `new.${encoded}.fixture` } }) })
+    return `new.${encoded}.fixture`
   })
   await page.route('**/api/v1/chat/probe-fixture', route => {
     const refreshed = route.request().headers().authorization === `Bearer new.${encoded}.fixture`
@@ -259,7 +259,7 @@ test('slow 401 from a sibling request retries with the rotated token and one sha
   const state = await installChatFixture(page)
   await page.goto('/student/chat')
   await expect(page.getByRole('button', { name: 'Yêu cầu mới', exact: true })).toBeEnabled()
-  // The stored token no longer matches the one the server currently issues, so
+  // The in-memory token no longer matches the one the server currently issues, so
   // the first probe attempt gets a delayed 401 while a sibling may refresh first.
   await page.evaluate(async () => { const path = '/src/lib/api.ts'; (await import(path)).setTokens({ accessToken: 'stale.fixture.token' }) })
   const results = await page.evaluate(async () => {

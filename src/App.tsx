@@ -617,7 +617,7 @@ function App() {
         onGoToOrders={() => navigateTo('/orders')}
       />
     )
-  // A console URL that matches no screen must not fall through to the public landing page.
+  // URLs that match no screen have their own error page.
   if (!authMode && currentPath !== '/') {
     return <NotFoundStatusPage onHome={() => navigateTo('/')} />
   }

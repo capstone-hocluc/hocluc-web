@@ -39,10 +39,7 @@ export async function installChatFixture(page: Page, role = 'STUDENT', options: 
     ({ id: `${conversationId}-${sequence}`, conversationId, sequence, senderId: MENTOR_ID, senderName, body,
       createdAt: '2026-10-10T12:00:00Z', attachments: [] })
   for (const id of [CHAT_ID, CHAT_ID_2]) { rows.set(id, row(id, id === CHAT_ID ? 'Bài toán xác suất QA' : 'Bài toán hình học QA')); transcripts.set(id, [message(id)]) }
-  const localStorageFixture = { value: { access: '' } as { access: string; refresh?: string } }
-  const encoded = encodeToken(tokens[role as keyof typeof tokens] ?? tokens.STUDENT)
-  localStorageFixture.value = { access: `fixture.${encoded}.fixture` }
-  let sentinelAccess = localStorageFixture.value.access
+  let sentinelAccess = `fixture.${encodeToken(tokens[role] ?? tokens.STUDENT)}.fixture`
   // Minimal STOMP bridge used only when `socketMock` is on: accept the socket,
   // answer CONNECT, and let tests push raw MESSAGE frames on demand.
   const socketBridge = { send: (_body: string) => {} }
@@ -110,12 +107,6 @@ export async function installChatFixture(page: Page, role = 'STUDENT', options: 
       const detail = rows.get(conversationId)
       if (detail) detail.lastSequence = Math.max(detail.lastSequence, sequence)
       return next
-    },
-    /** Rotate the storage tokens of one account, simulating login into a fresh session. */
-    login(account: keyof typeof tokens = role as keyof typeof tokens) {
-      const nextEncoded = encodeToken(tokens[account] ?? tokens.STUDENT)
-      sentinelAccess = `fixture.${nextEncoded}.fixture`
-      localStorageFixture.value = { access: sentinelAccess }
     },
     /** Push a raw chat-event JSON as a STOMP MESSAGE frame (socketMock mode only). */
     sendSocketFrame(body: string) { socketBridge.send(body) },
@@ -385,7 +376,6 @@ export async function installChatFixture(page: Page, role = 'STUDENT', options: 
     const account = refresh.replace(/^(refresh|rotated)-/, '')
     const nextAccess = `fixture.${encodeToken(tokens[account] ?? tokens.STUDENT)}.fixture`
     sentinelAccess = nextAccess
-    localStorageFixture.value = { access: nextAccess, refresh: `rotated-${account}` }
     await route.fulfill({ json: { success: true, status: 200, data: { accessToken: nextAccess } },
       headers: { 'set-cookie': `hocluc_refresh=rotated-${account}; HttpOnly; Path=/api/v1/auth; SameSite=Lax` } })
   })

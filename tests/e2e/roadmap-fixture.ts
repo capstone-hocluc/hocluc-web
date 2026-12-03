@@ -29,6 +29,9 @@ export const ROADMAP_IDS = {
 
 export const STAMP = '2026-10-10T00:00:00.123456Z'
 
+const STUDENT_ID = '41000000-0000-0000-0000-000000000001'
+const studentClaims = Buffer.from(JSON.stringify({ sub: STUDENT_ID, role: 'ROLE_STUDENT' })).toString('base64url')
+
 export function gift(
   courseId: string,
   title: string,
@@ -395,7 +398,7 @@ export async function installRoadmapFixture(page: Page, seed: RoadmapSeed = {}) 
       })
     if (path === '/api/v1/users/profiles')
       return answer({
-        id: '41000000-0000-0000-0000-000000000001',
+        id: STUDENT_ID,
         email: 'student@example.invalid',
         displayName: 'Học viên QA',
         firstName: 'Học viên',
@@ -445,6 +448,6 @@ export async function installRoadmapFixture(page: Page, seed: RoadmapSeed = {}) 
     state.unmatchedRequests.push(`${method} ${request.url()}`)
     return answer(null, 501, `Unexpected fixture route: ${method} ${path}`)
   })
-  await signIn(page, 'local-fixture-token-not-a-real-credential')
+  await signIn(page, `fixture.${studentClaims}.fixture`)
   return state
 }

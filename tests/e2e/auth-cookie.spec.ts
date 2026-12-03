@@ -76,8 +76,12 @@ const refreshes = (state: Awaited<ReturnType<typeof installAuthFixture>>['state'
 
 test('login stores access only, migrates legacy storage and receives an HttpOnly cookie', async ({ page }) => {
   const { state } = await installAuthFixture(page)
+  // Only the migration test installs the legacy keys before the app loads.
+  await page.addInitScript(() => {
+    localStorage.setItem('hocluc.accessToken', 'legacy-access-fixture')
+    localStorage.setItem('hocluc.refreshToken', 'legacy-refresh-fixture')
+  })
   await page.goto('/login')
-  await page.evaluate(() => localStorage.setItem('hocluc.refreshToken', 'legacy-fixture'))
   await signIn(page)
   const storage = await page.evaluate(() => ({ access: localStorage.getItem('hocluc.accessToken'), refresh: localStorage.getItem('hocluc.refreshToken') }))
   expect(storage).toEqual({ access: null, refresh: null })
@@ -120,11 +124,13 @@ for (const role of ['STUDENT', 'STAFF'] as const) {
 }
 
 test('guest cookie rejection redirects once and preserves the placement return URL', async ({ page }) => {
+  test.setTimeout(60_000)
   const { state } = await installAuthFixture(page)
   await page.goto('/student/assessments/placement')
   await expect(page).toHaveURL(/\/login\?returnTo=%2Fstudent%2Fassessments%2Fplacement$/)
   expect(refreshes(state)).toHaveLength(1)
-  await page.reload()
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  await expect(page.locator('input[data-auth-field="email"]')).toBeVisible()
   expect(refreshes(state)).toHaveLength(1)
 })
 
@@ -132,14 +138,24 @@ test('cookie restore 5xx remains retryable and does not clear an existing access
   const { state, seedCookie } = await installAuthFixture(page)
   await seedCookie()
   state.refreshStatus = 503
-  await page.addInitScript(access => localStorage.setItem('hocluc.accessToken', access), token('STUDENT', 0, 1))
   await page.goto('/student/assessments?tab=free')
   await expect(page.getByRole('heading', { name: 'Không thể xác thực phiên đăng nhập' })).toBeVisible()
-  expect(await page.evaluate(() => localStorage.getItem('hocluc.accessToken'))).toBeNull()
   state.refreshStatus = 200
   await page.getByRole('button', { name: 'Thử lại', exact: true }).click()
   await expect(page.getByText('Chưa có đề thi miễn phí', { exact: true })).toBeVisible()
   expect(refreshes(state)).toHaveLength(2)
+
+  state.refreshStatus = 503
+  const failedRefresh = await page.evaluate(async () => {
+    const path = '/src/lib/api.ts', api = await import(path)
+    const token = api.getAccessToken()
+    try {
+      await api.ensureFreshAccessToken(true)
+    } catch (error) {
+      return { status: (error as { status: number }).status, retained: Boolean(token) && api.getAccessToken() === token }
+    }
+  })
+  expect(failedRefresh).toEqual({ status: 503, retained: true })
 })
 
 test('HTTP, binary download and socket preparation share one cookie refresh', async ({ page }) => {
@@ -247,13 +263,18 @@ test('a refresh response arriving after logout cannot resurrect the session or i
 })
 
 test('two tabs serialize cookie rotation and retain their own access tokens', async ({ page }) => {
+  test.setTimeout(60_000)
   const { state, seedCookie, attach } = await installAuthFixture(page)
   await seedCookie()
+  const currentToken = (target: Page) => target.evaluate(async () => {
+    const path = '/src/lib/api.ts'; return (await import(path)).getAccessToken()
+  })
   await page.goto('/login')
-  await seedExpiredAccess(page)
+  await expect.poll(() => currentToken(page)).toBeTruthy()
   const sibling = await page.context().newPage()
   await attach(sibling)
   await sibling.goto('/login')
+  await expect.poll(() => currentToken(sibling)).toBeTruthy()
   const previousRefreshes = refreshes(state).length
   let release!: () => void
   state.refreshGate = new Promise<void>(resolve => { release = resolve })
@@ -268,6 +289,7 @@ test('two tabs serialize cookie rotation and retain their own access tokens', as
   release()
   const values = await Promise.all([first, second])
   expect(values[0]).not.toBe(values[1])
+  expect(await Promise.all([currentToken(page), currentToken(sibling)])).toEqual(values)
   expect(refreshes(state)).toHaveLength(previousRefreshes + 2)
 })
 

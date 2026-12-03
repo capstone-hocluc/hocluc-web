@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { signIn } from './support/sign-in'
 
 test.beforeEach(async ({ page }) => {
   await page.route('**/api/v1/**', (route) => route.fulfill({ json: { success: true, data: [] } }))
@@ -243,14 +244,13 @@ test('inactive learner can request a new verification code', async ({ page }) =>
 test('unknown student route shows not found', async ({ page }) => {
   await page.goto('/student/not-a-real-page')
   await expect(page.getByText('404', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Về trang chủ', exact: true }).click()
+  await expect(page).toHaveURL('/')
 })
 
 test('student denied console access can return to their own area', async ({ page }) => {
   const token = `fixture.${Buffer.from(JSON.stringify({ sub: 'student', role: 'ROLE_STUDENT', exp: 4102444800 })).toString('base64url')}.fixture`
-  await page.route('**/api/v1/auth/refresh', route => route.fulfill({
-    headers: { 'access-control-allow-origin': 'http://127.0.0.1:5192', 'access-control-allow-credentials': 'true' },
-    json: { success: true, data: { accessToken: token } },
-  }))
+  await signIn(page, token)
   await page.route('**/api/v1/users/profiles', route => route.fulfill({ json: { success: true, data: { id: 'student', role: 'STUDENT' } } }))
   await page.goto('/console/staff/dashboard')
   await expect(page.getByRole('heading', { name: 'Bạn không có quyền truy cập' })).toBeVisible()
