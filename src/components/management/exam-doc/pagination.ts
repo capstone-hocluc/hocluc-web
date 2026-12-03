@@ -2,11 +2,13 @@ import { Extension, type Editor } from '@tiptap/core'
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
 import { Plugin, PluginKey, Selection, type EditorState } from '@tiptap/pm/state'
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view'
+import { LIVE_DRAFT_SIDE, liveDraftKey } from './nodes/live-draft-widget'
 
 /**
  * Print layout: the document is one editable flow laid over a stack of A4 sheets (drawn by DocSheet). After every
  * change the top-level blocks are measured and a spacer widget is put before each block that would cross a sheet's
  * bottom margin, so that block starts at the top margin of the next sheet. A block taller than a sheet runs over.
+ * The AI's words being written (the live draft widget) count as a block too, so they never straddle two sheets.
  */
 
 const PX_PER_MM = 96 / 25.4
@@ -42,11 +44,18 @@ interface Gap {
   /** Document position of the block that starts the next sheet. */
   pos: number
   height: number
+  /** The block is the live draft widget: the spacer goes before it, not after it with the node at the same place. */
+  live?: boolean
 }
+
+/** Spacers sit before what they push: one pushing the live draft before that widget, any other just before its node. */
+const LIVE_GAP_SIDE = LIVE_DRAFT_SIDE - 1
+const GAP_SIDE = -1
 
 interface Block {
   pos: number
   isBreak: boolean
+  isLive?: boolean
   /** Border box, in unzoomed px from the top of the first sheet's content area, with no spacers. */
   top: number
   height: number
@@ -72,9 +81,9 @@ function decorate(doc: ProseMirrorNode, gaps: Gap[]) {
     doc,
     gaps.map((gap) =>
       Decoration.widget(gap.pos, () => gapWidget(gap.height), {
-        side: -1,
+        side: gap.live ? LIVE_GAP_SIDE : GAP_SIDE,
         ignoreSelection: true,
-        key: `${GAP_CLASS}-${gap.height.toFixed(2)}`,
+        key: `${GAP_CLASS}-${gap.live ? 'live-' : ''}${gap.height.toFixed(2)}`,
         height: gap.height,
       })
     )
@@ -85,7 +94,12 @@ function sameGaps(set: DecorationSet, gaps: Gap[]) {
   const current = set.find()
   return (
     current.length === gaps.length &&
-    current.every((decoration, index) => decoration.from === gaps[index].pos && Math.abs(decoration.spec.height - gaps[index].height) < SLACK)
+    current.every(
+      (decoration, index) =>
+        decoration.from === gaps[index].pos &&
+        decoration.spec.side === (gaps[index].live ? LIVE_GAP_SIDE : GAP_SIDE) &&
+        Math.abs(decoration.spec.height - gaps[index].height) < SLACK
+    )
   )
 }
 
@@ -100,6 +114,7 @@ interface Placed {
   pos: number
   dom: HTMLElement
   isBreak: boolean
+  isLive?: boolean
   /** Border box as laid out now (spacers included), in unzoomed px from the editor's top. */
   top: number
   height: number
@@ -112,12 +127,26 @@ function readLayout(view: EditorView): { zoom: number; placed: Placed[] } | null
   const zoom = zoomOf(root)
   const origin = root.getBoundingClientRect().top
   const placed: Placed[] = []
+  // The live draft widget sits between two blocks, before the node at its place (or at the end of the document).
+  const liveDom = root.querySelector(':scope > [data-live-draft]')
+  const livePos = liveDom instanceof HTMLElement ? liveDraftKey.getState(view.state)?.set?.find()[0]?.from : undefined
+  const pushLive = () => {
+    if (livePos === undefined || !(liveDom instanceof HTMLElement)) return
+    const box = liveDom.getBoundingClientRect()
+    placed.push({ pos: livePos, dom: liveDom, isBreak: false, isLive: true, top: (box.top - origin) / zoom, height: box.height / zoom })
+  }
+  let liveDone = false
   view.state.doc.forEach((node, pos) => {
     const dom = view.nodeDOM(pos)
     if (!(dom instanceof HTMLElement)) return
+    if (!liveDone && livePos !== undefined && pos >= livePos) {
+      pushLive()
+      liveDone = true
+    }
     const box = dom.getBoundingClientRect()
     placed.push({ pos, dom, isBreak: node.type.name === 'pageBreak', top: (box.top - origin) / zoom, height: box.height / zoom })
   })
+  if (!liveDone) pushLive()
   return { zoom, placed }
 }
 
@@ -148,9 +177,9 @@ function readNatural(view: EditorView, zoom: number, placed: Placed[]): Block[] 
 
   host.classList.add(MEASURING_CLASS)
   const origin = root.getBoundingClientRect().top
-  const blocks = placed.map(({ pos, dom, isBreak }, index) => {
+  const blocks = placed.map(({ pos, dom, isBreak, isLive }, index) => {
     const box = dom.getBoundingClientRect()
-    return { pos, isBreak, top: (box.top - origin) / zoom, height: box.height / zoom, ...extras[index] }
+    return { pos, isBreak, isLive, top: (box.top - origin) / zoom, height: box.height / zoom, ...extras[index] }
   })
   host.classList.remove(MEASURING_CLASS)
   return blocks
@@ -190,7 +219,7 @@ function paginate(blocks: Block[]): { gaps: Gap[]; pages: number; tops: number[]
     if (previous && target !== null) {
       // The spacer takes the previous block's bottom margin and this block's top margin, so the border box lands on the margin.
       const height = Math.max(0, target * PITCH - previousBottom - previous.marginBottom - block.marginTop - block.lift)
-      gaps.push({ pos: block.pos, height })
+      gaps.push({ pos: block.pos, height, ...(block.isLive ? { live: true } : {}) })
       top = previousBottom + previous.marginBottom + height + block.marginTop + block.lift
       shift = top - block.top
       page = target
