@@ -148,6 +148,25 @@ test('Removed teacher course, quiz and assignment URLs show the console 404', as
   expect(state.pageErrors).toEqual([])
 })
 
+test('TEACHER: attempt, AI and solution-queue URLs land on teacher home without 403 or fetches', async ({ page }) => {
+  test.setTimeout(60_000)
+  const state = await installQuizFixture(page, 'TEACHER')
+  await page.setViewportSize({ width: 1440, height: 900 })
+
+  for (const otherRolePath of [
+    '/console/teacher/attempts',
+    '/console/teacher/ai-assistant',
+    '/console/teacher/solution-queue',
+  ]) {
+    await page.goto(otherRolePath)
+    await expect(page).toHaveURL(/\/console\/teacher\/dashboard$/)
+    await expect(page.getByRole('heading', { name: '403 · Không có quyền truy cập' })).toHaveCount(0)
+  }
+
+  expect(state.requests.filter((r) => r.path.startsWith('/api/v1/teacher/quizzes') || r.path.includes('/ai/'))).toEqual([])
+  expect(state.pageErrors).toEqual([])
+})
+
 test('Unknown staff student and batch detail URLs show the console 404', async ({ page }) => {
   await installQuizFixture(page, 'STAFF')
   for (const path of ['/staff/students/missing', '/staff/batches/missing']) {
