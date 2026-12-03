@@ -69,12 +69,10 @@ async function respond(
   })
 }
 async function fixture(page: Page, loggedIn = true) {
-  if (loggedIn)
-    await page.addInitScript(() => localStorage.setItem('hocluc.accessToken', 'fixture-token'))
   await page.route('**/api/v1/**', (route) => {
     if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers })
     const path = new URL(route.request().url()).pathname
-    if (path === '/api/v1/auth/refresh') return respond(route, null, 401)
+    if (path === '/api/v1/auth/refresh') return loggedIn ? respond(route, { accessToken: 'fixture-token' }) : respond(route, null, 401)
     if (path === '/api/v1/users/profiles') return respond(route, profile)
     if (path === '/api/v1/cart') return respond(route, cart)
     if (path.endsWith('/payment') || path.endsWith('/pay') || path.endsWith('/checkout'))

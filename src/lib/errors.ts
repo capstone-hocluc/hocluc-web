@@ -10,17 +10,39 @@ export const DEFAULT_ERROR_MESSAGES = {
   NETWORK: 'Không thể kết nối máy chủ. Kiểm tra mạng và thử lại.',
 }
 
+export const ERROR_MESSAGES_BY_CODE: Record<string, string> = {
+  EMAIL_ALREADY_REGISTERED: 'Email đã được đăng ký.',
+  EMAIL_NOT_FOUND: 'Không tìm thấy email.',
+  USER_NOT_FOUND: 'Không tìm thấy tài khoản.',
+  REGISTRATION_NOT_PENDING: 'Không tìm thấy đăng ký đang chờ xác nhận.',
+  GOOGLE_LOGIN_NOT_CONFIGURED: 'Đăng nhập Google chưa được cấu hình.',
+  INVALID_GOOGLE_TOKEN: 'Phiên đăng nhập Google không hợp lệ hoặc đã hết hạn.',
+  GOOGLE_ACCOUNT_NOT_STUDENT: 'Chỉ tài khoản học viên được đăng nhập tại đây.',
+  GOOGLE_CONSOLE_ACCESS_DENIED: 'Tài khoản Google không có quyền vào khu vực quản lý.',
+  GOOGLE_ACCOUNT_CONFLICT: 'Không thể liên kết tài khoản Google này.',
+  MAX_DEVICES_REACHED: 'Đã đạt số phiên đăng nhập tối đa.',
+  PASSWORD_MISMATCH: 'Mật khẩu xác nhận không khớp.',
+  OLD_PASSWORD_MATCHES_NEW: 'Mật khẩu mới phải khác mật khẩu cũ.',
+  INVALID_CREDENTIALS: 'Email hoặc mật khẩu không đúng.',
+  WRONG_PASSWORD: 'Mật khẩu không đúng.',
+  INVALID_OTP: 'Mã xác nhận không đúng hoặc đã hết hạn.',
+  USER_NOT_ACTIVE: 'Tài khoản chưa hoạt động. Vui lòng xác nhận email hoặc liên hệ hỗ trợ.',
+  MAX_ATTEMPTS_REACHED: 'Bạn đã hết lượt làm bài.',
+  ATTEMPT_TIME_UP: 'Đã hết thời gian làm bài. Bài làm đã được nộp tự động.',
+  ATTEMPT_ALREADY_SUBMITTED: 'Bài làm này đã được nộp.',
+}
+
 /** True for errors worth retrying (transient network/server failures), false for 4xx client errors. */
 export function isRetryable(error) {
   return error?.status === undefined || error.status >= 500
 }
 
 /**
- * Prefers the backend's own message (already user-facing, e.g. "Invalid email
- * or password") and only falls back to a generic message for statuses where
- * the backend gives nothing usable (network failure, 500 with no body, etc.).
+ * Translates known backend codes and falls back to the supplied message or status.
  */
 export function getErrorMessage(error) {
+  if (error?.code && ERROR_MESSAGES_BY_CODE[error.code]) return ERROR_MESSAGES_BY_CODE[error.code]
+  if (/^Invalid email or password\.?$/i.test(error?.message || '')) return ERROR_MESSAGES_BY_CODE.INVALID_CREDENTIALS
   if (error?.message && error.status !== 500) return error.message
   if (error?.status && DEFAULT_ERROR_MESSAGES[error.status])
     return DEFAULT_ERROR_MESSAGES[error.status]

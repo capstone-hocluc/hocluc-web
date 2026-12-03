@@ -221,3 +221,55 @@ for (const email of ['unknown@example.test', 'student@example.test']) {
     expect(await page.evaluate(() => sessionStorage.getItem('hocluc.pendingEmail.reset'))).toBe(email)
   })
 }
+
+test('inactive learner can request a new verification code', async ({ page }) => {
+  let resentEmail = ''
+  await page.route('**/api/v1/auth/login', route => route.fulfill({ status: 403,
+    json: { success: false, code: 'USER_NOT_ACTIVE', message: 'User account is not active' } }))
+  await page.route('**/api/v1/auth/resend-otp', route => {
+    resentEmail = route.request().postDataJSON().email
+    return route.fulfill({ json: { success: true } })
+  })
+  await page.goto('/login')
+  await page.locator('input[data-auth-field="email"]').fill('learner@example.test')
+  await page.locator('input[data-auth-field="password"]').fill('FixturePass123!')
+  await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click()
+  await expect(page.getByRole('alert')).toContainText('Tài khoản chưa hoạt động')
+  await page.getByRole('button', { name: 'Xác nhận email' }).click()
+  await expect(page).toHaveURL(/\/verify-email/)
+  expect(resentEmail).toBe('learner@example.test')
+})
+
+test('unknown student route shows not found', async ({ page }) => {
+  await page.goto('/student/not-a-real-page')
+  await expect(page.getByText('404', { exact: true })).toBeVisible()
+})
+
+test('student denied console access can return to their own area', async ({ page }) => {
+  const token = `fixture.${Buffer.from(JSON.stringify({ sub: 'student', role: 'ROLE_STUDENT', exp: 4102444800 })).toString('base64url')}.fixture`
+  await page.route('**/api/v1/auth/refresh', route => route.fulfill({
+    headers: { 'access-control-allow-origin': 'http://127.0.0.1:5192', 'access-control-allow-credentials': 'true' },
+    json: { success: true, data: { accessToken: token } },
+  }))
+  await page.route('**/api/v1/users/profiles', route => route.fulfill({ json: { success: true, data: { id: 'student', role: 'STUDENT' } } }))
+  await page.goto('/console/staff/dashboard')
+  await expect(page.getByRole('heading', { name: 'Bạn không có quyền truy cập' })).toBeVisible()
+  await page.getByRole('button', { name: 'Về khu vực của tôi' }).click()
+  await expect(page).toHaveURL(/\/student\//)
+})
+
+test('authentication and attempt error codes have Vietnamese messages', async ({ page }) => {
+  await page.goto('/login')
+  const messages = await page.evaluate(async () => {
+    const path = '/src/lib/errors.ts'
+    const { getErrorMessage } = await import(path)
+    return ['INVALID_CREDENTIALS', 'INVALID_OTP', 'MAX_ATTEMPTS_REACHED', 'ATTEMPT_TIME_UP']
+      .map(code => getErrorMessage({ code, message: 'English backend message', status: 400 }))
+  })
+  expect(messages).toEqual([
+    'Email hoặc mật khẩu không đúng.',
+    'Mã xác nhận không đúng hoặc đã hết hạn.',
+    'Bạn đã hết lượt làm bài.',
+    'Đã hết thời gian làm bài. Bài làm đã được nộp tự động.',
+  ])
+})

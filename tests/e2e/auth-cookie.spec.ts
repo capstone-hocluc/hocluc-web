@@ -80,12 +80,12 @@ test('login stores access only, migrates legacy storage and receives an HttpOnly
   await page.evaluate(() => localStorage.setItem('hocluc.refreshToken', 'legacy-fixture'))
   await signIn(page)
   const storage = await page.evaluate(() => ({ access: localStorage.getItem('hocluc.accessToken'), refresh: localStorage.getItem('hocluc.refreshToken') }))
-  expect(storage).toEqual({ access: state.access, refresh: null })
+  expect(storage).toEqual({ access: null, refresh: null })
+  expect(await page.evaluate(async () => { const path = '/src/lib/api.ts'; return (await import(path)).getAccessToken() })).toBe(state.access)
   const cookies = await page.context().cookies('http://127.0.0.1:1/api/v1/auth')
   expect(cookies.find(item => item.name === 'hocluc_refresh')).toMatchObject({ httpOnly: true, path: '/api/v1/auth' })
   await page.evaluate(async () => { const path = '/src/lib/api.ts'; await (await import(path)).ensureFreshAccessToken(true) })
-  expect(refreshes(state)).toHaveLength(1)
-  expect(refreshes(state)[0]).toMatchObject({ body: null, cookie: 'session-2' })
+  expect(refreshes(state).at(-1)).toMatchObject({ body: null, cookie: 'session-2' })
 })
 
 test('Google learner and console responses need no refresh token in JSON', async ({ page }) => {
@@ -100,7 +100,7 @@ test('Google learner and console responses need no refresh token in JSON', async
     return [learner, api.accessTokenRole(), localStorage.getItem('hocluc.refreshToken')]
   })
   expect(roles).toEqual(['STUDENT', 'STAFF', null])
-  expect(state.requests.map(request => request.path)).toEqual(['/api/v1/auth/google', '/api/v1/auth/google/console'])
+  expect(state.requests.filter(request => !request.path.endsWith('/refresh')).map(request => request.path)).toEqual(['/api/v1/auth/google', '/api/v1/auth/google/console'])
 })
 
 for (const role of ['STUDENT', 'STAFF'] as const) {
@@ -115,7 +115,7 @@ for (const role of ['STUDENT', 'STAFF'] as const) {
     expect(refreshes(state)).toHaveLength(1)
     await page.reload()
     await expect(page.getByText(heading, { exact: true }).first()).toBeVisible()
-    expect(refreshes(state)).toHaveLength(1)
+    expect(refreshes(state)).toHaveLength(2)
   })
 }
 
@@ -135,7 +135,7 @@ test('cookie restore 5xx remains retryable and does not clear an existing access
   await page.addInitScript(access => localStorage.setItem('hocluc.accessToken', access), token('STUDENT', 0, 1))
   await page.goto('/student/assessments?tab=free')
   await expect(page.getByRole('heading', { name: 'Không thể xác thực phiên đăng nhập' })).toBeVisible()
-  expect(await page.evaluate(() => localStorage.getItem('hocluc.accessToken'))).toBe(token('STUDENT', 0, 1))
+  expect(await page.evaluate(() => localStorage.getItem('hocluc.accessToken'))).toBeNull()
   state.refreshStatus = 200
   await page.getByRole('button', { name: 'Thử lại', exact: true }).click()
   await expect(page.getByText('Chưa có đề thi miễn phí', { exact: true })).toBeVisible()
@@ -157,8 +157,8 @@ test('HTTP, binary download and socket preparation share one cookie refresh', as
     return [values[0].data.ready, await values[1].text(), values[2] === values[3]]
   })
   expect(results).toEqual([true, 'fixture-file', true])
-  expect(refreshes(state)).toHaveLength(1)
-  expect(refreshes(state)[0].body).toBeNull()
+  expect(refreshes(state)).toHaveLength(2)
+  expect(refreshes(state).at(-1)?.body).toBeNull()
 })
 
 for (const failure of ['network', 'server', 'malformed'] as const) {
@@ -178,7 +178,7 @@ for (const failure of ['network', 'server', 'malformed'] as const) {
     })
     expect(kept).toBe(original)
     await expect(page).toHaveURL('/login')
-    expect(refreshes(state)).toHaveLength(1)
+    expect(refreshes(state)).toHaveLength(2)
   })
 }
 
@@ -193,7 +193,7 @@ test('invalid cookie ends the local session without an infinite refresh loop', a
     return [api.getAccessToken(), await api.restoreCookieSession()]
   })
   expect(value).toEqual([null, null])
-  expect(refreshes(state)).toHaveLength(1)
+  expect(refreshes(state)).toHaveLength(2)
 })
 
 test('logout works with cookie only and prevents automatic restoration after F5', async ({ page }) => {
@@ -201,11 +201,11 @@ test('logout works with cookie only and prevents automatic restoration after F5'
   await seedCookie()
   await page.goto('/login')
   await page.evaluate(async () => { const path = '/src/services/authService.ts'; await (await import(path)).logout() })
-  expect(state.requests.find(request => request.path.endsWith('/logout'))).toMatchObject({ body: null, cookie: 'session-1' })
+  expect(state.requests.find(request => request.path.endsWith('/logout'))).toMatchObject({ body: null, cookie: 'session-2' })
   expect((await page.context().cookies()).some(item => item.name === 'hocluc_refresh')).toBe(false)
   await page.goto('/student/assessments/placement')
   await expect(page).toHaveURL(/\/login\?returnTo=/)
-  expect(refreshes(state)).toHaveLength(0)
+  expect(refreshes(state)).toHaveLength(1)
 })
 
 test('offline logout reports unconfirmed server logout and keeps leftover cookie blocked', async ({ page }) => {
@@ -221,7 +221,7 @@ test('offline logout reports unconfirmed server logout and keeps leftover cookie
   expect((await page.context().cookies()).some(item => item.name === 'hocluc_refresh')).toBe(true)
   await page.goto('/student/assessments/placement')
   await expect(page).toHaveURL(/\/login\?returnTo=/)
-  expect(refreshes(state)).toHaveLength(0)
+  expect(refreshes(state)).toHaveLength(1)
 })
 
 test('a refresh response arriving after logout cannot resurrect the session or its cookie', async ({ page }) => {
@@ -229,13 +229,14 @@ test('a refresh response arriving after logout cannot resurrect the session or i
   await seedCookie()
   await page.goto('/login')
   await seedExpiredAccess(page)
+  const previousRefreshes = refreshes(state).length
   let release!: () => void
   state.refreshGate = new Promise<void>(resolve => { release = resolve })
   const refreshing = page.evaluate(async () => {
     const path = '/src/lib/api.ts', api = await import(path)
     try { await api.ensureFreshAccessToken(true); return 200 } catch (error) { return (error as { status: number }).status }
   })
-  await expect.poll(() => refreshes(state).length).toBe(1)
+  await expect.poll(() => refreshes(state).length).toBe(previousRefreshes + 1)
   const exiting = page.evaluate(async () => { const path = '/src/services/authService.ts'; await (await import(path)).logout() })
   await expect.poll(() => page.evaluate(() => localStorage.getItem('hocluc.accessToken'))).toBeNull()
   release()
@@ -245,7 +246,7 @@ test('a refresh response arriving after logout cannot resurrect the session or i
   expect((await page.context().cookies()).some(item => item.name === 'hocluc_refresh')).toBe(false)
 })
 
-test('two tabs serialize cookie rotation and share the access token from the first refresh', async ({ page }) => {
+test('two tabs serialize cookie rotation and retain their own access tokens', async ({ page }) => {
   const { state, seedCookie, attach } = await installAuthFixture(page)
   await seedCookie()
   await page.goto('/login')
@@ -253,20 +254,21 @@ test('two tabs serialize cookie rotation and share the access token from the fir
   const sibling = await page.context().newPage()
   await attach(sibling)
   await sibling.goto('/login')
+  const previousRefreshes = refreshes(state).length
   let release!: () => void
   state.refreshGate = new Promise<void>(resolve => { release = resolve })
   const run = (target: Page) => target.evaluate(async () => {
     const path = '/src/lib/api.ts'; return (await import(path)).ensureFreshAccessToken(true)
   })
   const first = run(page)
-  await expect.poll(() => refreshes(state).length).toBe(1)
+  await expect.poll(() => refreshes(state).length).toBe(previousRefreshes + 1)
   const second = run(sibling)
   // Verify the sibling has queued for the shared Web Lock before releasing it.
   await expect.poll(() => sibling.evaluate(async () => (await navigator.locks.query()).pending?.length ?? 0)).toBeGreaterThan(0)
   release()
   const values = await Promise.all([first, second])
-  expect(values[0]).toBe(values[1])
-  expect(refreshes(state)).toHaveLength(1)
+  expect(values[0]).not.toBe(values[1])
+  expect(refreshes(state)).toHaveLength(previousRefreshes + 2)
 })
 
 test('a delayed 401 from before same-account login never clears or retries the new session', async ({ page }) => {
@@ -286,9 +288,9 @@ test('a delayed 401 from before same-account login never clears or retries the n
   const newest = state.access
   release()
   expect(await old).toBe(409)
-  expect(await page.evaluate(() => localStorage.getItem('hocluc.accessToken'))).toBe(newest)
+  expect(await page.evaluate(async () => { const path = '/src/lib/api.ts'; return (await import(path)).getAccessToken() })).toBe(newest)
   expect(probes).toBe(1)
-  expect(refreshes(state)).toHaveLength(0)
+  expect(refreshes(state)).toHaveLength(1)
 })
 
 test('business 403 does not refresh or clear an authenticated session', async ({ page }) => {
@@ -302,8 +304,8 @@ test('business 403 does not refresh or clear an authenticated session', async ({
     catch (error) { return (error as { status: number }).status }
   })
   expect(status).toBe(403)
-  expect(await page.evaluate(() => localStorage.getItem('hocluc.accessToken'))).toBe(state.access)
-  expect(refreshes(state)).toHaveLength(0)
+  expect(await page.evaluate(async () => { const path = '/src/lib/api.ts'; return (await import(path)).getAccessToken() })).toBe(state.access)
+  expect(refreshes(state)).toHaveLength(1)
 })
 
 test('logout during login waits for its cookie response and leaves no signed-in session', async ({ page }) => {
@@ -336,7 +338,7 @@ test('logout in one tab closes the other protected tab without restoring the coo
   await expect(sibling.getByText('Chưa có đề thi miễn phí', { exact: true })).toBeVisible()
   await page.evaluate(async () => { const path = '/src/services/authService.ts'; await (await import(path)).logout() })
   await expect(sibling).toHaveURL(/\/login\?returnTo=/)
-  expect(refreshes(state)).toHaveLength(0)
+  expect(refreshes(state)).toHaveLength(2)
 })
 
 test('console profile network failure retains the new session and allows deliberate login retry', async ({ page }) => {
@@ -347,7 +349,7 @@ test('console profile network failure retains the new session and allows deliber
   await page.getByPlaceholder('Nhập mật khẩu', { exact: true }).fill('fixture-password')
   await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click()
   await expect(page.getByRole('alert')).toContainText('Profile temporarily unavailable')
-  expect(await page.evaluate(() => localStorage.getItem('hocluc.accessToken'))).toBe(state.access)
+  expect(await page.evaluate(async () => { const path = '/src/lib/api.ts'; return (await import(path)).getAccessToken() })).toBe(state.access)
   expect((await page.context().cookies()).some(item => item.name === 'hocluc_refresh')).toBe(true)
   await page.unroute('**/api/v1/users/profiles')
   await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click()

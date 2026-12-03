@@ -136,3 +136,35 @@ test('plans sit side by side on a desktop and swipe inside their row on a phone'
     expect(layout, `${width}px`).toEqual({ oneRow, scrolls, pageOverflow: false })
   }
 })
+
+test('guest returns to the course and adds it to the cart after login', async ({ page }) => {
+  let additions = 0
+  const token = `fixture.${Buffer.from(JSON.stringify({ sub: 'student', role: 'ROLE_STUDENT', exp: 4102444800 })).toString('base64url')}.fixture`
+  await page.route('**/api/v1/auth/login', route => route.fulfill({
+    headers: { 'access-control-allow-origin': 'http://127.0.0.1:5192', 'access-control-allow-credentials': 'true' },
+    json: { success: true, data: { accessToken: token } },
+  }))
+  await page.route('**/api/v1/users/profiles', route => respond(route, { id: 'student', role: 'STUDENT', email: 'learner@example.test' }))
+  await page.route('**/api/v1/cart/items', route => { additions++; return respond(route, { items: [{ courseId: 'fixture-long' }] }) })
+  await page.goto('/courses/fixture-long')
+  await page.getByRole('button', { name: 'Thêm vào giỏ hàng' }).first().click()
+  await expect(page).toHaveURL(/\/login\?returnTo=%2Fcourses%2Ffixture-long/)
+  await page.locator('input[data-auth-field="email"]').fill('learner@example.test')
+  await page.locator('input[data-auth-field="password"]').fill('FixturePass123!')
+  await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click()
+  await expect(page).toHaveURL(/\/courses\/fixture-long$/)
+  await expect.poll(() => additions).toBe(1)
+  await expect(page.getByRole('button', { name: 'Xem giỏ hàng' }).first()).toBeVisible()
+})
+
+test('personnel do not see purchase controls', async ({ page }) => {
+  const token = `fixture.${Buffer.from(JSON.stringify({ sub: 'staff', role: 'ROLE_STAFF', exp: 4102444800 })).toString('base64url')}.fixture`
+  await page.route('**/api/v1/auth/refresh', route => route.fulfill({
+    headers: { 'access-control-allow-origin': 'http://127.0.0.1:5192', 'access-control-allow-credentials': 'true' },
+    json: { success: true, data: { accessToken: token } },
+  }))
+  await page.route('**/api/v1/users/profiles', route => respond(route, { id: 'staff', role: 'STAFF', email: 'staff@example.test', displayName: 'Nhân viên' }))
+  await page.goto('/courses/fixture-long')
+  await expect(page.getByRole('heading', { name: /Luyện thi kiểm thử/ }).first()).toBeVisible()
+  await expect(page.getByRole('button', { name: /Thêm vào giỏ hàng|Xem giỏ hàng/ })).toHaveCount(0)
+})
