@@ -17,6 +17,8 @@ import { ExamPagination } from './pagination'
 export interface ExamDocExtensionOptions {
   /** Opens the formula at `pos` for editing. Must be stable: it is fixed into the editor when the editor is built. */
   onEditFormula: MathOptions['onEdit']
+  /** Opens the formula dialog for a new formula (Ctrl+M). Stable, like `onEditFormula`; none on a read-only sheet. */
+  onInsertFormula?: MathOptions['onInsert']
   /** Page count of the A4 print layout, reported when it changes. Must be stable, like `onEditFormula`. */
   onPages: (pages: number) => void
 }
@@ -25,7 +27,7 @@ export interface ExamDocExtensionOptions {
  * The nodes, marks and helpers of an exam document. The document editor and the read-only editor that shows an exam
  * variant are both built from this list, so a variant always holds and shows whatever the document can.
  */
-export function examDocExtensions({ onEditFormula, onPages }: ExamDocExtensionOptions): AnyExtension[] {
+export function examDocExtensions({ onEditFormula, onInsertFormula, onPages }: ExamDocExtensionOptions): AnyExtension[] {
   return [
     StarterKit.configure({
       heading: { levels: [1, 2, 3, 4] },
@@ -47,7 +49,7 @@ export function examDocExtensions({ onEditFormula, onPages }: ExamDocExtensionOp
     ParagraphStyles,
     Boxed,
     PageBreak,
-    MathNode.configure({ onEdit: onEditFormula }),
+    MathNode.configure({ onEdit: onEditFormula, onInsert: onInsertFormula }),
     ExamTags,
     LiveDraftWidget,
     AiSuggestions,

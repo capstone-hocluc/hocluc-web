@@ -1,4 +1,5 @@
-import { Extension, Mark, Node, isNodeActive, mergeAttributes, type CommandProps } from '@tiptap/core'
+import { Extension, InputRule, Mark, Node, PasteRule, isNodeActive, mergeAttributes, type CommandProps } from '@tiptap/core'
+import { FORMULA } from '../../ui/math-split'
 import { closeHistory } from '@tiptap/pm/history'
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
 import { NodeSelection, Plugin, PluginKey, type EditorState, type Transaction } from '@tiptap/pm/state'
@@ -307,7 +308,14 @@ export const PageBreak = Node.create({
 export interface MathOptions {
   /** Opens the formula dialog to edit the formula at `pos`. */
   onEdit: (pos: number, value: { latex: string; display: boolean }) => void
+  /** Opens the formula dialog for a new formula at the caret (Ctrl+M); nothing when not given. */
+  onInsert?: () => void
 }
+
+/** `$$…$$` just closed by the `$` being typed: a display formula. */
+const TYPED_DISPLAY = /(?<!\\)\$\$([^$\n]+?)\$\$$/
+/** `$…$` just closed by the `$` being typed, as MathText reads one: starting and ending on a non-space, so "5$ và 6$" stays text. */
+const TYPED_INLINE = /(?<![\\$])\$([^\s$](?:(?:\\.|[^$\\\n])*?[^\s\\$])?)\$$/
 
 /** A LaTeX formula (or `\ce{…}` chemistry) set with KaTeX; double click, or Enter/Space while it is selected, edits it. */
 export const MathNode = Node.create<MathOptions>({
@@ -319,7 +327,7 @@ export const MathNode = Node.create<MathOptions>({
   inline: true,
   atom: true,
   selectable: true,
-  addOptions: () => ({ onEdit: () => undefined }),
+  addOptions: () => ({ onEdit: () => undefined, onInsert: undefined }),
   addAttributes() {
     return {
       latex: { default: '' },
@@ -367,7 +375,43 @@ export const MathNode = Node.create<MathOptions>({
       this.options.onEdit(selection.from, { latex: String(latex ?? ''), display: Boolean(display) })
       return true
     }
-    return { Enter: edit, Space: edit }
+    // The same key as the Σ button of the question fields: edits a selected formula, else starts a new one.
+    const editOrInsert = () => {
+      if (edit()) return true
+      if (!this.editor.isEditable || !this.options.onInsert) return false
+      this.options.onInsert()
+      return true
+    }
+    return { Enter: edit, Space: edit, 'Mod-m': editOrInsert }
+  },
+  addInputRules() {
+    const type = this.type
+    // `$…$` typed straight into the sheet becomes a formula when its closing `$` is typed.
+    const typed = (find: RegExp, display: boolean) =>
+      new InputRule({
+        find,
+        // Tiptap only runs a rule whose match is plain text of the paragraph (`matchesDocument`), so a formula already
+        // beside the caret is never swallowed; the range covers the typed `$` too when the browser has inserted it.
+        handler: ({ state, range, match }) => {
+          state.tr.replaceWith(range.from, range.to, type.create({ latex: match[1], display }))
+        },
+      })
+    return [typed(TYPED_DISPLAY, true), typed(TYPED_INLINE, false)]
+  },
+  addPasteRules() {
+    const type = this.type
+    // Text pasted from elsewhere (an AI answer, another document) keeps its `$…$` as formulas.
+    return [
+      new PasteRule({
+        find: new RegExp(FORMULA.source, 'g'),
+        handler: ({ state, range, match }) => {
+          const display = match[1] !== undefined
+          const latex = (display ? match[1] : match[2]) ?? ''
+          if (!latex.trim() || state.doc.textBetween(range.from, range.to) !== match[0]) return null
+          state.tr.replaceWith(range.from, range.to, type.create({ latex, display }))
+        },
+      }),
+    ]
   },
   addCommands() {
     return {

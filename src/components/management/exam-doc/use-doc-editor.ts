@@ -15,6 +15,8 @@ interface DocEditorOptions {
   onChange: (content: JSONContent) => void
   /** Must be stable (it is fixed into the editor's math extension when the editor is built). */
   onEditFormula: MathOptions['onEdit']
+  /** Opens the formula dialog for a new formula (Ctrl+M). Must be stable, like `onEditFormula`. */
+  onInsertFormula?: MathOptions['onInsert']
   /** Page count of the A4 print layout, reported when it changes. Must be stable, like `onEditFormula`. */
   onPages?: (pages: number) => void
 }
@@ -28,13 +30,19 @@ interface DocEditorOptions {
  * newly loaded one and be saved over it. So an editor is only returned for the content it was built from (null for
  * that one commit).
  */
-export function useDocEditor({ content, onChange, onEditFormula, onPages = ignorePages }: DocEditorOptions): Editor | null {
+export function useDocEditor({
+  content,
+  onChange,
+  onEditFormula,
+  onInsertFormula,
+  onPages = ignorePages,
+}: DocEditorOptions): Editor | null {
   const instance = useEditor(
     {
       immediatelyRender: false,
       editable: content !== null,
       content: content ?? undefined,
-      extensions: examDocExtensions({ onEditFormula, onPages }),
+      extensions: examDocExtensions({ onEditFormula, onInsertFormula, onPages }),
       editorProps: {
         attributes: { class: 'exam-doc-content', 'aria-label': 'Nội dung đề', spellcheck: 'false' },
       },
