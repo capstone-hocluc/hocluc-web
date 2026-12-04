@@ -1,5 +1,5 @@
 import { useModelPrice } from '../../../hooks/useModelPrice'
-import type { AiModelUsage, AiProvider } from '../../../services/aiSettingsService'
+import type { AiModelUsage, AiUsageProvider } from '../../../services/aiSettingsService'
 import Button from '../../console/button'
 import ConsoleDialog from '../../console/dialog'
 import Field, { fieldControlClass } from '../../console/form-field'
@@ -11,7 +11,7 @@ export default function ModelPriceDialog({
   refreshStatus,
   onClose,
 }: {
-  provider: AiProvider
+  provider: AiUsageProvider
   model: AiModelUsage
   refreshStatus: () => Promise<void>
   onClose: () => void

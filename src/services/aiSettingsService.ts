@@ -1,6 +1,8 @@
 import { request } from '../lib/api'
 
 export type AiProvider = 'anthropic' | 'openai' | 'gemini' | 'bedrock' | 'cloudflare' | 'compatible'
+/** Whose calls are counted: the model providers, and Jev, which labels questions and picks a question's subject. */
+export type AiUsageProvider = AiProvider | 'jev'
 export interface AiSettings {
   provider: AiProvider | 'none'
   selectedProvider?: AiProvider | 'none' | null
@@ -59,14 +61,14 @@ export interface AiModelUsage extends AiUsageTotals {
   outputUsdPerMillion?: number | null
 }
 interface AiModelPrice {
-  provider: AiProvider
+  provider: AiUsageProvider
   model: string
   inputUsdPerMillion: number
   outputUsdPerMillion: number
 }
 /** A provider's health from its latest call (`ERROR` when the latest one failed) and its use over 30 days. */
 export interface AiProviderStatus {
-  provider: AiProvider
+  provider: AiUsageProvider
   inUse: boolean
   configured: boolean
   health: 'OK' | 'ERROR' | 'UNKNOWN'

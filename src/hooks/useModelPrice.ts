@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { ApiError } from '../lib/api'
-import { aiSettingsService, type AiProvider } from '../services/aiSettingsService'
+import { aiSettingsService, type AiUsageProvider } from '../services/aiSettingsService'
 
 export function useModelPrice(
-  provider: AiProvider,
+  provider: AiUsageProvider,
   model: string,
   refreshStatus: () => Promise<void>,
   onClose: () => void
