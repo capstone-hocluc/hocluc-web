@@ -5,7 +5,7 @@ import { cn } from '../../../lib/cn'
 
 const STARS = [1, 2, 3, 4, 5]
 
-// The gold of the credit star (public/sao-star.svg): a darker rim below, a lit face and a pale shine.
+// The gold of the credit coin (public/sao-coin.svg): a darker rim below, a lit face and a pale shine.
 const GOLD = { rim: '#B8760A', top: '#FFE07A', bottom: '#F2A81D', edge: '#E39A12' }
 const GREY = { rim: '#B9C3D0', top: '#F4F7FB', bottom: '#D6DEE8', edge: '#C3CDD9' }
 const SHINE = '#FFF6D2'

@@ -7,13 +7,13 @@ type CreditIconProps = {
 };
 
 /**
- * The credit unit, a Sao: a gold star in the palette of the old coin (public/sao-star.svg), so the icon says the
- * unit's name.
+ * The credit unit: a gold coin with the Hocluc mark struck in pale gold (public/sao-coin.svg). The mobile app
+ * ships the same file, so both draw one coin.
  */
 export function CreditIcon({ size = 20, className, title }: CreditIconProps) {
   return (
     <img
-      src="/sao-star.svg"
+      src="/sao-coin.svg"
       width={size}
       height={size}
       className={className}
