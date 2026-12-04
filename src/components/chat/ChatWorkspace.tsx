@@ -7,7 +7,10 @@ import StudentNotice from '../ui/Notice'
 import ConsoleDialog from '../console/dialog'
 import ConsoleSelect from '../console/select-field'
 import ConsoleStatus from '../console/status'
-import { fieldControlClass, textareaControlClass } from '../console/form-field'
+import { fieldControlClass } from '../console/form-field'
+import FormulaTextarea from '../ui/math/FormulaTextarea'
+import MathText from '../ui/MathText'
+import FormulaPreview from './FormulaPreview'
 import { ChatAvatar, ChatInboxRow, ChatMessageBubble } from '../console/chat-presentation'
 import { chatDay } from '../console/chat-format'
 import Modal from '../ui/Modal'
@@ -776,9 +779,9 @@ export default function ChatWorkspace({
                       className={`max-w-[85%] rounded-xl border px-4 py-3 ${message.senderId === currentUserId ? 'ml-auto rounded-br-md border-primary bg-primary text-white shadow-none' : 'rounded-bl-md border-line-card bg-surface text-text-heading shadow-card-soft'}`}
                     >
                       <p className="text-[13px] font-semibold">{message.senderName}</p>
-                      <p className="mt-1.5 whitespace-pre-wrap break-words text-[15px]">
-                        {message.body}
-                      </p>
+                      <div className="mt-1.5 whitespace-pre-wrap break-words text-[15px] [&_.katex-display]:overflow-x-auto [&_.katex-display]:overflow-y-hidden">
+                        <MathText>{message.body}</MathText>
+                      </div>
                       {message.attachments.map((file) => (
                         <button
                           type="button"
@@ -866,17 +869,17 @@ export default function ChatWorkspace({
                       ))}
                     </ul>
                   )}
-                  <textarea
-                    aria-label="Tin nhắn"
+                  <FormulaPreview text={draft} className={line} />
+                  <FormulaTextarea
+                    ariaLabel="Tin nhắn"
                     rows={3}
-                    className={
-                      isConsole ? `${textareaControlClass} min-h-24 resize-y text-base` : field
-                    }
+                    unstyled={!isConsole}
+                    className={isConsole ? 'min-h-24 resize-y text-base' : field}
                     placeholder="Viết tin nhắn…"
                     value={draft}
                     disabled={!canSend || busy || Boolean(pendingSend)}
-                    onChange={(event) => {
-                      setDraft(event.target.value)
+                    onValueChange={(value) => {
+                      setDraft(value)
                       chat.sendTyping()
                     }}
                     onKeyDown={(event) => {
@@ -1179,17 +1182,21 @@ function NewRequest({
         </label>
         <label className="block text-sm font-semibold text-text-heading">
           Bài toán hoặc câu hỏi
-          <textarea
-            required
-            aria-label="Nội dung yêu cầu"
-            rows={5}
-            maxLength={MAX_BODY_LENGTH}
-            className={`mt-1 ${field}`}
-            value={body}
-            disabled={busy || locked}
-            onChange={(event) => setBody(event.target.value)}
-          />
+          <div className="mt-1">
+            <FormulaTextarea
+              required
+              ariaLabel="Nội dung yêu cầu"
+              rows={5}
+              maxLength={MAX_BODY_LENGTH}
+              unstyled
+              className={field}
+              value={body}
+              disabled={busy || locked}
+              onValueChange={setBody}
+            />
+          </div>
         </label>
+        <FormulaPreview text={body} className="border-line font-normal text-text-heading" />
         {needsSubject && (
           <SubjectChipGroup
             subjects={subjects}

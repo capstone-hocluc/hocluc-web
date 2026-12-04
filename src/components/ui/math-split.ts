@@ -1,5 +1,5 @@
 // `$$…$$` is a display formula; `$…$` an inline one that must start and end on a non-space, so "5$ và 6$" stays text.
-const FORMULA = /(?<!\\)\$\$([\s\S]+?)\$\$|(?<!\\)\$(?=[^\s$])((?:\\.|[^$\\\n])*?)(?<=\S)\$/g
+export const FORMULA = /(?<!\\)\$\$([\s\S]+?)\$\$|(?<!\\)\$(?=[^\s$])((?:\\.|[^$\\\n])*?)(?<=\S)\$/g
 
 /**
  * The marks a question's words may carry, the way an exam marks the words it points at: `<u>…</u>` underlines (the

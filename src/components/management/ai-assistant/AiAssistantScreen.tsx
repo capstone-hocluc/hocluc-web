@@ -178,10 +178,12 @@ export default function AiAssistantScreen({
     requestConversation: ai.ensureConversation,
   })
   const editFormula = useCallback((pos: number, value: FormulaValue) => setFormula({ pos, initial: value }), [])
+  const insertFormula = useCallback(() => setFormula({ pos: null, initial: null }), [])
   const editor = useDocEditor({
     content: examDoc.loaded?.content ?? null,
     onChange: examDoc.onChange,
     onEditFormula: editFormula,
+    onInsertFormula: insertFormula,
     onPages: setPages,
   })
 
