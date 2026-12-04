@@ -19,10 +19,9 @@ interface Props {
   onClose: () => void
   onComplete: () => void
   restoreFocus: HTMLElement | null
-  continueToAssessment?: boolean
 }
 
-export default function StudentOnboarding({ onClose, onComplete, restoreFocus, continueToAssessment = true }: Props) {
+export default function StudentOnboarding({ onClose, onComplete, restoreFocus }: Props) {
   const { profile, applyStudentProfile } = useCurrentUser()
   const saved = profile?.studentProfile
   const [step, setStep] = useState(1)
@@ -198,7 +197,7 @@ export default function StudentOnboarding({ onClose, onComplete, restoreFocus, c
                 <Button disabled={saving} className="whitespace-normal" onClick={() => {
                   if (step === 1) { if (!scoreError && !universityError && !majorError) setStep(2) }
                   else void save('COMPLETED')
-                }}>{saving ? 'Đang lưu…' : step === 1 ? 'Tiếp tục' : continueToAssessment ? 'Lưu và đến bài đánh giá' : 'Lưu mục tiêu'}</Button>
+                }}>{saving ? 'Đang lưu…' : step === 1 ? 'Tiếp tục' : 'Lưu mục tiêu'}</Button>
               </div>
             </div>
           </footer>

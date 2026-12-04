@@ -1020,6 +1020,21 @@ test('Learning profile saves goals without leaving the page, persists them after
   await page.screenshot({ path: testInfo.outputPath('competency-mobile.png'), fullPage: true })
 })
 
+test('Finishing the goals the dashboard asks for opens the learning profile, not the exam list', async ({ page }, testInfo) => {
+  const state = await installProfile(page)
+  state.student.onboardingState = 'NOT_SHOWN'
+  await page.goto('/student/dashboard', { waitUntil: 'domcontentloaded' })
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('button', { name: 'Tiếp tục', exact: true }).click()
+  await expect(dialog.getByRole('button', { name: 'Lưu và đến bài đánh giá' })).toHaveCount(0)
+  await page.screenshot({ path: testInfo.outputPath('goals-dialog.png') })
+  await dialog.getByRole('button', { name: 'Lưu mục tiêu', exact: true }).click()
+  await expect(dialog).toBeHidden()
+  await expect(page).toHaveURL(profilePath)
+  expect(state.writes[0]).toMatchObject({ onboardingState: 'COMPLETED' })
+  await page.screenshot({ path: testInfo.outputPath('after-goals.png') })
+})
+
 test('Learning profile gives useful empty course and analytics states without requesting roadmap', async ({ page }) => {
   const state = await installProfile(page)
   const requests: string[] = []
