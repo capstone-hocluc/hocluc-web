@@ -13,6 +13,7 @@ import {
   NO_SUBJECT,
   getBankPatterns,
   getBankQuestions,
+  patternFitsSubject,
   getBankStats,
   type BankStats,
   getBankScopes,
@@ -176,9 +177,9 @@ export default function QuestionBankScreen({ readOnly = false, title, onNavigate
   }
 
   const patternList = useMemo(() => patterns.data ?? [], [patterns.data])
-  // the patterns of the chosen subject's master data: a question is only ever labelled with its own subject's
+  // the patterns a question of the chosen subject can be labelled with: its own and those of the subjects under it
   const patternOptions = useMemo(
-    () => patternList.filter((p) => query.subject && query.subject !== NO_SUBJECT && p.categoryId === query.subject),
+    () => patternList.filter((p) => query.subject && query.subject !== NO_SUBJECT && patternFitsSubject(p, query.subject)),
     [patternList, query.subject]
   )
   const subjectOptions = useMemo(() => buildSubjectOptions(stats.data, false), [stats.data])

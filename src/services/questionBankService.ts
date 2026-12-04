@@ -104,6 +104,13 @@ export interface BankPatternChoice {
   partCode: string | null
   /** The subject of the master data the pattern belongs to. */
   categoryId: string | null
+  /** That subject and the subjects above it: a question of any of them may take the pattern. */
+  subjectIds?: string[]
+}
+
+/** Whether a question of the subject may take the pattern: its own subject's patterns and those of the subjects under it. */
+export function patternFitsSubject(pattern: BankPatternChoice, subjectId: string) {
+  return pattern.subjectIds?.includes(subjectId) ?? pattern.categoryId === subjectId
 }
 
 export interface BankStats {
