@@ -4,6 +4,7 @@ import { FileText } from './icons'
 import Status from './status'
 import { chatDay } from './chat-format'
 import type { ChatConversation, ChatMessage } from '../../types/chat'
+import MathText from '../ui/MathText'
 
 const clock = new Intl.DateTimeFormat('vi-VN', { hour: '2-digit', minute: '2-digit' })
 const shortDate = new Intl.DateTimeFormat('vi-VN', { day: '2-digit', month: '2-digit' })
@@ -52,7 +53,7 @@ export function ChatMessageBubble({ message, outgoing, showDay, onDownload }: {
       <div className={`min-w-0 max-w-[80%] sm:max-w-[75%] ${outgoing ? 'text-right' : ''}`}>
         <p className="mb-2 truncate text-xs font-medium text-text-secondary">{message.senderName}</p>
         <div className={`rounded-xl px-4 py-3 text-left ${outgoing ? 'rounded-br-sm bg-button-primary-background text-button-primary-text' : 'rounded-bl-sm bg-background-gray-secondary text-text-primary'}`}>
-          {message.body && <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{message.body}</p>}
+          {message.body && <div className="whitespace-pre-wrap break-words text-sm leading-relaxed [&_.katex-display]:overflow-x-auto [&_.katex-display]:overflow-y-hidden"><MathText>{message.body}</MathText></div>}
           {message.attachments.map(file => <button type="button" key={file.id} aria-label={file.name} onClick={() => onDownload(file.id, file.name)}
             className={`mt-2 flex min-h-11 w-full items-center gap-3 rounded-lg border px-3 py-2 text-left text-sm focus-visible:outline-2 focus-visible:outline-current hover:underline ${outgoing ? 'border-current/30' : 'border-card-border'}`}>
             <FileText size={20} aria-hidden="true" className="shrink-0" /><span className="min-w-0 break-all">{file.name}</span>
