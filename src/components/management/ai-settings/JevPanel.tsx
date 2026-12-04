@@ -3,11 +3,15 @@ import Button from '../../console/button'
 import Field, { fieldControlClass } from '../../console/form-field'
 import Notice from '../../console/notice'
 import type { useJevSettings } from '../../../hooks/useJevSettings'
+import type { useJevUsage } from '../../../hooks/useJevUsage'
+import ProviderUsage from './ProviderUsage'
 
 type JevState = ReturnType<typeof useJevSettings>
+type JevUsage = ReturnType<typeof useJevUsage>
 
-/** Jev's connection settings, right under its row. */
-export default function JevPanel({ state }: { state: JevState }) {
+/** Jev's usage and connection settings, right under its row. */
+export default function JevPanel({ state, usage }: { state: JevState; usage: JevUsage }) {
+  const used = usage.status
   const result = state.result
   const controlClass = (key: 'baseUrl' | 'model') =>
     cn(
@@ -19,6 +23,10 @@ export default function JevPanel({ state }: { state: JevState }) {
       aria-label="TypeSafe Jev"
       className="flex flex-col gap-4 border-t border-card-border bg-background-gray-secondary/40 px-5 py-4"
     >
+      {/* Nothing to show before Jev has been called. */}
+      {used && (used.month.calls > 0 || used.health !== 'UNKNOWN') && (
+        <ProviderUsage status={used} refreshStatus={usage.refresh} />
+      )}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <Field label="Địa chỉ Jev">
           <input
