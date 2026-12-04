@@ -82,7 +82,7 @@ function BalanceCard() {
 function BalanceLoadError({ hasPreviousBalance = false }: { hasPreviousBalance?: boolean }) {
   return (
     <Notice tone="danger" className="flex-wrap justify-between gap-3">
-      <span>{hasPreviousBalance ? 'Không thể cập nhật số dư. Bạn đang xem số dư lần tải trước.' : 'Không tải được số dư Ví Sao.'}</span>
+      <span>{hasPreviousBalance ? 'Không thể cập nhật số dư. Bạn đang xem số dư lần tải trước.' : 'Không tải được số dư Ví Coin.'}</span>
       <Button appearance="outline" size="sm" onClick={() => void refreshCredits()}>Thử lại</Button>
     </Notice>
   )
@@ -91,7 +91,7 @@ function BalanceLoadError({ hasPreviousBalance = false }: { hasPreviousBalance?:
 /** What one star costs in a pack, rounded to the đồng. */
 const perStar = (pack: CreditPack) => Math.round(pack.price / pack.credits)
 
-/** A pack's name when it says more than its size ("Gói 50" for 50 Sao says nothing new). */
+/** A pack's name when it says more than its size ("Gói 50" for 50 Coin says nothing new). */
 const packName = (pack: CreditPack) => (/^gói\s*\d+$/i.test(pack.name.trim()) ? null : pack.name)
 
 function Packs({ onOpenPayment }: StudentWalletPageProps) {
@@ -150,7 +150,7 @@ function Packs({ onOpenPayment }: StudentWalletPageProps) {
         />
         {status === 'ready' && packs && packs.length === 0 && <MascotState title="Chưa có gói nào đang bán" />}
         {status === 'ready' && packs && packs.length > 0 && (
-          <ul className="grid max-h-[360px] grid-cols-3 gap-3 overflow-y-auto px-1 pt-3 pb-1 max-[1100px]:grid-cols-2 max-[760px]:grid-cols-1" aria-label="Các gói Sao" tabIndex={0}>
+          <ul className="grid max-h-[360px] grid-cols-3 gap-3 overflow-y-auto px-1 pt-3 pb-1 max-[1100px]:grid-cols-2 max-[760px]:grid-cols-1" aria-label="Các gói Coin" tabIndex={0}>
             {packs.map((pack, index) => (
               <PackCard
                 key={pack.id}
@@ -295,7 +295,7 @@ function History() {
         {rows !== null && rows.length === 0 && <MascotState title={`Chưa có giao dịch ${CREDIT_UNIT}`} />}
         {rows !== null && rows.length > 0 && (
           <Card radius="lg" padding="none">
-            <ul className="max-h-[300px] divide-y divide-line overflow-y-auto" aria-label="Lịch sử giao dịch Sao" tabIndex={0}>
+            <ul className="max-h-[300px] divide-y divide-line overflow-y-auto" aria-label="Lịch sử giao dịch Coin" tabIndex={0}>
               {rows.map((row) => (
                 <HistoryRow key={row.id} row={row} />
               ))}

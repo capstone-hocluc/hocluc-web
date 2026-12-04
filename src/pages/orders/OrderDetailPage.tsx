@@ -225,7 +225,7 @@ export default function OrderDetailPage({
                 )}
                 {order.status === 'PAID' && (
                   <button className="btn" onClick={isCreditPackOrder(order) ? onGoToWallet : onGoToMyCourses}>
-                    {isCreditPackOrder(order) ? 'Về ví Sao' : 'Vào học ngay'}
+                    {isCreditPackOrder(order) ? 'Về ví Coin' : 'Vào học ngay'}
                   </button>
                 )}
               </section>

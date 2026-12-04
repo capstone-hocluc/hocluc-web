@@ -74,7 +74,7 @@ export default function TeacherClassDetailDialog({
       <div className="flex flex-col gap-4">
         {liveClass.refunded && (
           <div>
-            <Status tone="warning">Đã hoàn Sao</Status>
+            <Status tone="warning">Đã hoàn Coin</Status>
           </div>
         )}
         <KeyFacts

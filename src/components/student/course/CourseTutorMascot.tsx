@@ -74,7 +74,7 @@ function CourseTutorMascot({ onOpenTutor }: { onOpenTutor: () => void }) {
           </li>
           <li>
             <span aria-hidden="true">2</span>
-            <div><strong>Thêm câu hỏi của bạn</strong><p>Ghi phần cần hỗ trợ và kiểm tra phí Sao trước khi gửi.</p></div>
+            <div><strong>Thêm câu hỏi của bạn</strong><p>Ghi phần cần hỗ trợ và kiểm tra phí Coin trước khi gửi.</p></div>
           </li>
           <li>
             <span aria-hidden="true">3</span>

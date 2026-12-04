@@ -157,12 +157,12 @@ export function useManagementSchedule() {
     try {
       const res = await refundLiveClass(refundTarget.id, { reason })
       setRefundTarget(null)
-      setNotice(`Đã hoàn ${res.refundedAmount} Sao cho ${res.refundedCount} học viên.`)
+      setNotice(`Đã hoàn ${res.refundedAmount} Coin cho ${res.refundedCount} học viên.`)
       classesResource.reload()
       admissionsResource.reload()
     } catch (error) {
       if (error instanceof ApiError && error.code === 'LIVE_CLASS_STATUS_INVALID') {
-        setMutationError('Không thể hoàn Sao cho buổi học ở trạng thái này.')
+        setMutationError('Không thể hoàn Coin cho buổi học ở trạng thái này.')
       } else {
         setMutationError(getErrorMessage(error))
       }

@@ -73,7 +73,7 @@ export default function StudentAgendaCard({ tab, onTabChange, upcoming, past }: 
                   {tab === 'past' ? (
                     <div className="flex flex-wrap items-center gap-1.5">
                       <StatusBadge tone="neutral">Đã học</StatusBadge>
-                      {item.refunded && <StatusBadge tone="warning">Đã hoàn Sao</StatusBadge>}
+                      {item.refunded && <StatusBadge tone="warning">Đã hoàn Coin</StatusBadge>}
                     </div>
                   ) : (
                     <LiveClassJoinButton liveClass={item} size="sm" shape="pill" />

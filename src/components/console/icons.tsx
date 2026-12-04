@@ -119,6 +119,7 @@ export {
   Snowflake,
   Circle,
   CircleDot,
+  Coins,
   CornerDownLeft,
   GripVertical,
   KeyRound,

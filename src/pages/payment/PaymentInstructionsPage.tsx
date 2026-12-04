@@ -139,7 +139,7 @@ export default function PaymentInstructionsPage({
     pending && data?.accountNumber && data.paymentCode && data.amount !== null && seconds !== 0
   return (
     <PurchaseLayout
-      title={order?.status === 'PAID' ? 'Thanh toán thành công' : creditOrder ? 'Thanh toán gói Sao' : 'Thanh toán khóa học'}
+      title={order?.status === 'PAID' ? 'Thanh toán thành công' : creditOrder ? 'Thanh toán gói Coin' : 'Thanh toán khóa học'}
       step="03 / XÁC NHẬN"
     >
       <button className="purchase-link purchase-back" onClick={onGoToOrderDetail}>
@@ -207,14 +207,14 @@ export default function PaymentInstructionsPage({
               <p>
                 {order.status === 'PAID'
                   ? creditOrder
-                    ? 'Sao đã được cộng vào ví của bạn.'
+                    ? 'Coin đã được cộng vào ví của bạn.'
                     : 'Quyền học đã được cập nhật cho tài khoản của bạn.'
                   : 'Kiểm tra trạng thái đơn trước khi tiếp tục thanh toán.'}
               </p>
               <div className="purchase-actions">
                 {order.status === 'PAID' && (
                   <button className="btn" onClick={creditOrder ? onGoToWallet : onGoToMyCourses}>
-                    {creditOrder ? 'Về ví Sao' : 'Vào khóa học của tôi'}
+                    {creditOrder ? 'Về ví Coin' : 'Vào khóa học của tôi'}
                   </button>
                 )}
                 {canPayOrder(order.status) && (
