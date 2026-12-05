@@ -3,7 +3,7 @@ import { creditService, type CreditBalance, type CreditEntryType, type StreakVie
 import { AUTH_TOKENS_EVENT, accessTokenIdentity, accessTokenRole } from './api'
 
 /** The unit's name on screen. The product has not settled on one; change it here only. */
-export const CREDIT_UNIT = 'Sao'
+export const CREDIT_UNIT = 'Coin'
 
 export const CREDIT_ENTRY_LABELS: Record<CreditEntryType, string> = {
   EARN_STREAK: 'Học trong ngày',
@@ -13,7 +13,7 @@ export const CREDIT_ENTRY_LABELS: Record<CreditEntryType, string> = {
   CAPTURE: 'Đã dùng',
   RELEASE: 'Hoàn lại',
   SPEND: 'Đã dùng',
-  REFUND: 'Hoàn Sao',
+  REFUND: 'Hoàn Coin',
   ADMIN_ADJUST: 'Điều chỉnh',
   EXPIRE: 'Hết hạn',
   MIGRATION_GRANT: 'Quà tặng',

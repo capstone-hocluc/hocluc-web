@@ -311,7 +311,7 @@ export async function refundLiveClass(
     `/api/v1/live-classes/${encodeURIComponent(liveClassId)}/refund`,
     { method: 'POST', auth: true, body }
   )
-  if (!response.data) throw new Error('Không thể hoàn Sao cho buổi học.')
+  if (!response.data) throw new Error('Không thể hoàn Coin cho buổi học.')
   return response.data
 }
 

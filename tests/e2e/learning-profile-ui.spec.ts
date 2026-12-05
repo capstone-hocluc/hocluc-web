@@ -251,7 +251,7 @@ test('Course live cards respect joinability, timezone, recordings, filters and p
   await expect(cards.nth(0).getByRole('button', { name: /^Bắt đầu / })).toBeDisabled()
   await expect(cards.nth(1).getByRole('button', { name: 'Tham gia', exact: true })).toBeEnabled()
   await expect(cards.nth(2).getByRole('button', { name: /^Bắt đầu / })).toBeDisabled()
-  await expect(cards.nth(3).getByRole('button', { name: 'Tham gia · 2 Sao', exact: true })).toBeEnabled()
+  await expect(cards.nth(3).getByRole('button', { name: 'Tham gia · 2 Coin', exact: true })).toBeEnabled()
   await expect(cards.nth(4).getByRole('button', { name: 'Tham gia', exact: true })).toBeEnabled()
   await expect(cards.nth(5).getByRole('link', { name: 'Xem bản ghi', exact: true })).toHaveAttribute('href', 'https://example.invalid/recording')
   await page.screenshot({ path: testInfo.outputPath('course-live-cards-desktop.png'), fullPage: true })
@@ -1018,6 +1018,21 @@ test('Learning profile saves goals without leaving the page, persists them after
   await expect(page.getByText('950 / 1200', { exact: true }).first()).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
   await page.screenshot({ path: testInfo.outputPath('competency-mobile.png'), fullPage: true })
+})
+
+test('Finishing the goals the dashboard asks for opens the learning profile, not the exam list', async ({ page }, testInfo) => {
+  const state = await installProfile(page)
+  state.student.onboardingState = 'NOT_SHOWN'
+  await page.goto('/student/dashboard', { waitUntil: 'domcontentloaded' })
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('button', { name: 'Tiếp tục', exact: true }).click()
+  await expect(dialog.getByRole('button', { name: 'Lưu và đến bài đánh giá' })).toHaveCount(0)
+  await page.screenshot({ path: testInfo.outputPath('goals-dialog.png') })
+  await dialog.getByRole('button', { name: 'Lưu mục tiêu', exact: true }).click()
+  await expect(dialog).toBeHidden()
+  await expect(page).toHaveURL(profilePath)
+  expect(state.writes[0]).toMatchObject({ onboardingState: 'COMPLETED' })
+  await page.screenshot({ path: testInfo.outputPath('after-goals.png') })
 })
 
 test('Learning profile gives useful empty course and analytics states without requesting roadmap', async ({ page }) => {

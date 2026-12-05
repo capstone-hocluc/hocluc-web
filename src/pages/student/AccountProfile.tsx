@@ -19,7 +19,7 @@ const navGroups = [
     items: [
       { key: 'personal', label: 'Hồ sơ', icon: User },
       { key: 'security', label: 'Đổi mật khẩu', icon: KeyRound },
-      { key: 'wallet', label: 'Ví Sao', icon: Wallet },
+      { key: 'wallet', label: 'Ví Coin', icon: Wallet },
       { key: 'orders', label: 'Đơn hàng', icon: ShoppingBag },
     ],
   },
@@ -60,7 +60,7 @@ function AccountProfile({ section: activeSection, onChangeSection, onOpenPayment
     <StudentPageContainer width="fluid" className={styles.page}>
       <StudentPageHeader
         title="Tài khoản của tôi"
-        description="Quản lý hồ sơ, bảo mật, Ví Sao và đơn hàng của bạn."
+        description="Quản lý hồ sơ, bảo mật, Ví Coin và đơn hàng của bạn."
         className={styles.heading}
       />
       <div className={styles.workspace}>
@@ -105,7 +105,7 @@ function AccountProfile({ section: activeSection, onChangeSection, onOpenPayment
         <div key={activeSection} className={styles.content} role="region" aria-label="Nội dung tài khoản" tabIndex={0}>
           {activeSection === 'personal' && <PersonalInfoTab key={profile.id} />}
           {activeSection === 'security' && <div className={styles.security}><SecurityTab /></div>}
-          {activeSection === 'wallet' && <div className="space-y-4"><SectionHeader title="Ví Sao" titleClassName="text-lg max-[760px]:text-lg" /><StudentWalletContent onOpenPayment={onOpenPayment} /></div>}
+          {activeSection === 'wallet' && <div className="space-y-4"><SectionHeader title="Ví Coin" titleClassName="text-lg max-[760px]:text-lg" /><StudentWalletContent onOpenPayment={onOpenPayment} /></div>}
           {activeSection === 'orders' && <div className="space-y-4"><SectionHeader title="Đơn hàng của tôi" titleClassName="text-lg max-[760px]:text-lg" /><MyOrdersContent student onOpenOrder={onOpenOrder} onBrowseCourses={onBrowseCourses} /></div>}
         </div>
       </div>

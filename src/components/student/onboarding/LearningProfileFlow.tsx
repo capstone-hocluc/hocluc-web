@@ -36,12 +36,10 @@ export default function LearningProfileFlow({ currentPath, onNavigate, children 
       {children}
       {student && (manualOpen || autoOpen) && (
         <StudentOnboarding key={profile.id} restoreFocus={restoreFocus} onClose={close}
-          continueToAssessment={!(manualOpen && currentPath.split('?')[0] === '/student/learning-profile')}
           onComplete={() => {
             close()
-            if (!(manualOpen && currentPath.split('?')[0] === '/student/learning-profile')) {
-              onNavigate('/student/assessments?tab=free')
-            }
+            // The saved goals and the plan built from them are shown on the learning profile.
+            if (currentPath.split('?')[0] !== '/student/learning-profile') onNavigate('/student/learning-profile')
           }} />
       )}
     </LearningProfileDialogContext.Provider>
