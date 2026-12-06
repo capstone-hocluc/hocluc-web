@@ -1035,6 +1035,13 @@ test('Finishing the goals the dashboard asks for opens the learning profile, not
   await page.screenshot({ path: testInfo.outputPath('after-goals.png') })
 })
 
+test('A new student signing in lands on the learning profile and is asked for their goals there', async ({ page }) => {
+  const state = await installProfile(page)
+  state.student.onboardingState = 'NOT_SHOWN'
+  await page.goto(profilePath, { waitUntil: 'domcontentloaded' })
+  await expect(page.getByRole('dialog').getByRole('button', { name: 'Tiếp tục', exact: true })).toBeVisible()
+})
+
 test('Learning profile gives useful empty course and analytics states without requesting roadmap', async ({ page }) => {
   const state = await installProfile(page)
   const requests: string[] = []
@@ -1104,7 +1111,9 @@ test('Learning profile distinguishes history failures from absent published test
 })
 
 test('Learning profile tabs stay below the header while scrolling and reveal the next panel on desktop and mobile', async ({ page }, testInfo) => {
-  await installProfile(page)
+  // a finished profile: the reminder to finish one would move the tabs further down
+  const state = await installProfile(page)
+  state.student.onboardingState = 'COMPLETED'
   for (const viewport of [{ width: 1280, height: 600 }, { width: 390, height: 700 }]) {
     await page.setViewportSize(viewport)
     await page.goto(`${profilePath}?tab=learning`, { waitUntil: 'domcontentloaded' })
