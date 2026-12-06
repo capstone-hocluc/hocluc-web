@@ -138,7 +138,7 @@ function StudentInfoTab() {
         lastName: profile?.lastName,
         displayName: profile?.displayName,
         phone: profile?.phone,
-        avatarUrl: profile?.avatarUrl,
+        // No avatarUrl: the server keeps the photo, and the signed link it hands out is longer than it accepts back.
         bio: profile?.bio,
         // Student-specific fields from this form.
         dateOfBirth: draft.dateOfBirth || undefined,

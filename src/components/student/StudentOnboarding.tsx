@@ -77,8 +77,8 @@ export default function StudentOnboarding({ onClose, onComplete, restoreFocus }:
     try {
       const response = await updateStudentProfile({
         firstName: profile?.firstName, lastName: profile?.lastName,
-        displayName: profile?.displayName, phone: profile?.phone,
-        avatarUrl: profile?.avatarUrl, bio: profile?.bio,
+        // No avatarUrl: the server keeps the photo, and the signed link it hands out is longer than it accepts back.
+        displayName: profile?.displayName, phone: profile?.phone, bio: profile?.bio,
         targetExam: 'VNUHCM_DGNL',
         ...(scoreError ? {} : { targetScore: score === '' ? null : Number(score) }),
         ...(universityError ? {} : { targetUniversity: university.trim() }),
