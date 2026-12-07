@@ -60,11 +60,12 @@ export default function QuizCatalog({ items, status, errorMessage, onRetry, read
       cell: ({ row: { original: quiz } }) => <div className="min-w-48 max-w-80 space-y-1">
         <h2 className="text-sm font-medium break-words text-text-primary">{quiz.title}</h2>
         {placement && quiz.status === 'PUBLISHED' && <Status tone="info">Hiển thị trong đề thi miễn phí</Status>}
-        {!exam && <Status tone="info">{quizTypeLabel(quiz.type)}</Status>}
         {quiz.status === 'DRAFT' && Boolean(quiz.publishProblems?.length) &&
           <p className="text-xs leading-5 text-text-tertiary">Cần hoàn thiện: {describePublishProblems(quiz.publishProblems)}</p>}
       </div>,
     },
+    ...(exam ? [] : [{ id: 'type', header: 'Loại', accessorFn: quiz => quizTypeLabel(quiz.type),
+      cell: ({ row: { original: quiz } }) => <Status tone="info">{quizTypeLabel(quiz.type)}</Status> } satisfies ColumnDef<TeacherQuizRecord>]),
     ...(placement ? [] : [{ accessorKey: 'courseTitle', header: 'Vị trí',
       cell: ({ row: { original: quiz } }) => <div className="min-w-28 max-w-48 space-y-1 whitespace-normal">
         <p>{quiz.courseTitle || '—'}</p>
