@@ -162,6 +162,8 @@ export interface ExamPaper {
   title: string
   durationMinutes: number | null
   examFormat: AiExamFormat | string
+  /** The request was for the whole exam format, every part in full, not for a set of questions. */
+  whole?: boolean
   parts: ExamPaperPart[]
   groups: ExamPaperGroup[]
   questions: ExamPaperQuestion[]
@@ -288,6 +290,20 @@ function soloGroupOf(item: AiDraftItem): ExamPaperGroup | null {
   return { id: soloGroupId(item.id), partId: item.sectionCode, instruction: null, passage, passageImageUrl, chart }
 }
 
+/**
+ * Whether the request the draft was composed from asked for the whole format: every part ("đề đầy đủ", or as many
+ * questions as the format holds) and no subject of its own. "Soạn 8 câu" is a set of questions, not an exam. A request
+ * without a count is for the whole format, as the server composes it; an exam imitating a loaded paper follows that
+ * paper, not the format.
+ */
+function wholeFormat(config: Record<string, unknown> | null | undefined, parts: readonly ExamPaperPart[]): boolean {
+  if (!config || config.bankSourceId) return false
+  if (Array.isArray(config.subjectIds) && config.subjectIds.length > 0) return false
+  if (config.questionCount == null || config.questionCount === '' || config.questionCount === 'full') return true
+  const total = parts.reduce((sum, part) => sum + (part.targetCount ?? 0), 0)
+  return total > 0 && typeof config.questionCount === 'number' && config.questionCount >= total
+}
+
 /** The draft the backend stores, as the A4 paper prints it. */
 export function buildPaper(
   record: AiExamDraftRecord | null,
@@ -382,6 +398,7 @@ export function buildPaper(
     title: title || record?.name || 'Đề thi mới',
     durationMinutes: 150,
     examFormat: format,
+    whole: wholeFormat(record?.config, layoutParts(format)),
     parts,
     groups: [...groupMap.values()],
     questions,
