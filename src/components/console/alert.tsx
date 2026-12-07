@@ -1,10 +1,11 @@
 import type { ComponentProps, ReactNode } from 'react'
 import { cn } from '../../lib/cn'
+import { alertSurface, type AlertTone } from './alert-surface'
 import { AlertCircle, AlertTriangle, CheckCircle2, Info, X, type LucideIcon } from './icons'
 
-// Block alert on the card surface: the tone lives in the icon colour, so title and detail
-// keep the page's own text colours. Notice stays the one-line tinted banner.
-export type AlertTone = 'default' | 'info' | 'success' | 'warning' | 'danger'
+// Block alert: the tone shows in the icon, a faint fill and the border, so title and detail
+// keep the page's own text colours. Notice is the same surface on one line.
+export type { AlertTone }
 
 const ICON_COLOR: Record<AlertTone, string> = {
   default: 'text-text-secondary',
@@ -21,10 +22,6 @@ const ICON: Record<AlertTone, LucideIcon> = {
   warning: AlertTriangle,
   danger: AlertCircle,
 }
-
-/** Card surface shared with Notice. */
-export const alertSurface =
-  'relative flex items-start gap-3 rounded-xl border border-card-border bg-card-background p-4 text-sm'
 
 /** The tone's glyph in its colour, sized for one 20px text line. */
 export function AlertIcon({
@@ -60,7 +57,7 @@ function Alert({
   return (
     <div
       role={tone === 'danger' || tone === 'warning' ? 'alert' : 'status'}
-      className={cn(alertSurface, onDismiss && 'pr-12', className)}
+      className={cn(alertSurface(tone), onDismiss && 'pr-12', className)}
       {...props}
     >
       {icon !== false && <AlertIcon tone={tone} icon={icon} />}
