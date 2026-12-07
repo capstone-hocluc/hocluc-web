@@ -13,6 +13,7 @@ import {
 function makeForm(provider: AiProvider, settings?: AiSettings): AiSettingsForm {
   return {
     provider,
+    name: settings?.name ?? '',
     model: settings?.model ?? '',
     reviewModel: settings?.reviewModel ?? '',
     secondReviewModel: settings?.secondReviewModel ?? '',
@@ -27,6 +28,13 @@ function makeForm(provider: AiProvider, settings?: AiSettings): AiSettingsForm {
     secretAccessKey: '',
     sessionToken: '',
   }
+}
+
+/** The part of a new OpenAI-compatible provider's key that tells it from the others. */
+function newId() {
+  return Array.from(crypto.getRandomValues(new Uint8Array(4)), (byte) =>
+    byte.toString(16).padStart(2, '0')
+  ).join('')
 }
 
 const TYPE_MODEL_HINT =
@@ -45,13 +53,16 @@ function errorText(e: unknown, fallback: string) {
 
 /**
  * The system AI: one provider is in use at a time. The list opens one provider's details at a time; saving a
- * provider also puts it in use, and turning the one in use off stops the system AI.
+ * provider also puts it in use, and turning the one in use off stops the system AI. OpenAI-compatible
+ * providers are added and deleted by the admin, each with its own address, key and models.
  */
 export function useAiSettings() {
   const [form, setForm] = useState(() => makeForm('anthropic'))
   /** The open provider's settings as the server holds them; null for one never saved. */
   const [saved, setSaved] = useState<AiSettingsForm | null>(null)
   const [expanded, setExpanded] = useState<AiProvider | null>(null)
+  /** An OpenAI-compatible provider being added: it has a row, and nothing is stored until it is saved. */
+  const [draft, setDraft] = useState<AiProvider | null>(null)
   const [active, setActive] = useState<AiSettings['provider']>('none')
   const [secrets, setSecrets] = useState<Record<string, string>>({})
   const [secretSavingAvailable, setSecretSavingAvailable] = useState(true)
@@ -140,8 +151,25 @@ export function useAiSettings() {
 
   const toggleDetails = (provider: AiProvider | null) => {
     clearFeedback()
+    // Leaving a provider that was being added drops it: nothing of it was stored.
+    if (provider !== draft) setDraft(null)
     setExpanded(provider)
     if (provider) void showDetails(provider)
+  }
+
+  /** Opens an empty OpenAI-compatible provider to fill in, beside the ones already saved. */
+  const addCompatible = () => {
+    if (draft && !statuses[draft]) {
+      setExpanded(draft)
+      return
+    }
+    clearFeedback()
+    // Always a key of its own: one that was used before still has that provider's usage and prices under
+    // it. Only a server too old to list providers gets the kind's own key, the one such a server takes.
+    const key: AiProvider = statusError ? 'compatible' : `compatible-${newId()}`
+    setDraft(key)
+    setExpanded(key)
+    void showDetails(key)
   }
 
   const update = <K extends keyof AiSettingsForm>(key: K, value: AiSettingsForm[K]) => {
@@ -209,6 +237,24 @@ export function useAiSettings() {
     }
   }
 
+  /** Deletes a saved OpenAI-compatible provider; the others keep their settings. */
+  const remove = async (provider: AiProvider) => {
+    setBusy(true)
+    clearFeedback()
+    try {
+      await aiSettingsService.remove(provider)
+      // Its row goes with the next status, so wait for that before closing it.
+      await refreshStatus()
+      setDraft(null)
+      setExpanded(null)
+      setMessage('Đã xóa nhà cung cấp.')
+    } catch (e) {
+      setError(errorText(e, 'Không thể xóa nhà cung cấp này.'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
   const test = async () => {
     setBusy(true)
     clearFeedback()
@@ -251,6 +297,7 @@ export function useAiSettings() {
     form,
     saved,
     expanded,
+    draft,
     active,
     secrets,
     secretSavingAvailable,
@@ -268,10 +315,12 @@ export function useAiSettings() {
     refreshStatus,
     loadModels,
     toggleDetails,
+    addCompatible,
     update,
     save,
     enable,
     disable,
+    remove,
     test,
   }
 }

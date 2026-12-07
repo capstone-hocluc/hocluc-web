@@ -1,4 +1,6 @@
+import Button from '../../console/button'
 import DataTable from '../../console/data-table'
+import { Plus } from '../../console/icons'
 import type { useAiSettings } from '../../../hooks/useAiSettings'
 import { providerColumns } from './providerColumns'
 import ProviderPanel from './ProviderPanel'
@@ -7,7 +9,10 @@ import { providerRows } from './providerStatus'
 
 type AiSettingsState = ReturnType<typeof useAiSettings>
 
-/** Every provider in one table, in use first; a provider whose latest call failed is tinted red. */
+/**
+ * Every provider in one table, in use first; a provider whose latest call failed is tinted red. The last line
+ * adds another OpenAI-compatible provider beside the ones already there.
+ */
 export default function ProviderTable({
   state,
   onDisable,
@@ -25,7 +30,7 @@ export default function ProviderTable({
     <SettingsTableFrame>
       <DataTable
         columns={columns}
-        data={providerRows(state.active, state.statuses)}
+        data={providerRows(state.active, state.statuses, state.draft)}
         getRowKey={(row) => row.id}
         renderExpanded={(row) =>
           state.expanded === row.id ? <ProviderPanel provider={row} state={state} /> : null
@@ -38,6 +43,12 @@ export default function ProviderTable({
               : undefined
         }
       />
+      <div className="border-t border-card-border px-4 py-2.5">
+        <Button appearance="ghost" size="sm" disabled={state.busy} onClick={state.addCompatible}>
+          <Plus size={16} aria-hidden="true" />
+          Thêm OpenAI-compatible
+        </Button>
+      </div>
     </SettingsTableFrame>
   )
 }

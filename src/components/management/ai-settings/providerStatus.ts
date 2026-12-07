@@ -1,5 +1,9 @@
-import type { AiProvider, AiProviderStatus } from '../../../services/aiSettingsService'
-import { providers } from './providers'
+import {
+  isCompatibleProvider,
+  type AiProvider,
+  type AiProviderStatus,
+} from '../../../services/aiSettingsService'
+import { COMPATIBLE_LABEL, compatibleLogo, NEW_COMPATIBLE_LABEL, providers } from './providers'
 
 export type ProviderSetup = 'inUse' | 'configured' | 'unset'
 
@@ -19,19 +23,32 @@ export const SETUP_LABEL: Record<ProviderSetup, string> = {
   unset: 'Chưa cấu hình',
 }
 
-/** Providers in use first, then those already set up, then the rest, each group in the usual order. */
+/**
+ * Providers in use first, then those already set up, then the rest, each group in the usual order. The saved
+ * OpenAI-compatible providers follow the fixed ones, and `draft` is one being added that is not saved yet.
+ */
 export function providerRows(
   active: string,
-  statuses: Partial<Record<AiProvider, AiProviderStatus>>
+  statuses: Partial<Record<AiProvider, AiProviderStatus>>,
+  draft: AiProvider | null
 ): ProviderRow[] {
-  return providers
-    .map((provider) => {
-      const status = statuses[provider.id]
-      const setup: ProviderSetup =
-        active === provider.id ? 'inUse' : status?.configured ? 'configured' : 'unset'
-      return { ...provider, setup, status }
-    })
-    .sort((a, b) => SETUP_ORDER[a.setup] - SETUP_ORDER[b.setup])
+  const row = (id: AiProvider, label: string, logo: string): ProviderRow => {
+    const status = statuses[id]
+    const setup: ProviderSetup = active === id ? 'inUse' : status?.configured ? 'configured' : 'unset'
+    return { id, label, logo, setup, status }
+  }
+  const compatible = (Object.keys(statuses) as AiProvider[]).filter(isCompatibleProvider)
+  if (draft && !statuses[draft]) compatible.push(draft)
+  return [
+    ...providers.map((provider) => row(provider.id, provider.label, provider.logo)),
+    ...compatible.map((id) =>
+      row(
+        id,
+        statuses[id]?.name || (statuses[id] ? COMPATIBLE_LABEL : NEW_COMPATIBLE_LABEL),
+        compatibleLogo
+      )
+    ),
+  ].sort((a, b) => SETUP_ORDER[a.setup] - SETUP_ORDER[b.setup])
 }
 
 const counts = new Intl.NumberFormat('vi-VN')

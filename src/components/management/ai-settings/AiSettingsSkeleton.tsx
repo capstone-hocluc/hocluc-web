@@ -26,6 +26,9 @@ export default function AiSettingsSkeleton() {
           <Skeleton className="ml-auto h-6 w-11 rounded-full" />
         </div>
       ))}
+      <div className="px-4 py-3.5">
+        <Skeleton className="h-4 w-44" />
+      </div>
     </div>
   )
 }

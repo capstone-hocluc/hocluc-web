@@ -5,7 +5,11 @@ import Field, { fieldControlClass } from '../../console/form-field'
 import { RefreshCw } from '../../console/icons'
 import Notice from '../../console/notice'
 import { Checkbox } from '../../tailgrids/core/checkbox'
-import type { AiModelOption, AiSettingsForm } from '../../../services/aiSettingsService'
+import {
+  providerKind,
+  type AiModelOption,
+  type AiSettingsForm,
+} from '../../../services/aiSettingsService'
 import ModelField from './ModelField'
 
 type TextField = Exclude<keyof AiSettingsForm, 'provider' | 'vision'>
@@ -34,9 +38,9 @@ export default function AiProviderForm({
   /** Buttons on the last row, at its right end. */
   actions: ReactNode
 }) {
+  const kind = providerKind(form.provider)
   // These providers get a PDF as page images, so the model has to read images.
-  const readsImagesAsPages =
-    form.provider === 'openai' || form.provider === 'cloudflare' || form.provider === 'compatible'
+  const readsImagesAsPages = kind === 'openai' || kind === 'cloudflare' || kind === 'compatible'
   const chosen = models?.find((model) => model.id === form.model)
   const isSaved = (key: TextField) => form[key] !== '' && form[key] === saved?.[key]
   const field = (key: TextField, label: string, secret = false) => (
@@ -55,13 +59,11 @@ export default function AiProviderForm({
   return (
     <div className="flex flex-col gap-4">
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {form.provider !== 'bedrock' &&
-          field(
-            'apiKey',
-            form.provider === 'compatible' ? 'Khóa API (tùy chọn)' : 'Khóa API',
-            true
-          )}
-        {form.provider === 'bedrock' && (
+        {kind === 'compatible' && field('name', 'Tên')}
+        {kind === 'compatible' && field('baseUrl', 'Địa chỉ API')}
+        {kind !== 'bedrock' &&
+          field('apiKey', kind === 'compatible' ? 'Khóa API (tùy chọn)' : 'Khóa API', true)}
+        {kind === 'bedrock' && (
           <>
             {field('accessKeyId', 'Access key ID', true)}
             {field('secretAccessKey', 'Secret access key', true)}
@@ -69,9 +71,8 @@ export default function AiProviderForm({
             {field('region', 'Khu vực AWS')}
           </>
         )}
-        {form.provider === 'cloudflare' && field('accountId', 'Account ID')}
-        {form.provider === 'compatible' && field('baseUrl', 'Địa chỉ API')}
-        {form.provider === 'openai' && (
+        {kind === 'cloudflare' && field('accountId', 'Account ID')}
+        {kind === 'openai' && (
           <>
             {field('organization', 'Organization ID (tùy chọn)')}
             {field('project', 'Project ID (tùy chọn)')}
