@@ -196,7 +196,7 @@ export default function OrderManagement({
                 ...(courses.data?.content ?? []).map((course) => ({ id: course.id, label: course.title })),
               ]}
             />
-            <DateRangeField label="Ngày tạo đơn" hideLabel compact className="w-60" value={{ from: query.from ?? '', to: query.to ?? '' }} onChange={(range) => setQuery((old) => ({ ...old, from: range.from || undefined, to: range.to || undefined, page: 0 }))} />
+            <DateRangeField label="Ngày tạo đơn" hideLabel compact className="w-fit" value={{ from: query.from ?? '', to: query.to ?? '' }} onChange={(range) => setQuery((old) => ({ ...old, from: range.from || undefined, to: range.to || undefined, page: 0 }))} />
           </FilterGroup>
         </FilterToolbar>
         {courses.status === 'error' && (
