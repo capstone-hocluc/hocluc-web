@@ -2,9 +2,13 @@ import { useMemo, useState } from 'react'
 import type { ColumnDef } from '@tanstack/react-table'
 import Button from '../../console/button'
 import DataTable from '../../console/data-table'
-import type { AiModelUsage, AiProviderStatus } from '../../../services/aiSettingsService'
+import type {
+  AiModelUsage,
+  AiProviderStatus,
+  AiUsageTotals,
+} from '../../../services/aiSettingsService'
 import ModelPriceDialog from './ModelPriceDialog'
-import { formatCount, formatTime, formatTokens, formatUsd } from './providerStatus'
+import { formatCount, formatTokens, formatUsd } from './providerStatus'
 
 const modelColumns: ColumnDef<AiModelUsage>[] = [
   {
@@ -12,22 +16,39 @@ const modelColumns: ColumnDef<AiModelUsage>[] = [
     header: 'Model',
     cell: ({ row }) => <span className="font-medium">{row.original.model || 'Không rõ'}</span>,
   },
-  { id: 'calls', header: 'Lượt gọi', cell: ({ row }) => formatCount(row.original.calls) },
   {
-    id: 'failures',
-    header: 'Lỗi',
-    cell: ({ row }) =>
-      row.original.failures > 0 ? (
-        <span className="text-danger">{formatCount(row.original.failures)}</span>
-      ) : (
-        <span className="text-text-subtle">0</span>
-      ),
+    id: 'calls',
+    header: 'Lượt gọi',
+    cell: ({ row }) => (
+      <span className="whitespace-nowrap">
+        {formatCount(row.original.calls)}
+        {row.original.failures > 0 && (
+          <span className="text-danger"> · {formatCount(row.original.failures)} lỗi</span>
+        )}
+      </span>
+    ),
   },
-  { id: 'input', header: 'Token vào', cell: ({ row }) => formatTokens(row.original.inputTokens) },
-  { id: 'output', header: 'Token ra', cell: ({ row }) => formatTokens(row.original.outputTokens) },
+  {
+    id: 'tokens',
+    header: 'Token vào / ra',
+    cell: ({ row }) => (
+      <span className="whitespace-nowrap">
+        {formatTokens(row.original.inputTokens)} / {formatTokens(row.original.outputTokens)}
+      </span>
+    ),
+  },
 ]
 
-/** What the provider has been used for: totals by period, its latest answer and failure, and each model. */
+/** What a period's line leaves out, for the hover: its tokens and failures. */
+function periodDetail(totals: AiUsageTotals) {
+  const tokens = `${formatTokens(totals.inputTokens + totals.outputTokens)} token`
+  return totals.failures > 0 ? `${tokens} · ${formatCount(totals.failures)} lỗi` : tokens
+}
+
+/**
+ * What the provider has been used for, beyond the 30-day totals its row already shows: calls and cost by
+ * period on one line, then each model.
+ */
 export default function ProviderUsage({
   status,
   refreshStatus,
@@ -81,41 +102,22 @@ export default function ProviderUsage({
   ]
   return (
     <section aria-label="Lượt dùng" className="flex flex-col gap-3">
-      <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <dl className="flex flex-wrap gap-x-10 gap-y-1 text-sm">
         {periods.map(({ label, totals }) => (
-          <div
-            key={label}
-            className="rounded-lg border border-card-border bg-card-background px-3 py-2.5"
-          >
-            <dt className="text-xs text-text-tertiary">{label}</dt>
-            <dd className="mt-1 text-lg font-semibold text-text-primary">
-              {formatCount(totals.calls)} lượt
-            </dd>
-            <dd className="text-xs text-text-secondary">
-              {formatTokens(totals.inputTokens + totals.outputTokens)} token
-              {totals.failures > 0 && (
-                <span className="text-danger"> · {formatCount(totals.failures)} lỗi</span>
-              )}
-            </dd>
-            <dd
-              className="text-sm font-medium text-text-primary"
-              title={
-                totals.costUsd != null && totals.costComplete === false
-                  ? 'Một số model chưa có giá.'
-                  : undefined
-              }
-            >
-              {totals.costUsd == null
-                ? '—'
-                : `${totals.costComplete === false ? '≥ ' : ''}${formatUsd(totals.costUsd)}`}
-            </dd>
+          <div key={label} className="flex items-baseline gap-2" title={periodDetail(totals)}>
+            <dt className="text-text-tertiary">{label}</dt>
+            <dd className="font-semibold text-text-primary">{formatCount(totals.calls)} lượt</dd>
+            {totals.costUsd != null && (
+              <dd
+                className="text-text-secondary"
+                title={totals.costComplete === false ? 'Một số model chưa có giá.' : undefined}
+              >
+                {`${totals.costComplete === false ? '≥ ' : ''}${formatUsd(totals.costUsd)}`}
+              </dd>
+            )}
           </div>
         ))}
       </dl>
-      <p className="text-sm text-text-secondary">
-        Gọi được gần nhất: {formatTime(status.lastSuccessAt)} · Lỗi gần nhất:{' '}
-        {formatTime(status.lastFailureAt)}
-      </p>
       {status.health === 'ERROR' && status.lastError && (
         <p className="rounded-lg border border-danger-line bg-danger-soft px-3 py-2 text-sm text-danger">
           {status.lastError}

@@ -28,7 +28,7 @@ export default function JevSettingsSection() {
       )}
       <SettingsTableFrame>
         <DataTable
-          columns={jevColumns(state, open, () => setOpen((current) => !current))}
+          columns={jevColumns(state, usage.status, open, () => setOpen((current) => !current))}
           data={rows}
           getRowKey={(row) => row.id}
           getRowClassName={() =>

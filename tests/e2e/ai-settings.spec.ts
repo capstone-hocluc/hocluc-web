@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { installQuizFixture } from './quiz-permissions-fixture'
 
-const PROVIDERS = ['anthropic', 'openai', 'gemini', 'bedrock', 'cloudflare', 'compatible'] as const
+const PROVIDERS = ['anthropic', 'openai', 'gemini', 'bedrock', 'cloudflare'] as const
 
 interface AiSettingsRouteOptions {
   active?: string
@@ -20,6 +20,9 @@ function installAiSettingsRoutes(page: Page, options: AiSettingsRouteOptions = {
     modelsMissing: options.modelsUnsupported ?? false,
     statusUnsupported: options.statusUnsupported ?? false,
     saved: null as Record<string, unknown> | null,
+    /** The saved OpenAI-compatible providers by key, in the order they were added. */
+    compatible: new Map<string, Record<string, unknown>>(),
+    removed: null as string | null,
     testAsked: null as Record<string, unknown> | null,
     jevSaved: null as Record<string, unknown> | null,
     composeSaved: null as Record<string, unknown> | null,
@@ -84,8 +87,9 @@ function installAiSettingsRoutes(page: Page, options: AiSettingsRouteOptions = {
           1000000
         : null
       return response(
-        PROVIDERS.map((provider) => ({
+        [...PROVIDERS, ...state.compatible.keys()].map((provider) => ({
           provider,
+          name: (state.compatible.get(provider)?.name as string | undefined) ?? null,
           inUse: provider === state.active,
           configured: provider === state.active || state.configured.has(provider),
           health: provider === 'openai' ? 'OK' : provider === 'gemini' ? 'ERROR' : 'UNKNOWN',
@@ -184,11 +188,20 @@ function installAiSettingsRoutes(page: Page, options: AiSettingsRouteOptions = {
 
     if (state.systemGate) await state.systemGate
 
+    if (request.method() === 'DELETE') {
+      state.removed = decodeURIComponent(url.pathname.split('/').pop() ?? '')
+      state.compatible.delete(state.removed)
+      state.configured.delete(state.removed)
+      return response(null)
+    }
+
     if (request.method() === 'PUT') {
       state.saved = request.postDataJSON() as Record<string, unknown>
       state.active = String(state.saved.provider)
       if (state.active !== 'none') state.configured.add(state.active)
+      if (state.active.startsWith('compatible')) state.compatible.set(state.active, state.saved)
       return response({
+        name: (state.saved.name as string | undefined) ?? null,
         provider: state.active,
         selectedProvider: state.active,
         source: 'database',
@@ -228,6 +241,26 @@ function installAiSettingsRoutes(page: Page, options: AiSettingsRouteOptions = {
     }
 
     const selected = requested ?? state.active
+    const compatible = state.compatible.get(selected)
+    if (compatible) {
+      return response({
+        provider: state.active,
+        selectedProvider: selected,
+        source: 'database',
+        secretSavingAvailable: true,
+        name: compatible.name,
+        model: compatible.model,
+        reviewModel: null,
+        secondReviewModel: null,
+        baseUrl: compatible.baseUrl,
+        region: null,
+        accountId: null,
+        organization: null,
+        project: null,
+        vision: Boolean(compatible.vision),
+        secrets: {},
+      })
+    }
     const hasSavedOpenAi = selected === 'openai' && state.configured.has('openai')
     return response({
       provider: state.active,
@@ -408,6 +441,81 @@ test('administrator loads, switches, tests and saves provider settings', async (
   })
 })
 
+test('administrator keeps several OpenAI-compatible providers side by side', async ({ page }) => {
+  await installQuizFixture(page, 'ADMINISTRATOR')
+  const state = installAiSettingsRoutes(page)
+
+  await page.goto('/console/admin/ai-settings')
+  await expect(page.getByRole('switch', { name: 'Dùng OpenAI', exact: true })).toBeChecked()
+  await expect(page.getByRole('switch')).toHaveCount(5)
+
+  const add = page.getByRole('button', { name: 'Thêm OpenAI-compatible' })
+  const name = page.getByLabel('Tên', { exact: true })
+  const address = page.getByLabel('Địa chỉ API')
+  await add.click()
+  await expect(page.getByRole('region', { name: 'OpenAI-compatible mới' })).toBeVisible()
+  // Nothing is stored yet, so there is nothing to delete.
+  await expect(page.getByRole('button', { name: 'Xóa', exact: true })).toHaveCount(0)
+  await name.fill('Router A')
+  await address.fill('https://a.example.invalid/v1')
+  await page.getByLabel('Model', { exact: true }).fill('model-a')
+  await page.getByRole('button', { name: 'Lưu và bật' }).click()
+  await expect(page.getByText('Đã lưu và đang dùng nhà cung cấp này.')).toBeVisible()
+  const first = String(state.saved?.provider)
+  expect(first).toMatch(/^compatible-[0-9a-f]{8}$/)
+  expect(state.saved).toMatchObject({
+    name: 'Router A',
+    baseUrl: 'https://a.example.invalid/v1',
+    model: 'model-a',
+  })
+  await expect(page.getByRole('switch', { name: 'Dùng Router A', exact: true })).toBeChecked()
+
+  // A second one gets its own key and an empty form; the first one is not touched.
+  await add.click()
+  await expect(name).toHaveValue('')
+  await expect(address).toHaveValue('')
+  await name.fill('Router B')
+  await address.fill('https://b.example.invalid/v1')
+  await page.getByLabel('Model', { exact: true }).fill('model-b')
+  await page.getByRole('button', { name: 'Lưu và bật' }).click()
+  await expect(page.getByRole('switch', { name: 'Dùng Router B', exact: true })).toBeChecked()
+  const second = String(state.saved?.provider)
+  expect(second).toMatch(/^compatible-[0-9a-f]{8}$/)
+  expect(second).not.toBe(first)
+  expect(state.saved).toMatchObject({ name: 'Router B', baseUrl: 'https://b.example.invalid/v1' })
+  await expect(page.getByRole('switch', { name: 'Dùng Router A', exact: true })).not.toBeChecked()
+  await expect(page.getByRole('switch')).toHaveCount(7)
+  // The one in use cannot be deleted.
+  await expect(page.getByRole('button', { name: 'Xóa', exact: true })).toBeDisabled()
+
+  // Turning the first one on again sends its own saved settings, name included.
+  await page.getByRole('switch', { name: 'Dùng Router A', exact: true }).click()
+  await expect(page.getByText('Đã bật nhà cung cấp này.')).toBeVisible()
+  expect(state.saved).toMatchObject({
+    provider: first,
+    name: 'Router A',
+    baseUrl: 'https://a.example.invalid/v1',
+    model: 'model-a',
+    apiKey: '',
+  })
+
+  // Router B's details are still open, and it can be deleted now that it is not in use.
+  await expect(address).toHaveValue('https://b.example.invalid/v1')
+  await page.getByRole('button', { name: 'Xóa', exact: true }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Xóa', exact: true }).click()
+  await expect(page.getByText('Đã xóa nhà cung cấp.')).toBeVisible()
+  expect(state.removed).toBe(second)
+  await expect(page.getByRole('switch', { name: 'Dùng Router B', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('switch', { name: 'Dùng Router A', exact: true })).toBeChecked()
+
+  // One that is being added and then cancelled leaves no row.
+  await add.click()
+  await expect(page.getByRole('switch')).toHaveCount(7)
+  await page.getByRole('button', { name: 'Hủy', exact: true }).click()
+  await expect(page.getByRole('switch')).toHaveCount(6)
+  await expect(name).toHaveCount(0)
+})
+
 test('administrator sees usage costs and can price a model', async ({ page }) => {
   await installQuizFixture(page, 'ADMINISTRATOR')
   const state = installAiSettingsRoutes(page)
@@ -418,7 +526,10 @@ test('administrator sees usage costs and can price a model', async ({ page }) =>
   const today = usage.locator('dl > div').filter({ hasText: 'Hôm nay' })
   const week = usage.locator('dl > div').filter({ hasText: '7 ngày' })
   const month = usage.locator('dl > div').filter({ hasText: '30 ngày' })
-  await expect(today.getByText('—', { exact: true })).toBeVisible()
+  // A period with no priced usage shows its calls only; tokens and failures are on hover.
+  await expect(today).toContainText('40 lượt')
+  await expect(today.getByText('$')).toHaveCount(0)
+  await expect(week).toHaveAttribute('title', /^470\sN token · 3 lỗi$/)
   await expect(week.getByText('$1,36', { exact: true })).toBeVisible()
   await expect(month.getByText('≥ $1,36', { exact: true })).toHaveAttribute(
     'title',
@@ -501,7 +612,7 @@ test('page still works and shows unsupported messages when /status and /models r
     page.getByText('Máy chủ chưa hỗ trợ xem trạng thái và lượt dùng của nhà cung cấp.')
   ).toBeVisible()
   await expect(page.getByRole('switch', { name: 'Dùng OpenAI', exact: true })).not.toBeChecked()
-  await expect(page.getByText('Chưa cấu hình', { exact: true })).toHaveCount(6)
+  await expect(page.getByText('Chưa cấu hình', { exact: true })).toHaveCount(5)
 
   await page.getByRole('button', { name: 'OpenAI', exact: true }).click()
   await page.getByLabel('Khóa API', { exact: true }).fill('sk-fallback-test')

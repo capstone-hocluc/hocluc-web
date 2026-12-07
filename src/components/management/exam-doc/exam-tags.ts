@@ -9,7 +9,8 @@ import { END_LINE, QUESTION_LINE, TAIL_HEADING } from './exam-lines'
  * - a part heading carries `examPart` (draft part id);
  * - a passage's lead line carries `examGroup` (draft group id);
  * - a question's "Câu n." line carries `examItem` (draft item id);
- * - each block of the answer key after the end line carries `examKey`, so the key can be written again.
+ * - each block of the answer key after the end line carries `examKey`, so the key can be written again;
+ * - each block of a whole exam's cover (how it is taken, its structure) carries `examCover`, for the same reason.
  *
  * The saved document lists in `deliveredItems` every draft item ever written into it: a question the teacher deleted
  * stays listed, so it is not written back; one that arrived while the document was closed is not listed yet.
@@ -66,6 +67,11 @@ export const ExamTags = Extension.create({
         attributes: { examKey: tag('examKey', 'data-exam-key') },
       },
       {
+        // The cover above a whole exam's first part: the table of how it is taken, then its structure.
+        types: ['paragraph', 'table'],
+        attributes: { examCover: tag('examCover', 'data-exam-cover') },
+      },
+      {
         types: ['doc'],
         attributes: {
           // Never rendered: it only travels in the saved JSON.
@@ -117,7 +123,7 @@ export function examDocJSON(editor: Editor): JSONContent {
 }
 
 /** Starts the exam's body: a tagged block, a section or part heading, or a question the teacher typed. */
-function startsBody(node: ProseMirrorNode) {
+export function startsBody(node: ProseMirrorNode) {
   const { attrs } = node
   if (attrs.examPart || attrs.examGroup || attrs.examItem) return true
   if (node.type.name === 'heading') return Number(attrs.level ?? 2) >= 2
@@ -126,7 +132,7 @@ function startsBody(node: ProseMirrorNode) {
 
 /**
  * Takes the exam off the sheet for a new one the AI writes: its parts, passages and questions (the AI's and the
- * teacher's) and the answer key. The title and time line above them and the end line stay, and no draft item counts as
+ * teacher's), the cover of a whole exam and the answer key. The title and time line above them and the end line stay, and no draft item counts as
  * written any more. Not an edit: Ctrl+Z does not bring the old exam back (stopping the new run does).
  */
 export function clearExam(editor: Editor) {
@@ -137,7 +143,7 @@ export function clearExam(editor: Editor) {
   const ranges: Array<{ from: number; to: number }> = []
   blocks.forEach(({ node, pos }, index) => {
     const body = start >= 0 && index >= start && (end === -1 || index < end)
-    if (body || node.attrs.examKey) ranges.push({ from: pos, to: pos + node.nodeSize })
+    if (body || node.attrs.examKey || node.attrs.examCover) ranges.push({ from: pos, to: pos + node.nodeSize })
   })
   const tr = editor.state.tr
   if (ranges.length === blocks.length) {

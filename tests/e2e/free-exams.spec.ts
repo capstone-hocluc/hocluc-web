@@ -20,6 +20,12 @@ const analysis = (courseId: string, counted: boolean): CourseCompetency => ({
   pendingExams: counted ? [] : [{ quizId: QUIZ_IDS.otherQuiz, quizTitle: 'Đề chưa làm của B', durationMinutes: 30 }],
 })
 
+/** An attempt opened from a link or a reload waits for fullscreen, as a student would be asked to. */
+async function enterExamRoom(page: Page) {
+  await page.getByRole('button', { name: 'Vào toàn màn hình', exact: true }).click()
+  await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(true)
+}
+
 async function setup(page: Page, authenticated = true) {
   const state = await installQuizFixture(page, 'STUDENT', { authenticated })
   state.quizzes[0] = { ...state.quizzes[0], type: 'PLACEMENT', status: 'PUBLISHED' }
@@ -54,15 +60,16 @@ test('Student review workspace navigates all answers, filters verdicts and scrol
   } } }))
   await page.goto(`/student/assessments/attempts/${QUIZ_IDS.attempt}/review`)
   const panel = page.getByRole('region', { name: 'Nội dung xem lại bài' })
-  await expect(panel.getByText('Nội dung câu hỏi 12', { exact: true })).toHaveCount(1)
+  await expect(panel.getByRole('article', { name: 'Câu 12', exact: true })).toContainText('Nội dung câu hỏi 12')
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollHeight <= innerHeight)).toBe(true)
   await page.getByRole('navigation', { name: 'Danh sách câu hỏi' }).getByRole('button', { name: 'Câu 12, Chưa trả lời', exact: true }).click()
-  await expect(panel.getByText('Nội dung câu hỏi 12', { exact: true })).toBeVisible()
+  await expect(panel.getByRole('article', { name: 'Câu 12', exact: true })).toBeInViewport()
   expect(await panel.evaluate(element => element.scrollTop)).toBeGreaterThan(0)
   expect(await page.evaluate(() => window.scrollY)).toBe(0)
   const filters = page.getByRole('group', { name: 'Lọc câu hỏi xem lại' })
   await filters.getByRole('button', { name: /^Sai\s*4$/ }).click()
-  await expect(panel.getByText('Nội dung câu hỏi 1', { exact: true })).toHaveCount(0)
+  await expect(panel.getByRole('article', { name: 'Câu 1', exact: true })).toHaveCount(0)
+  await expect(panel.getByRole('article', { name: 'Câu 2', exact: true })).toContainText('Bạn chọn')
   await expect(page.getByRole('navigation', { name: 'Danh sách câu hỏi' }).getByRole('button')).toHaveCount(4)
   await filters.getByRole('button', { name: /^Tất cả\s*12$/ }).click()
   await panel.evaluate(element => element.scrollTop = 0)
@@ -238,7 +245,7 @@ test('free-exams: the selected paper uses the quiz API, persists its result and 
   await page.getByRole('alertdialog').getByRole('button', { name: 'Nộp bài', exact: true }).click()
   await expect(page).toHaveURL(`/student/assessments/attempts/${QUIZ_IDS.attempt}/review`)
   await page.reload()
-  await expect(page.getByText('Giải thích đáp án Student', { exact: true })).toBeVisible()
+  await expect(page.getByText('Lời giải: Giải thích đáp án Student', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Xem đánh giá năng lực', exact: true }).click()
   await expect(page).toHaveURL(`/student/learning-profile?tab=learning&courseId=${QUIZ_IDS.course}`)
   const panel = page.getByRole('region', { name: 'Đánh giá năng lực theo khóa', exact: true })
@@ -354,6 +361,7 @@ test('free-exams: legacy entry goes to catalog and an existing sitting resumes w
   await expect(page).toHaveURL('/student/assessments?tab=free')
   await page.goto(`/student/assessments/placement/attempts/${QUIZ_IDS.attempt}`)
   await expect(page).toHaveURL(`/student/assessments/quizzes/${QUIZ_IDS.quiz}/attempts/${QUIZ_IDS.attempt}`)
+  await enterExamRoom(page)
   await expect(page.getByRole('radio', { name: 'Đáp án Student' })).toBeVisible()
   expect(state.requests.some(item => item.method === 'POST' && item.path.endsWith('/attempts'))).toBe(false)
   expect(state.requests.some(item => item.path === '/api/v1/assessments/placement')).toBe(false)
@@ -591,6 +599,7 @@ test('assessment workspace shows every question, jumps from the left panel and r
   await expect(controls.getByText('Đã trả lời 2/12 câu', { exact: true })).toBeVisible()
   await expect.poll(() => answers.size).toBe(2)
   await page.reload()
+  await enterExamRoom(page)
   await expect(paper.getByRole('radio', { name: 'Đáp án B câu 1', exact: true })).toBeChecked()
   await expect(paper.getByRole('radio', { name: 'Đáp án A câu 12', exact: true })).toBeChecked()
   await page.screenshot({ path: testInfo.outputPath('quiz-all-questions-desktop.png'), fullPage: true })
@@ -599,10 +608,79 @@ test('assessment workspace shows every question, jumps from the left panel and r
   await expect(paper.getByRole('article')).toHaveCount(12)
   await page.screenshot({ path: testInfo.outputPath('quiz-all-questions-mobile.png'), fullPage: true })
   await controls.getByRole('button', { name: 'Nộp bài', exact: true }).click()
-  await expect(page.getByRole('alertdialog')).toContainText('2/12 câu')
+  await expect(page.getByRole('alertdialog')).toContainText('10/12 câu chưa làm (câu 2, 3, 4, 5, 6, 7, 8, 9, 10, 11)')
   await page.getByRole('alertdialog').getByRole('button', { name: 'Nộp bài', exact: true }).click()
   await expect(page).toHaveURL(`/student/assessments/attempts/${QUIZ_IDS.attempt}/review`)
   expect(state.pageErrors).toEqual([])
+})
+
+test('the attempt paper shows part headings and a shared passage once, numbered as shown, and refuses copying', async ({ page }) => {
+  await setup(page)
+  const questions = Array.from({ length: 4 }, (_, index) => ({ id: `question-${index + 1}`, sequence: index + 1,
+    sectionId: index < 2 ? 'section-a' : 'section-b', groupId: index >= 2 ? 'group-1' : null,
+    questionText: `Nội dung câu hỏi số ${index + 1}` + (index === 3 ? '\n| Khoảng | Tần số |\n|---|---|\n| 0-1 | 7 |\nĐọc bảng trên.' : ''),
+    questionType: 'SINGLE_CHOICE', imageUrl: null,
+    options: ['A', 'B'].map((letter, optionIndex) => ({ id: `option-${index}-${letter}`, sequence: optionIndex + 1, optionText: `Đáp án ${letter} câu ${index + 1}` })),
+  }))
+  await page.route(url => url.pathname === `/api/v1/assessments/quizzes/${QUIZ_IDS.quiz}`, route => route.fulfill({ json: { success: true, data: {
+    id: QUIZ_IDS.quiz, type: 'PLACEMENT', title: 'Đề có ngữ liệu', description: null, questionCount: questions.length,
+    durationMinutes: 30, maxAttempts: 10, attemptsUsed: 0, showAnswers: true, passingPercentage: null, bestPercentage: null, passed: false,
+    locked: false, lockReason: null, inProgressAttemptId: QUIZ_IDS.attempt, sectionCourseId: QUIZ_IDS.course, questions, attempts: [],
+    sections: [{ id: 'part-1', parentId: null, title: 'Phần 1: Ngôn ngữ', sequence: 1, children: [
+      { id: 'section-a', parentId: 'part-1', title: 'Tiếng Việt', sequence: 1, children: [] },
+      { id: 'section-b', parentId: 'part-1', title: 'Đọc hiểu', sequence: 2, children: [] },
+    ] }],
+    groups: [{ id: 'group-1', instruction: null, passage: 'Ngữ liệu dùng chung cho hai câu.', imageUrl: null }],
+  } } }))
+  await page.route(url => url.pathname === `/api/v1/assessments/attempts/${QUIZ_IDS.attempt}`, route => route.fulfill({ json: { success: true, data: {
+    attemptId: QUIZ_IDS.attempt, quizId: QUIZ_IDS.quiz, quizType: 'PLACEMENT', quizTitle: 'Đề có ngữ liệu', status: 'IN_PROGRESS',
+    mode: 'PRACTICE', sectionIds: ['section-b'], paused: false, durationMinutes: 30,
+    deadlineAt: new Date(Date.now() + 20 * 60 * 1000).toISOString(), startedAt: new Date().toISOString(), remainingSeconds: 1200,
+    attemptNumber: 1, totalQuestions: 2, answeredCount: 0, answers: [],
+  } } }))
+  await page.goto(`/student/assessments/quizzes/${QUIZ_IDS.quiz}/attempts/${QUIZ_IDS.attempt}`)
+  await enterExamRoom(page)
+  const paper = page.getByRole('region', { name: 'Nội dung đề thi', exact: true })
+  await expect(paper.getByRole('article')).toHaveCount(2)
+  await expect(paper.getByRole('heading', { name: 'Phần 1: Ngôn ngữ', exact: true })).toBeVisible()
+  await expect(paper.getByRole('heading', { name: 'Đọc hiểu', exact: true })).toBeVisible()
+  await expect(paper.getByRole('heading', { name: 'Tiếng Việt', exact: true })).toHaveCount(0)
+  // The practice run covers questions 3 and 4 of the paper; on this sheet they are 1 and 2.
+  await expect(paper.getByText('Dựa vào thông tin dưới đây để trả lời các câu từ 1 đến 2', { exact: true })).toBeVisible()
+  await expect(paper.getByText('Ngữ liệu dùng chung cho hai câu.', { exact: true })).toHaveCount(1)
+  await expect(paper.getByRole('article', { name: 'Câu 1', exact: true })).toContainText('Nội dung câu hỏi số 3')
+  // A practice run keeps its own clock, so the sheet does not print the paper's full time.
+  await expect(paper.getByText('2 câu', { exact: true })).toBeVisible()
+
+  const sheet = paper.locator('.quiz-paper')
+  expect(await sheet.evaluate(element => getComputedStyle(element).userSelect)).toBe('none')
+  const refused = await sheet.evaluate(element => ['copy', 'cut', 'contextmenu', 'dragstart'].map(type => {
+    const event = new Event(type, { bubbles: true, cancelable: true })
+    element.querySelector('article')!.dispatchEvent(event)
+    return event.defaultPrevented
+  }))
+  expect(refused).toEqual([true, true, true, true])
+
+  // A table written into a stem is drawn as a table, not as its pipes.
+  const table = paper.getByRole('article', { name: 'Câu 2', exact: true }).getByRole('table')
+  await expect(table.getByRole('columnheader', { name: 'Tần số', exact: true })).toBeVisible()
+  await expect(table.getByRole('cell', { name: '7', exact: true })).toBeVisible()
+  await expect(paper.getByText('|---|')).toHaveCount(0)
+
+  // The developer-tools key does nothing, and Esc asks before leaving instead of leaving.
+  await page.keyboard.press('F12')
+  await expect(page.getByText('Phím này bị khóa trong lúc làm bài.', { exact: true })).toBeVisible()
+  await page.keyboard.press('Escape')
+  const leave = page.getByRole('alertdialog', { name: 'Rời khỏi bài làm?' })
+  await expect(leave).toBeVisible()
+  await leave.getByRole('button', { name: 'Tiếp tục làm bài', exact: true }).click()
+  await expect(page).toHaveURL(`/student/assessments/quizzes/${QUIZ_IDS.quiz}/attempts/${QUIZ_IDS.attempt}`)
+
+  // Leaving fullscreen some other way covers the paper until the student goes back.
+  await page.evaluate(() => document.exitFullscreen())
+  await expect(page.getByRole('alertdialog', { name: 'Bạn vừa thoát chế độ toàn màn hình' })).toBeVisible()
+  await page.getByRole('button', { name: 'Quay lại toàn màn hình', exact: true }).click()
+  await expect(paper.getByRole('article')).toHaveCount(2)
 })
 
 test('a practice run on chosen sections shows only their questions and a paused run resumes on opening', async ({ page }) => {
@@ -643,6 +721,7 @@ test('a practice run on chosen sections shows only their questions and a paused 
   })
   await page.setViewportSize({ width: 1440, height: 1000 })
   await page.goto(`/student/assessments/quizzes/${QUIZ_IDS.quiz}/attempts/${QUIZ_IDS.attempt}`)
+  await enterExamRoom(page)
   const paper = page.getByRole('region', { name: 'Nội dung đề thi', exact: true })
   const controls = page.getByRole('complementary', { name: 'Thời gian và tiến độ làm bài', exact: true })
   await expect(paper.getByRole('article')).toHaveCount(2)

@@ -16,7 +16,26 @@ export interface QuizQuestion {
   categoryName: string | null
   /** Layout section the question belongs to; null for plain quizzes. */
   sectionId?: string | null
+  /** The shared passage it is read with; null when it stands alone. */
+  groupId?: string | null
   options: QuizOption[]
+}
+
+/** A part of the paper; a top-level part may hold sub-parts. */
+export interface QuizPaperSection {
+  id: string
+  parentId: string | null
+  title: string
+  sequence: number
+  children?: QuizPaperSection[]
+}
+
+/** Questions read with one passage (and/or picture). */
+export interface QuizPaperGroup {
+  id: string
+  instruction: string | null
+  passage: string | null
+  imageUrl: string | null
 }
 
 export interface QuizAttemptSummary {
@@ -65,6 +84,9 @@ export interface QuizDetail {
   locked: boolean
   lockReason: string | null
   inProgressAttemptId: string | null
+  /** Paper layout; absent or empty for a plain quiz. */
+  sections?: QuizPaperSection[]
+  groups?: QuizPaperGroup[]
   questions: QuizQuestion[]
   attempts: QuizAttemptSummary[]
 }

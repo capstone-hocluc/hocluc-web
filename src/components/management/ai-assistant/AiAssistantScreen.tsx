@@ -37,6 +37,7 @@ import { ExamDocContext, type ExamDocContextValue } from '../exam-doc/exam-doc-c
 import { clearExam, deliveredItems, findTagged, partHeadingPlace, questionInsertPos } from '../exam-doc/exam-tags'
 import { refreshChartImages } from '../exam-doc/chart-refresh'
 import { downloadExamOnlyDocx, keyParts, removeAnswerKey, replaceAnswerKey, type KeyParts } from '../exam-doc/answer-key'
+import { replaceCover } from '../exam-doc/exam-cover'
 import { restoreSoloPassages } from '../exam-doc/solo-passages'
 import { replaceQuestionBlocks, replaceSheetRange } from '../exam-doc/replace-question'
 import { examSheet, sheetDocument, sheetQuestion, sheetQuestions, type DraftPlace } from '../exam-doc/doc-snapshot'
@@ -281,6 +282,8 @@ export default function AiAssistantScreen({
     const delivered = deliveredItems(editor.state)
     if (delivered && ai.paper.questions.some((question) => !delivered.has(question.id))) return
     keyWrittenFor.current = ai.examRunsEnded
+    // A whole exam also gets its cover (how it is taken, its structure); a set of questions gets none.
+    replaceCover(editor, ai.paper, 'write')
     replaceAnswerKey(editor, ai.paper, solutionStyle)
   }, [ai.examRunsEnded, ai.paper, ai.running, ai.draftLoading, examDoc.loading, examDoc.mode, editor, solutionStyle])
 
@@ -350,6 +353,7 @@ export default function AiAssistantScreen({
   /** An exam that has an answer key gets it written again from the sheet as it is now. */
   function rewriteKey() {
     if (!editor) return
+    replaceCover(editor, ai.paper, 'refresh')
     const parts = keyParts(editor.state.doc)
     if ((parts.table || parts.guide) && replaceAnswerKey(editor, ai.paper, solutionStyle, parts)) addRunStep('Cập nhật đáp án')
   }

@@ -1,6 +1,21 @@
 import { request } from '../lib/api'
 
-export type AiProvider = 'anthropic' | 'openai' | 'gemini' | 'bedrock' | 'cloudflare' | 'compatible'
+export type AiProviderKind =
+  | 'anthropic'
+  | 'openai'
+  | 'gemini'
+  | 'bedrock'
+  | 'cloudflare'
+  | 'compatible'
+/**
+ * A provider's key. There is one provider of each kind except the OpenAI-compatible ones, of which there can
+ * be several: the first is `compatible` and each further one `compatible-<id>`.
+ */
+export type AiProvider = AiProviderKind | `compatible-${string}`
+export const isCompatibleProvider = (provider: string) =>
+  provider === 'compatible' || provider.startsWith('compatible-')
+export const providerKind = (provider: AiProvider): AiProviderKind =>
+  isCompatibleProvider(provider) ? 'compatible' : (provider as AiProviderKind)
 /** Whose calls are counted: the model providers, and Jev, which labels questions and picks a question's subject. */
 export type AiUsageProvider = AiProvider | 'jev'
 export interface AiSettings {
@@ -18,9 +33,12 @@ export interface AiSettings {
   project?: string | null
   vision?: boolean
   secrets?: Record<string, string>
+  /** The name saved for an OpenAI-compatible provider. */
+  name?: string | null
 }
 export interface AiSettingsForm {
   provider: AiProvider
+  name: string
   model: string
   reviewModel: string
   secondReviewModel: string
@@ -69,6 +87,8 @@ interface AiModelPrice {
 /** A provider's health from its latest call (`ERROR` when the latest one failed) and its use over 30 days. */
 export interface AiProviderStatus {
   provider: AiUsageProvider
+  /** What to call an OpenAI-compatible provider; the others are named by the page. */
+  name?: string | null
   inUse: boolean
   configured: boolean
   health: 'OK' | 'ERROR' | 'UNKNOWN'
@@ -119,6 +139,13 @@ export const aiSettingsService = {
     })
     if (!response.data) throw new Error('Không thể tắt AI.')
     return response.data
+  },
+  /** Deletes one OpenAI-compatible provider; the server refuses the one in use. */
+  async remove(provider: AiProvider) {
+    await request(`${endpoint}/providers/${encodeURIComponent(provider)}`, {
+      auth: true,
+      method: 'DELETE',
+    })
   },
   async test(form: AiSettingsForm) {
     const response = await request<AiConnectionResult>(`${endpoint}/test`, {

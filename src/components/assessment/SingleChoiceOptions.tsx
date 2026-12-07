@@ -1,8 +1,10 @@
+import * as RadioGroupPrimitive from '@radix-ui/react-radio-group'
 import type { QuizOption } from '../../services/assessmentService'
 import { bySequence } from '../../lib/sequence'
-import { RadioGroup, RadioGroupItem } from '../ui/RadioGroup'
+import { optionColumns } from '../management/quiz/paper-layout'
 import MathText from '../ui/MathText'
 import OptionLetter from './OptionLetter'
+import styles from './paper/AttemptPaper.module.css'
 
 interface SingleChoiceOptionsProps {
   label: string
@@ -12,21 +14,20 @@ interface SingleChoiceOptionsProps {
   onChange: (optionId: string) => void
 }
 
-// Answer rows: outlined options with a lettered badge. The built-in radio dot of RadioGroupItem
-// is hidden; the checked state is carried by the blue tile and the filled letter badge.
-const optionClass =
-  'min-h-14 gap-3.5 rounded-xl border border-line px-4 py-3 text-base font-bold text-text-heading [&>span:first-child]:hidden  hover:border-primary-bright hover:bg-surface-brand data-[state=checked]:border-primary data-[state=checked]:bg-surface-brand data-[state=checked]:font-semibold focus-visible:outline-3 focus-visible:outline-focus-ring'
-
+// One answer of several, laid out as on the printed paper (four, two or one to a line). Radix gives the arrow keys,
+// roving focus and aria-checked; the picked option shows as a filled letter bubble.
 function SingleChoiceOptions({ label, options, value, disabled, onChange }: SingleChoiceOptionsProps) {
+  const ordered = bySequence(options)
   return (
-    <RadioGroup aria-label={label} value={value ?? ''} onValueChange={onChange} disabled={disabled} className="gap-3">
-      {bySequence(options).map((option, optionIndex) => (
-        <RadioGroupItem key={option.id} value={option.id} className={optionClass}>
-          <OptionLetter index={optionIndex} checked={option.id === value} />
+    <RadioGroupPrimitive.Root aria-label={label} value={value ?? ''} onValueChange={onChange} disabled={disabled}
+      className={styles.options} data-columns={optionColumns(ordered.map(option => ({ text: option.optionText })))}>
+      {ordered.map((option, optionIndex) => (
+        <RadioGroupPrimitive.Item key={option.id} value={option.id} className={styles.choice}>
+          <OptionLetter index={optionIndex} />
           <span className="min-w-0 flex-1"><MathText>{option.optionText}</MathText></span>
-        </RadioGroupItem>
+        </RadioGroupPrimitive.Item>
       ))}
-    </RadioGroup>
+    </RadioGroupPrimitive.Root>
   )
 }
 

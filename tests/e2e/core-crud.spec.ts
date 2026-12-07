@@ -349,6 +349,12 @@ test('staff who label the course see its skill suggestions under the content', a
 test('staff closes an unpaid order from its detail', async ({ page }) => {
   const state = await installCrudFixture(page)
   await page.goto('/staff/orders')
+  // The date filter grows to both dates; the second one never runs under the calendar button.
+  const endYear = page.locator('[data-type="year"]').last()
+  const calendar = page.locator('[role="group"]', { has: endYear }).last().getByRole('button')
+  const [year, button] = [await endYear.boundingBox(), await calendar.boundingBox()]
+  expect(year!.x + year!.width).toBeLessThanOrEqual(button!.x)
+  await page.screenshot({ path: test.info().outputPath('order-date-filter.png'), clip: { x: button!.x - 320, y: button!.y - 8, width: 360, height: button!.height + 16 } })
   await page
     .getByRole('row', { name: /HL20261010001/ })
     .getByRole('button', { name: 'Chi tiết', exact: true })

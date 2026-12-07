@@ -36,8 +36,9 @@ function StudentLayout({
 }: StudentLayoutProps) {
   const workspacePath = currentPath.split('?')[0]
   const isAccount = /^\/student\/(profile|wallet)\/?$/.test(workspacePath)
+  // Taking a quiz: the page alone on screen, no topbar or sidebar to wander off through.
+  const isExamRoom = /^\/student\/assessments\/quizzes\/[^/]+\/attempts\/[^/]+\/?$/.test(workspacePath)
   const isLesson = /^\/student\/courses\/[^/]+\/study\/lessons\/[^/]+\/?$/.test(workspacePath)
-    || /^\/student\/assessments\/quizzes\/[^/]+\/attempts\/[^/]+\/?$/.test(workspacePath)
     || /^\/student\/assessments\/attempts\/[^/]+\/review\/?$/.test(workspacePath)
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false)
@@ -56,6 +57,15 @@ function StudentLayout({
   const credits = useCredits()
 
   useLearnerTheme()
+
+  if (isExamRoom) {
+    return (
+      <div className={cn('dashboard-layout student-layout bg-app-bg text-text-heading', styles.examLayout)}>
+        <main id="student-content" tabIndex={-1} className={styles.examMain}>{children}</main>
+        <StudentToast message={message} />
+      </div>
+    )
+  }
 
   return (
     <div

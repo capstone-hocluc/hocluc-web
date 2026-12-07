@@ -3,6 +3,8 @@ import { cn } from '../../../lib/cn'
 import Status from '../../console/status'
 import { ChevronRight } from '../../console/icons'
 import type { useJevSettings } from '../../../hooks/useJevSettings'
+import type { AiProviderStatus } from '../../../services/aiSettingsService'
+import ProviderHealth from './ProviderHealth'
 import typesafe from '../../../assets/ai-providers/typesafe.svg'
 
 type JevState = ReturnType<typeof useJevSettings>
@@ -14,6 +16,8 @@ const muted = (text: string) => <span className="text-text-subtle">{text}</span>
 
 export function jevColumns(
   state: JevState,
+  /** Jev's calls so far; its latest one decides the connection shown until a check is run here. */
+  used: AiProviderStatus | null,
   open: boolean,
   onToggle: () => void
 ): ColumnDef<JevRow>[] {
@@ -68,7 +72,7 @@ export function jevColumns(
       header: 'Kết nối',
       cell: () =>
         !state.result ? (
-          muted('—')
+          <ProviderHealth status={used ?? undefined} />
         ) : state.result.ok ? (
           <Status tone="success">Tốt</Status>
         ) : (

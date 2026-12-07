@@ -1,5 +1,6 @@
 import type { JSONContent } from '@tiptap/react'
 import { hasMarkTags, MarkReader, splitText as split } from '../../ui/math-split'
+import { pipeTablePieces } from '../../ui/pipe-tables'
 import {
   questionNumbers,
   type ExamPaper,
@@ -75,28 +76,6 @@ const heading = (level: 1 | 2 | 3, text: string, attrs: Record<string, unknown> 
 
 const image = (src: string | null, alt: string): JSONContent[] => (src ? [{ type: 'image', attrs: { src, alt } }] : [])
 
-const TABLE_ROW = /^\s*\|.*\|\s*$/
-const TABLE_RULE = /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$/
-
-/** The cells of a `| a | b |` row; a `|` inside a `$…$` formula (an absolute value) does not split a cell. */
-function tableCells(row: string): string[] {
-  const inner = row.trim().replace(/^\|/, '').replace(/\|$/, '')
-  const cells: string[] = []
-  let current = ''
-  let inMath = false
-  for (const char of inner) {
-    if (char === '$') inMath = !inMath
-    if (char === '|' && !inMath) {
-      cells.push(current.trim())
-      current = ''
-    } else {
-      current += char
-    }
-  }
-  cells.push(current.trim())
-  return cells
-}
-
 function tableBlock(header: string[], body: string[][]): JSONContent {
   const width = header.length
   const row = (values: string[], type: 'tableHeader' | 'tableCell'): JSONContent => ({
@@ -114,29 +93,8 @@ function tableBlock(header: string[], body: string[][]): JSONContent {
  * between them stays one paragraph each, with its line breaks.
  */
 export function textBlocks(text: string): JSONContent[] {
-  const blocks: JSONContent[] = []
-  let lines: string[] = []
-  const flush = () => {
-    const kept = lines.join('\n').replace(/^\s*\n|\n\s*$/g, '')
-    if (kept.trim()) blocks.push(paragraph(inlineContent(kept)))
-    lines = []
-  }
-  const rows = text.split('\n')
-  for (let index = 0; index < rows.length; index++) {
-    if (TABLE_ROW.test(rows[index]) && TABLE_RULE.test(rows[index + 1] ?? '')) {
-      flush()
-      const header = tableCells(rows[index])
-      const body: string[][] = []
-      index += 2
-      while (index < rows.length && TABLE_ROW.test(rows[index])) body.push(tableCells(rows[index++]))
-      index--
-      blocks.push(tableBlock(header, body))
-      continue
-    }
-    lines.push(rows[index])
-  }
-  flush()
-  return blocks
+  return pipeTablePieces(text).map((piece) =>
+    piece.kind === 'table' ? tableBlock(piece.header, piece.body) : paragraph(inlineContent(piece.text)))
 }
 
 /**

@@ -94,17 +94,18 @@ function DateRangeField({
           {label}
           {markRequired && <RequiredMark />}
         </Label>
-        <Group className={dateGroupClass(compact)}>
-          <DateInput slot="start" className="flex items-center gap-px">
+        {/* Both dates and the button always fit: the frame grows to them rather than letting a date slide under the button. */}
+        <Group className={cn(dateGroupClass(compact), 'min-w-max')}>
+          <DateInput slot="start" className="flex shrink-0 items-center gap-px">
             {(segment) => <DateSegment segment={segment} className={dateSegmentClass} />}
           </DateInput>
           <span aria-hidden="true" className="px-1.5 text-text-tertiary">–</span>
-          <DateInput slot="end" className="flex min-w-0 flex-1 items-center gap-px">
+          <DateInput slot="end" className="flex flex-1 shrink-0 items-center gap-px">
             {(segment) => <DateSegment segment={segment} className={dateSegmentClass} />}
           </DateInput>
           <Button
             aria-label={`Chọn khoảng ngày: ${label}`}
-            className={cn(calendarNavButtonClass, 'data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50')}
+            className={cn(calendarNavButtonClass, 'ml-1 shrink-0 data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50')}
           >
             <CalendarDays size={16} aria-hidden="true" />
           </Button>

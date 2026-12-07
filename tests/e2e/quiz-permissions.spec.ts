@@ -452,6 +452,33 @@ test('Student returns to the course exam tab after submitting and reloading the 
   await expect(page.getByRole('tab', { name: 'Bài thi', selected: true })).toBeVisible()
 })
 
+test('Student takes a quiz alone on screen, is asked before leaving and told what is unanswered', async ({ page }) => {
+  test.setTimeout(60_000)
+  await installQuizFixture(page, 'STUDENT')
+  const quizPath = `/student/assessments/quizzes/${QUIZ_IDS.quiz}`
+  await page.goto(quizPath)
+  await page.getByRole('button', { name: 'Bắt đầu làm bài', exact: true }).click()
+  await expect(page).toHaveURL(/\/attempts\/[^/]+$/)
+  await expect(page.getByRole('heading', { name: 'Quiz Student' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Thu gọn thanh điều hướng' })).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'Nộp bài', exact: true }).first().click()
+  const submit = page.getByRole('alertdialog')
+  await expect(submit).toContainText('chưa làm')
+  await expect(submit).toContainText('(câu 1)')
+  await submit.getByRole('button', { name: 'Làm tiếp', exact: true }).click()
+
+  await page.getByRole('button', { name: 'Thoát bài kiểm tra', exact: true }).click()
+  const leave = page.getByRole('alertdialog')
+  await expect(leave).toContainText('Bài chưa nộp')
+  await leave.getByRole('button', { name: 'Tiếp tục làm bài', exact: true }).click()
+  await expect(page).toHaveURL(/\/attempts\/[^/]+$/)
+
+  await page.goBack()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Rời đi', exact: true }).click()
+  await expect(page).toHaveURL(quizPath)
+})
+
 test('Student exits a quiz to its course content or lesson and can return from a direct quiz URL', async ({ page }) => {
   test.setTimeout(60_000)
   const state = await installQuizFixture(page, 'STUDENT')
@@ -463,6 +490,7 @@ test('Student exits a quiz to its course content or lesson and can return from a
   await page.getByRole('button', { name: /Quiz được giao/ }).click()
   await page.getByRole('button', { name: 'Bắt đầu làm bài', exact: true }).click()
   await page.getByRole('button', { name: 'Thoát bài kiểm tra', exact: true }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Rời đi', exact: true }).click()
   await expect(page).toHaveURL(quizPath)
   await page.getByRole('button', { name: 'Quay lại', exact: true }).click()
   await expect(page).toHaveURL(studyPath)
@@ -538,7 +566,7 @@ test('Student quiz start, answer, submit and review still use the assessment API
   await page.getByRole('button', { name: 'Nộp bài', exact: true }).first().click()
   await page.getByRole('alertdialog').getByRole('button', { name: 'Nộp bài', exact: true }).click()
   await expect(page).toHaveURL(/\/review$/)
-  await expect(page.getByText('Giải thích đáp án Student', { exact: true })).toBeVisible()
+  await expect(page.getByText('Lời giải: Giải thích đáp án Student', { exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: '1 Coin', exact: true })).toBeVisible()
   expect(state.requests.some(r => r.path.endsWith('/answers'))).toBe(true)
   expect(state.requests.some(r => r.path.endsWith('/submit'))).toBe(true)
@@ -600,6 +628,23 @@ test('Student auto-submits at the deadline when an answer could not be saved', a
   await expect(page.getByText('Điểm: 0/1')).toBeVisible({ timeout: 15_000 })
   expect(state.requests.filter(r => r.path.endsWith('/submit'))).toHaveLength(1)
   expect(state.requests.filter(r => r.path.endsWith('/review'))).toHaveLength(0)
+  expect(state.pageErrors).toEqual([])
+})
+
+test('Student still reaches the result when the time runs out while asked about leaving', async ({ page }) => {
+  test.setTimeout(60_000)
+  const state = await installQuizFixture(page, 'STUDENT')
+  state.studentShowAnswers = false
+  const now = new Date('2026-11-10T08:00:00Z')
+  state.studentDeadline = new Date(now.getTime() + 60_000).toISOString()
+  await page.clock.install({ time: now })
+  await page.goto(`/student/assessments/quizzes/${QUIZ_IDS.quiz}`)
+  await page.getByRole('button', { name: 'Bắt đầu làm bài', exact: true }).click()
+  await page.getByRole('button', { name: 'Thoát bài kiểm tra', exact: true }).click()
+  await expect(page.getByRole('alertdialog')).toContainText('Bài chưa nộp')
+  await page.clock.fastForward(60_000)
+  await expect(page).toHaveURL(/\/review$/)
+  expect(state.requests.filter(r => r.path.endsWith('/submit'))).toHaveLength(1)
   expect(state.pageErrors).toEqual([])
 })
 
