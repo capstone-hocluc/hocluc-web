@@ -78,7 +78,7 @@ function AttemptWorkspace({ session, questions, sections, groups, title = 'Bài 
         </section>
       </aside>
       <div className={cn(styles.questions, styles.desk)} role="region" aria-label="Nội dung đề thi" tabIndex={0}>
-        <AttemptPaper title={title} durationMinutes={attempt.durationMinutes} questions={questions} sections={sections} groups={groups}
+        <AttemptPaper title={title} durationMinutes={attempt.mode === 'PRACTICE' ? null : attempt.durationMinutes} questions={questions} sections={sections} groups={groups}
           renderQuestion={(question, index) => <div className={paperStyles.question} tabIndex={-1}
             ref={element => { if (element) questionRefs.current.set(question.id, element); else questionRefs.current.delete(question.id) }}
             onFocusCapture={() => setCurrentIndex(index)}>

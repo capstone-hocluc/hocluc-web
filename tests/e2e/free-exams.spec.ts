@@ -638,6 +638,8 @@ test('the attempt paper shows part headings and a shared passage once, numbered 
   await expect(paper.getByText('Dựa vào thông tin dưới đây để trả lời các câu từ 1 đến 2', { exact: true })).toBeVisible()
   await expect(paper.getByText('Ngữ liệu dùng chung cho hai câu.', { exact: true })).toHaveCount(1)
   await expect(paper.getByRole('article', { name: 'Câu 1', exact: true })).toContainText('Nội dung câu hỏi số 3')
+  // A practice run keeps its own clock, so the sheet does not print the paper's full time.
+  await expect(paper.getByText('2 câu', { exact: true })).toBeVisible()
 
   const sheet = paper.locator('.quiz-paper')
   expect(await sheet.evaluate(element => getComputedStyle(element).userSelect)).toBe('none')
