@@ -1,0 +1,144 @@
+/* The student's sheet on top of the shared .quiz-paper look (black on white, A4 width). */
+.sheet {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  padding-top: 14mm;
+  padding-bottom: 14mm;
+}
+
+.sheet img {
+  pointer-events: none;
+}
+
+/* Printing the paper from the browser gives a blank page. */
+@media print {
+  .sheet {
+    display: none !important;
+  }
+}
+
+.question {
+  position: relative;
+  margin-top: 9pt;
+  border-radius: 4px;
+  scroll-margin-block: 12px;
+  break-inside: avoid;
+}
+
+.question:focus {
+  outline: none;
+}
+
+.question:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 4px;
+}
+
+.save {
+  float: right;
+  margin-left: 8pt;
+  font: 600 12px/1.9 system-ui, sans-serif;
+  color: #64748b;
+}
+
+.save[data-tone='ok'] {
+  color: #15803d;
+}
+
+.save[data-tone='failed'] {
+  color: #b91c1c;
+}
+
+.hint {
+  font-style: italic;
+}
+
+.options {
+  display: grid;
+  margin: 3pt 0 0;
+  padding-left: 0.4cm;
+  column-gap: 8pt;
+  row-gap: 2pt;
+}
+
+.options[data-columns='4'] {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.options[data-columns='2'] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.options[data-columns='1'] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* One answer: the letter is a bubble the student fills in, as on an answer sheet. */
+.choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 6pt;
+  width: 100%;
+  padding: 2pt 5pt;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.choice:hover {
+  background: rgb(15 23 42 / 0.05);
+}
+
+.choice:focus-visible,
+.choice[data-focus-visible='true'] {
+  outline: 2px solid #2563eb;
+  outline-offset: 1px;
+}
+
+.choice[data-state='checked'],
+.choice[data-selected='true'] {
+  background: #eff6ff;
+}
+
+.choice:disabled,
+.choice[data-disabled='true'] {
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+
+.bubble {
+  display: inline-grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 1.45em;
+  height: 1.45em;
+  margin-top: -0.05em;
+  border: 1.5px solid #0f172a;
+  border-radius: 50%;
+  font-size: 0.92em;
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* Several may be ticked: square boxes instead of round bubbles. */
+.bubble[data-shape='square'] {
+  border-radius: 4px;
+}
+
+.choice[data-state='checked'] .bubble,
+.choice[data-selected='true'] .bubble {
+  border-color: #1d4ed8;
+  background: #1d4ed8;
+  color: #fff;
+}
+
+@media (max-width: 640px) {
+  .options[data-columns='4'] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

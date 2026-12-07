@@ -45,10 +45,12 @@ function QuizAttemptPage({ quizId, attemptId, onExit, onSubmitted }: QuizAttempt
         errorMessage={errorMessage}
         onRetry={reload}
         loading={
-          <>
-            <Skeleton className="h-80 rounded-xl" />
-            <Skeleton className="h-[220px] rounded-xl" />
-          </>
+          <div className={styles.attemptGrid}>
+            <Skeleton className="h-72 rounded-2xl" />
+            <div className={`${styles.questions} ${styles.desk}`}>
+              <Skeleton className="mx-auto h-[720px] w-full max-w-[210mm] rounded-none" />
+            </div>
+          </div>
         }
         forbidden={{
           title: getAssessmentLockMessage(null),
@@ -68,6 +70,8 @@ function QuizAttemptPage({ quizId, attemptId, onExit, onSubmitted }: QuizAttempt
           session={session}
           title={data.quiz.title}
           questions={bySequence(questionsInAttempt(data.quiz.questions, data.attempt))}
+          sections={data.quiz.sections}
+          groups={data.quiz.groups}
           onExit={backToQuiz}
           onViewResult={() => session.attempt && onSubmitted(session.attempt.attemptId)}
         />

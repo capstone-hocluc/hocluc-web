@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react'
-import type { QuizQuestion } from '../../services/assessmentService'
+import type { QuizPaperGroup, QuizPaperSection, QuizQuestion } from '../../services/assessmentService'
 import type { AttemptSession } from '../../hooks/useAttemptSession'
 import { useUnsavedActionGuard } from '../../hooks/useUnsavedActionGuard'
+import { cn } from '../../lib/cn'
 import BackLink from '../student/common/BackLink'
 import Button from '../ui/Button'
 import ConfirmDialog from '../ui/ConfirmDialog'
@@ -11,17 +12,22 @@ import QuestionNavigator from './QuestionNavigator'
 import QuizQuestionCard from './QuizQuestionCard'
 import QuizTimer from './QuizTimer'
 import SubmitQuizDialog from './SubmitQuizDialog'
+import AttemptPaper from './paper/AttemptPaper'
 import styles from './AssessmentWorkspace.module.css'
+import paperStyles from './paper/AttemptPaper.module.css'
 
 interface AttemptWorkspaceProps {
   session: AttemptSession
   questions: QuizQuestion[]
+  /** The paper's parts and shared passages, when it has them. */
+  sections?: QuizPaperSection[]
+  groups?: QuizPaperGroup[]
   title?: string
   onExit: () => void
   onViewResult: () => void
 }
 
-function AttemptWorkspace({ session, questions, title = 'Bài thi', onExit, onViewResult }: AttemptWorkspaceProps) {
+function AttemptWorkspace({ session, questions, sections, groups, title = 'Bài thi', onExit, onViewResult }: AttemptWorkspaceProps) {
   const { attempt, currentIndex, setCurrentIndex, selectedAnswers, inputsDisabled, submitting } = session
   const questionRefs = useRef(new Map<string, HTMLDivElement>())
   // Leaving an unsubmitted attempt (exit, Back, a link, closing the tab) asks first: the clock keeps running.
@@ -51,12 +57,9 @@ function AttemptWorkspace({ session, questions, title = 'Bài thi', onExit, onVi
   }
 
   return <div className={styles.attempt}>
-    <header className={styles.attemptHeader}>
-      <h1>{title}</h1>
-      {!submitting && <BackLink onClick={onExit}>Thoát bài kiểm tra</BackLink>}
-    </header>
     <div className={styles.attemptGrid}>
       <aside className={styles.controls} aria-label="Thời gian và tiến độ làm bài">
+        {!submitting && <BackLink onClick={onExit}>Thoát bài kiểm tra</BackLink>}
         {session.isActive && (attempt.deadlineAt ? <QuizTimer deadlineAt={attempt.deadlineAt} onExpire={session.handleExpire} /> : <Notice>Không giới hạn thời gian</Notice>)}
         {session.expired ? <Notice tone="warning"><div className="space-y-2"><p>{submitting ? 'Hết giờ. Đang nộp bài…' : 'Hết giờ. Chưa xác nhận được kết quả nộp bài.'}</p>{!submitting && <Button size="sm" appearance="outline" onClick={() => void session.retryExpiredSubmit()}>Thử nộp lại</Button>}</div></Notice>
           : session.failedQuestionIds.size > 0 ? <Notice tone="danger"><div className="space-y-2"><p>Còn {session.failedQuestionIds.size} đáp án chưa lưu. Hãy lưu lại trước khi nộp bài.</p><Button size="sm" appearance="outline" disabled={inputsDisabled} onClick={session.retryFailedAnswers}>Lưu lại đáp án</Button></div></Notice> : null}
@@ -74,15 +77,16 @@ function AttemptWorkspace({ session, questions, title = 'Bài thi', onExit, onVi
           <Button disabled={inputsDisabled} onClick={() => session.setShowSubmitDialog(true)}>Nộp bài</Button>
         </section>
       </aside>
-      <div className={styles.questions} role="region" aria-label="Nội dung đề thi" tabIndex={0}>
-        {questions.map((question, index) => <div key={question.id} className={styles.question} tabIndex={-1}
-          ref={element => { if (element) questionRefs.current.set(question.id, element); else questionRefs.current.delete(question.id) }}
-          onFocusCapture={() => setCurrentIndex(index)}>
-          <QuizQuestionCard question={question} index={index} total={questions.length} selectedOptionIds={selectedAnswers[question.id] ?? []}
-            saving={session.savingQuestionIds.has(question.id)} saveFailed={session.failedQuestionIds.has(question.id)} disabled={inputsDisabled}
-            onChange={optionIds => { setCurrentIndex(index); session.chooseOptions(question, optionIds) }} />
-        </div>)}
-        <div className={styles.endAction}><Button disabled={inputsDisabled} onClick={() => session.setShowSubmitDialog(true)}>Nộp bài</Button></div>
+      <div className={cn(styles.questions, styles.desk)} role="region" aria-label="Nội dung đề thi" tabIndex={0}>
+        <AttemptPaper title={title} durationMinutes={attempt.durationMinutes} questions={questions} sections={sections} groups={groups}
+          renderQuestion={(question, index) => <div className={paperStyles.question} tabIndex={-1}
+            ref={element => { if (element) questionRefs.current.set(question.id, element); else questionRefs.current.delete(question.id) }}
+            onFocusCapture={() => setCurrentIndex(index)}>
+            <QuizQuestionCard question={question} index={index} selectedOptionIds={selectedAnswers[question.id] ?? []}
+              saving={session.savingQuestionIds.has(question.id)} saveFailed={session.failedQuestionIds.has(question.id)} disabled={inputsDisabled}
+              onChange={optionIds => { setCurrentIndex(index); session.chooseOptions(question, optionIds) }} />
+          </div>}
+          footer={<div className={styles.endAction}><Button disabled={inputsDisabled} onClick={() => session.setShowSubmitDialog(true)}>Nộp bài</Button></div>} />
       </div>
     </div>
     {session.showSubmitDialog && <SubmitQuizDialog

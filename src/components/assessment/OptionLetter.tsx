@@ -1,20 +1,15 @@
-import { cn } from '../../lib/cn'
+import styles from './paper/AttemptPaper.module.css'
 
 interface OptionLetterProps {
   index: number
-  checked: boolean
+  /** Square for a question where several options may be ticked. */
+  shape?: 'round' | 'square'
 }
 
-// The A, B, C... badge of an answer tile; filled when the option is picked.
-function OptionLetter({ index, checked }: OptionLetterProps) {
+// The A, B, C... bubble of an answer on the paper; its answer row fills it when picked.
+function OptionLetter({ index, shape = 'round' }: OptionLetterProps) {
   return (
-    <span
-      aria-hidden="true"
-      className={cn(
-        'grid size-9 shrink-0 place-items-center rounded-xl border text-[15px] font-bold',
-        checked ? 'border-transparent bg-primary text-white' : 'border-line bg-surface-sky text-text-body'
-      )}
-    >
+    <span aria-hidden="true" className={styles.bubble} data-shape={shape}>
       {String.fromCharCode(65 + index)}
     </span>
   )

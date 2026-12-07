@@ -605,6 +605,50 @@ test('assessment workspace shows every question, jumps from the left panel and r
   expect(state.pageErrors).toEqual([])
 })
 
+test('the attempt paper shows part headings and a shared passage once, numbered as shown, and refuses copying', async ({ page }) => {
+  await setup(page)
+  const questions = Array.from({ length: 4 }, (_, index) => ({ id: `question-${index + 1}`, sequence: index + 1,
+    sectionId: index < 2 ? 'section-a' : 'section-b', groupId: index >= 2 ? 'group-1' : null,
+    questionText: `Nội dung câu hỏi số ${index + 1}`, questionType: 'SINGLE_CHOICE', imageUrl: null,
+    options: ['A', 'B'].map((letter, optionIndex) => ({ id: `option-${index}-${letter}`, sequence: optionIndex + 1, optionText: `Đáp án ${letter} câu ${index + 1}` })),
+  }))
+  await page.route(url => url.pathname === `/api/v1/assessments/quizzes/${QUIZ_IDS.quiz}`, route => route.fulfill({ json: { success: true, data: {
+    id: QUIZ_IDS.quiz, type: 'PLACEMENT', title: 'Đề có ngữ liệu', description: null, questionCount: questions.length,
+    durationMinutes: 30, maxAttempts: 10, attemptsUsed: 0, showAnswers: true, passingPercentage: null, bestPercentage: null, passed: false,
+    locked: false, lockReason: null, inProgressAttemptId: QUIZ_IDS.attempt, sectionCourseId: QUIZ_IDS.course, questions, attempts: [],
+    sections: [{ id: 'part-1', parentId: null, title: 'Phần 1: Ngôn ngữ', sequence: 1, children: [
+      { id: 'section-a', parentId: 'part-1', title: 'Tiếng Việt', sequence: 1, children: [] },
+      { id: 'section-b', parentId: 'part-1', title: 'Đọc hiểu', sequence: 2, children: [] },
+    ] }],
+    groups: [{ id: 'group-1', instruction: null, passage: 'Ngữ liệu dùng chung cho hai câu.', imageUrl: null }],
+  } } }))
+  await page.route(url => url.pathname === `/api/v1/assessments/attempts/${QUIZ_IDS.attempt}`, route => route.fulfill({ json: { success: true, data: {
+    attemptId: QUIZ_IDS.attempt, quizId: QUIZ_IDS.quiz, quizType: 'PLACEMENT', quizTitle: 'Đề có ngữ liệu', status: 'IN_PROGRESS',
+    mode: 'PRACTICE', sectionIds: ['section-b'], paused: false, durationMinutes: 30,
+    deadlineAt: new Date(Date.now() + 20 * 60 * 1000).toISOString(), startedAt: new Date().toISOString(), remainingSeconds: 1200,
+    attemptNumber: 1, totalQuestions: 2, answeredCount: 0, answers: [],
+  } } }))
+  await page.goto(`/student/assessments/quizzes/${QUIZ_IDS.quiz}/attempts/${QUIZ_IDS.attempt}`)
+  const paper = page.getByRole('region', { name: 'Nội dung đề thi', exact: true })
+  await expect(paper.getByRole('article')).toHaveCount(2)
+  await expect(paper.getByRole('heading', { name: 'Phần 1: Ngôn ngữ', exact: true })).toBeVisible()
+  await expect(paper.getByRole('heading', { name: 'Đọc hiểu', exact: true })).toBeVisible()
+  await expect(paper.getByRole('heading', { name: 'Tiếng Việt', exact: true })).toHaveCount(0)
+  // The practice run covers questions 3 and 4 of the paper; on this sheet they are 1 and 2.
+  await expect(paper.getByText('Dựa vào thông tin dưới đây để trả lời các câu từ 1 đến 2', { exact: true })).toBeVisible()
+  await expect(paper.getByText('Ngữ liệu dùng chung cho hai câu.', { exact: true })).toHaveCount(1)
+  await expect(paper.getByRole('article', { name: 'Câu 1', exact: true })).toContainText('Nội dung câu hỏi số 3')
+
+  const sheet = paper.locator('.quiz-paper')
+  expect(await sheet.evaluate(element => getComputedStyle(element).userSelect)).toBe('none')
+  const refused = await sheet.evaluate(element => ['copy', 'cut', 'contextmenu', 'dragstart'].map(type => {
+    const event = new Event(type, { bubbles: true, cancelable: true })
+    element.querySelector('article')!.dispatchEvent(event)
+    return event.defaultPrevented
+  }))
+  expect(refused).toEqual([true, true, true, true])
+})
+
 test('a practice run on chosen sections shows only their questions and a paused run resumes on opening', async ({ page }) => {
   await setup(page)
   const questions = Array.from({ length: 4 }, (_, index) => ({ id: `question-${index + 1}`, sequence: index + 1, sectionId: index < 2 ? 'section-a' : 'section-b',

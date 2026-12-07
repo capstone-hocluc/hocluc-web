@@ -1,16 +1,13 @@
 import type { QuizQuestion } from '../../services/assessmentService'
 import { isMultipleChoice, isSinglePick } from '../../lib/quiz-answers'
-import { cn } from '../../lib/cn'
-import Card from '../ui/Card'
-import StatusBadge from '../ui/StatusBadge'
 import MathText from '../ui/MathText'
 import MultipleChoiceOptions from './MultipleChoiceOptions'
 import SingleChoiceOptions from './SingleChoiceOptions'
+import styles from './paper/AttemptPaper.module.css'
 
 interface QuizQuestionCardProps {
   question: QuizQuestion
   index: number
-  total: number
   selectedOptionIds: string[]
   saving: boolean
   saveFailed: boolean
@@ -18,60 +15,35 @@ interface QuizQuestionCardProps {
   onChange: (optionIds: string[]) => void
 }
 
-function QuizQuestionCard({
-  question,
-  index,
-  total,
-  selectedOptionIds,
-  saving,
-  saveFailed,
-  disabled,
-  onChange,
-}: QuizQuestionCardProps) {
+// One question as printed on the paper: "Câu n:", the stem, a figure, then the options. Styled by the sheet around it.
+function QuizQuestionCard({ question, index, selectedOptionIds, saving, saveFailed, disabled, onChange }: QuizQuestionCardProps) {
+  const number = index + 1
   const saveState = saving
-    ? { text: 'Đang lưu...', className: 'text-text-secondary' }
+    ? { text: 'Đang lưu...', tone: 'saving' }
     : saveFailed
-      ? { text: 'Đáp án chưa lưu', className: 'text-badge-danger-text' }
-      : selectedOptionIds.length
-        ? { text: 'Đã lưu', className: 'text-badge-success-text' }
-        : null
-  const answerLabel = `Đáp án câu ${index + 1}`
+      ? { text: 'Chưa lưu', tone: 'failed' }
+      : selectedOptionIds.length ? { text: 'Đã lưu', tone: 'ok' } : null
+  const answerLabel = `Đáp án câu ${number}`
+  const multiple = isMultipleChoice(question.questionType)
 
   return (
-    <Card as="article" aria-label={`Câu ${index + 1}`} variant="panel" padding="none" radius="xl" className="p-6 max-[640px]:p-4">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <StatusBadge tone="assessment" className="px-3.5 py-1 text-sm">
-          Câu {index + 1}/{total}
-        </StatusBadge>
-        {saveState && (
-          <span aria-live="polite" className={cn('text-sm font-bold', saveState.className)}>
-            {saveState.text}
-          </span>
-        )}
-      </div>
-
-      {question.imageUrl && (
-        <img
-          className="mb-4 max-w-full rounded-xl border border-line-card"
-          src={question.imageUrl}
-          alt=""
-        />
-      )}
-
-      <p className="mb-6 text-lg leading-[1.6] font-semibold text-text-heading max-[640px]:text-[17px]">
-        <MathText>{question.questionText}</MathText>
+    <article aria-label={`Câu ${number}`}>
+      <p className="quiz-paper-stem">
+        {saveState && <span aria-live="polite" className={styles.save} data-tone={saveState.tone}>{saveState.text}</span>}
+        <strong>Câu {number}:</strong> <MathText>{question.questionText}</MathText>
+        {multiple && <span className={styles.hint}> (Chọn tất cả đáp án đúng)</span>}
       </p>
-
-      {isMultipleChoice(question.questionType) ? (
+      {question.imageUrl && <img src={question.imageUrl} alt={`Hình minh hoạ câu ${number}`} draggable={false} />}
+      {multiple ? (
         <MultipleChoiceOptions label={answerLabel} options={question.options} value={selectedOptionIds}
           disabled={disabled} onChange={onChange} />
       ) : isSinglePick(question.questionType) ? (
         <SingleChoiceOptions label={answerLabel} options={question.options} value={selectedOptionIds[0] ?? null}
           disabled={disabled} onChange={(optionId) => onChange([optionId])} />
       ) : (
-        <p className="text-sm text-text-secondary">Loại câu hỏi này chưa được hỗ trợ.</p>
+        <p className={styles.hint}>Loại câu hỏi này chưa được hỗ trợ.</p>
       )}
-    </Card>
+    </article>
   )
 }
 
