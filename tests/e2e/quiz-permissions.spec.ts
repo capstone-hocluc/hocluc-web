@@ -566,7 +566,7 @@ test('Student quiz start, answer, submit and review still use the assessment API
   await page.getByRole('button', { name: 'Nộp bài', exact: true }).first().click()
   await page.getByRole('alertdialog').getByRole('button', { name: 'Nộp bài', exact: true }).click()
   await expect(page).toHaveURL(/\/review$/)
-  await expect(page.getByText('Giải thích đáp án Student', { exact: true })).toBeVisible()
+  await expect(page.getByText('Lời giải: Giải thích đáp án Student', { exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: '1 Coin', exact: true })).toBeVisible()
   expect(state.requests.some(r => r.path.endsWith('/answers'))).toBe(true)
   expect(state.requests.some(r => r.path.endsWith('/submit'))).toBe(true)

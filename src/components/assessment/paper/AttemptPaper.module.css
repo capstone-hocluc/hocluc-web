@@ -164,6 +164,68 @@
   color: #fff;
 }
 
+/* Reviewing a graded paper: the verdict in the margin, marked bubbles, the solution under the options. */
+.verdict {
+  float: right;
+  margin-left: 8pt;
+  font: 700 12px/1.9 system-ui, sans-serif;
+  color: #64748b;
+}
+
+.verdict[data-verdict='correct'] {
+  color: #15803d;
+}
+
+.verdict[data-verdict='incorrect'] {
+  color: #b91c1c;
+}
+
+.reviewChoice {
+  display: flex;
+  align-items: flex-start;
+  gap: 6pt;
+  padding: 2pt 5pt;
+  list-style: none;
+}
+
+.reviewChoice[data-mark='right'],
+.reviewChoice[data-mark='missed'] {
+  color: #15803d;
+}
+
+.reviewChoice[data-mark='wrong'] {
+  color: #b91c1c;
+}
+
+.reviewChoice[data-mark='right'] .bubble {
+  border-color: #15803d;
+  background: #15803d;
+  color: #fff;
+}
+
+.reviewChoice[data-mark='missed'] .bubble {
+  border-color: #15803d;
+}
+
+.reviewChoice[data-mark='wrong'] .bubble {
+  border-color: #b91c1c;
+  background: #b91c1c;
+  color: #fff;
+}
+
+.mark {
+  margin-left: 6pt;
+  font: 600 11px/1.6 system-ui, sans-serif;
+  white-space: nowrap;
+}
+
+.solution {
+  margin: 4pt 0 0;
+  padding-left: 0.4cm;
+  white-space: pre-wrap;
+  color: #334155;
+}
+
 @media (max-width: 640px) {
   .options[data-columns='4'] {
     grid-template-columns: repeat(2, minmax(0, 1fr));

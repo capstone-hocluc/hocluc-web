@@ -14,7 +14,11 @@ interface AttemptPaperProps {
   /** How large the sheet is drawn, 1 being its printed size. */
   zoom?: number
   durationMinutes?: number | null
+  /** The line under the title, in place of the time and the number of questions. */
+  meta?: string
   questions: QuizQuestion[]
+  /** The number each question has on the whole paper, when the sheet shows only some of them. */
+  numbers?: Map<string, number>
   sections?: QuizPaperSection[]
   groups?: QuizPaperGroup[]
   /** One question, given its 0-based place on the sheet. */
@@ -33,16 +37,17 @@ const refuseCopy = (event: SyntheticEvent) => {
  * The paper as it would be printed on A4: parts, shared passages, then each question with its options. Its text
  * cannot be selected, copied, dragged out or printed from here. That only deters: a screenshot still works.
  */
-function AttemptPaper({ title, zoom = 1, durationMinutes, questions, sections, groups, renderQuestion, footer }: AttemptPaperProps) {
-  const meta = [durationMinutes ? `Thời gian làm bài: ${durationMinutes} phút` : null, `${questions.length} câu`]
+function AttemptPaper({ title, zoom = 1, durationMinutes, meta, questions, numbers, sections, groups, renderQuestion, footer }: AttemptPaperProps) {
+  const line = meta ?? [durationMinutes ? `Thời gian làm bài: ${durationMinutes} phút` : null, `${questions.length} câu`]
     .filter(Boolean).join(' · ')
+  const numberOf = (item: { question: QuizQuestion; index: number }) => numbers?.get(item.question.id) ?? item.index + 1
 
   return (
     <div className={cn('quiz-paper', styles.sheet)} style={zoom === 1 ? undefined : { zoom }}
       onCopy={refuseCopy} onCut={refuseCopy} onContextMenu={block} onDragStart={block}>
       <PaperBrand content="own" showCopyright={false} />
       <h1>{title}</h1>
-      <p className="quiz-paper-meta">{meta}</p>
+      <p className="quiz-paper-meta">{line}</p>
 
       {paperBlocks(questions, sections, groups).map((entry) => {
         if (entry.kind === 'heading') {
@@ -51,8 +56,8 @@ function AttemptPaper({ title, zoom = 1, durationMinutes, questions, sections, g
         if (entry.kind === 'question') {
           return <div key={entry.key}>{renderQuestion(entry.item.question, entry.item.index)}</div>
         }
-        const first = entry.items[0].index + 1
-        const last = entry.items[entry.items.length - 1].index + 1
+        const first = numberOf(entry.items[0])
+        const last = numberOf(entry.items[entry.items.length - 1])
         return (
           <div key={entry.key} className="quiz-paper-group">
             <p className="quiz-paper-group-title">{entry.group.instruction?.trim() || sharedHeading(first, last)}</p>
