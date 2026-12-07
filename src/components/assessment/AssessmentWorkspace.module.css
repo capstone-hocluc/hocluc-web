@@ -58,6 +58,17 @@
 .desk { grid-template-columns: minmax(0, 1fr); border: 0; border-radius: 16px; background: var(--color-surface-hover); padding: 16px; }
 @media (max-width: 760px) { .desk { padding: 6px; border-radius: 12px; } }
 .desk .endAction { justify-content: center; padding-top: 12pt; font-family: var(--font-sans, system-ui, sans-serif); }
+/* A zoomed-in sheet is wider than the desk: the desk then scrolls sideways too. */
+.desk { overflow-x: auto; }
+/* The zoom buttons float at the desk's top right, beside the sheet, and stay there as it scrolls. */
+.zoomDock { position: sticky; top: 0; z-index: 2; justify-self: end; height: 0; margin-bottom: -16px; }
+.zoom { position: absolute; top: 0; right: 0; display: flex; flex-direction: column; align-items: stretch; gap: 4px; padding: 6px; border: 1px solid var(--color-line-card); border-radius: 14px; background: var(--color-surface); box-shadow: 0 6px 18px -10px rgb(15 23 42 / 0.35); font-size: 11px; color: var(--color-text-secondary); }
+.zoom > span { text-align: center; font-weight: 600; }
+.zoom button { display: grid; place-items: center; min-width: 44px; height: 32px; padding: 0 4px; border: 1px solid var(--color-line); border-radius: 10px; background: var(--color-surface); color: var(--color-text-heading); font-size: 16px; font-weight: 700; cursor: pointer; }
+.zoom button:hover:not(:disabled) { background: var(--color-surface-hover); }
+.zoom button:disabled { cursor: not-allowed; opacity: 0.45; }
+.zoom button:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
+.zoom .zoomValue { font-size: 12px; font-variant-numeric: tabular-nums; }
 @media (max-width: 1000px) {
   .overview { grid-template-columns: minmax(0, 1fr) 250px; }
   .introBanner { grid-template-columns: minmax(0, 1fr); }

@@ -1,6 +1,8 @@
-import { useEffect, useRef } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { QuizPaperGroup, QuizPaperSection, QuizQuestion } from '../../services/assessmentService'
 import type { AttemptSession } from '../../hooks/useAttemptSession'
+import { useExamFullscreen } from '../../hooks/useExamFullscreen'
+import { useExamKeyGuard } from '../../hooks/useExamKeyGuard'
 import { useUnsavedActionGuard } from '../../hooks/useUnsavedActionGuard'
 import { cn } from '../../lib/cn'
 import BackLink from '../student/common/BackLink'
@@ -8,13 +10,15 @@ import Button from '../ui/Button'
 import ConfirmDialog from '../ui/ConfirmDialog'
 import Notice from '../ui/Notice'
 import Progress from '../ui/Progress'
+import FullscreenGate from './FullscreenGate'
 import QuestionNavigator from './QuestionNavigator'
-import QuizQuestionCard from './QuizQuestionCard'
 import QuizTimer from './QuizTimer'
 import SubmitQuizDialog from './SubmitQuizDialog'
 import AttemptPaper from './paper/AttemptPaper'
+import PaperQuestion from './paper/PaperQuestion'
+import PaperZoom from './paper/PaperZoom'
+import { savedPaperZoom, savePaperZoom } from './paper/paper-zoom'
 import styles from './AssessmentWorkspace.module.css'
-import paperStyles from './paper/AttemptPaper.module.css'
 
 interface AttemptWorkspaceProps {
   session: AttemptSession
@@ -27,6 +31,8 @@ interface AttemptWorkspaceProps {
   onViewResult: () => void
 }
 
+const NO_ANSWER: string[] = []
+
 function AttemptWorkspace({ session, questions, sections, groups, title = 'Bài thi', onExit, onViewResult }: AttemptWorkspaceProps) {
   const { attempt, currentIndex, setCurrentIndex, selectedAnswers, inputsDisabled, submitting } = session
   const questionRefs = useRef(new Map<string, HTMLDivElement>())
@@ -36,6 +42,28 @@ function AttemptWorkspace({ session, questions, sections, groups, title = 'Bài 
   const { cancelDiscard } = leaveGuard
   // A leave question still open when the time runs out or the submit starts must not hold up the result page.
   useEffect(() => { if (!guarding) cancelDiscard() }, [guarding, cancelDiscard])
+  // Taken fullscreen with keys locked; Esc asks before leaving, like the exit link.
+  const screen = useExamFullscreen(guarding)
+  const holdForFullscreen = screen.needed && !leaveGuard.hasPendingAction && !session.showSubmitDialog
+  useExamKeyGuard(guarding, leaveGuard.hasPendingAction || session.showSubmitDialog || holdForFullscreen, onExit)
+  const [zoom, setZoom] = useState(savedPaperZoom)
+  const changeZoom = (next: number) => {
+    setZoom(next)
+    savePaperZoom(next)
+  }
+
+  // The questions get callbacks that never change, so a pick redraws only the question picked.
+  const sessionRef = useRef(session)
+  useLayoutEffect(() => { sessionRef.current = session })
+  const pick = useCallback((question: QuizQuestion, index: number, optionIds: string[]) => {
+    sessionRef.current.setCurrentIndex(index)
+    sessionRef.current.chooseOptions(question, optionIds)
+  }, [])
+  const register = useCallback((questionId: string, element: HTMLDivElement | null) => {
+    if (element) questionRefs.current.set(questionId, element)
+    else questionRefs.current.delete(questionId)
+  }, [])
+
   const currentQuestion = questions[currentIndex] ?? questions[0]
   if (!attempt) return null
   if (attempt.status !== 'IN_PROGRESS') return <div className={styles.attempt}>
@@ -55,6 +83,8 @@ function AttemptWorkspace({ session, questions, sections, groups, title = 'Bài 
     target?.focus({ preventScroll: true })
     target?.scrollIntoView({ block: 'start', behavior: 'instant' })
   }
+
+  const unanswered = questions.length - session.answeredCount
 
   return <div className={styles.attempt}>
     <div className={styles.attemptGrid}>
@@ -78,14 +108,13 @@ function AttemptWorkspace({ session, questions, sections, groups, title = 'Bài 
         </section>
       </aside>
       <div className={cn(styles.questions, styles.desk)} role="region" aria-label="Nội dung đề thi" tabIndex={0}>
-        <AttemptPaper title={title} durationMinutes={attempt.mode === 'PRACTICE' ? null : attempt.durationMinutes} questions={questions} sections={sections} groups={groups}
-          renderQuestion={(question, index) => <div className={paperStyles.question} tabIndex={-1}
-            ref={element => { if (element) questionRefs.current.set(question.id, element); else questionRefs.current.delete(question.id) }}
-            onFocusCapture={() => setCurrentIndex(index)}>
-            <QuizQuestionCard question={question} index={index} selectedOptionIds={selectedAnswers[question.id] ?? []}
-              saving={session.savingQuestionIds.has(question.id)} saveFailed={session.failedQuestionIds.has(question.id)} disabled={inputsDisabled}
-              onChange={optionIds => { setCurrentIndex(index); session.chooseOptions(question, optionIds) }} />
-          </div>}
+        <PaperZoom value={zoom} onChange={changeZoom} />
+        <AttemptPaper title={title} zoom={zoom} durationMinutes={attempt.mode === 'PRACTICE' ? null : attempt.durationMinutes}
+          questions={questions} sections={sections} groups={groups}
+          renderQuestion={(question, index) => <PaperQuestion question={question} index={index}
+            selectedOptionIds={selectedAnswers[question.id] ?? NO_ANSWER}
+            saving={session.savingQuestionIds.has(question.id)} saveFailed={session.failedQuestionIds.has(question.id)}
+            disabled={inputsDisabled} register={register} onFocusIndex={setCurrentIndex} onPick={pick} />}
           footer={<div className={styles.endAction}><Button disabled={inputsDisabled} onClick={() => session.setShowSubmitDialog(true)}>Nộp bài</Button></div>} />
       </div>
     </div>
@@ -93,10 +122,17 @@ function AttemptWorkspace({ session, questions, sections, groups, title = 'Bài 
       unansweredNumbers={questions.flatMap((question, index) => selectedAnswers[question.id] ? [] : [index + 1])}
       totalQuestions={questions.length} submitting={submitting}
       onCancel={() => session.setShowSubmitDialog(false)} onConfirm={session.handleConfirmSubmit} />}
+    {holdForFullscreen && <FullscreenGate left={screen.wasFullscreen} onEnter={screen.enter} onExit={onExit} />}
     {leaveGuard.hasPendingAction && <ConfirmDialog title="Rời khỏi bài làm?"
-      description={attempt.deadlineAt
-        ? 'Bài chưa nộp và đồng hồ vẫn chạy khi bạn rời đi. Đáp án đã chọn được giữ lại; hết giờ hệ thống sẽ tự nộp bài.'
-        : 'Bài chưa nộp. Đáp án đã chọn được giữ lại để bạn quay lại làm tiếp.'}
+      description={<>
+        <span className="block">
+          Bạn đã làm <strong>{session.answeredCount}/{questions.length} câu</strong>
+          {unanswered > 0 ? <>, còn <strong>{unanswered} câu chưa làm</strong>.</> : '.'}
+        </span>
+        <span className="mt-2 block">{attempt.deadlineAt
+          ? 'Bài chưa nộp và đồng hồ vẫn chạy khi bạn rời đi. Đáp án đã chọn được giữ lại; hết giờ hệ thống sẽ tự nộp bài.'
+          : 'Bài chưa nộp. Đáp án đã chọn được giữ lại để bạn quay lại làm tiếp.'}</span>
+      </>}
       cancelLabel="Tiếp tục làm bài" confirmLabel="Rời đi" variant="danger"
       onCancel={leaveGuard.cancelDiscard} onConfirm={leaveGuard.confirmDiscard} />}
   </div>

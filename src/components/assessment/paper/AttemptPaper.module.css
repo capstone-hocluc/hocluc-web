@@ -18,12 +18,18 @@
   }
 }
 
+/*
+ * Off screen, a question is neither laid out nor painted: a paper of a hundred questions full of formulas would
+ * otherwise be laid out again on every pick. Its box clips what it paints, so focus rings are drawn inside it.
+ */
 .question {
   position: relative;
   margin-top: 9pt;
   border-radius: 4px;
   scroll-margin-block: 12px;
   break-inside: avoid;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 140px;
 }
 
 .question:focus {
@@ -31,8 +37,7 @@
 }
 
 .question:focus-visible {
-  outline: 2px solid #2563eb;
-  outline-offset: 4px;
+  box-shadow: inset 0 0 0 2px #2563eb;
 }
 
 .save {
@@ -52,6 +57,28 @@
 
 .hint {
   font-style: italic;
+}
+
+/* A table written into a stem or a passage, ruled as on the printed paper; a wide one scrolls on its own. */
+.table {
+  display: block;
+  width: max-content;
+  max-width: 100%;
+  margin: 4pt auto;
+  overflow-x: auto;
+  border-collapse: collapse;
+}
+
+.table th,
+.table td {
+  padding: 1pt 8pt;
+  border: 1px solid #0f172a;
+  text-align: center;
+  vertical-align: middle;
+}
+
+.table th {
+  font-weight: 700;
 }
 
 .options {
@@ -97,7 +124,7 @@
 .choice:focus-visible,
 .choice[data-focus-visible='true'] {
   outline: 2px solid #2563eb;
-  outline-offset: 1px;
+  outline-offset: -2px;
 }
 
 .choice[data-state='checked'],

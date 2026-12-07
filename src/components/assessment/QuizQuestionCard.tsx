@@ -1,8 +1,8 @@
 import type { QuizQuestion } from '../../services/assessmentService'
 import { isMultipleChoice, isSinglePick } from '../../lib/quiz-answers'
-import MathText from '../ui/MathText'
 import MultipleChoiceOptions from './MultipleChoiceOptions'
 import SingleChoiceOptions from './SingleChoiceOptions'
+import PaperText from './paper/PaperText'
 import styles from './paper/AttemptPaper.module.css'
 
 interface QuizQuestionCardProps {
@@ -28,11 +28,12 @@ function QuizQuestionCard({ question, index, selectedOptionIds, saving, saveFail
 
   return (
     <article aria-label={`Câu ${number}`}>
-      <p className="quiz-paper-stem">
-        {saveState && <span aria-live="polite" className={styles.save} data-tone={saveState.tone}>{saveState.text}</span>}
-        <strong>Câu {number}:</strong> <MathText>{question.questionText}</MathText>
-        {multiple && <span className={styles.hint}> (Chọn tất cả đáp án đúng)</span>}
-      </p>
+      <PaperText text={question.questionText} className="quiz-paper-stem"
+        lead={<>
+          {saveState && <span aria-live="polite" className={styles.save} data-tone={saveState.tone}>{saveState.text}</span>}
+          <strong>Câu {number}:</strong>{' '}
+        </>}
+        tail={multiple && <span className={styles.hint}> (Chọn tất cả đáp án đúng)</span>} />
       {question.imageUrl && <img src={question.imageUrl} alt={`Hình minh hoạ câu ${number}`} draggable={false} />}
       {multiple ? (
         <MultipleChoiceOptions label={answerLabel} options={question.options} value={selectedOptionIds}
