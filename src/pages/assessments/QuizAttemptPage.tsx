@@ -1,4 +1,5 @@
 import AttemptWorkspace from '../../components/assessment/AttemptWorkspace'
+import BackLink from '../../components/student/common/BackLink'
 import ResourceState from '../../components/student/common/ResourceState'
 import StudentPageContainer from '../../components/student/layout/StudentPageContainer'
 import Skeleton from '../../components/ui/Skeleton'
@@ -37,6 +38,8 @@ function QuizAttemptPage({ quizId, attemptId, onExit, onSubmitted }: QuizAttempt
 
   return (
     <StudentPageContainer width="fluid" className={styles.page}>
+      {/* The attempt page has no sidebar, so a load that hangs or fails still needs a way out. */}
+      {(status === 'loading' || status === 'error') && <BackLink onClick={backToQuiz}>Quay lại bài kiểm tra</BackLink>}
       <ResourceState
         status={status}
         errorMessage={errorMessage}

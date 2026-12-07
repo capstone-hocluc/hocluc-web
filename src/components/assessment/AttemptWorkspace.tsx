@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import type { QuizQuestion } from '../../services/assessmentService'
 import type { AttemptSession } from '../../hooks/useAttemptSession'
 import { useUnsavedActionGuard } from '../../hooks/useUnsavedActionGuard'
@@ -25,14 +25,21 @@ function AttemptWorkspace({ session, questions, title = 'Bài thi', onExit, onVi
   const { attempt, currentIndex, setCurrentIndex, selectedAnswers, inputsDisabled, submitting } = session
   const questionRefs = useRef(new Map<string, HTMLDivElement>())
   // Leaving an unsubmitted attempt (exit, Back, a link, closing the tab) asks first: the clock keeps running.
-  const leaveGuard = useUnsavedActionGuard(session.isActive && !submitting)
+  const guarding = session.isActive && !submitting && questions.length > 0
+  const leaveGuard = useUnsavedActionGuard(guarding)
+  const { cancelDiscard } = leaveGuard
+  // A leave question still open when the time runs out or the submit starts must not hold up the result page.
+  useEffect(() => { if (!guarding) cancelDiscard() }, [guarding, cancelDiscard])
   const currentQuestion = questions[currentIndex] ?? questions[0]
   if (!attempt) return null
   if (attempt.status !== 'IN_PROGRESS') return <div className={styles.attempt}>
     <BackLink onClick={onExit}>Quay lại bài kiểm tra</BackLink>
     <Notice className="justify-between"><span>Lượt làm này đã kết thúc.</span>{attempt.status === 'GRADED' && <Button shape="pill" size="sm" onClick={onViewResult}>Xem kết quả</Button>}</Notice>
   </div>
-  if (!currentQuestion) return <Notice>Đề thi chưa có câu hỏi để hiển thị.</Notice>
+  if (!currentQuestion) return <div className={styles.attempt}>
+    <BackLink onClick={onExit}>Quay lại bài kiểm tra</BackLink>
+    <Notice>Đề thi chưa có câu hỏi để hiển thị.</Notice>
+  </div>
 
   const goToQuestion = (questionId: string) => {
     const index = questions.findIndex(question => question.id === questionId)

@@ -631,6 +631,23 @@ test('Student auto-submits at the deadline when an answer could not be saved', a
   expect(state.pageErrors).toEqual([])
 })
 
+test('Student still reaches the result when the time runs out while asked about leaving', async ({ page }) => {
+  test.setTimeout(60_000)
+  const state = await installQuizFixture(page, 'STUDENT')
+  state.studentShowAnswers = false
+  const now = new Date('2026-11-10T08:00:00Z')
+  state.studentDeadline = new Date(now.getTime() + 60_000).toISOString()
+  await page.clock.install({ time: now })
+  await page.goto(`/student/assessments/quizzes/${QUIZ_IDS.quiz}`)
+  await page.getByRole('button', { name: 'Bắt đầu làm bài', exact: true }).click()
+  await page.getByRole('button', { name: 'Thoát bài kiểm tra', exact: true }).click()
+  await expect(page.getByRole('alertdialog')).toContainText('Bài chưa nộp')
+  await page.clock.fastForward(60_000)
+  await expect(page).toHaveURL(/\/review$/)
+  expect(state.requests.filter(r => r.path.endsWith('/submit'))).toHaveLength(1)
+  expect(state.pageErrors).toEqual([])
+})
+
 test('Teacher write service backstop rejects every mutation before any HTTP request', async ({ page }) => {
   const state = await installQuizFixture(page, 'TEACHER')
   await page.goto('/console/teacher/dashboard')
