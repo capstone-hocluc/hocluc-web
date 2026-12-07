@@ -17,7 +17,22 @@
   padding-bottom: 24px;
 }
 
+.examLayout {
+  height: 100dvh;
+  overflow: hidden;
+}
+
+.examMain {
+  height: 100%;
+  min-height: 0;
+  padding: 20px 32px;
+}
+
 @media (max-width: 760px) {
+  .examMain {
+    padding: 12px 16px;
+  }
+
   .lessonLayout {
     display: grid;
     grid-template-columns: minmax(0, 1fr);

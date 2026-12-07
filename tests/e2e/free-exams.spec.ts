@@ -599,7 +599,7 @@ test('assessment workspace shows every question, jumps from the left panel and r
   await expect(paper.getByRole('article')).toHaveCount(12)
   await page.screenshot({ path: testInfo.outputPath('quiz-all-questions-mobile.png'), fullPage: true })
   await controls.getByRole('button', { name: 'Nộp bài', exact: true }).click()
-  await expect(page.getByRole('alertdialog')).toContainText('2/12 câu')
+  await expect(page.getByRole('alertdialog')).toContainText('10/12 câu chưa làm (câu 2, 3, 4, 5, 6, 7, 8, 9, 10, 11)')
   await page.getByRole('alertdialog').getByRole('button', { name: 'Nộp bài', exact: true }).click()
   await expect(page).toHaveURL(`/student/assessments/attempts/${QUIZ_IDS.attempt}/review`)
   expect(state.pageErrors).toEqual([])

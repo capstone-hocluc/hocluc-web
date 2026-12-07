@@ -1,8 +1,10 @@
 import { useRef } from 'react'
 import type { QuizQuestion } from '../../services/assessmentService'
 import type { AttemptSession } from '../../hooks/useAttemptSession'
+import { useUnsavedActionGuard } from '../../hooks/useUnsavedActionGuard'
 import BackLink from '../student/common/BackLink'
 import Button from '../ui/Button'
+import ConfirmDialog from '../ui/ConfirmDialog'
 import Notice from '../ui/Notice'
 import Progress from '../ui/Progress'
 import QuestionNavigator from './QuestionNavigator'
@@ -22,6 +24,8 @@ interface AttemptWorkspaceProps {
 function AttemptWorkspace({ session, questions, title = 'Bài thi', onExit, onViewResult }: AttemptWorkspaceProps) {
   const { attempt, currentIndex, setCurrentIndex, selectedAnswers, inputsDisabled, submitting } = session
   const questionRefs = useRef(new Map<string, HTMLDivElement>())
+  // Leaving an unsubmitted attempt (exit, Back, a link, closing the tab) asks first: the clock keeps running.
+  const leaveGuard = useUnsavedActionGuard(session.isActive && !submitting)
   const currentQuestion = questions[currentIndex] ?? questions[0]
   if (!attempt) return null
   if (attempt.status !== 'IN_PROGRESS') return <div className={styles.attempt}>
@@ -74,7 +78,16 @@ function AttemptWorkspace({ session, questions, title = 'Bài thi', onExit, onVi
         <div className={styles.endAction}><Button disabled={inputsDisabled} onClick={() => session.setShowSubmitDialog(true)}>Nộp bài</Button></div>
       </div>
     </div>
-    {session.showSubmitDialog && <SubmitQuizDialog answeredCount={session.answeredCount} totalQuestions={questions.length} submitting={submitting} onCancel={() => session.setShowSubmitDialog(false)} onConfirm={session.handleConfirmSubmit} />}
+    {session.showSubmitDialog && <SubmitQuizDialog
+      unansweredNumbers={questions.flatMap((question, index) => selectedAnswers[question.id] ? [] : [index + 1])}
+      totalQuestions={questions.length} submitting={submitting}
+      onCancel={() => session.setShowSubmitDialog(false)} onConfirm={session.handleConfirmSubmit} />}
+    {leaveGuard.hasPendingAction && <ConfirmDialog title="Rời khỏi bài làm?"
+      description={attempt.deadlineAt
+        ? 'Bài chưa nộp và đồng hồ vẫn chạy khi bạn rời đi. Đáp án đã chọn được giữ lại; hết giờ hệ thống sẽ tự nộp bài.'
+        : 'Bài chưa nộp. Đáp án đã chọn được giữ lại để bạn quay lại làm tiếp.'}
+      cancelLabel="Tiếp tục làm bài" confirmLabel="Rời đi" variant="danger"
+      onCancel={leaveGuard.cancelDiscard} onConfirm={leaveGuard.confirmDiscard} />}
   </div>
 }
 
