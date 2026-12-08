@@ -16,6 +16,7 @@ import {
   Sliders,
   Sparkles,
   Star,
+  TrendingUp,
   UserCog,
   UserRound,
 } from '../components/console/icons'
@@ -159,6 +160,15 @@ const CONSOLE_NAV: ConsoleNavItem[] = [
     group: 'learners',
     permission: 'ORDER_READ',
     writePermission: 'ORDER_WRITE',
+  },
+  {
+    // Money in only: paid course and Star-pack orders. Staff reads orders but never revenue totals.
+    page: 'revenue',
+    label: 'Doanh thu',
+    icon: TrendingUp,
+    group: 'learners',
+    permission: 'ORDER_READ',
+    roles: ['ADMINISTRATOR', 'MANAGER'],
   },
   {
     page: 'credits',

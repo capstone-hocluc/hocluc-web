@@ -14,6 +14,7 @@ import MasterDataManagement from './master-data/master-data-management'
 import ExamYearManagement from './crud/exam-year-management'
 import OrderManagement from './crud/order-management'
 import CreditManagement from './crud/credit-management'
+import RevenueManagement from './revenue/revenue-management'
 import EnrollmentManagement from './crud/enrollment-management'
 import ManagerOverview from './ManagerOverview'
 import MentorOverview from './MentorOverview'
@@ -158,6 +159,8 @@ export function ManagementScreen({
           // Confirming a payment by hand stays administrator-only, as on the backend.
           <OrderManagement readOnly={readOnly} canConfirm={role === 'ADMINISTRATOR'} title={title} navigation={navigation} />
         )
+      case 'revenue':
+        return <RevenueManagement title={title} />
       case 'credits':
         return (
           // Packs: administrator and manager; balance corrections and the grant: administrator only.
