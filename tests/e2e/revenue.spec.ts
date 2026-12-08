@@ -111,7 +111,7 @@ test('administrator sees the four figures on the default 30-day range', async ({
   await expect(page.getByText('25', { exact: true })).toBeVisible()
   await expect(page.getByText('9.000.000 ₫')).toBeVisible()
   await expect(page.getByText('3.340.000 ₫')).toBeVisible()
-  await expect(page.getByText('+12% so với 30 ngày trước')).toBeVisible()
+  await expect(page.getByText('+12% so với 30 ngày liền trước')).toBeVisible()
   await expect(page.getByText('450 Star đã bán')).toBeVisible()
   await expect(page.getByText('Khóa Toán nền tảng')).toBeVisible()
   await expect(page.getByText('Gói 500 Star').first()).toBeVisible()
@@ -136,6 +136,8 @@ test('quick ranges and the month grouping request the chosen range', async ({ pa
   await expect
     .poll(() => requests.at(-1))
     .toEqual({ from: `${today.slice(0, 7)}-01`, to: today, groupBy: 'DAY' })
+  // The change line names the compared span by its length: 1st..today inclusive.
+  await expect(page.getByText(`+12% so với ${Number(today.slice(8, 10))} ngày liền trước`)).toBeVisible()
 
   await page.getByRole('tab', { name: 'Theo tháng' }).click()
   await expect.poll(() => requests.at(-1)?.groupBy).toBe('MONTH')

@@ -41,20 +41,11 @@ export function presetRange(preset: Exclude<RevenuePreset, 'custom'>, today: str
   }
 }
 
-/** How the change line names the period before the current one. */
-export function previousLabel(preset: RevenuePreset): string {
-  switch (preset) {
-    case '7d':
-      return '7 ngày trước'
-    case '30d':
-      return '30 ngày trước'
-    case 'month':
-      return 'tháng trước'
-    case 'year':
-      return 'năm trước'
-    case 'custom':
-      return 'kỳ trước'
-  }
+/** The backend compares with the same number of days immediately before `from`, so name that span. */
+export function previousLabel(range: RevenueRange): string {
+  const days =
+    Math.round((Date.parse(`${range.to}T00:00:00Z`) - Date.parse(`${range.from}T00:00:00Z`)) / 86_400_000) + 1
+  return Number.isFinite(days) && days > 0 ? `${days} ngày liền trước` : 'kỳ trước'
 }
 
 /** Range choices, day/month grouping and the report they load; a refused range keeps its message by the inputs. */

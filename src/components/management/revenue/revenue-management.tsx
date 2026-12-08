@@ -37,7 +37,7 @@ export default function RevenueManagement({ title }: { title: string }) {
       )}
       {status === 'ready' && report && (
         <>
-          <RevenueSummary report={report} previousLabel={previousLabel(model.preset)} />
+          <RevenueSummary report={report} previousLabel={previousLabel(model.range)} />
           {report.totals.paidOrders === 0 ? (
             <Card className="flex flex-col items-center gap-3 py-14">
               <BarChart3 size={28} className="text-text-tertiary" aria-hidden />

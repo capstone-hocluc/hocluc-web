@@ -9,13 +9,13 @@ interface Props {
   groupBy: RevenueGroupBy
 }
 
-/** Round the scale up to 1 / 2 / 2.5 / 5 × 10^k so the gridline amounts read cleanly. */
-function niceMax(value: number): number {
-  if (value <= 0) return 1
+/** Round the scale up to 1 / 2 / 2.5 / 5 × 10^k and pick a step count that keeps every gridline round. */
+function niceScale(value: number): { max: number; steps: number } {
+  if (value <= 0) return { max: 1, steps: 5 }
   const power = 10 ** Math.floor(Math.log10(value))
   const fraction = value / power
   const nice = fraction <= 1 ? 1 : fraction <= 2 ? 2 : fraction <= 2.5 ? 2.5 : fraction <= 5 ? 5 : 10
-  return nice * power
+  return { max: nice * power, steps: nice === 2 ? 4 : 5 }
 }
 
 function compactVnd(value: number): string {
@@ -38,10 +38,10 @@ function fullLabel(entry: RevenueSeriesEntry, groupBy: RevenueGroupBy): string {
 
 export default function RevenueChart({ series, groupBy }: Props) {
   const [active, setActive] = useState<number | null>(null)
-  const max = niceMax(Math.max(...series.map((entry) => entry.revenue), 0))
+  const { max, steps } = niceScale(Math.max(...series.map((entry) => entry.revenue), 0))
   const labelStep = Math.max(1, Math.ceil(series.length / 10))
   const spansYears = series.length > 0 && series[0].date.slice(0, 4) !== series[series.length - 1].date.slice(0, 4)
-  const ticks = [1, 0.75, 0.5, 0.25, 0]
+  const ticks = Array.from({ length: steps + 1 }, (_, index) => (steps - index) / steps)
 
   return (
     <Card className="flex flex-col gap-5">
