@@ -120,7 +120,7 @@ function QuizAttemptHistory({ quizzes, aggregate, courseId, onNavigate }: {
             <caption className="sr-only">Lịch sử điểm các bài trong bộ lọc đang chọn</caption>
             <thead className="sticky top-0 z-10 bg-surface-brand text-text-body"><tr className="h-8">{['Lượt làm', 'Điểm', 'Thời gian', 'Kết quả'].map(label => <th key={label} scope="col" className="px-3 py-2 font-semibold">{label}</th>)}</tr></thead>
             <tbody>{[...graded].reverse().map(attempt => <tr key={`${attempt.quizId}:${attempt.attemptId}`} className="h-20 border-t border-line-card">
-              <td className="max-w-52 px-3 py-2">{aggregate && <p className="mb-1 font-semibold break-words text-text-heading">{attempt.quizTitle}</p>}<strong>Lần {attempt.attemptNumber}</strong><p className="mt-1 text-text-body">{MODES.find(item => item.id === modeOf(attempt))!.label}</p><p className="mt-1 text-text-muted">{attempt.submittedAt ? formatDateTime(attempt.submittedAt) : 'Chưa có ngày nộp'}</p></td>
+              <td className="max-w-52 px-3 py-2">{aggregate && <p className="mb-1 font-semibold break-words text-text-heading">{attempt.quizTitle}</p>}<strong>Lần {attempt.attemptNumber}{attempt.previousVersion ? ' · Đề trước khi sửa' : ''}</strong><p className="mt-1 text-text-body">{MODES.find(item => item.id === modeOf(attempt))!.label}</p><p className="mt-1 text-text-muted">{attempt.submittedAt ? formatDateTime(attempt.submittedAt) : 'Chưa có ngày nộp'}</p></td>
               <td className="px-3 py-2"><strong className="text-primary-text">{attempt.percentage}%</strong>{attempt.score != null && attempt.maxScore != null && <p className="mt-1 text-text-body">{attempt.score}/{attempt.maxScore} điểm</p>}</td>
               <td className="px-3 py-2 text-text-body">{attempt.timeSpentSeconds == null ? 'Chưa có dữ liệu' : attempt.timeSpentSeconds > 0 && attempt.timeSpentSeconds < 60 ? `${attempt.timeSpentSeconds} giây` : formatDuration(attempt.timeSpentSeconds)}</td>
               <td className="px-3 py-2"><Button size="sm" appearance="ghost" onClick={() => onNavigate(studentRoutes.attemptReview(attempt.attemptId), courseId)}>Xem kết quả</Button></td>
@@ -158,7 +158,7 @@ function AttemptChart({ attempts, aggregate }: { attempts: LearningQuizAttempt[]
           if (index % Math.max(1, Math.ceil(attempts.length / 8)) !== 0 && index !== attempts.length - 1) return null
           const timestamp = Date.parse(attempt.submittedAt ?? '')
           const date = new Date(timestamp)
-          const label = aggregate ? Number.isFinite(timestamp) ? `${String(date.getDate()).padStart(2, '0')}/${String(date.getMonth() + 1).padStart(2, '0')}` : `#${index + 1}` : `Lần ${attempt.attemptNumber}`
+          const label = aggregate ? Number.isFinite(timestamp) ? `${String(date.getDate()).padStart(2, '0')}/${String(date.getMonth() + 1).padStart(2, '0')}` : `#${index + 1}` : `Lần ${attempt.attemptNumber}${attempt.previousVersion ? ' (đề cũ)' : ''}`
           return <text key={`${attempt.quizId}:${attempt.attemptId}`} x={x(index)} y="232" textAnchor="middle" fontSize="11" fill="currentColor">{label}</text>
         })}
       </svg>

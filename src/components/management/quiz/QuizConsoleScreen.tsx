@@ -31,7 +31,7 @@ function QuizPage({ role, page, readOnly, openedFrom, onOpenedFrom, notice, onNo
   const viewing = page.match(/^(?:quizzes|mock-exams|placements)-view-([0-9a-f-]+)$/i)?.[1] ?? null
   // A direct editor URL is denied before fetching or mounting any editor.
   if (readOnly && (creating || editing)) return <ForbiddenPage />
-  if (viewing) return <QuizDetails quizId={viewing} expectedType={menu === 'placements' ? 'PLACEMENT' : undefined} onBack={() => onNavigate(menu)} />
+  if (viewing) return <QuizDetails quizId={viewing} onBack={() => onNavigate(menu)} />
   // The editor is the address: opening a quiz goes to its /edit address, leaving it (saved, published or not) goes back
   // to the list it was opened from, so a reload or Back never lands in an editor that was
   // closed. An editor opened by its own address goes back to the whole list.
@@ -58,8 +58,8 @@ function QuizPage({ role, page, readOnly, openedFrom, onOpenedFrom, notice, onNo
       {shownNotice && !workspaceOpen && <Notice role="status">{shownNotice}</Notice>}
       {menu === 'attempts'
         ? <TeacherAttempts navigation={navigation} />
-        : menu === 'mock-exams' || menu === 'placements'
-        ? <MockExamScreen navigation={navigation} assessmentType={menu === 'placements' ? 'PLACEMENT' : 'EXAM'} readOnly={readOnly} startCreating={creating} editorId={editing} onEditorChange={openEditor}
+        : menu === 'mock-exams'
+        ? <MockExamScreen navigation={navigation} readOnly={readOnly} startCreating={creating} editorId={editing} onEditorChange={openEditor}
             onBack={() => onNavigate('dashboard')} onAction={setNotice} />
         : <QuizScreen navigation={navigation} readOnly={readOnly}
             startCreating={creating} editorId={editing} onEditorChange={openEditor} onAction={setNotice} />}
@@ -75,7 +75,6 @@ export default function QuizConsoleScreen({ role, page, onNavigate }: {
   const [openedFrom, setOpenedFrom] = useState<string | null>(null)
   const [notice, setNotice] = useState<QuizNotice | null>(null)
   if (!access.canRead || access.role !== role || !isQuizPage(page)) return <ForbiddenPage />
-  if (quizMenuPage(page) === 'placements' && !access.canWrite) return <ForbiddenPage />
   // Drop drafts, selected quizzes and pending state on identity/active-role/route changes.
   return <QuizPage key={`${access.identity}:${page}`} role={role} page={page}
     readOnly={!access.canWrite} openedFrom={openedFrom} onOpenedFrom={setOpenedFrom}

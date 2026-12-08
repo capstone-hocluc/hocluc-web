@@ -7,7 +7,7 @@ import ScheduleResourceState from '../../console/schedule/schedule-resource-stat
 import Status from '../../console/status'
 import { formatAbsolute, parseInstant } from '../../console/detail/detail-format'
 import { FilterSelect } from '../../console/filter-toolbar'
-import { COURSE_QUIZ_TYPES, quizTypeLabel } from '../../../lib/quiz-types'
+import { COURSE_QUIZ_TYPES, EXAM_KINDS, examKind, quizTypeLabel } from '../../../lib/quiz-types'
 import { useQuizAccess } from '../../../hooks/useQuizAccess'
 import { describePublishProblems } from './publish-problems'
 import { stoppedLast } from '../../../lib/stopped-last'
@@ -32,18 +32,18 @@ function deadlineLabel(value: string | null) {
 }
 
 /** Shared presentation only; each screen retains its existing permission/state handlers. */
-export default function QuizCatalog({ items, status, errorMessage, onRetry, readOnly, exam = false, placement = false, renderActions }: {
+export default function QuizCatalog({ items, status, errorMessage, onRetry, readOnly, exam = false, renderActions }: {
   items: TeacherQuizRecord[]
   status: ResourceStatus
   errorMessage: string
   onRetry: () => void
   readOnly: boolean
+  /** Mock exams and placement tests, listed together. */
   exam?: boolean
-  placement?: boolean
   renderActions: (quiz: TeacherQuizRecord) => ReactNode
 }) {
   const { identity } = useQuizAccess()
-  const storageKey = `hocluc.quiz-filters:${identity}:${placement ? 'placement' : exam ? 'exam' : 'course'}:`
+  const storageKey = `hocluc.quiz-filters:${identity}:${exam ? 'exam' : 'course'}:`
   const [filters, setFilters] = useState(() => readFilters(storageKey))
   const updateFilter = (key: keyof CatalogFilters, value: string) => {
     const next = { ...filters, [key]: value }
@@ -52,34 +52,35 @@ export default function QuizCatalog({ items, status, errorMessage, onRetry, read
   }
   const typeFilter = filters.type
   // archived ones sink to the bottom
-  const filteredItems = stoppedLast(exam || typeFilter === 'ALL' ? items : items.filter(quiz => quiz.type === typeFilter),
+  const filteredItems = stoppedLast(typeFilter === 'ALL' ? items : items.filter(quiz => (exam ? examKind(quiz) : quiz.type) === typeFilter),
     quiz => quiz.status === 'ARCHIVED')
+  const kindLabel = (quiz: TeacherQuizRecord) =>
+    exam ? EXAM_KINDS.find(kind => kind.id === examKind(quiz))?.label ?? quizTypeLabel(quiz.type) : quizTypeLabel(quiz.type)
   const columns: ColumnDef<TeacherQuizRecord>[] = [
     {
-      accessorKey: 'title', header: placement ? 'Bài đánh giá' : exam ? 'Đề thi' : 'Bài kiểm tra',
+      accessorKey: 'title', header: exam ? 'Đề thi' : 'Bài kiểm tra',
       cell: ({ row: { original: quiz } }) => <div className="min-w-48 max-w-80 space-y-1">
         <h2 className="text-sm font-medium break-words text-text-primary">{quiz.title}</h2>
-        {placement && quiz.status === 'PUBLISHED' && <Status tone="info">Hiển thị trong đề thi miễn phí</Status>}
         {quiz.status === 'DRAFT' && Boolean(quiz.publishProblems?.length) &&
           <p className="text-xs leading-5 text-text-tertiary">Cần hoàn thiện: {describePublishProblems(quiz.publishProblems)}</p>}
       </div>,
     },
-    ...(exam ? [] : [{ id: 'type', header: 'Loại', accessorFn: quiz => quizTypeLabel(quiz.type),
-      cell: ({ row: { original: quiz } }) => <Status tone="info">{quizTypeLabel(quiz.type)}</Status> } satisfies ColumnDef<TeacherQuizRecord>]),
-    ...(placement ? [] : [{ accessorKey: 'courseTitle', header: 'Vị trí',
+    { id: 'type', header: 'Loại', accessorFn: quiz => kindLabel(quiz),
+      cell: ({ row: { original: quiz } }) => <Status tone="info">{kindLabel(quiz)}</Status> },
+    { accessorKey: 'courseTitle', header: 'Vị trí',
       cell: ({ row: { original: quiz } }) => <div className="min-w-28 max-w-48 space-y-1 whitespace-normal">
         <p>{quiz.courseTitle || '—'}</p>
         <p className="text-xs leading-5 text-text-tertiary">{[quiz.chapterTitle, quiz.lessonTitle].filter(Boolean).join(' → ')}</p>
-      </div> } satisfies ColumnDef<TeacherQuizRecord>]),
+      </div> },
     { id: 'settings', header: 'Nội dung', accessorFn: quiz => quiz.questionCount,
       cell: ({ row: { original: quiz } }) => <div className="space-y-1 whitespace-nowrap">
         <p>{quiz.questionCount} câu hỏi</p>
         <p className="text-xs text-text-tertiary">{quiz.durationMinutes ? `${quiz.durationMinutes} phút` : 'Không giới hạn thời gian'}</p>
-        {placement && <p className="text-xs text-text-tertiary">Tối đa {quiz.maxAttempts} lượt</p>}
-        {exam && !placement && quiz.passingPercentage != null && <p className="text-xs text-text-tertiary">Điểm đạt: {quiz.passingPercentage}%</p>}
-        {exam && !placement && <p className="text-xs text-text-tertiary">Hạn: {deadlineLabel(quiz.availableUntil)}</p>}
+        {exam && <p className="text-xs text-text-tertiary">Tối đa {quiz.maxAttempts} lượt</p>}
+        {examKind(quiz) === 'EXAM' && exam && quiz.passingPercentage != null && <p className="text-xs text-text-tertiary">Điểm đạt: {quiz.passingPercentage}%</p>}
+        {examKind(quiz) === 'EXAM' && exam && <p className="text-xs text-text-tertiary">Hạn: {deadlineLabel(quiz.availableUntil)}</p>}
       </div> },
-    { accessorKey: 'attemptCount', header: 'Lượt làm', meta: { className: 'text-center' } },
+    { id: 'attemptCount', accessorFn: (quiz) => quiz.attemptCount + (quiz.previousAttemptCount ?? 0), header: 'Lượt làm', meta: { className: 'text-center' } },
     { accessorKey: 'status', header: 'Trạng thái',
       cell: ({ row: { original: quiz } }) => <div className="whitespace-nowrap">
         <Status tone={quiz.status === 'PUBLISHED' ? 'success' : quiz.status === 'DRAFT' ? 'warning' : 'neutral'}>{labels[quiz.status]}</Status>
@@ -93,13 +94,13 @@ export default function QuizCatalog({ items, status, errorMessage, onRetry, read
       <ListCard data={filteredItems} columns={columns} getRowKey={quiz => quiz.id}
         searchState={{ value: filters.query, onChange: value => updateFilter('query', value) }}
         filterState={{ value: filters.status, onChange: value => updateFilter('status', value) }}
-        searchPlaceholder={placement ? 'Tìm bài đánh giá đầu vào...' : exam ? 'Tìm đề thi hoặc khóa học...' : 'Tìm bài kiểm tra, khóa học hoặc bài học...'}
+        searchPlaceholder={exam ? 'Tìm đề thi hoặc khóa học...' : 'Tìm bài kiểm tra, khóa học hoặc bài học...'}
         searchText={quiz => [quiz.title, quiz.courseTitle, quiz.chapterTitle, quiz.lessonTitle, quizTypeLabel(quiz.type)].filter(Boolean).join(' ')}
-        extraFilters={!exam && <FilterSelect ariaLabel="Lọc loại bài kiểm tra" value={typeFilter} onChange={value => updateFilter('type', value)}
-          options={[{ id: 'ALL', label: 'Tất cả loại bài' }, ...COURSE_QUIZ_TYPES]} />}
+        extraFilters={<FilterSelect ariaLabel={exam ? 'Lọc loại đề' : 'Lọc loại bài kiểm tra'} value={typeFilter} onChange={value => updateFilter('type', value)}
+          options={[{ id: 'ALL', label: exam ? 'Tất cả loại đề' : 'Tất cả loại bài' }, ...(exam ? EXAM_KINDS : COURSE_QUIZ_TYPES)]} />}
         filter={{ ariaLabel: 'Lọc trạng thái', allLabel: 'Tất cả trạng thái', options: Object.values(labels), get: quiz => labels[quiz.status] }}
         emptyMessage={items.length === 0
-          ? readOnly ? 'Chưa có bài kiểm tra trong các khóa được phân công.' : placement ? 'Chưa có bài đánh giá đầu vào. Chọn “Tạo đánh giá đầu vào” để bắt đầu.' : exam ? 'Chưa có đề thi thử. Chọn “Tạo đề thi thử” để bắt đầu.' : 'Chưa có bài kiểm tra. Chọn “Tạo bài kiểm tra” để bắt đầu.'
+          ? readOnly ? 'Chưa có bài kiểm tra trong các khóa được phân công.' : exam ? 'Chưa có đề thi. Chọn “Tạo đề” để bắt đầu.' : 'Chưa có bài kiểm tra. Chọn “Tạo bài kiểm tra” để bắt đầu.'
           : 'Không có kết quả phù hợp. Thử từ khóa hoặc bộ lọc khác.'} />
     </ScheduleResourceState>
   </>

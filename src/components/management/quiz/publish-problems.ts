@@ -23,6 +23,7 @@ const QUESTION_REASONS: [RegExp, string][] = [
   [/^no correct option/, 'chưa có đáp án đúng'],
   [/^fewer than 2 options/, 'có ít hơn 2 lựa chọn'],
   [/^needs review/, 'cần rà soát'],
+  [/^written answer in a placement test/, 'là câu tự luận hoặc trả lời ngắn, đề đánh giá đầu vào chưa nhận'],
 ]
 
 /**

@@ -58,20 +58,20 @@ test('a quiz is read on the A4 sheets of the exam workspace or as a dense list, 
   await listTab.click()
   expect(await listTab.evaluate(element => getComputedStyle(element).outlineStyle)).toBe('none')
 
-  // The list: the question and its options on the left, the answer and its explanation on the right.
+  // The list: each question, its options with the right one marked, then its explanation underneath.
   const list = page.getByRole('list', { name: 'Câu hỏi và lời giải' })
   await expect(list.getByText('Phần 2. Toán học')).toBeVisible()
   const first = list.getByRole('listitem', { name: 'Câu 1' })
-  await expect(first.getByText('Đáp án: A')).toBeVisible()
-  await expect(first.getByText(/^Vì/)).toBeVisible()
+  await expect(first.getByText('(đáp án đúng)')).toHaveCount(1)
+  await expect(first.getByText(/Vì/)).toBeVisible()
   await expect(list.getByText('Dựa vào thông tin dưới đây để trả lời câu 2')).toBeVisible()
   const second = list.getByRole('listitem', { name: 'Câu 2' })
   await expect(second.getByText('Cần rà soát: Kiểm tra lại số liệu')).toBeVisible()
-  const [question1, answer1] = await Promise.all([
+  const [question1, explanation1] = await Promise.all([
     first.getByText(/^Giải phương trình/).boundingBox(),
-    first.getByText('Đáp án: A').boundingBox(),
+    first.getByText(/Vì/).boundingBox(),
   ])
-  expect(answer1!.x).toBeGreaterThan(question1!.x + question1!.width)
+  expect(explanation1!.y).toBeGreaterThan(question1!.y + question1!.height)
   // The sheets are not built while the list is shown.
   await expect(page.locator('.exam-doc-sheet')).toHaveCount(0)
 

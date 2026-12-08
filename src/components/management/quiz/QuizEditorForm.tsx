@@ -3,28 +3,27 @@ import { getCategories, type Category } from '../../../services/categoryService'
 import type { TeacherQuizEditor } from '../../../services/teacherQuizService'
 import { useMinWidth } from '../../../hooks/use-min-width'
 import { usePageResource } from '../../../hooks/usePageResource'
-import { Clock3, Plus, Send, Settings, Sparkles } from '../../console/icons'
+import { Clock3, Send, Settings, Sparkles } from '../../console/icons'
 import Button from '../../console/button'
 import ConfirmDialog from '../../console/confirm-dialog'
 import Notice from '../../console/notice'
 import ConsoleSheet from '../../console/sheet'
 import { SheetContent, SheetOverlay, SheetTitle } from '../../tailgrids/core/sheet'
-import { Skeleton } from '../../tailgrids/core/skeleton'
 import ScrollArea from '../../ui/ScrollArea'
 import EditorFrame from './EditorFrame'
 import EditorLayoutToggle from './EditorLayoutToggle'
 import EditorTopBar from './EditorTopBar'
 import ExamQuestionEditor from './ExamQuestionEditor'
 import ExamQuestionRail from './ExamQuestionRail'
-import ExamSettingsSheet from './ExamSettingsSheet'
+import ExamSettingsDialog from './ExamSettingsDialog'
 import QuizDockSkeleton from './QuizDockSkeleton'
 import QuizImportDialog from './QuizImportDialog'
 import QuizLabelRun from './QuizLabelRun'
 import QuizQuestionSkill from './QuizQuestionSkill'
 import QuizSectionControls from './QuizSectionControls'
-import QuizSettingsSheet from './QuizSettingsSheet'
+import QuizSettingsDialog from './QuizSettingsDialog'
 import type { DraftQuestion, DraftSection } from './exam-draft'
-import { validateExamSettings } from './exam-settings'
+import { validateExam } from './exam-settings'
 import { useEditorLayout } from './editor-layout'
 import QuizSheet from './paper/QuizSheet'
 import { draftQuizToPaper } from './paper/quiz-to-paper'
@@ -48,15 +47,19 @@ export default function QuizEditorForm({
 }) {
   const [layout] = useEditorLayout()
   const [railOpen, setRailOpen] = useState(false)
+  // Where the sheet puts the exam document's toolbar and status bar, around it as in the AI exam workspace.
+  const [docToolbar, setDocToolbar] = useState<HTMLDivElement | null>(null)
+  const [docStatus, setDocStatus] = useState<HTMLDivElement | null>(null)
+  const sheetChrome = useMemo(() => ({ toolbar: docToolbar, status: docStatus }), [docToolbar, docStatus])
   const {
-    quiz, placement, courseQuiz, settings, sections, numbered, selectedId, setSelectedId, focusQuestion, settingsOpen, showSettings,
-    chatOpen, chatMounted, setChatOpen, toggleChat, error, busy, setBusy, fieldErrors, ambiguousQuestionSave,
+    quiz, courseQuiz, kind, updateKind, settings, sections, numbered, selectedId, focusQuestion, settingsOpen, showSettings,
+    chatOpen, chatMounted, closeChat, closePanel, toggleChat, error, busy, setBusy, fieldErrors, ambiguousQuestionSave,
     settingsLocked, published, canEditContent, canEditQuestions, importBlockedReason, appendBlockedReason,
     publishConfirmation, publishConfirmOpen, requestPublish, confirmPublish, cancelPublish,
     selectPaperItem, updateSettings, updateSection, updateQuestion, addSection, addQuestion, deleteQuestion,
     moveSection, removeSection, moveQuestion, reorderQuestion, shiftQuestion, save,
   } = useQuizEditor(initial, onSaved, refreshing || Boolean(refreshError))
-  const settingsDocked = useMinWidth(placement || courseQuiz ? 1024 : 1280) && ((!placement && !courseQuiz) || layout === 'workspace')
+  const settingsDocked = useMinWidth(courseQuiz ? 1024 : 1280) && (!courseQuiz || layout === 'workspace')
   const feedbackInDock = chatOpen && !settingsDocked && canEditContent
   const appendFeedback = (appendNotice || refreshError) && (
     <>
@@ -72,17 +75,17 @@ export default function QuizEditorForm({
   const serverQuizId = quiz.id
   const quizLabels = useQuizLabels(serverQuizId)
   const paper = useMemo(
-    () => placement ? null : draftQuizToPaper(initial, sections, settings.title, Number(settings.duration) || null),
-    [initial, placement, sections, settings.title, settings.duration],
+    () => draftQuizToPaper(initial, sections, settings.title, Number(settings.duration) || null),
+    [initial, sections, settings.title, settings.duration],
   )
-  const categories = usePageResource(() => placement ? getCategories() : Promise.resolve([] as Category[]), [placement])
+  // An exam may go out as a placement test, which is analysed by subject: every exam question can carry one.
+  const categories = usePageResource(() => courseQuiz ? Promise.resolve([] as Category[]) : getCategories(), [courseQuiz])
   const categoryOptions = (categories.data ?? []).filter((category) => category.active).map((category) => ({ id: category.id, label: category.name }))
   const activeEntry = numbered.find((entry) => entry.question.clientId === selectedId)
     ?? numbered.find((entry) => entry.section.clientId === selectedId)
-    ?? (placement && !sections.some((section) => section.clientId === selectedId) ? numbered[0] ?? null : null)
   const activeSection = activeEntry?.section ?? sections.find((section) => section.clientId === selectedId) ?? sections[0] ?? null
   const railSelectedId = activeEntry ? activeEntry.question.clientId : selectedId
-  const backLabel = courseQuiz ? 'Quay lại danh sách quiz' : placement ? 'Quay lại đánh giá đầu vào' : 'Quay lại danh sách đề thi'
+  const backLabel = courseQuiz ? 'Quay lại danh sách quiz' : 'Quay lại danh sách đề thi'
   const editableSections = sections.filter((section) => !section.unassigned)
 
   const numberOf = new Map(numbered.map((entry, index) => [entry.question.clientId, index + 1]))
@@ -97,10 +100,9 @@ export default function QuizEditorForm({
         number={number}
         skill={question.serverId && <QuizQuestionSkill quizId={serverQuizId} questionId={question.serverId} resource={quizLabels} />}
         sectionTitle={section.title}
-        placement={placement}
-        inPanel={!placement}
+        placement={!courseQuiz}
         focusQuestion={focusQuestion && question.clientId === selectedId}
-        editable={canEditContent && question.editable && (!placement || question.questionType === 'SINGLE_CHOICE')}
+        editable={canEditContent && question.editable}
         structureEditable={canEditQuestions}
         busy={busy}
         canMoveUp={position > 0}
@@ -135,9 +137,16 @@ export default function QuizEditorForm({
       onTitleChange={(title) => updateSection(activeSection.clientId, { title })}
       onMove={(direction) => moveSection(activeSection.clientId, direction)} onRemove={() => removeSection(activeSection)} />
   )
-  const questionPanel = !placement && !settingsOpen && selectedId && (activeEntry || sectionIsEditable) && (
-    <ConsoleSheet open docked={settingsDocked} onClose={() => setSelectedId(null)}
+  const categoryProblem = !courseQuiz && ['error', 'forbidden', 'not-found'].includes(categories.status)
+  const questionPanel = selectedId && (activeEntry || sectionIsEditable) && (
+    <ConsoleSheet open docked={settingsDocked} onClose={closePanel}
       title={activeEntry ? `Câu ${numberOf.get(activeEntry.question.clientId)}` : `Phần ${editableSections.indexOf(activeSection) + 1}`}>
+      {categoryProblem && (
+        <Notice tone="warning">
+          {categories.errorMessage || 'Không tải được các môn bạn được phép xem. Có thể lưu nháp và bổ sung sau.'}
+          <Button appearance="outline" onClick={categories.reload}>Thử tải môn học</Button>
+        </Notice>
+      )}
       {activeEntry && questionEditor(activeEntry.section, activeEntry.question)}
       {sectionControls}
     </ConsoleSheet>
@@ -146,9 +155,8 @@ export default function QuizEditorForm({
   return (
     <EditorFrame
       layout={layout}
-      paper={!placement}
       header={<EditorTopBar layout={layout} title={quiz.title} backLabel={backLabel} status={quiz.status} onBack={onCancel}>
-        <Button appearance="ghost" aria-pressed={settingsDocked ? settingsOpen : undefined} onClick={() => showSettings(!settingsOpen)} disabled={busy}>
+        <Button appearance="ghost" aria-haspopup="dialog" onClick={() => showSettings(true)} disabled={busy}>
           <Settings size={15} />Thiết lập
         </Button>
         {canEditContent && (
@@ -182,61 +190,42 @@ export default function QuizEditorForm({
       railLabel="Mục lục đề"
       aside={<>
         {courseQuiz ? (
-          <QuizSettingsSheet docked={settingsDocked} open={settingsOpen} onClose={() => showSettings(false)} quiz={quiz}
+          <QuizSettingsDialog open={settingsOpen} onClose={() => showSettings(false)} quiz={quiz}
             values={{ title: settings.title, duration: settings.duration, attempts: settings.maxAttempts, showAnswers: settings.showAnswers }}
             onChange={(key, value) => updateSettings(key === 'attempts' ? 'maxAttempts' : key, value)}
             fieldErrors={fieldErrors} nameDisabled={busy || published || ambiguousQuestionSave}
             rulesDisabled={busy || published || settingsLocked || ambiguousQuestionSave} locked={settingsLocked} />
         ) : (
-          <ExamSettingsSheet docked={settingsDocked} open={settingsOpen} onClose={() => showSettings(false)} placement={placement} settings={settings}
-            onChange={updateSettings} courseName={quiz.courseTitle || 'Khóa học đã chọn'}
-            error={error && error === validateExamSettings(settings, placement, quiz) ? error : ''}
+          <ExamSettingsDialog open={settingsOpen} onClose={() => showSettings(false)} kind={kind} onKindChange={updateKind} settings={settings}
+            onChange={updateSettings} courseName={quiz.courseTitle ?? ''}
+            error={error && error === validateExam(settings, kind, quiz) ? error : ''}
             nameDisabled={published || busy} rulesDisabled={published || settingsLocked || ambiguousQuestionSave || busy} locked={settingsLocked} published={published}
             fromRequired={Boolean(quiz.availableFrom)} untilRequired={Boolean(quiz.availableUntil)} />
         )}
         {questionPanel}
         {chatMounted && canEditContent && (
-          <Suspense fallback={<QuizDockSkeleton open={chatOpen} docked={settingsDocked} onClose={() => setChatOpen(false)} />}>
+          <Suspense fallback={<QuizDockSkeleton open={chatOpen} docked={settingsDocked} onClose={closeChat} />}>
             <QuizAssistantDock quizId={serverQuizId} open={chatOpen} docked={settingsDocked} busy={busy}
-              blockedReason={appendBlockedReason} onClose={() => setChatOpen(false)} onBusyChange={setBusy} onAppendResult={onAppendResult}
+              blockedReason={appendBlockedReason} onClose={closeChat} onBusyChange={setBusy} onAppendResult={onAppendResult}
               appendFeedback={feedbackInDock ? appendFeedback : null}
-              readPaper={() => paper ?? draftQuizToPaper(initial, sections, settings.title, Number(settings.duration) || null)} />
+              readPaper={() => paper} />
           </Suspense>
         )}
       </>}
     >
       <div className="flex min-h-0 flex-1 flex-col">
-        <div className="flex shrink-0 flex-wrap items-center gap-2 px-4 pt-3 sm:px-6">
+        {/* Over the sheet, as in the AI exam workspace: the document's toolbar, then what acts on the whole paper. */}
+        <div className="flex min-h-12 shrink-0 flex-wrap items-center gap-2 border-b border-card-border px-3 py-1.5">
+          <Button appearance="outline" size="sm" className="lg:hidden" onClick={() => setRailOpen(true)}>Danh sách câu</Button>
+          <div ref={setDocToolbar} className="min-w-40 flex-1" />
           <QuizLabelRun quizId={serverQuizId} resource={quizLabels} />
           <QuizImportDialog quizId={serverQuizId} blockedReason={importBlockedReason} busy={busy} onReload={onReload} onBusyChange={setBusy} />
         </div>
-        <div className="flex shrink-0 border-b border-card-border px-4 py-2 sm:px-6 lg:hidden">
-          <Button appearance="outline" size="sm" onClick={() => setRailOpen(true)}>Danh sách câu</Button>
-        </div>
         <ScrollArea aria-label={courseQuiz ? 'Nội dung bài kiểm tra' : 'Nội dung đề'} className="min-h-0 flex-1">
-          {paper ? (
-            <QuizSheet paper={paper} label={courseQuiz ? 'Trang giấy bài kiểm tra' : 'Trang giấy đề thi'} selectedId={activeEntry?.question.clientId}
-              onSelectQuestion={selectPaperItem} />
-          ) : (<>
-            {['loading', 'error', 'forbidden', 'not-found'].includes(categories.status) && (
-              <div className="mx-auto flex w-full max-w-3xl flex-col gap-2 px-4 pt-4 sm:px-6">
-                {categories.status === 'loading' && <Skeleton className="h-4 w-44" role="status" aria-label="Đang tải môn học" />}
-                {['error', 'forbidden', 'not-found'].includes(categories.status) && <Notice tone="warning">{categories.errorMessage || 'Không tải được các môn bạn được phép xem. Có thể lưu nháp và bổ sung sau.'}<Button appearance="outline" onClick={categories.reload}>Thử tải môn học</Button></Notice>}
-              </div>
-            )}
-            {sectionControls}
-            {activeEntry ? questionEditor(activeEntry.section, activeEntry.question) : (
-              <div className="mx-auto flex w-full max-w-3xl flex-col items-start gap-3 p-4 sm:p-6">
-                <p className="m-0 w-full rounded-xl border border-dashed border-card-border bg-background-gray-secondary p-5 text-center text-sm text-text-tertiary">
-                  {sections.length === 0 ? 'Chưa có phần thi hoặc câu hỏi. Thêm một phần để bắt đầu soạn đề.' : 'Phần này chưa có câu hỏi.'}
-                </p>
-                {canEditQuestions && (sections.length === 0
-                  ? <Button appearance="outline" onClick={addSection} disabled={busy}><Plus size={15} />Thêm phần thi</Button>
-                  : activeSection && <Button appearance="outline" onClick={() => addQuestion(activeSection.clientId)} disabled={busy}><Plus size={15} />Thêm câu hỏi đầu tiên</Button>)}
-              </div>
-            )}
-          </>)}
+          <QuizSheet paper={paper} label={courseQuiz ? 'Trang giấy bài kiểm tra' : 'Trang giấy đề thi'} selectedId={activeEntry?.question.clientId}
+            onSelectQuestion={selectPaperItem} chrome={sheetChrome} />
         </ScrollArea>
+        <div ref={setDocStatus} className="shrink-0" />
       </div>
 
       <SheetOverlay isOpen={railOpen} onOpenChange={setRailOpen}>

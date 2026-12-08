@@ -52,6 +52,8 @@ export interface QuizAttemptSummary {
   timeSpentSeconds: number
   /** Missing only when served by an older backend. Never infer a missing mode. */
   mode?: 'EXAM' | 'PRACTICE' | null
+  /** Sat on a version of the quiz that this one has since replaced. */
+  previousVersion?: boolean
 }
 
 export async function getQuizAttemptHistory(quizId: string): Promise<QuizAttemptSummary[]> {
@@ -89,6 +91,8 @@ export interface QuizDetail {
   groups?: QuizPaperGroup[]
   questions: QuizQuestion[]
   attempts: QuizAttemptSummary[]
+  /** The quiz now in use in this one's place, when it was replaced by an edited version. */
+  replacedByQuizId?: string | null
 }
 
 export interface StartAttemptResult {

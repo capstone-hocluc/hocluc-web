@@ -212,10 +212,10 @@ const CONSOLE_NAV: ConsoleNavItem[] = [
     writePermission: 'QUIZ_WRITE',
   },
   {
+    // Old addresses only: placement tests are listed with the mock exams, so this page has no tab of its own.
     page: 'placements',
     tabOf: 'quizzes',
-    label: 'Đánh giá đầu vào',
-    tabLabel: 'Đánh giá đầu vào',
+    label: 'Đề thi',
     icon: ClipboardCheck,
     group: 'training',
     permission: 'QUIZ_WRITE',
@@ -225,8 +225,8 @@ const CONSOLE_NAV: ConsoleNavItem[] = [
   {
     page: 'mock-exams',
     tabOf: 'quizzes',
-    label: 'Bài thi thử',
-    tabLabel: 'Thi thử',
+    label: 'Đề thi',
+    tabLabel: 'Đề thi',
     icon: ClipboardCheck,
     group: 'training',
     permission: 'QUIZ_READ',

@@ -17,6 +17,17 @@ export function quizTypeLabel(type?: string | null) {
   return type && Object.hasOwn(LABELS, type) ? LABELS[type as TeacherQuizType] : 'Bài kiểm tra'
 }
 
+export type ExamKind = 'EXAM' | 'PLACEMENT'
+
+export const EXAM_KINDS: { id: ExamKind; label: string }[] = [
+  { id: 'EXAM', label: 'Thi thử' }, { id: 'PLACEMENT', label: 'Đánh giá đầu vào' },
+]
+
+/** Which kind of exam a quiz is, chosen when it is made; null for a quiz of a lesson or chapter. */
+export function examKind(quiz: { type: string }): ExamKind | null {
+  return quiz.type === 'EXAM' || quiz.type === 'PLACEMENT' ? quiz.type : null
+}
+
 export function isCourseQuizType(type: string): type is CourseQuizType {
   return COURSE_QUIZ_TYPES.some(option => option.id === type)
 }

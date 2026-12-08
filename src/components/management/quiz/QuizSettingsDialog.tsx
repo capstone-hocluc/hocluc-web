@@ -1,9 +1,9 @@
 import { quizRequirement, quizTypeLabel } from '../../../lib/quiz-types'
 import type { TeacherQuizRecord } from '../../../services/teacherQuizService'
 import Button from '../../console/button'
+import ConsoleDialog from '../../console/dialog'
 import { fieldControlClass } from '../../console/form-field'
 import Notice from '../../console/notice'
-import ConsoleSheet from '../../console/sheet'
 import StatusBadge from '../../console/status'
 import QuizAnswerReviewSetting from './QuizAnswerReviewSetting'
 import type { QuizFieldError } from './quiz-form-errors'
@@ -16,14 +16,12 @@ export interface QuizSettingsValues {
 }
 
 /**
- * The settings of a lesson or chapter quiz being edited, in a side panel over its questions. Type and place are fixed
+ * The settings of a lesson or chapter quiz being edited, in a dialog over its questions. Type and place are fixed
  * once the quiz exists; changes stay in the editor's form until it is saved.
  */
-export default function QuizSettingsSheet({ open, onClose, docked, quiz, values, onChange, fieldErrors, nameDisabled, rulesDisabled, locked }: {
+export default function QuizSettingsDialog({ open, onClose, quiz, values, onChange, fieldErrors, nameDisabled, rulesDisabled, locked }: {
   open: boolean
   onClose: () => void
-  /** A card beside the questions instead of a drawer over them. */
-  docked?: boolean
   quiz: TeacherQuizRecord
   values: QuizSettingsValues
   onChange: <K extends keyof QuizSettingsValues>(key: K, value: QuizSettingsValues[K]) => void
@@ -38,7 +36,7 @@ export default function QuizSettingsSheet({ open, onClose, docked, quiz, values,
     <span id={`quiz-settings-${field}-error`} className="text-sm font-medium text-badge-error-text" role="alert">{fieldErrors[field]}</span>
   const describedBy = (field: QuizFieldError) => fieldErrors[field] ? `quiz-settings-${field}-error` : undefined
   return (
-    <ConsoleSheet open={open} onClose={onClose} docked={docked} title="Thiết lập bài kiểm tra">
+    <ConsoleDialog open={open} onClose={onClose} maxWidth={560} title="Thiết lập bài kiểm tra" footer={<Button onClick={onClose}>Xong</Button>}>
       <div className="flex flex-col gap-4">
         <div className="flex flex-col gap-2 rounded-xl bg-background-gray-secondary px-4 py-3 text-sm text-text-tertiary">
           <StatusBadge tone="info" className="self-start">{quizTypeLabel(quiz.type)}</StatusBadge>
@@ -73,8 +71,7 @@ export default function QuizSettingsSheet({ open, onClose, docked, quiz, values,
         </div>
         <QuizAnswerReviewSetting enabled={values.showAnswers} onChange={(checked) => onChange('showAnswers', checked)} disabled={nameDisabled} />
         {locked && <Notice tone="warning">Quiz đã có lượt thi; câu hỏi và quy định làm bài đang khóa.</Notice>}
-        <Button className="self-end" onClick={onClose}>Xong</Button>
       </div>
-    </ConsoleSheet>
+    </ConsoleDialog>
   )
 }

@@ -33,6 +33,8 @@ export interface TeacherQuizRecord {
   missingAnswerCount: number
   needsReviewCount: number
   attemptCount: number
+  /** Attempts sat on the versions this quiz replaced. */
+  previousAttemptCount?: number
   locked: boolean
   publishProblems: string[] | null
   createdById: string | null
@@ -122,6 +124,9 @@ export interface CreateTeacherQuizRequest {
 }
 
 export interface UpdateTeacherQuizRequest {
+  /** Turns a draft nobody took into the other kind of exam: EXAM (with its course) or PLACEMENT. */
+  type?: 'EXAM' | 'PLACEMENT'
+  courseId?: string
   title?: string
   description?: string
   durationMinutes?: number
@@ -430,6 +435,8 @@ export interface TeacherAttemptRecord {
   totalQuestions: number | null
   passed: boolean
   timeSpentSeconds: number | null
+  /** Sat on a version of the quiz that this one has since replaced. */
+  previousVersion?: boolean
 }
 
 export interface TeacherQuizStats {

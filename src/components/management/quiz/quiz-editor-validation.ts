@@ -1,14 +1,12 @@
 import type { TeacherQuizEditor } from '../../../services/teacherQuizService'
-import { isAnswerable } from '../../../lib/quiz-answers'
 import { CHOICE_TYPES, type DraftSection } from './exam-draft'
 import { questionHasAnyContent, questionPayloadMatchesServer } from './quiz-editor-draft'
 
 export function quizQuestionProblem(
   sections: DraftSection[],
   original: TeacherQuizEditor,
-  { publish, placement, courseQuiz, fixedStructure }: {
+  { publish, courseQuiz, fixedStructure }: {
     publish: boolean
-    placement: boolean
     courseQuiz: boolean
     fixedStructure: boolean
   },
@@ -43,8 +41,5 @@ export function quizQuestionProblem(
     }
   }
   if (publish && allQuestions.length === 0) return { message: 'Thêm ít nhất một câu hỏi trước khi xuất bản.' }
-  if (placement && publish && allQuestions.some((question) => !isAnswerable(question.questionType))) {
-    return { message: 'Màn Student chưa làm được câu tự luận hay trả lời ngắn. Cần hoàn thiện hỗ trợ loại câu hỏi này trước khi xuất bản bài này.' }
-  }
   return { message: '' }
 }

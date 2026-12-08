@@ -34,7 +34,8 @@ function QuizAttemptPage({ quizId, attemptId, onExit, onSubmitted }: QuizAttempt
     { onLoaded: ({ attempt }) => session.hydrate(attempt) }
   )
 
-  const backToQuiz = () => onExit(quizId)
+  // An attempt on an exam that was replaced leaves to the exam now in use, as its review does.
+  const backToQuiz = () => onExit(data?.quiz.replacedByQuizId ?? quizId)
 
   return (
     <StudentPageContainer width="fluid" className={styles.page}>
