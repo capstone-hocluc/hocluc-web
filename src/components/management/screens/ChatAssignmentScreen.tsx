@@ -12,7 +12,7 @@ import Notice from '../../console/notice'
 import Status from '../../console/status'
 import ConfirmDialog from '../../console/confirm-dialog'
 import { ChatAvatar } from '../../console/chat-presentation'
-import { ArrowLeft, Clock, RefreshCw, Search, User, Users } from '../../console/icons'
+import { ArrowLeft, BookOpen, Clock, RefreshCw, Search, User, Users } from '../../console/icons'
 
 interface ChatAssignmentScreenProps {
   role: string
@@ -246,7 +246,7 @@ export default function ChatAssignmentScreen({ role, conversationId, onSelectCon
                 placeholder="Tìm tiêu đề hoặc học sinh…"
               />
             </label>
-            <div className="flex gap-1 rounded-lg bg-background-gray-secondary p-1" role="tablist" aria-label="Lọc theo trạng thái">
+            <div className="flex items-center justify-between gap-1 rounded-lg bg-background-gray-secondary p-1" role="tablist" aria-label="Lọc theo trạng thái">
               {queueTabs.map((item) => (
                 <button
                   key={item.id}
@@ -254,7 +254,7 @@ export default function ChatAssignmentScreen({ role, conversationId, onSelectCon
                   role="tab"
                   aria-selected={tab === item.id}
                   onClick={() => setTab(item.id)}
-                  className={`flex-1 rounded-md px-2 py-1.5 text-xs font-medium transition-colors ${tab === item.id ? 'bg-card-background text-text-primary shadow-sm' : 'text-text-tertiary hover:text-text-secondary'}`}
+                  className={`rounded-md px-2 py-1.5 text-[11px] font-medium whitespace-nowrap transition-colors ${tab === item.id ? 'bg-card-background text-text-primary shadow-sm' : 'text-text-tertiary hover:text-text-secondary'}`}
                 >
                   {item.label}
                 </button>
@@ -394,7 +394,7 @@ export default function ChatAssignmentScreen({ role, conversationId, onSelectCon
                       <InfoTile icon={<User size={16} />} label="Học sinh" value={current.student.displayName} />
                       <InfoTile icon={<Users size={16} />} label="Mentor phụ trách" value={current.mentor?.displayName || 'Chưa phân công'} muted={!current.mentor} />
                       <InfoTile icon={<Clock size={16} />} label="Cập nhật lần cuối" value={fullDate.format(new Date(current.updatedAt))} />
-                      <InfoTile icon={<Search size={16} />} label="Môn học" value={current.subjectName || 'Chưa có thông tin'} />
+                      <InfoTile icon={<BookOpen size={16} />} label="Môn học" value={current.subjectName || 'Chưa có thông tin'} />
                     </div>
 
                     {current.mentor && (
