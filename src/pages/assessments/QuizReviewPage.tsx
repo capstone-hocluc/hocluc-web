@@ -51,7 +51,7 @@ function QuizReviewPage({ attemptId, onBackToQuiz, backLabel = 'Quay lại bài 
       notFound={{ title: 'Không tìm thấy kết quả bài kiểm tra.' }}
       error={{ title: 'Không thể tải kết quả bài kiểm tra.' }} />
     {status === 'ready' && data && <ReviewWorkspace key={attemptId} {...data} onRetry={reload}
-      onBack={() => onBackToQuiz(data.quiz.id)} backLabel={backLabel} onOpenCompetency={onOpenCompetency} />}
+      onBack={() => onBackToQuiz(data.quiz.replacedByQuizId ?? data.quiz.id)} backLabel={backLabel} onOpenCompetency={onOpenCompetency} />}
   </StudentPageContainer>
 }
 

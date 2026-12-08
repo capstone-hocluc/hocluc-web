@@ -17,7 +17,7 @@ function LiveClassRow({ liveClass }: LiveClassRowProps) {
       actions={
         <div className="flex flex-wrap items-center gap-2">
           {liveClass.status === 'COMPLETED' && liveClass.refunded && (
-            <StatusBadge size="sm" tone="warning">Đã hoàn Coin</StatusBadge>
+            <StatusBadge size="sm" tone="warning">Đã hoàn Star</StatusBadge>
           )}
           <LiveClassActions liveClass={liveClass} />
         </div>

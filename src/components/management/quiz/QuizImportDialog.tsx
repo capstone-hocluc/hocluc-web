@@ -36,11 +36,11 @@ export default function QuizImportDialog({ quizId, blockedReason, busy, onReload
   const [file, setFile] = useState<File | null>(null)
   if (!access.canWrite) return null
   return (
-    <div className="flex flex-col items-start gap-1.5">
-      <Button appearance="outline" className="min-h-11" disabled={busy || Boolean(blockedReason) || !quizId} onClick={() => setOpen(true)}>
+    // Why it is off shows on hover: the button sits in the editor's toolbar, which has no room for a sentence.
+    <div className="flex items-center" title={blockedReason || undefined}>
+      <Button appearance="outline" disabled={busy || Boolean(blockedReason) || !quizId} onClick={() => setOpen(true)}>
         Nhập câu hỏi từ file
       </Button>
-      {blockedReason && <p className="m-0 max-w-sm text-xs text-text-tertiary">{blockedReason}</p>}
       {open && quizId && <ImportDialog quizId={quizId} file={file} onFileChange={setFile}
         onBusyChange={onBusyChange} onExit={(reload) => {
           setOpen(false)

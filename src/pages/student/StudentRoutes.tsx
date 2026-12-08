@@ -65,7 +65,9 @@ function StudentRoutes({
     ? returnPath : new URLSearchParams(window.location.search).get('from') === 'free-exams' ? '/free-exams' : undefined
   const lessonStudyCourseId = typeof studyCourseId === 'string' ? studyCourseId : undefined
   // An old address shows its new page in its place, so Back does not land on it and get sent forward again.
-  const redirect = useCallback((path: string) => navigate(path, {}, { replace: true }), [navigate])
+  // It keeps where the learner came from, so the page it lands on still leads back there.
+  const redirect = useCallback((path: string) => navigate(path, { quizReturnTo, lessonStudyCourseId }, { replace: true }),
+    [navigate, quizReturnTo, lessonStudyCourseId])
   const navigateQuiz = (path: string, returnTo = quizReturnTo) =>
     navigate(path, { quizReturnTo: returnTo, lessonStudyCourseId })
   const tutorOrigin: unknown = window.history.state?.tutorReturnTo
@@ -189,6 +191,7 @@ function StudentRoutes({
               navigateQuiz(studentRoutes.quizAttempt(quizId, attemptId))
             }
             onOpenReview={(attemptId) => navigateQuiz(studentRoutes.attemptReview(attemptId))}
+            onOpenAttempt={(attemptId) => navigateQuiz(studentRoutes.placementAttempt(attemptId))}
             onOpenCompetency={(courseId) => navigate(`/student/learning-profile?tab=learning&courseId=${encodeURIComponent(courseId)}`)}
           />
         )

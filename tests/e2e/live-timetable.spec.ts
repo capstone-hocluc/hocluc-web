@@ -218,31 +218,31 @@ test('staff schedules without capacity, views admissions, corrects attendance fr
   await expect(page.getByRole('columnheader', { name: 'Đã vào lớp', exact: true })).toBeVisible()
   await expect(page.getByRole('cell', { name: '1', exact: true })).toBeVisible()
 
-  // SCHEDULED & CANCELLED hide "Hoàn Coin".
+  // SCHEDULED & CANCELLED hide "Hoàn Star".
   await page.getByRole('button', { name: 'Xem chi tiết Buổi sắp tới', exact: true }).click()
   const sheet = page.getByRole('dialog', { name: 'Chi tiết buổi học', exact: true })
-  await expect(sheet.getByRole('button', { name: 'Hoàn Coin', exact: true })).toHaveCount(0)
+  await expect(sheet.getByRole('button', { name: 'Hoàn Star', exact: true })).toHaveCount(0)
   await sheet.getByRole('button', { name: 'Close', exact: true }).click()
 
   await page.getByRole('button', { name: 'Xem chi tiết Buổi đã hủy', exact: true }).click()
-  await expect(sheet.getByRole('button', { name: 'Hoàn Coin', exact: true })).toHaveCount(0)
+  await expect(sheet.getByRole('button', { name: 'Hoàn Star', exact: true })).toHaveCount(0)
   await sheet.getByRole('button', { name: 'Close', exact: true }).click()
 
-  // LIVE class shows admissions, manual attendance button, and "Hoàn Coin" action.
+  // LIVE class shows admissions, manual attendance button, and "Hoàn Star" action.
   await page.getByRole('button', { name: 'Xem chi tiết Buổi đang dạy', exact: true }).click()
   await expect(sheet.getByText('Nguyễn Minh Anh', { exact: true })).toBeVisible()
   await expect(sheet.getByText(/45 phút/)).toBeVisible()
   await expect(sheet.getByRole('button', { name: 'Điểm danh', exact: true })).toBeVisible()
 
-  await sheet.getByRole('button', { name: 'Hoàn Coin', exact: true }).click()
-  const refundDialog = page.getByRole('dialog', { name: 'Hoàn Coin buổi học', exact: true })
-  await refundDialog.getByRole('button', { name: 'Hoàn Coin', exact: true }).click()
-  await expect(refundDialog.getByText('Vui lòng nhập lý do hoàn Coin.')).toBeVisible()
+  await sheet.getByRole('button', { name: 'Hoàn Star', exact: true }).click()
+  const refundDialog = page.getByRole('dialog', { name: 'Hoàn Star buổi học', exact: true })
+  await refundDialog.getByRole('button', { name: 'Hoàn Star', exact: true }).click()
+  await expect(refundDialog.getByText('Vui lòng nhập lý do hoàn Star.')).toBeVisible()
 
-  await refundDialog.getByLabel('Lý do hoàn Coin').fill('Giáo viên sự cố mạng')
-  await refundDialog.getByRole('button', { name: 'Hoàn Coin', exact: true }).click()
+  await refundDialog.getByLabel('Lý do hoàn Star').fill('Giáo viên sự cố mạng')
+  await refundDialog.getByRole('button', { name: 'Hoàn Star', exact: true }).click()
   await expect(refundDialog).toBeHidden()
-  await expect(page.getByText('Đã hoàn 2 Coin cho 1 học viên.', { exact: true })).toBeVisible()
+  await expect(page.getByText('Đã hoàn 2 Star cho 1 học viên.', { exact: true })).toBeVisible()
   expect(refundBodies).toEqual([{ reason: 'Giáo viên sự cố mạng' }])
 
   expect(fixtureProblems(page)).toMatchObject({ unmatchedRequests: [], pageErrors: [] })

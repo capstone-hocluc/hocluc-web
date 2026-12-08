@@ -15,20 +15,20 @@ import {
 import Button from '../../console/button'
 import ConfirmDialog from '../../console/confirm-dialog'
 import { IconAction, RowActions } from '../../console/icon-action'
-import Notice from '../../console/notice'
 import PageHeading from '../../console/page-heading'
 import ExamCreateDialog from './ExamCreateDialog'
 import QuizAnswerReviewDialog from './QuizAnswerReviewDialog'
 import QuizCatalog from './QuizCatalog'
 import QuizDetails from './QuizDetails'
 import QuizEditor from './QuizEditor'
-import { isExamLocked as isLocked, type AssessmentType } from './exam-settings'
+import { isExamLocked as isLocked } from './exam-settings'
 import { describePublishProblems } from './publish-problems'
 import { quizPublishConfirmation } from './quiz-publish-confirmation'
 
+const publishedMessage = (exam: TeacherQuizRecord) => exam.type === 'PLACEMENT' ? 'Đã xuất bản đề đánh giá đầu vào.' : 'Đã xuất bản đề thi thử.'
+
 interface TeacherMockExamsProps {
   navigation?: ReactNode
-  assessmentType?: AssessmentType
   readOnly?: boolean
   startCreating?: boolean
   /** The quiz open in the editor, from the address; null shows the list. */
@@ -39,8 +39,8 @@ interface TeacherMockExamsProps {
   onAction: (message: string) => void
 }
 
-export default function MockExamScreen({ navigation, assessmentType = 'EXAM', onAction, readOnly = true, startCreating = false, editorId = null, onEditorChange }: TeacherMockExamsProps) {
-  const placement = assessmentType === 'PLACEMENT'
+/** Mock exams and placement tests in one list; which of the two an exam is, is chosen when it is made. */
+export default function MockExamScreen({ navigation, onAction, readOnly = true, startCreating = false, editorId = null, onEditorChange }: TeacherMockExamsProps) {
   const quizzes = usePageResource(() => getTeacherQuizzes(), [])
   const [creating, setCreating] = useState(!readOnly && startCreating)
   const [viewingId, setViewingId] = useState<string | null>(null)
@@ -100,12 +100,14 @@ export default function MockExamScreen({ navigation, assessmentType = 'EXAM', on
     }
   }
 
+  const publishConfirmation = confirmPublish ? quizPublishConfirmation(confirmPublish) : null
+
   if (viewingId) return <QuizDetails quizId={viewingId} onBack={() => setViewingId(null)} />
 
   if (!readOnly && editorId) {
     return (
       <QuizEditor
-        assessmentType={assessmentType}
+        exam
         quizId={editorId}
         onCancel={() => {
           onEditorChange(null)
@@ -120,17 +122,15 @@ export default function MockExamScreen({ navigation, assessmentType = 'EXAM', on
     )
   }
 
-  const examItems = (quizzes.data ?? []).filter(quiz => quiz.type === assessmentType)
-  const publishConfirmation = confirmPublish ? quizPublishConfirmation(confirmPublish) : null
+  const examItems = (quizzes.data ?? []).filter(quiz => quiz.type === 'EXAM' || quiz.type === 'PLACEMENT')
 
   return (
     <section className="flex min-w-0 flex-col gap-5">
-      <PageHeading title={navigation ? 'Bài kiểm tra' : placement ? 'Đánh giá đầu vào' : 'Bài thi thử'} readOnly={readOnly}
-        action={!readOnly && <Button onClick={() => setCreating(true)}><Plus size={16} />{placement ? 'Tạo đánh giá đầu vào' : 'Tạo đề thi thử'}</Button>} />
+      <PageHeading title={navigation ? 'Bài kiểm tra' : 'Đề thi'} readOnly={readOnly}
+        action={!readOnly && <Button onClick={() => setCreating(true)}><Plus size={16} />Tạo đề</Button>} />
       {navigation}
-      {placement && <Notice tone="info">Tất cả đề đã xuất bản đều hiển thị trong mục đề thi thử miễn phí, đề xuất bản mới nhất lên trước. Học sinh chọn đề để thi; lần thi chính thức đầu tiên đã chấm được dùng để đánh giá năng lực theo khóa được gắn.</Notice>}
       <QuizCatalog items={examItems} status={quizzes.status}
-        errorMessage={quizzes.errorMessage} onRetry={refresh} readOnly={readOnly} exam placement={placement}
+        errorMessage={quizzes.errorMessage} onRetry={refresh} readOnly={readOnly} exam
         renderActions={(exam) => <RowActions>
                   <IconAction label="Xem nội dung" icon={Eye} onClick={() => setViewingId(exam.id)} />
                   {!readOnly && <>
@@ -142,7 +142,7 @@ export default function MockExamScreen({ navigation, assessmentType = 'EXAM', on
                   />
                   {exam.status !== 'ARCHIVED' && (
                     <IconAction
-                      label={exam.status === 'PUBLISHED' ? placement ? 'Ẩn bài' : 'Ẩn đề thi' : 'Xuất bản'}
+                      label={exam.status === 'PUBLISHED' ? 'Ẩn đề' : 'Xuất bản'}
                       icon={exam.status === 'PUBLISHED' ? X : Send}
                       disabled={busyId !== null}
                       onClick={() => {
@@ -150,35 +150,31 @@ export default function MockExamScreen({ navigation, assessmentType = 'EXAM', on
                           setConfirmPublish(exam)
                           return
                         }
-                        void runAction(
-                          exam,
-                          () => exam.status === 'PUBLISHED' ? unpublishTeacherQuiz(exam.id) : publishTeacherQuiz(exam.id),
-                          placement ? exam.status === 'PUBLISHED' ? 'Đã ẩn bài đánh giá đầu vào.' : 'Đã xuất bản bài đánh giá đầu vào.' : exam.status === 'PUBLISHED' ? 'Đã ẩn đề thi thử.' : 'Đã xuất bản đề thi thử.',
-                          exam.status === 'PUBLISHED'
-                        )
+                        void runAction(exam, () => exam.status === 'PUBLISHED' ? unpublishTeacherQuiz(exam.id) : publishTeacherQuiz(exam.id),
+                          exam.status === 'PUBLISHED' ? 'Đã ẩn đề.' : publishedMessage(exam), exam.status === 'PUBLISHED')
                       }}
                     />
                   )}
-                  {!placement && exam.status !== 'ARCHIVED' && (
+                  {exam.type === 'EXAM' && exam.status !== 'ARCHIVED' && (
                     <IconAction label="Cấu hình xem đáp án" icon={KeyRound} disabled={busyId !== null} onClick={() => setAnswerSettingsQuiz(exam)} />
                   )}
                   <IconAction label="Sao chép thành bản nháp" icon={Copy} disabled={busyId !== null}
-                    onClick={() => void runAction(exam, () => duplicateTeacherQuiz(exam.id), 'Đã sao chép đề thi thành bản nháp.')} />
+                    onClick={() => void runAction(exam, () => duplicateTeacherQuiz(exam.id), 'Đã sao chép đề thành bản nháp.')} />
                   {!isLocked(exam) && (
-                    <IconAction label="Xóa đề thi" icon={Trash2} variant="danger" disabled={busyId !== null} onClick={() => setConfirmDelete(exam)} />
+                    <IconAction label="Xóa đề" icon={Trash2} variant="danger" disabled={busyId !== null} onClick={() => setConfirmDelete(exam)} />
                   )}
                   </>}
         </RowActions>} />
 
       {!readOnly && creating && (
-        <ExamCreateDialog assessmentType={assessmentType} onClose={() => { setCreating(false); if (startCreating) onEditorChange(null) }}
+        <ExamCreateDialog onClose={() => { setCreating(false); if (startCreating) onEditorChange(null) }}
           onCreated={(created) => {
             setCreating(false)
             refresh()
             onEditorChange(created.id)
           }} />
       )}
-      {!readOnly && !placement && answerSettingsQuiz && (
+      {!readOnly && answerSettingsQuiz && (
         <QuizAnswerReviewDialog quiz={answerSettingsQuiz} busy={busyId === answerSettingsQuiz.id}
           onCancel={() => setAnswerSettingsQuiz(null)}
           onSave={(showAnswers) => void runAction(answerSettingsQuiz, async () => {
@@ -198,18 +194,14 @@ export default function MockExamScreen({ navigation, assessmentType = 'EXAM', on
           onCancel={() => { if (!busyId) setConfirmPublish(null) }}
           onConfirm={async () => {
             const target = confirmPublish
-            await runAction(
-              target,
-              () => publishTeacherQuiz(target.id),
-              placement ? 'Đã xuất bản bài đánh giá đầu vào.' : 'Đã xuất bản đề thi thử.',
-            )
+            await runAction(target, () => publishTeacherQuiz(target.id), publishedMessage(target))
             setConfirmPublish(null)
           }}
         />
       )}
       {!readOnly && confirmDelete && (
         <ConfirmDialog
-          title={placement ? 'Xóa bài đánh giá đầu vào?' : 'Xóa đề thi thử?'}
+          title="Xóa đề?"
           description={<>Đề <strong>{confirmDelete.title}</strong> sẽ bị xóa khỏi danh sách.</>}
           cancelLabel="Hủy"
           confirmLabel="Xóa đề"
@@ -225,7 +217,7 @@ export default function MockExamScreen({ navigation, assessmentType = 'EXAM', on
             try {
               await deleteTeacherQuiz(target.id)
               setConfirmDelete(null)
-              onAction('Đã xóa đề thi thử.')
+              onAction('Đã xóa đề.')
               refresh()
             } catch (error) {
               onAction(getErrorMessage(error))

@@ -54,7 +54,7 @@ const toAttemptRow = (item: TeacherAttemptRecord): AttemptRow => ({
   id: item.attemptId,
   student: item.studentName || item.studentEmail || '—',
   email: item.studentEmail ?? '—',
-  attempt: `Lần ${item.attemptNumber}`,
+  attempt: `Lần ${item.attemptNumber}${item.previousVersion ? ' · Đề trước khi sửa' : ''}`,
   status: ATTEMPT_STATUS_LABELS[item.status] ?? item.status,
   score: item.percentage === null ? '—' : `${Math.round(item.percentage)}%`,
   correct: item.totalQuestions === null ? '—' : `${item.correctCount ?? 0}/${item.totalQuestions}`,
@@ -203,7 +203,7 @@ function QuizAttempts({ quizId }: { quizId: string }) {
 
 /** Attempts at the teacher's quizzes; under the quiz tabs it carries the quiz pages' heading. */
 export function TeacherAttempts({ navigation }: { navigation?: ReactNode } = {}) {
-  const { data, status, errorMessage, reload } = usePageResource(async () => (await getTeacherQuizzes()).filter((quiz) => quiz.attemptCount > 0), [])
+  const { data, status, errorMessage, reload } = usePageResource(async () => (await getTeacherQuizzes()).filter((quiz) => quiz.attemptCount + (quiz.previousAttemptCount ?? 0) > 0), [])
   const [selected, setSelected] = useState('')
   const quizzes = data ?? []
   const quizId = selected || quizzes[0]?.id || ''

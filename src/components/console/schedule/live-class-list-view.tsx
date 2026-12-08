@@ -63,7 +63,7 @@ export default function LiveClassListView({
           return (
             <div className="flex flex-wrap items-center gap-2">
               <span className={cn('font-medium', isCancelled && 'line-through')}>{item.title}</span>
-              {item.refunded && <Status tone="warning">Đã hoàn Coin</Status>}
+              {item.refunded && <Status tone="warning">Đã hoàn Star</Status>}
               {isAttention && <Status tone="warning">Ngoài giờ rảnh</Status>}
               {item.hostZoomReconnectRequired && <Status tone="danger">Zoom GV cần kết nối lại</Status>}
             </div>

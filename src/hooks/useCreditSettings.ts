@@ -79,7 +79,7 @@ export function useCreditSettings() {
             Number(match[2]) > 1000000 ||
             Object.hasOwn(parsed, match[1])
           )
-            throw new Error('Mốc thưởng phải có dạng ngày:coin, cách nhau bằng dấu phẩy.')
+            throw new Error('Mốc thưởng phải có dạng ngày:Star, cách nhau bằng dấu phẩy.')
           parsed[match[1]] = Number(match[2])
         }
       apply(await creditSettingsService.save({ ...form, milestones: parsed }))

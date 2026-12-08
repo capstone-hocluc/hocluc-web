@@ -87,9 +87,10 @@ export function coverBlocks(paper: ExamPaper): JSONContent[] {
 const isEndLine = (node: ProseMirrorNode) => node.type.name === 'paragraph' && END_LINE.test(node.textContent.trim())
 
 /**
- * Writes the cover above the exam's first part. `write` (a run that composed a new exam ended): a whole exam gets its
- * cover, a set of questions gets none. `refresh` (the exam there is was changed): only a cover the sheet still has is
- * written again, and only when its counts no longer hold. Not an edit: the caret stays and Ctrl+Z does not undo it. Returns whether the
+ * Writes the cover above the exam's first part. `write` (a compose run put questions on the sheet): a whole exam gets
+ * its cover, counting the questions written so far, and a cover the sheet already has follows the questions added to
+ * its exam; a set of questions gets none. `refresh` (the exam there is was changed): only a cover the sheet still has
+ * is written again, and only when its counts no longer hold. Not an edit: the caret stays and Ctrl+Z does not undo it. Returns whether the
  * document changed.
  */
 export function replaceCover(editor: Editor, paper: ExamPaper, mode: 'write' | 'refresh'): boolean {
@@ -98,14 +99,14 @@ export function replaceCover(editor: Editor, paper: ExamPaper, mode: 'write' | '
   state.doc.forEach((node, pos) => {
     if (node.attrs.examCover) old.push({ from: pos, to: pos + node.nodeSize, json: node.toJSON() })
   })
-  const wanted = mode === 'write' ? paper.whole === true && paper.questions.length > 0 : old.length > 0
+  const wanted = old.length > 0 || (mode === 'write' && paper.whole === true && paper.questions.length > 0)
   const nodes = (wanted ? coverBlocks(paper) : []).map((block) => editor.schema.nodeFromJSON(block))
   const json = (index: number) => JSON.stringify(nodes[index]?.toJSON())
   const same = old.length === nodes.length && nodes.every((_, index) => json(index) === JSON.stringify(old[index].json))
   if (same) return false
   // A changed exam only needs new counts: while the structure table still says them, the teacher's own words in the
   // rest of the cover stay.
-  if (mode === 'refresh' && nodes.length > 0 && JSON.stringify(old.at(-1)?.json) === json(nodes.length - 1)) return false
+  if (old.length > 0 && nodes.length > 0 && JSON.stringify(old.at(-1)?.json) === json(nodes.length - 1)) return false
 
   const tr = state.tr
   for (const range of [...old].reverse()) tr.delete(range.from, range.to)

@@ -115,18 +115,18 @@ test('student schedule shows join states, refunded past classes and confirms pai
 
   const agenda = page.getByRole('region', { name: 'Lịch 7 ngày tới' })
   await expect(agenda.getByRole('button', { name: /^Bắt đầu / })).toBeDisabled()
-  await expect(agenda.getByRole('button', { name: 'Tham gia · 2 Coin', exact: true })).toBeEnabled()
+  await expect(agenda.getByRole('button', { name: 'Tham gia · 2 Star', exact: true })).toBeEnabled()
   await expect(agenda.getByRole('button', { name: 'Tham gia', exact: true })).toBeEnabled()
 
   await agenda.getByRole('button', { name: 'Đã học', exact: true }).click()
-  await expect(agenda.getByText('Đã hoàn Coin', { exact: true })).toBeVisible()
+  await expect(agenda.getByText('Đã hoàn Star', { exact: true })).toBeVisible()
 
   await agenda.getByRole('button', { name: 'Sắp tới', exact: true }).click()
-  await agenda.getByRole('button', { name: 'Tham gia · 2 Coin', exact: true }).click()
+  await agenda.getByRole('button', { name: 'Tham gia · 2 Star', exact: true }).click()
 
   const dialog = page.getByRole('alertdialog', { name: 'Tham gia buổi học?' })
-  await expect(dialog).toContainText('2 Coin')
-  await dialog.getByRole('button', { name: 'Tham gia · 2 Coin', exact: true }).click()
+  await expect(dialog).toContainText('2 Star')
+  await dialog.getByRole('button', { name: 'Tham gia · 2 Star', exact: true }).click()
 
   await expect(page).toHaveURL(/\/student\/live-classes\/live-unpaid\/room$/)
   expect(calls.join).toEqual(['live-unpaid'])
@@ -135,7 +135,7 @@ test('student schedule shows join states, refunded past classes and confirms pai
   expect(state.pageErrors).toEqual([])
 })
 
-test('student schedule shows insufficient Coin dialog and redirects to wallet', async ({ page }) => {
+test('student schedule shows insufficient Star dialog and redirects to wallet', async ({ page }) => {
   const now = Date.now()
   const { state } = await installStudentSchedule(page, {
     balance: 1,
@@ -154,12 +154,12 @@ test('student schedule shows insufficient Coin dialog and redirects to wallet', 
 
   await page.goto('/student/schedule')
   const nextCard = page.getByRole('region', { name: 'Buổi tiếp theo' })
-  await nextCard.getByRole('button', { name: 'Tham gia · 2 Coin', exact: true }).click()
-  await page.getByRole('alertdialog').getByRole('button', { name: 'Tham gia · 2 Coin', exact: true }).click()
+  await nextCard.getByRole('button', { name: 'Tham gia · 2 Star', exact: true }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Tham gia · 2 Star', exact: true }).click()
 
-  const insufficient = page.getByRole('alertdialog', { name: 'Không đủ Coin' })
+  const insufficient = page.getByRole('alertdialog', { name: 'Không đủ Star' })
   await expect(insufficient).toBeVisible()
-  await insufficient.getByRole('button', { name: 'Mua gói Coin', exact: true }).click()
+  await insufficient.getByRole('button', { name: 'Mua gói Star', exact: true }).click()
   await expect(page).toHaveURL(/\/student\/wallet$/)
   expect(state.unmatched).toEqual([])
   expect(state.pageErrors).toEqual([])
@@ -183,7 +183,7 @@ test('entering live room without admission sends student back to schedule', asyn
 
   await page.goto('/student/live-classes/live-unpaid/room')
   await expect(page).toHaveURL(/\/student\/schedule$/)
-  await expect(page.getByRole('button', { name: 'Tham gia · 2 Coin', exact: true }).first()).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Tham gia · 2 Star', exact: true }).first()).toBeVisible()
   expect(state.unmatched).toEqual([])
   expect(state.pageErrors).toEqual([])
 })

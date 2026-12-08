@@ -8,17 +8,17 @@ import Button from '../../console/button'
 import { useConsoleFocus } from '../../console/console-focus'
 import Notice from '../../console/notice'
 import { useEditorLayout } from './editor-layout'
-import type { AssessmentType } from './exam-settings'
 import QuizEditorForm from './QuizEditorForm'
 import QuizEditorSkeleton from './QuizEditorSkeleton'
 
 export default function QuizEditor({
-  assessmentType,
+  exam = false,
   quizId,
   onCancel,
   onSaved,
 }: {
-  assessmentType?: AssessmentType
+  /** Opened from the exams list: a mock exam or a placement test, not a quiz of a lesson or chapter. */
+  exam?: boolean
   quizId: string
   onCancel: () => void
   onSaved: (message: string) => void
@@ -30,7 +30,7 @@ export default function QuizEditor({
   const editor = usePageResource(() => access.canWrite ? getTeacherQuiz(quizId) : Promise.resolve(null), [quizId, access.canWrite])
   if (!access.canWrite) return <ForbiddenPage />
   if (editor.status === 'loading') {
-    return <QuizEditorSkeleton paper={assessmentType !== 'PLACEMENT'} />
+    return <QuizEditorSkeleton />
   }
   if (editor.status !== 'ready' || !editor.data) {
     return (
@@ -49,7 +49,7 @@ export default function QuizEditor({
       </div>
     )
   }
-  const typeMatches = assessmentType ? editor.data.quiz.type === assessmentType : isCourseQuizType(editor.data.quiz.type)
+  const typeMatches = exam !== isCourseQuizType(editor.data.quiz.type)
   if (!typeMatches) return <div className="p-6"><Notice tone="warning">Bài kiểm tra không thuộc loại đang mở. <Button appearance="outline" onClick={onCancel}>Quay lại</Button></Notice></div>
   return (
     <QuizEditorForm

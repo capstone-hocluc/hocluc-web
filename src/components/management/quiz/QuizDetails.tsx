@@ -5,7 +5,7 @@ import { ApiError } from '../../../lib/api'
 import Card, { CardTitle } from '../../console/card'
 import PageHeading from '../../console/page-heading'
 import Status from '../../console/status'
-import { quizTypeLabel, quizRequirement } from '../../../lib/quiz-types'
+import { EXAM_KINDS, examKind, isCourseQuizType, quizTypeLabel, quizRequirement } from '../../../lib/quiz-types'
 import ScheduleResourceState from '../../console/schedule/schedule-resource-state'
 import QuizQuestionsView from './paper/QuizQuestionsView'
 import { quizToPaper } from './paper/quiz-to-paper'
@@ -34,7 +34,7 @@ export default function QuizDetails({ quizId, onBack, expectedType }: { quizId: 
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0 flex-1">
                 <CardTitle className="text-lg break-words">{quiz.title}</CardTitle>
-                <Status tone="info">{quizTypeLabel(quiz.type)}</Status>
+                <Status tone="info">{isCourseQuizType(quiz.type) ? quizTypeLabel(quiz.type) : EXAM_KINDS.find(kind => kind.id === examKind(quiz))?.label}</Status>
                 <p className="text-sm text-text-tertiary">{[quiz.courseTitle, quiz.chapterTitle, quiz.lessonTitle].filter(Boolean).join(' · ') || (quiz.type === 'PLACEMENT' ? 'Bài đánh giá đầu vào độc lập' : 'Chưa gắn khóa học')}</p>
                 <p className="text-sm text-text-tertiary">{quizRequirement(quiz.type)}</p>
               </div>
@@ -45,7 +45,7 @@ export default function QuizDetails({ quizId, onBack, expectedType }: { quizId: 
                 ['Câu hỏi', `${editor.questions.length} câu`],
                 ['Thời gian', quiz.durationMinutes ? `${quiz.durationMinutes} phút` : 'Không giới hạn'],
                 ['Số lần làm tối đa', quiz.maxAttempts ?? '—'],
-                ['Lượt làm bài', quiz.attemptCount],
+                ['Lượt làm bài', quiz.attemptCount + (quiz.previousAttemptCount ?? 0)],
               ].map(([label, value]) => <div key={label} className="space-y-1">
                 <dt className="text-xs text-text-tertiary">{label}</dt>
                 <dd className="text-sm font-medium text-text-primary">{value}</dd>

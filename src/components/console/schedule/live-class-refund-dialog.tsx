@@ -27,7 +27,7 @@ export default function LiveClassRefundDialog({
     event.preventDefault()
     const trimmed = reason.trim()
     if (!trimmed) {
-      setLocalError('Vui lòng nhập lý do hoàn Coin.')
+      setLocalError('Vui lòng nhập lý do hoàn Star.')
       return
     }
     setLocalError('')
@@ -39,7 +39,7 @@ export default function LiveClassRefundDialog({
       open
       onClose={onClose}
       dismissable={!busy}
-      title="Hoàn Coin buổi học"
+      title="Hoàn Star buổi học"
       maxWidth={480}
       onSubmit={handleSubmit}
       footer={
@@ -48,7 +48,7 @@ export default function LiveClassRefundDialog({
             Hủy
           </Button>
           <Button type="submit" variant="danger" disabled={busy}>
-            {busy ? 'Đang hoàn Coin…' : 'Hoàn Coin'}
+            {busy ? 'Đang hoàn Star…' : 'Hoàn Star'}
           </Button>
         </>
       }
@@ -56,7 +56,7 @@ export default function LiveClassRefundDialog({
       <div className="space-y-4">
         {(localError || errorMessage) && <Notice tone="danger">{localError || errorMessage}</Notice>}
         <p className="m-0 text-sm font-medium text-text-primary">{liveClass.title}</p>
-        <Field label="Lý do hoàn Coin" required>
+        <Field label="Lý do hoàn Star" required>
           <textarea
             name="reason"
             rows={3}

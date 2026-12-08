@@ -26,7 +26,7 @@ export default function OrderCard({
         </div>
         <p>
           {order.items
-            .map((item) => (item.credits ? `${item.courseTitle} (${item.credits} Coin)` : item.courseTitle))
+            .map((item) => (item.credits ? `${item.courseTitle} (${item.credits} Star)` : item.courseTitle))
             .join(', ')}
         </p>
         <span className={student ? 'text-xs text-text-secondary' : 'purchase-muted'}>{formatDate(order.createdAt)}</span>

@@ -6,7 +6,7 @@ import { creditFields } from './creditFields'
 type Field = (typeof creditFields)[number] | { key: 'milestones'; label: string }
 export const rows: Field[] = [
   ...creditFields,
-  { key: 'milestones', label: 'Mốc thưởng (ngày:coin)' },
+  { key: 'milestones', label: 'Mốc thưởng (ngày:Star)' },
 ]
 
 export function creditColumns(s: ReturnType<typeof useCreditSettings>): ColumnDef<Field>[] {
@@ -63,7 +63,7 @@ export function creditColumns(s: ReturnType<typeof useCreditSettings>): ColumnDe
         return (
           <span className="text-text-secondary">
             {f.key === 'milestones'
-              ? 'Ngày: 1 – 3650; coin: 0 – 1000000'
+              ? 'Ngày: 1 – 3650; Star: 0 – 1000000'
               : `${f.min ?? 0} – ${f.max}`}
           </span>
         )

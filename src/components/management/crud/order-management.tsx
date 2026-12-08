@@ -85,7 +85,7 @@ export default function OrderManagement({
               ? row.original.items.map((item) => (
                   <span key={item.courseId ?? item.creditPackId ?? item.courseTitle} className="block truncate">
                     {item.courseTitle}
-                    {item.credits ? ` (${item.credits} Coin)` : ''}
+                    {item.credits ? ` (${item.credits} Star)` : ''}
                   </span>
                 ))
               : EMPTY}

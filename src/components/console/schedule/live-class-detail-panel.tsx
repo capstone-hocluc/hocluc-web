@@ -61,7 +61,7 @@ export default function LiveClassDetailPanel({
           chips={
             <>
               <LiveClassStatus status={liveClass.status} />
-              {liveClass.refunded && <Status tone="warning">Đã hoàn Coin</Status>}
+              {liveClass.refunded && <Status tone="warning">Đã hoàn Star</Status>}
               {liveClass.needsAttention && liveClass.status !== 'CANCELLED' && <Status tone="warning">Ngoài giờ rảnh</Status>}
               {liveClass.hostZoomReconnectRequired && <Status tone="danger">Zoom GV cần kết nối lại</Status>}
             </>
@@ -129,7 +129,7 @@ export default function LiveClassDetailPanel({
             {canRefund && (
               <Button variant="danger" appearance="outline" onClick={onRefund}>
                 <RotateCcw size={15} />
-                Hoàn Coin
+                Hoàn Star
               </Button>
             )}
           </div>

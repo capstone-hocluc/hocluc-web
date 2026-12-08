@@ -162,7 +162,7 @@ export interface ExamPaper {
   title: string
   durationMinutes: number | null
   examFormat: AiExamFormat | string
-  /** The request was for the whole exam format, every part in full, not for a set of questions. */
+  /** The request was for an exam over every part of the format, in full or cut down in proportion, not for a set of questions. */
   whole?: boolean
   parts: ExamPaperPart[]
   groups: ExamPaperGroup[]
@@ -290,18 +290,28 @@ function soloGroupOf(item: AiDraftItem): ExamPaperGroup | null {
   return { id: soloGroupId(item.id), partId: item.sectionCode, instruction: null, passage, passageImageUrl, chart }
 }
 
+/** A request for more questions than this is for an exam; up to it, for a set. The server's short set ends at the same number. */
+const SET_MAX = 20
+const FULL_MINUTES = 150
+const FULL_QUESTIONS = 120
+
 /**
- * Whether the request the draft was composed from asked for the whole format: every part ("đề đầy đủ", or as many
- * questions as the format holds) and no subject of its own. "Soạn 8 câu" is a set of questions, not an exam. A request
- * without a count is for the whole format, as the server composes it; an exam imitating a loaded paper follows that
- * paper, not the format.
+ * Whether the request was for an exam over every part of the format, as the server composes it: no subject named and
+ * no count, the whole paper, or a count past a set of questions ("đề 60 câu" is half of every part). An exam imitating
+ * a loaded paper follows that paper, not the format.
  */
-function wholeFormat(config: Record<string, unknown> | null | undefined, parts: readonly ExamPaperPart[]): boolean {
+function wholeFormat(config: Record<string, unknown> | null | undefined): boolean {
   if (!config || config.bankSourceId) return false
   if (Array.isArray(config.subjectIds) && config.subjectIds.length > 0) return false
-  if (config.questionCount == null || config.questionCount === '' || config.questionCount === 'full') return true
-  const total = parts.reduce((sum, part) => sum + (part.targetCount ?? 0), 0)
-  return total > 0 && typeof config.questionCount === 'number' && config.questionCount >= total
+  const count = config.questionCount
+  if (count == null || count === '' || count === 'full') return true
+  return typeof count === 'number' && count > SET_MAX
+}
+
+/** The time of a full paper, and of an exam cut down from it at the same pace (60 of 120 questions: 75 minutes), as the server gives it. */
+function examMinutes(config: Record<string, unknown> | null | undefined): number {
+  const count = config?.questionCount
+  return typeof count === 'number' && wholeFormat(config) ? Math.ceil((FULL_MINUTES * Math.min(count, FULL_QUESTIONS)) / FULL_QUESTIONS) : FULL_MINUTES
 }
 
 /** The draft the backend stores, as the A4 paper prints it. */
@@ -396,9 +406,9 @@ export function buildPaper(
   return {
     id: record?.id ?? 'draft',
     title: title || record?.name || 'Đề thi mới',
-    durationMinutes: 150,
+    durationMinutes: examMinutes(record?.config),
     examFormat: format,
-    whole: wholeFormat(record?.config, layoutParts(format)),
+    whole: wholeFormat(record?.config),
     parts,
     groups: [...groupMap.values()],
     questions,

@@ -30,15 +30,15 @@ export function quizPagePath(page: string): string {
   return page.replace(/^(quizzes|mock-exams|placements)-new$/, '$1/new')
 }
 
+/** The tab a quiz page belongs to. Placement tests share the exams tab; their old addresses still open. */
 export function quizMenuPage(page: string): string {
-  if (/^placements(?:-|$)/.test(page)) return 'placements'
   if (/^quizzes(?:-|$)/.test(page)) return 'quizzes'
-  if (/^mock-exams(?:-|$)/.test(page)) return 'mock-exams'
+  if (/^(?:mock-exams|placements)(?:-|$)/.test(page)) return 'mock-exams'
   return page
 }
 
 export function isQuizPage(page: string): boolean {
-  return ['quizzes', 'mock-exams', 'placements', 'attempts'].includes(quizMenuPage(page))
+  return ['quizzes', 'mock-exams', 'attempts'].includes(quizMenuPage(page))
 }
 
 const LEGACY_AREA = /^\/(admin|manager|staff|teacher|mentor)(?=\/|$)/
