@@ -615,6 +615,22 @@ export function useAiAssistant(
     }
   }, [updateDraft])
 
+  /**
+   * Reads what the server wrote on the draft when it took a request: what the request asks for (the count read from
+   * its words, its subjects). The questions on screen stay as they are; the run's own stream brings the new ones.
+   */
+  const refreshDraftRecord = useCallback(async (conversationId: string) => {
+    const generation = generationRef.current
+    try {
+      const next = await getAiDraft(conversationId)
+      const current = draftRef.current
+      if (generationRef.current !== generation || activeIdRef.current !== conversationId || !current) return
+      updateDraft({ ...current, draft: next.draft })
+    } catch {
+      // The draft is read whole when the run ends.
+    }
+  }, [updateDraft])
+
   /** An exam run the server took has ended and the exam's draft was read again: the answer key is due. */
   const examRunEnded = useCallback((conversationId: string, runMode: AiAssistantMode, agent = false) => {
     if (runMode === 'ask' || runMode === 'revise' || activeIdRef.current !== conversationId) return
@@ -1321,6 +1337,9 @@ export function useAiAssistant(
         if (running) {
           updateRun({ ...running, messageId: sent.messageId, jobId: sent.jobId })
         }
+        // The paper is judged by this request while its questions arrive (an exam gets a cover, a set none), so what
+        // it asks for is read before the sheet makes room for them.
+        if (examRun) await atMost(refreshDraftRecord(conversationId), SHEET_WAIT_MS)
         // The server says whether the run replaces the exam; one that does not leaves the sheet as it is.
         if ((sent.replaced ?? replacing) && activeIdRef.current === conversationId) sheetRef.current?.clear()
         else if (replaced && sent.replaced === false && draftRef.current === replaced.cleared) updateDraft(replaced.before)
@@ -1406,6 +1425,7 @@ export function useAiAssistant(
       beginStream,
       buildConfig,
       clearRunTimer,
+      refreshDraftRecord,
       discardConversation,
       ensureConversation,
       mode,

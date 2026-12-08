@@ -295,6 +295,10 @@ interface AiFixtureOptions {
   agentEnd?: Record<string, unknown>
   /** The questions the assistant's run adds to the draft. */
   agentItems?: DraftItem[]
+  /** What the server understood each compose request to ask for (the first run is 1), kept on the draft as its config. */
+  draftConfig?: (run: number) => Record<string, unknown>
+  /** An endless compose run has written this many of its questions so far. */
+  writtenSoFar?: number
 }
 
 /** The running test's fixture; after the test every request must have had a handler and the page must not have thrown. */
@@ -628,7 +632,8 @@ async function installAiFixture(page: Page, role: UserRole = 'MANAGER', options:
         state.cancelled = false
         state.composeGoing = state.endless
         state.composeRuns++
-        state.drafts.set(conversationId, { draft: draft.draft, items: seededItems(conversationId, state.composeRuns) })
+        const asked = options.draftConfig?.(state.composeRuns)
+        state.drafts.set(conversationId, { draft: asked ? { ...draft.draft, config: asked } : draft.draft, items: seededItems(conversationId, state.composeRuns) })
       }
       state.messages.set(conversationId, messages)
       return reply({ messageId, jobId: 'job-1' })
@@ -683,7 +688,13 @@ async function installAiFixture(page: Page, role: UserRole = 'MANAGER', options:
               : options.queued
                 ? sse(['stage', { stage: 'queue', status: 'running', ahead: 2, summary: 'Trước bạn còn 2 đề' }])
               : state.endless
-                ? sse(['tool', { tool: 'soan-cau-hoi', arguments: { section: 'P2' } }])
+                ? sse(
+                    ['tool', { tool: 'soan-cau-hoi', arguments: { section: 'P2' } }],
+                    ...seededItems(conversationId, state.composeRuns).slice(0, options.writtenSoFar ?? 0).map((entry): [string, unknown] => [
+                      'item',
+                      { stage: 'write', status: 'saved', itemId: entry.id, section: entry.sectionCode, position: entry.position, source: 'AI', question: entry.question, check: entry.checkResult },
+                    ])
+                  )
                 : state.mode === 'revise' && state.revised
                   ? reviseStream(state.revised)
                   : state.mode === 'agent'
@@ -2000,6 +2011,98 @@ test('a compose run in the free document writes each question under its own part
   await expect(title).toHaveText('ĐỀ THI MỚI')
   await page.keyboard.press('Control+z')
   await expect(lines).toHaveCount(2)
+})
+
+const EXAM_OF_60 = { examFormat: 'VACT_2025', questionCount: 60, subjectIds: [] }
+const SET_OF_10 = { examFormat: 'VACT_2025', questionCount: 10, subjectIds: ['subject-1'] }
+const coverHeading = (sheet: Locator) => sheet.getByText('CẤU TRÚC BÀI THI', { exact: true })
+
+async function replaceExam(page: Page, text: string) {
+  await page.getByRole('textbox', { name: 'Tin nhắn cho trợ lý AI' }).fill(text)
+  await page.getByRole('button', { name: 'Gửi tin nhắn' }).click()
+  await page.getByRole('dialog', { name: 'Soạn đề mới thay đề hiện tại?' }).getByRole('button', { name: 'Thay đề' }).click()
+}
+
+test('an exam of 60 questions gets its cover counting the questions written, and a set that replaces it has none', async ({ page }) => {
+  const { state } = await installAiFixture(page, 'MANAGER', { draftConfig: (run) => (run === 1 ? EXAM_OF_60 : SET_OF_10) })
+  await openAssistant(page)
+  const sheet = docEditor(page)
+  await sendCompose(page, 'Soạn đề 60 câu')
+
+  // How the exam is taken, timed at the full paper's pace, then its structure: the questions each part holds so far.
+  await expect.poll(() => tableRowsOf(sheet, 'Tổng số câu hỏi:')).toEqual([
+    ['Thời gian làm bài:', '75 phút (không kể thời gian phát đề)'],
+    ['Tổng số câu hỏi:', '2 câu'],
+    ['Dạng câu hỏi:', 'Trắc nghiệm 4 lựa chọn (Chỉ có duy nhất 1 phương án đúng)'],
+    ['Cách làm bài:', 'Làm bài trên phiếu trả lời trắc nghiệm'],
+  ])
+  expect(await tableRowsOf(sheet, 'Nội dung')).toEqual([
+    ['Nội dung', 'Số câu'],
+    ['Phần 2. Toán học', '2'],
+  ])
+  // One cover, above the first part, in place of the time line; the questions follow as before.
+  await expect(coverHeading(sheet)).toHaveCount(1)
+  const blocks = await sheetBlocks(sheet)
+  expect(blocks.indexOf('CẤU TRÚC BÀI THI')).toBeLessThan(blocks.indexOf('PHẦN 2. TOÁN HỌC'))
+  expect(blocks.filter((block) => block.startsWith('Thời gian làm bài: '))).toEqual([])
+  await expect(questionLines(sheet)).toHaveCount(2)
+  await expect.poll(() => savedBlocks(documentSaves(state, 'conv-1').at(-1))).toEqual(expect.arrayContaining(['CẤU TRÚC BÀI THI']))
+
+  // A set of ten questions takes the exam's place: its cover leaves with it.
+  await replaceExam(page, 'Soạn 10 câu Toán')
+  await expect(questionLines(sheet)).toHaveText(['Câu 1. Tính diện tích hình vuông cạnh 2.', 'Câu 2. Tính chu vi hình tròn bán kính 2.'])
+  await expect(page.getByText('Đã thêm 2 câu vào đề')).toHaveCount(2, { timeout: 15_000 })
+  await expect(coverHeading(sheet)).toHaveCount(0)
+  await expect(sheet.locator('table').filter({ hasText: 'Tổng số câu hỏi:' })).toHaveCount(0)
+})
+
+test('the cover is on the sheet while the exam is still being written, counting the questions written so far', async ({ page }) => {
+  await installAiFixture(page, 'MANAGER', { endless: true, writtenSoFar: 1, draftConfig: () => EXAM_OF_60 })
+  await openAssistant(page)
+  const sheet = docEditor(page)
+  await page.getByRole('textbox', { name: 'Tin nhắn cho trợ lý AI' }).fill('Soạn đề 60 câu')
+  await page.getByRole('button', { name: 'Gửi tin nhắn' }).click()
+
+  await expect(questionLines(sheet)).toHaveText(['Câu 1. Tính giá trị của biểu thức x cộng 1.'])
+  await expect.poll(() => tableRowsOf(sheet, 'Nội dung')).toEqual([
+    ['Nội dung', 'Số câu'],
+    ['Phần 2. Toán học', '1'],
+  ])
+  expect((await tableRowsOf(sheet, 'Tổng số câu hỏi:'))[1]).toEqual(['Tổng số câu hỏi:', '1 câu'])
+  // The run has not ended: no answer key yet, and it can still be stopped.
+  await expect(page.getByRole('button', { name: 'Dừng tạo câu trả lời' })).toBeVisible()
+  await expect(sheet.getByRole('heading', { name: 'BẢNG ĐÁP ÁN', exact: true })).toHaveCount(0)
+})
+
+test('a set of 10 questions is written without a cover while it is going', async ({ page }) => {
+  await installAiFixture(page, 'MANAGER', { endless: true, writtenSoFar: 1, draftConfig: () => SET_OF_10 })
+  await openAssistant(page)
+  const sheet = docEditor(page)
+  await page.getByRole('textbox', { name: 'Tin nhắn cho trợ lý AI' }).fill('Soạn 10 câu Toán')
+  await page.getByRole('button', { name: 'Gửi tin nhắn' }).click()
+
+  await expect(questionLines(sheet)).toHaveText(['Câu 1. Tính giá trị của biểu thức x cộng 1.'])
+  await expect(page.getByRole('button', { name: 'Dừng tạo câu trả lời' })).toBeVisible()
+  await expect(coverHeading(sheet)).toHaveCount(0)
+})
+
+test('a set of 10 questions gets no cover, and the exam of 60 that replaces it gets one', async ({ page }) => {
+  await installAiFixture(page, 'MANAGER', { draftConfig: (run) => (run === 1 ? SET_OF_10 : EXAM_OF_60) })
+  await openAssistant(page)
+  const sheet = docEditor(page)
+  await sendCompose(page, 'Soạn 10 câu Toán')
+  // The answer key is the last thing a finished run writes: by then a cover would be there.
+  await expect.poll(() => afterEndLine(sheet)).toContain('BẢNG ĐÁP ÁN')
+  await expect(coverHeading(sheet)).toHaveCount(0)
+  await expect(sheet.locator('table').filter({ hasText: 'Tổng số câu hỏi:' })).toHaveCount(0)
+
+  await replaceExam(page, 'Soạn đề 60 câu')
+  await expect(questionLines(sheet)).toHaveText(['Câu 1. Tính diện tích hình vuông cạnh 2.', 'Câu 2. Tính chu vi hình tròn bán kính 2.'])
+  await expect(coverHeading(sheet)).toHaveCount(1)
+  await expect.poll(() => tableRowsOf(sheet, 'Nội dung')).toEqual([
+    ['Nội dung', 'Số câu'],
+    ['Phần 2. Toán học', '2'],
+  ])
 })
 
 /** The non-empty blocks of a sheet after its "--- HẾT ---" line. */

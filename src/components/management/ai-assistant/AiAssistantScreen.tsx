@@ -263,6 +263,9 @@ export default function AiAssistantScreen({
     // Each question's "Câu n." line marks it as written (see ExamTags): no doc attribute changes, which would draw the
     // whole sheet again for every question that lands.
     editor.view.dispatch(tr.setMeta('addToHistory', false))
+    // The cover counts the questions as they land: a whole exam gets it with its first question, and an exam that has
+    // one keeps it in step. The assistant changing the exam there is never brings back a cover the teacher took off.
+    replaceCover(editor, ai.paper, numberOnSheet.current ? 'refresh' : 'write')
     // A clear of the sheet also takes off questions of the new run that landed before it: they are written again.
   }, [ai.paper, ai.draftLoading, examDoc.loading, editor, sheetCleared, draftPlaces])
 
