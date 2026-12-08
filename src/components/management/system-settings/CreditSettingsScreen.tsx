@@ -11,7 +11,7 @@ export default function CreditSettingsScreen() {
   const columns = creditColumns(s)
   return (
     <section className="flex flex-col gap-5">
-      <PageHeading title="Giá và Coin" />
+      <PageHeading title="Giá và Star" />
       {s.loading ? (
         <CreditSettingsSkeleton />
       ) : (

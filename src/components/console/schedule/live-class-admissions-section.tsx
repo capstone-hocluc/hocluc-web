@@ -75,7 +75,7 @@ export default function LiveClassAdmissionsSection({
                       <p className="truncate text-xs text-text-tertiary">{meta}</p>
                     </div>
                   </div>
-                  {item.refundedAt && <Status tone="warning">Đã hoàn Coin</Status>}
+                  {item.refundedAt && <Status tone="warning">Đã hoàn Star</Status>}
                 </li>
               )
             })}

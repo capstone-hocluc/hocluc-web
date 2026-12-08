@@ -134,10 +134,10 @@ test('course live cards show the three join states and no seat booking UI', asyn
 
   await expect(page.getByRole('button', { name: /Giữ chỗ|Hủy giữ chỗ|Hết chỗ/ })).toHaveCount(0)
   await expect(cards.nth(0).getByRole('button', { name: /^Bắt đầu / })).toBeDisabled()
-  await expect(cards.nth(1).getByRole('button', { name: 'Tham gia · 2 Coin', exact: true })).toBeEnabled()
+  await expect(cards.nth(1).getByRole('button', { name: 'Tham gia · 2 Star', exact: true })).toBeEnabled()
   await expect(cards.nth(2).getByRole('button', { name: 'Tham gia', exact: true })).toBeEnabled()
   await expect(cards.nth(3).getByRole('button', { name: 'Tham gia', exact: true })).toBeEnabled()
-  await expect(cards.nth(4).getByText('Đã hoàn Coin', { exact: true })).toBeVisible()
+  await expect(cards.nth(4).getByText('Đã hoàn Star', { exact: true })).toBeVisible()
   await expect(cards.nth(4).getByRole('link', { name: 'Xem bản ghi', exact: true })).toHaveAttribute('href', REPLAY_URL)
 
   await cards.nth(3).getByRole('button', { name: 'Tham gia', exact: true }).click()
@@ -146,7 +146,7 @@ test('course live cards show the three join states and no seat booking UI', asyn
   expect(calls.room).toEqual(['admitted-live'])
 })
 
-test('first paid join confirms the price, deducts Coin, refreshes balance and opens the room', async ({ page }) => {
+test('first paid join confirms the price, deducts Star, refreshes balance and opens the room', async ({ page }) => {
   const liveNow = Date.now() - 10 * 60 * 1000
   await installRoadmapFixture(page, {
     studies: {
@@ -167,12 +167,12 @@ test('first paid join confirms the price, deducts Coin, refreshes balance and op
   await page.goto(studentRoutes.courseStudy(ROADMAP_IDS.main))
 
   await expect(page.getByText('20', { exact: true })).toBeVisible()
-  await page.getByRole('button', { name: 'Tham gia · 2 Coin', exact: true }).click()
+  await page.getByRole('button', { name: 'Tham gia · 2 Star', exact: true }).click()
 
   const dialog = page.getByRole('alertdialog')
   await expect(dialog).toBeVisible()
-  await expect(dialog).toContainText('2 Coin')
-  await dialog.getByRole('button', { name: 'Tham gia · 2 Coin', exact: true }).click()
+  await expect(dialog).toContainText('2 Star')
+  await dialog.getByRole('button', { name: 'Tham gia · 2 Star', exact: true }).click()
 
   await expect(page).toHaveURL(/\/student\/live-classes\/paid-next\/room$/)
   expect(calls.join).toEqual(['paid-next'])
@@ -199,12 +199,12 @@ test('insufficient credits opens a dialog linking to the credit packs wallet pag
   await installLiveClassRoutes(page, { balance: 0, insufficientCredits: true })
   await page.goto(studentRoutes.courseStudy(ROADMAP_IDS.main))
 
-  await page.getByRole('button', { name: 'Tham gia · 2 Coin', exact: true }).click()
+  await page.getByRole('button', { name: 'Tham gia · 2 Star', exact: true }).click()
   const confirmDialog = page.getByRole('alertdialog')
-  await confirmDialog.getByRole('button', { name: 'Tham gia · 2 Coin', exact: true }).click()
+  await confirmDialog.getByRole('button', { name: 'Tham gia · 2 Star', exact: true }).click()
 
-  const insufficientDialog = page.getByRole('alertdialog', { name: 'Không đủ Coin' })
+  const insufficientDialog = page.getByRole('alertdialog', { name: 'Không đủ Star' })
   await expect(insufficientDialog).toBeVisible()
-  await insufficientDialog.getByRole('button', { name: 'Mua gói Coin', exact: true }).click()
+  await insufficientDialog.getByRole('button', { name: 'Mua gói Star', exact: true }).click()
   await expect(page).toHaveURL(/\/student\/wallet$/)
 })

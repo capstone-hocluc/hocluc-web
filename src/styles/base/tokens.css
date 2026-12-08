@@ -62,6 +62,8 @@
   --color-success: #16a05b;
   --color-warning: #d97706;
   --color-warning-dark: #dca400;
+  /* The gold a credit amount is written in beside its star: dark enough to read on white and on the pale surfaces. */
+  --color-credit: #9a6200;
   --color-danger: #e8324a;
   --color-link: #0b76a8;
   --color-violet: #6d54d4;
@@ -252,6 +254,7 @@ html[data-theme='dark'] {
   --color-success: #65d99c;
   --color-warning: #ffc766;
   --color-warning-dark: #ffd27b;
+  --color-credit: #ffd963;
   --color-danger: #ff8290;
   --color-link: #7bd9ff;
   --color-violet: #b7a6ff;

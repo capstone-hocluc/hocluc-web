@@ -83,7 +83,7 @@ test('Student account compacts and paginates orders, sorts wallet history and si
   await setup(page)
   await page.route('**/api/v1/orders/me', route => route.fulfill({ json: { success: true, data: Array.from({ length: 7 }, (_, index) => ({
     id: `order-${index}`, orderCode: `ORDER-${index}`, status: 'EXPIRED', totalAmount: 49000, createdAt: `2026-11-${String(index + 1).padStart(2, '0')}T00:00:00Z`,
-    items: [{ courseId: null, courseTitle: 'Gói Coin', credits: 50 }],
+    items: [{ courseId: null, courseTitle: 'Gói Star', credits: 50 }],
   })) } }))
   const historyRequests: string[] = []
   await page.route('**/api/v1/credits/me/history*', route => {
@@ -101,8 +101,8 @@ test('Student account compacts and paginates orders, sorts wallet history and si
   await expect(panel.getByRole('button', { name: /ORDER-/ }).first()).toContainText('ORDER-6')
   await panel.getByRole('button', { name: 'Sau', exact: true }).click()
   await expect(panel.getByRole('button', { name: /ORDER-/ })).toHaveCount(2)
-  await page.getByRole('navigation', { name: 'Cài đặt tài khoản' }).getByRole('button', { name: 'Ví Coin' }).click()
-  const history = panel.getByRole('list', { name: 'Lịch sử giao dịch Coin' })
+  await page.getByRole('navigation', { name: 'Cài đặt tài khoản' }).getByRole('button', { name: 'Ví Star' }).click()
+  const history = panel.getByRole('list', { name: 'Lịch sử giao dịch Star' })
   await expect(history.getByRole('listitem')).toHaveCount(5)
   await expect(history.getByRole('listitem').first()).toContainText('Giao dịch 0')
   await panel.getByRole('button', { name: 'Xem thêm', exact: true }).click()

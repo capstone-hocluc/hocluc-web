@@ -60,9 +60,9 @@ function BalanceCard() {
       <Card variant="panel" radius="lg" padding="none" className="flex flex-wrap items-center gap-4 p-4">
         <CreditIcon size={44} />
         <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <p className="text-[28px] leading-none font-bold text-text-heading tabular-nums">
+          <p className="credit-amount text-[28px] leading-none font-bold tabular-nums">
             {(shown.value ?? balance.available).toLocaleString('vi-VN')}
-            <span className="ml-2 text-lg font-semibold text-text-muted">{CREDIT_UNIT}</span>
+            <span className="ml-2 text-lg font-semibold">{CREDIT_UNIT}</span>
           </p>
           <p className="text-sm text-text-body">
             {balance.bonus.toLocaleString('vi-VN')} {CREDIT_UNIT} thưởng · {balance.paid.toLocaleString('vi-VN')}{' '}
@@ -82,7 +82,7 @@ function BalanceCard() {
 function BalanceLoadError({ hasPreviousBalance = false }: { hasPreviousBalance?: boolean }) {
   return (
     <Notice tone="danger" className="flex-wrap justify-between gap-3">
-      <span>{hasPreviousBalance ? 'Không thể cập nhật số dư. Bạn đang xem số dư lần tải trước.' : 'Không tải được số dư Ví Coin.'}</span>
+      <span>{hasPreviousBalance ? 'Không thể cập nhật số dư. Bạn đang xem số dư lần tải trước.' : 'Không tải được số dư Ví Star.'}</span>
       <Button appearance="outline" size="sm" onClick={() => void refreshCredits()}>Thử lại</Button>
     </Notice>
   )
@@ -91,7 +91,7 @@ function BalanceLoadError({ hasPreviousBalance = false }: { hasPreviousBalance?:
 /** What one star costs in a pack, rounded to the đồng. */
 const perStar = (pack: CreditPack) => Math.round(pack.price / pack.credits)
 
-/** A pack's name when it says more than its size ("Gói 50" for 50 Coin says nothing new). */
+/** A pack's name when it says more than its size ("Gói 50" for 50 Star says nothing new). */
 const packName = (pack: CreditPack) => (/^gói\s*\d+$/i.test(pack.name.trim()) ? null : pack.name)
 
 function Packs({ onOpenPayment }: StudentWalletPageProps) {
@@ -150,7 +150,7 @@ function Packs({ onOpenPayment }: StudentWalletPageProps) {
         />
         {status === 'ready' && packs && packs.length === 0 && <MascotState title="Chưa có gói nào đang bán" />}
         {status === 'ready' && packs && packs.length > 0 && (
-          <ul className="grid max-h-[360px] grid-cols-3 gap-3 overflow-y-auto px-1 pt-3 pb-1 max-[1100px]:grid-cols-2 max-[760px]:grid-cols-1" aria-label="Các gói Coin" tabIndex={0}>
+          <ul className="grid max-h-[360px] grid-cols-3 gap-3 overflow-y-auto px-1 pt-3 pb-1 max-[1100px]:grid-cols-2 max-[760px]:grid-cols-1" aria-label="Các gói Star" tabIndex={0}>
             {packs.map((pack, index) => (
               <PackCard
                 key={pack.id}
@@ -175,7 +175,7 @@ function Packs({ onOpenPayment }: StudentWalletPageProps) {
 /** One star per tier of the pack, a little apart: its size at a glance. */
 function StarStack({ count }: { count: number }) {
   return (
-    <span className="flex shrink-0 items-center gap-0.5 [&_svg]:size-7 max-[760px]:[&_svg]:size-6" aria-hidden="true">
+    <span className="flex shrink-0 items-center gap-0.5 max-[760px]:[&_img]:size-6" aria-hidden="true">
       {Array.from({ length: count }, (_, i) => (
         <CreditIcon key={i} size={40} />
       ))}
@@ -220,9 +220,9 @@ function PackCard({
         <StarStack count={tier} />
       </span>
       <div className="flex min-w-0 flex-col items-center gap-1 max-[760px]:flex-1 max-[760px]:items-start">
-        <p className="text-xl leading-none font-bold text-text-heading tabular-nums max-[760px]:text-xl">
+        <p className="credit-amount text-xl leading-none font-bold tabular-nums max-[760px]:text-xl">
           {pack.credits.toLocaleString('vi-VN')}
-          <span className="ml-1.5 text-base font-semibold text-text-muted">{CREDIT_UNIT}</span>
+          <span className="ml-1.5 text-base font-semibold">{CREDIT_UNIT}</span>
         </p>
         {name && <p className="text-sm text-text-body">{name}</p>}
         <p className="flex flex-wrap justify-center gap-x-1.5 text-xs whitespace-nowrap text-text-muted max-[760px]:justify-start">
@@ -295,7 +295,7 @@ function History() {
         {rows !== null && rows.length === 0 && <MascotState title={`Chưa có giao dịch ${CREDIT_UNIT}`} />}
         {rows !== null && rows.length > 0 && (
           <Card radius="lg" padding="none">
-            <ul className="max-h-[300px] divide-y divide-line overflow-y-auto" aria-label="Lịch sử giao dịch Coin" tabIndex={0}>
+            <ul className="max-h-[300px] divide-y divide-line overflow-y-auto" aria-label="Lịch sử giao dịch Star" tabIndex={0}>
               {rows.map((row) => (
                 <HistoryRow key={row.id} row={row} />
               ))}
@@ -332,6 +332,7 @@ function HistoryRow({ row }: { row: CreditEntry }) {
         <CreditAmount
           value={row.amount}
           signed
+          tone="inherit"
           className={cn(row.amount > 0 ? 'text-success' : 'text-text-body')}
         />
       ) : (

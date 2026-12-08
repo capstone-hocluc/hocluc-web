@@ -48,7 +48,7 @@ export default function LiveClassJoinButton({
           description={
             <>
               Tham gia buổi học <strong>{liveClass.title}</strong> sẽ trừ{' '}
-              <strong>
+              <strong className="credit-amount">
                 {join.price} {CREDIT_UNIT}
               </strong>{' '}
               (chỉ tính một lần cho buổi học này).
@@ -65,18 +65,18 @@ export default function LiveClassJoinButton({
 
       {join.insufficientOpen && (
         <ConfirmDialog
-          title="Không đủ Coin"
+          title="Không đủ Star"
           description={
             <>
               Bạn cần có ít nhất{' '}
-              <strong>
+              <strong className="credit-amount">
                 {join.price} {CREDIT_UNIT}
               </strong>{' '}
-              để tham gia buổi học này. Hãy mua thêm gói Coin để tiếp tục.
+              để tham gia buổi học này. Hãy mua thêm gói Star để tiếp tục.
             </>
           }
           cancelLabel="Đóng"
-          confirmLabel="Mua gói Coin"
+          confirmLabel="Mua gói Star"
           onCancel={() => join.setInsufficientOpen(false)}
           onConfirm={join.goToBuyCredits}
         />

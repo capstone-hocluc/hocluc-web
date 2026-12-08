@@ -70,6 +70,10 @@
 .credit-arrival.is-leaving {
   animation: credit-card-out 320ms ease-in forwards;
 }
+/* In the learner's area a credit amount is written in the star's gold; the console keeps its plain figures. */
+html[data-learner] .credit-amount {
+  color: var(--color-credit);
+}
 .credit-chip {
   display: inline-flex;
   align-items: center;

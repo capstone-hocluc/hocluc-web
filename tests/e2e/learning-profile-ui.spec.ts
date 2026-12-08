@@ -251,7 +251,7 @@ test('Course live cards respect joinability, timezone, recordings, filters and p
   await expect(cards.nth(0).getByRole('button', { name: /^Bắt đầu / })).toBeDisabled()
   await expect(cards.nth(1).getByRole('button', { name: 'Tham gia', exact: true })).toBeEnabled()
   await expect(cards.nth(2).getByRole('button', { name: /^Bắt đầu / })).toBeDisabled()
-  await expect(cards.nth(3).getByRole('button', { name: 'Tham gia · 2 Coin', exact: true })).toBeEnabled()
+  await expect(cards.nth(3).getByRole('button', { name: 'Tham gia · 2 Star', exact: true })).toBeEnabled()
   await expect(cards.nth(4).getByRole('button', { name: 'Tham gia', exact: true })).toBeEnabled()
   await expect(cards.nth(5).getByRole('link', { name: 'Xem bản ghi', exact: true })).toHaveAttribute('href', 'https://example.invalid/recording')
   await page.screenshot({ path: testInfo.outputPath('course-live-cards-desktop.png'), fullPage: true })

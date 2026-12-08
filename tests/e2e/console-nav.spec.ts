@@ -56,7 +56,7 @@ const EXPECTED_MENU: Record<MenuRole, SidebarGroup[]> = {
     { label: 'Hệ thống', items: ['Nhân sự & phân quyền'] },
     {
       label: 'Cấu hình hệ thống',
-      items: ['Ngưỡng AI', 'Giá và Coin', 'Zoom', 'Email', 'SePay', 'Cấu hình AI'],
+      items: ['Ngưỡng AI', 'Giá và Star', 'Zoom', 'Email', 'SePay', 'Cấu hình AI'],
     },
   ],
 }
@@ -75,7 +75,7 @@ const TAB_ONLY_PAGES = [
   'Khung đề thi',
   'Điểm danh',
   'Ghi danh',
-  'Coin',
+  'Star',
 ]
 const ALSO_HIDDEN: Partial<Record<MenuRole, string[]>> = {
   TEACHER: ['Trợ lý AI', 'Bài kiểm tra', 'Bài thi thử', 'Bài làm học viên', 'Duyệt lời giải AI'],
