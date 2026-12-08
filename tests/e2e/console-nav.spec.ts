@@ -27,7 +27,7 @@ const EXPECTED_MENU: Record<MenuRole, SidebarGroup[]> = {
   MANAGER: [
     { label: '', items: ['Tổng quan'] },
     { label: 'Đào tạo', items: ['Khóa học', 'Bài kiểm tra', 'Ngân hàng câu hỏi'] },
-    { label: 'Học viên & thanh toán', items: ['Học viên', 'Thanh toán'] },
+    { label: 'Học viên & thanh toán', items: ['Học viên', 'Thanh toán', 'Doanh thu'] },
     { label: 'Vận hành', items: ['Lịch dạy', 'Giám sát hỗ trợ'] },
     { label: 'Hệ thống', items: ['Nhân sự & phân quyền'] },
   ],
@@ -51,7 +51,7 @@ const EXPECTED_MENU: Record<MenuRole, SidebarGroup[]> = {
   ADMINISTRATOR: [
     { label: '', items: ['Tổng quan'] },
     { label: 'Đào tạo', items: ['Khóa học', 'Bài kiểm tra', 'Ngân hàng câu hỏi'] },
-    { label: 'Học viên & thanh toán', items: ['Học viên', 'Thanh toán'] },
+    { label: 'Học viên & thanh toán', items: ['Học viên', 'Thanh toán', 'Doanh thu'] },
     { label: 'Vận hành', items: ['Phân công Mentor'] },
     { label: 'Hệ thống', items: ['Nhân sự & phân quyền'] },
     {
