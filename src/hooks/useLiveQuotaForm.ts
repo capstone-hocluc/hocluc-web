@@ -31,7 +31,12 @@ const BLANK: LiveQuotaFormState = {
 }
 
 /** The create and edit dialogs share this: options, eligible teachers, validation and the two saves. */
-export function useLiveQuotaForm(initial: Partial<LiveQuotaFormState>, weeklyCap: number) {
+export function useLiveQuotaForm(
+  initial: Partial<LiveQuotaFormState>,
+  weeklyCap: number,
+  /** Names of the teachers already holding a share, from the quota being edited. */
+  shareNames: Record<string, string> = {}
+) {
   const [form, setForm] = useState<LiveQuotaFormState>({ ...BLANK, ...initial })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -51,7 +56,7 @@ export function useLiveQuotaForm(initial: Partial<LiveQuotaFormState>, weeklyCap
     ...(teachersResource.data ?? []),
     ...Object.keys(form.shares)
       .filter((teacherId) => !(teachersResource.data ?? []).some((item) => item.teacherId === teacherId))
-      .map((teacherId) => ({ teacherId, name: 'Giảng viên đã giao', email: '' })),
+      .map((teacherId) => ({ teacherId, name: shareNames[teacherId] ?? 'Giảng viên đã giao', email: '' })),
   ]
 
   const patch = (next: Partial<LiveQuotaFormState>) => setForm((current) => ({ ...current, ...next }))

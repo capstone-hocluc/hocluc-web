@@ -1,5 +1,4 @@
 import DataTable from '../../console/data-table'
-import Notice from '../../console/notice'
 import PageHeading from '../../console/page-heading'
 import ScheduleResourceState from '../../console/schedule/schedule-resource-state'
 import Button from '../../console/button'
@@ -8,11 +7,15 @@ import { FilterGroup, FilterSelect, FilterToolbar } from '../../console/filter-t
 import { useLiveKpi } from '../../../hooks/useLiveKpi'
 import { liveKpiColumns } from './live-kpi-columns'
 import LiveKpiNextWeekList from './LiveKpiNextWeekList'
+import LiveKpiNextWeekSkeleton from './LiveKpiNextWeekSkeleton'
 import LiveKpiSkeleton from './LiveKpiSkeleton'
 
 export default function LiveKpiScreen() {
   const s = useLiveKpi()
   const teachers = s.kpi?.teachers ?? []
+  // Nothing is asked for until both ends of the range are picked.
+  const rangeReady = Boolean(s.range.from && s.range.to)
+  const loading = s.status === 'loading'
 
   return (
     <section className="flex flex-col gap-5">
@@ -47,11 +50,9 @@ export default function LiveKpiScreen() {
           </FilterGroup>
         </FilterToolbar>
 
-        {s.status === 'loading' ? (
-          <div className="p-4">
-            <LiveKpiSkeleton />
-          </div>
-        ) : (
+        {loading ? (
+          <LiveKpiSkeleton />
+        ) : rangeReady ? (
           <ScheduleResourceState inset status={s.status} errorMessage={s.errorMessage} onRetry={s.reload}>
             <DataTable
               columns={liveKpiColumns()}
@@ -60,14 +61,14 @@ export default function LiveKpiScreen() {
               emptyMessage="Không có giảng viên nào trong khoảng ngày này."
             />
           </ScheduleResourceState>
-        )}
+        ) : null}
       </section>
 
-      {s.status === 'loading' ? null : s.kpi ? (
+      {loading ? (
+        <LiveKpiNextWeekSkeleton />
+      ) : rangeReady && s.kpi ? (
         <LiveKpiNextWeekList items={s.kpi.nextWeek} />
-      ) : (
-        <Notice tone="warning">Không tải được các chỉ tiêu còn thiếu của tuần tới.</Notice>
-      )}
+      ) : null}
     </section>
   )
 }

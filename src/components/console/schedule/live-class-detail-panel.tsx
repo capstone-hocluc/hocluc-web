@@ -50,8 +50,9 @@ export default function LiveClassDetailPanel({
   onRefund,
 }: Props) {
   const dateKey = dateKeyOfInstant(liveClass.startTime)
-  const isEditable = canManage && liveClass.status !== 'CANCELLED' && liveClass.status !== 'COMPLETED'
-  const canCancel = canManage && liveClass.status === 'SCHEDULED'
+  // The backend only moves a class or gives it another teacher while it is still SCHEDULED.
+  const canReschedule = canManage && liveClass.status === 'SCHEDULED'
+  const canCancel = canReschedule
   const isActiveOrPast = liveClass.status === 'LIVE' || liveClass.status === 'COMPLETED'
   const canRefund = canManage && isActiveOrPast && !liveClass.refunded
   const ran = liveClass.actualStartAt || liveClass.actualEndAt
@@ -127,9 +128,9 @@ export default function LiveClassDetailPanel({
           <Notice tone="danger">Giảng viên cần kết nối lại Zoom trước buổi học.</Notice>
         )}
 
-        {(isEditable || canRefund) && (
+        {(canReschedule || canRefund) && (
           <div className="flex flex-wrap gap-2">
-            {isEditable && (
+            {canReschedule && (
               <>
                 <Button appearance="outline" onClick={onReschedule}>
                   <CalendarClock size={15} />

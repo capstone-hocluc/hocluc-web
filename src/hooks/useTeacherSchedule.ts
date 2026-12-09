@@ -18,8 +18,13 @@ import { dateKeyOfInstant, formatClockFromInstant, formatDdMmYyyy } from '../lib
 import { getErrorMessage } from '../lib/errors'
 import { ApiError } from '../lib/api'
 import { teacherLiveRoomPath } from '../lib/console-routes'
-import { getLiveClassRules } from '../services/liveClassSettingsService'
-import { bookingErrorMessage, cancelTeacherLiveSession, updateTeacherLiveSession } from '../services/liveQuotaService'
+import { getLiveClassRules } from '../services/liveBookingService'
+import {
+  bookingErrorMessage,
+  cancelTeacherLiveSession,
+  updateTeacherLiveSession,
+  type UpdateTeacherLiveSessionRequest,
+} from '../services/liveQuotaService'
 
 export interface TeacherTodoItem {
   kind: 'content'
@@ -54,6 +59,8 @@ export function useTeacherSchedule() {
   })
   const [errorMessage, setErrorMessage] = useState(initialZoomFeedback.error)
   const [notice, setNotice] = useState(initialZoomFeedback.notice)
+  const [moveError, setMoveError] = useState('')
+  const [cancelError, setCancelError] = useState('')
 
   useEffect(() => {
     const id = window.setInterval(() => setNowMs(Date.now()), 30_000)
@@ -117,7 +124,19 @@ export function useTeacherSchedule() {
     liveClass.status === 'SCHEDULED' && nowMs <= moveDeadlineMs(liveClass)
   const moveDeadlineText = (liveClass: ConsoleLiveClass) => `Chỉ dời được đến ${deadlineLabel(moveDeadlineMs(liveClass))}.`
   /** True when cancelling now already counts as an absence. */
-  const isLateCancel = (liveClass: ConsoleLiveClass) => nowMs > moveDeadlineMs(liveClass)
+  const isLateCancel = (liveClass: ConsoleLiveClass) => {
+    const startMs = Date.parse(liveClass.startTime)
+    if (nowMs <= startMs - leadMs) return false
+    const minBookings = rules?.minBookings ?? 0
+    if (minBookings <= 0) return true
+    // A class that could not have gone ahead anyway — booking closed, too few seats held — is not an absence.
+    const bookingClosed = nowMs >= startMs - (rules?.bookingCloseMinutes ?? 0) * 60_000
+    if (!bookingClosed) return true
+    return (liveClass.bookedCount ?? liveClass.admittedCount ?? 0) >= minBookings
+  }
+  /** The backend refuses a cancel once the class has started. */
+  const canCancelClass = (liveClass: ConsoleLiveClass) =>
+    liveClass.status === 'SCHEDULED' && nowMs < Date.parse(liveClass.startTime)
   const canOpenClass = (liveClass: ConsoleLiveClass) =>
     (liveClass.status === 'LIVE' || liveClass.status === 'SCHEDULED') &&
     nowMs >= Date.parse(liveClass.startTime) - openMs &&
@@ -243,17 +262,17 @@ export function useTeacherSchedule() {
     }
   }
 
-  const runMove = async (startTime: string, durationMinutes: number) => {
+  const runMove = async (body: UpdateTeacherLiveSessionRequest) => {
     if (!moveTarget) return
     setBusy(true)
-    setErrorMessage('')
+    setMoveError('')
     try {
-      await updateTeacherLiveSession(moveTarget.id, { startTime, durationMinutes })
+      await updateTeacherLiveSession(moveTarget.id, body)
       setMoveTarget(null)
       setNotice('Đã dời buổi học. Học viên giữ chỗ đã được trả Star.')
       reloadAll()
     } catch (error) {
-      setErrorMessage(bookingErrorMessage(error, getErrorMessage(error)))
+      setMoveError(bookingErrorMessage(error, getErrorMessage(error)))
     } finally {
       setBusy(false)
     }
@@ -262,17 +281,34 @@ export function useTeacherSchedule() {
   const runCancel = async (reason: string) => {
     if (!cancelTarget) return
     setBusy(true)
-    setErrorMessage('')
+    setCancelError('')
     try {
       await cancelTeacherLiveSession(cancelTarget.id, reason)
       setCancelTarget(null)
       setNotice('Đã hủy buổi học.')
       reloadAll()
     } catch (error) {
-      setErrorMessage(bookingErrorMessage(error, getErrorMessage(error)))
+      setCancelError(bookingErrorMessage(error, getErrorMessage(error)))
     } finally {
       setBusy(false)
     }
+  }
+
+  const openMove = (liveClass: ConsoleLiveClass) => {
+    setMoveError('')
+    setMoveTarget(liveClass)
+  }
+  const closeMove = () => {
+    setMoveError('')
+    setMoveTarget(null)
+  }
+  const openCancel = (liveClass: ConsoleLiveClass) => {
+    setCancelError('')
+    setCancelTarget(liveClass)
+  }
+  const closeCancel = () => {
+    setCancelError('')
+    setCancelTarget(null)
   }
 
   return {
@@ -311,16 +347,21 @@ export function useTeacherSchedule() {
     handleEnd,
     rules,
     moveTarget,
-    setMoveTarget,
+    openMove,
+    closeMove,
+    moveError,
     cancelTarget,
-    setCancelTarget,
+    openCancel,
+    closeCancel,
+    cancelError,
     canMoveClass,
+    canCancelClass,
     moveDeadlineText,
     isLateCancel,
     canOpenClass,
     openFromText,
     makeupDays: rules?.makeupDays ?? 0,
-    runMove: (startTime: string, durationMinutes: number) => void runMove(startTime, durationMinutes),
+    runMove: (body: UpdateTeacherLiveSessionRequest) => void runMove(body),
     runCancel: (reason: string) => void runCancel(reason),
     reloadAll,
   }

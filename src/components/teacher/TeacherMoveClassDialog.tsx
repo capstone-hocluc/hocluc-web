@@ -6,7 +6,8 @@ import Field, { fieldControlClass } from '../console/form-field'
 import Notice from '../console/notice'
 import Button from '../console/button'
 import type { ConsoleLiveClass } from '../../services/liveClassService'
-import type { LiveClassRules } from '../../services/liveClassSettingsService'
+import type { LiveClassRules } from '../../services/liveBookingService'
+import type { UpdateTeacherLiveSessionRequest } from '../../services/liveQuotaService'
 import { dateKeyOfInstant, formatClockFromInstant } from '../../lib/liveScheduleFormat'
 import { localDateTimeToInstant } from '../../lib/scheduling'
 
@@ -16,7 +17,7 @@ interface Props {
   busy: boolean
   errorMessage: string
   onClose: () => void
-  onSubmit: (startTime: string, durationMinutes: number) => void
+  onSubmit: (body: UpdateTeacherLiveSessionRequest) => void
 }
 
 export default function TeacherMoveClassDialog({
@@ -27,12 +28,18 @@ export default function TeacherMoveClassDialog({
   onClose,
   onSubmit,
 }: Props) {
-  const [dateKey, setDateKey] = useState(() => dateKeyOfInstant(liveClass.startTime))
-  const [startClock, setStartClock] = useState(() => formatClockFromInstant(liveClass.startTime))
-  const [duration, setDuration] = useState(() =>
-    Math.round((Date.parse(liveClass.endTime) - Date.parse(liveClass.startTime)) / 60_000)
-  )
+  const originalDateKey = dateKeyOfInstant(liveClass.startTime)
+  const originalClock = formatClockFromInstant(liveClass.startTime)
+  const originalDuration = Math.round((Date.parse(liveClass.endTime) - Date.parse(liveClass.startTime)) / 60_000)
+  const [dateKey, setDateKey] = useState(originalDateKey)
+  const [startClock, setStartClock] = useState(originalClock)
+  const [duration, setDuration] = useState(originalDuration)
   const [localError, setLocalError] = useState('')
+
+  const startChanged = dateKey !== originalDateKey || startClock !== originalClock
+  const durationChanged = duration !== originalDuration
+  // The backend treats either field as a move: it releases every seat and tells every booked student.
+  const changed = startChanged || durationChanged
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -44,9 +51,15 @@ export default function TeacherMoveClassDialog({
       setLocalError(`Thời lượng từ ${rules.minDurationMinutes} đến ${rules.maxDurationMinutes} phút.`)
       return
     }
+    if (!changed) return
     setLocalError('')
-    const [hour, minute] = startClock.split(':').map(Number)
-    onSubmit(localDateTimeToInstant(dateKey, hour, minute), duration)
+    const body: UpdateTeacherLiveSessionRequest = {}
+    if (startChanged) {
+      const [hour, minute] = startClock.split(':').map(Number)
+      body.startTime = localDateTimeToInstant(dateKey, hour, minute)
+    }
+    if (durationChanged) body.durationMinutes = duration
+    onSubmit(body)
   }
 
   return (
@@ -62,7 +75,7 @@ export default function TeacherMoveClassDialog({
           <Button type="button" appearance="outline" disabled={busy} onClick={onClose}>
             Hủy
           </Button>
-          <Button type="submit" disabled={busy}>
+          <Button type="submit" disabled={busy || !changed}>
             {busy ? 'Đang lưu…' : 'Dời buổi'}
           </Button>
         </>
@@ -95,7 +108,9 @@ export default function TeacherMoveClassDialog({
         </Field>
 
         <p className="m-0 text-sm text-text-tertiary">
-          Học viên đã giữ chỗ sẽ được trả Star và có thể đặt lại.
+          {changed
+            ? 'Học viên đã giữ chỗ sẽ được trả Star và có thể đặt lại.'
+            : 'Buổi học giữ nguyên như đã xếp.'}
         </p>
       </div>
     </ConsoleDialog>

@@ -24,7 +24,8 @@ export default function LiveQuotaEditDialog({ quota, weeklyCap, onClose, onSaved
       endsOn: quota.endsOn ?? '',
       shares: Object.fromEntries(quota.teachers.map((t) => [t.teacherId, t.weeklySessions])),
     },
-    weeklyCap
+    weeklyCap,
+    Object.fromEntries(quota.teachers.map((t) => [t.teacherId, t.name]))
   )
 
   const submit = (event: FormEvent<HTMLFormElement>) => {

@@ -2,9 +2,10 @@ import { useEffect, useState } from 'react'
 import {
   getLiveClassSettings,
   saveLiveClassSettings,
-  type LiveClassRules,
   type LiveClassSettings,
 } from '../services/liveClassSettingsService'
+import type { LiveClassRules } from '../services/liveBookingService'
+import { liveClassFields } from '../components/management/system-settings/liveClassFields'
 
 const EMPTY: LiveClassRules = {
   bookingLeadDays: 0,
@@ -32,6 +33,13 @@ function validate(values: LiveClassRules): string {
   const entries = Object.entries(values) as Array<[keyof LiveClassRules, number]>
   if (entries.some(([, value]) => !Number.isFinite(value) || value < 0)) {
     return 'Không có giá trị âm.'
+  }
+  // Save is a click handler, so the inputs' own `max` is not enforced: check the ranges here too.
+  for (const field of liveClassFields) {
+    const value = values[field.key]
+    if (value < (field.min ?? 0) || value > field.max) {
+      return `${field.label}: ${field.min ?? 0} – ${field.max}.`
+    }
   }
   if (values.refundBelowPercent > 100 || values.kpiMinTaughtPercent > 100) {
     return 'Phần trăm không được vượt quá 100.'

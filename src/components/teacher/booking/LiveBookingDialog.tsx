@@ -7,9 +7,9 @@ import Field, { fieldControlClass, textareaControlClass } from '../../console/fo
 import Notice from '../../console/notice'
 import SelectField from '../../console/select-field'
 import Switch from '../../console/switch'
-import { dateKeyOfInstant, formatClockFromInstant, formatDdMmYyyy } from '../../../lib/liveScheduleFormat'
+import { dateKeyOfInstant, formatDdMmYyyy } from '../../../lib/liveScheduleFormat'
 import { localDateTimeToInstant } from '../../../lib/scheduling'
-import type { LiveClassRules } from '../../../services/liveClassSettingsService'
+import type { LiveClassRules } from '../../../services/liveBookingService'
 import type {
   BookingErrorField,
   CreateTeacherLiveSessionRequest,
@@ -17,6 +17,7 @@ import type {
   TeacherPendingMakeup,
 } from '../../../services/liveQuotaService'
 import type { BookingFieldErrors } from '../../../hooks/useLiveSessionBooking'
+import { suggestBookingStart } from './booking-suggestion'
 
 interface Props {
   rules: LiveClassRules
@@ -36,9 +37,7 @@ function quotaLabel(quota: TeacherLiveQuota) {
 }
 
 function makeupLabel(makeup: TeacherPendingMakeup) {
-  const due = makeup.makeupDueAt
-    ? ` · hạn ${formatDdMmYyyy(makeup.makeupDueAt.slice(0, 10))}`
-    : ''
+  const due = makeup.makeupDueAt ? ` · hạn ${formatDdMmYyyy(dateKeyOfInstant(makeup.makeupDueAt))}` : ''
   return `${makeup.title}${due}`
 }
 
@@ -54,15 +53,9 @@ export default function LiveBookingDialog({
   onSubmit,
 }: Props) {
   const [quotaId, setQuotaId] = useState(() => quotas[0]?.quotaId ?? '')
-  // Round up to the minute so the default clock, which only shows minutes,
-  // never lands before the earliest bookable instant it is derived from.
-  const [earliestMs] = useState(() => Math.ceil((Date.now() + rules.bookingLeadDays * 86_400_000) / 60_000) * 60_000)
-  // The app's dates are wall-clock in the scheduling timezone, not UTC.
-  const earliestIso = new Date(earliestMs).toISOString()
-  const earliestDateKey = dateKeyOfInstant(earliestIso)
-  const earliestClock = formatClockFromInstant(earliestIso)
-  const [dateKey, setDateKey] = useState(earliestDateKey)
-  const [startClock, setStartClock] = useState(earliestClock)
+  const [suggested] = useState(() => suggestBookingStart(rules.bookingLeadDays, Date.now()))
+  const [dateKey, setDateKey] = useState(suggested.dateKey)
+  const [startClock, setStartClock] = useState(suggested.clock)
   const [duration, setDuration] = useState(60)
   /** What the teacher typed; empty keeps the suggested name for the chosen subject. */
   const [titleDraft, setTitleDraft] = useState('')
@@ -84,8 +77,8 @@ export default function LiveBookingDialog({
     else {
       const [hour, minute] = startClock.split(':').map(Number)
       const instant = localDateTimeToInstant(dateKey, hour, minute)
-      if (Date.parse(instant) < earliestMs) {
-        problems.start = `Chỉ đặt được từ ${formatDdMmYyyy(earliestDateKey)} ${earliestClock} trở đi.`
+      if (Date.parse(instant) < suggested.earliestMs) {
+        problems.start = `Chỉ đặt được từ ${suggested.earliestText} trở đi.`
       }
     }
     if (!Number.isFinite(duration) || duration < rules.minDurationMinutes || duration > rules.maxDurationMinutes) {
@@ -156,7 +149,7 @@ export default function LiveBookingDialog({
             onChange={setDateKey}
             disabled={busy}
             required
-            min={earliestDateKey}
+            min={dateKeyOfInstant(new Date(suggested.earliestMs).toISOString())}
           />
           <label className="flex flex-col gap-2 text-sm font-medium text-text-primary">
             Giờ bắt đầu

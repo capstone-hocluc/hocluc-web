@@ -94,6 +94,7 @@ export default function TeacherSchedulePage() {
           canStart={t.canOpenClass(t.selectedClass)}
           startLabel={startLabelOf(t.selectedClass)}
           canMove={t.canMoveClass(t.selectedClass)}
+          canCancel={t.canCancelClass(t.selectedClass)}
           moveDeadlineText={t.moveDeadlineText(t.selectedClass)}
           makeupDays={t.makeupDays}
           onClose={() => t.setSelectedClass(null)}
@@ -105,12 +106,14 @@ export default function TeacherSchedulePage() {
             t.setContentTarget(target)
           }}
           onMove={() => {
-            t.setMoveTarget(t.selectedClass)
+            const target = t.selectedClass
             t.setSelectedClass(null)
+            if (target) t.openMove(target)
           }}
           onCancel={() => {
-            t.setCancelTarget(t.selectedClass)
+            const target = t.selectedClass
             t.setSelectedClass(null)
+            if (target) t.openCancel(target)
           }}
         />
       )}
@@ -120,8 +123,8 @@ export default function TeacherSchedulePage() {
           liveClass={t.moveTarget}
           rules={t.rules}
           busy={t.busy}
-          errorMessage={t.errorMessage}
-          onClose={() => t.setMoveTarget(null)}
+          errorMessage={t.moveError}
+          onClose={t.closeMove}
           onSubmit={t.runMove}
         />
       )}
@@ -132,8 +135,8 @@ export default function TeacherSchedulePage() {
           late={t.isLateCancel(t.cancelTarget)}
           makeupDays={t.makeupDays}
           busy={t.busy}
-          errorMessage={t.errorMessage}
-          onClose={() => t.setCancelTarget(null)}
+          errorMessage={t.cancelError}
+          onClose={t.closeCancel}
           onSubmit={t.runCancel}
         />
       )}

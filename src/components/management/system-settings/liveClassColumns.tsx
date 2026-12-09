@@ -12,7 +12,7 @@ export function liveClassColumns(s: ReturnType<typeof useLiveClassSettings>): Co
       cell: ({ row }) => (
         <span className="flex flex-col gap-0.5">
           <span className="font-medium">{row.original.label}</span>
-          {row.original.hint && <span className="text-xs font-normal text-text-tertiary">{row.original.hint}</span>}
+          {row.original.hint && <span className="text-sm font-normal text-text-tertiary">{row.original.hint}</span>}
         </span>
       ),
       meta: { className: 'w-2/5' },

@@ -10,7 +10,7 @@ interface Props {
   className?: string
 }
 
-const QUARTER_HOUR_CLOCKS: string[] = (() => {
+export const QUARTER_HOUR_CLOCKS: string[] = (() => {
   const list: string[] = []
   for (let h = 6; h <= 22; h += 1) {
     for (const m of [0, 15, 30, 45]) {
@@ -20,6 +20,11 @@ const QUARTER_HOUR_CLOCKS: string[] = (() => {
   }
   return list
 })()
+
+/** The first clock the select offers at or after `clock`, or null when it falls past the last one. */
+export function nextOfferedClock(clock: string): string | null {
+  return QUARTER_HOUR_CLOCKS.find((offered) => offered >= clock.slice(0, 5)) ?? null
+}
 
 /** Guarantees strict 24h HH:mm display across all OS/browser locales. */
 export default function ClockSelect({

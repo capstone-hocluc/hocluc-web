@@ -45,36 +45,45 @@ export default function LiveQuotaCreateDialog({ courses, weeklyCap, onClose, onS
       <div className="flex flex-col gap-4">
         {f.error && <Notice tone="danger">{f.error}</Notice>}
 
-        <SelectField
-          ariaLabel="Khóa học"
-          value={f.form.courseId}
-          onChange={f.setCourseId}
-          disabled={f.busy}
-          options={[
-            { id: '', label: 'Chọn khóa học' },
-            ...courses.map((course) => ({ id: course.id, label: course.title })),
-          ]}
-        />
-        <SelectField
-          ariaLabel="Giai đoạn"
-          value={f.form.phaseId}
-          onChange={f.setPhaseId}
-          disabled={f.busy || !f.form.courseId}
-          options={[
-            { id: '', label: 'Chọn giai đoạn' },
-            ...f.options.phases.map((phase) => ({ id: phase.id, label: phase.name })),
-          ]}
-        />
-        <SelectField
-          ariaLabel="Môn học"
-          value={f.form.subjectId}
-          onChange={f.setSubjectId}
-          disabled={f.busy || !f.form.courseId}
-          options={[
-            { id: '', label: 'Chọn môn học' },
-            ...f.options.subjects.map((subject) => ({ id: subject.id, label: subject.name })),
-          ]}
-        />
+        <div className="flex flex-col gap-2">
+          <span className="text-sm font-medium text-text-primary">Khóa học</span>
+          <SelectField
+            ariaLabel="Khóa học"
+            value={f.form.courseId}
+            onChange={f.setCourseId}
+            disabled={f.busy}
+            options={[
+              { id: '', label: 'Chọn khóa học' },
+              ...courses.map((course) => ({ id: course.id, label: course.title })),
+            ]}
+          />
+        </div>
+        <div className="flex flex-col gap-2">
+          <span className="text-sm font-medium text-text-primary">Giai đoạn</span>
+          <SelectField
+            ariaLabel="Giai đoạn"
+            value={f.form.phaseId}
+            onChange={f.setPhaseId}
+            disabled={f.busy || !f.form.courseId}
+            options={[
+              { id: '', label: 'Chọn giai đoạn' },
+              ...f.options.phases.map((phase) => ({ id: phase.id, label: phase.name })),
+            ]}
+          />
+        </div>
+        <div className="flex flex-col gap-2">
+          <span className="text-sm font-medium text-text-primary">Môn</span>
+          <SelectField
+            ariaLabel="Môn học"
+            value={f.form.subjectId}
+            onChange={f.setSubjectId}
+            disabled={f.busy || !f.form.courseId}
+            options={[
+              { id: '', label: 'Chọn môn học' },
+              ...f.options.subjects.map((subject) => ({ id: subject.id, label: subject.name })),
+            ]}
+          />
+        </div>
 
         <div className="grid gap-3 sm:grid-cols-2">
           <DateField

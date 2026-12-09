@@ -23,6 +23,8 @@ interface Props {
   /** "Vào dạy", or "Mở lớp từ HH:mm" while the class cannot be opened yet. */
   startLabel: string
   canMove: boolean
+  /** False once the class has started: the backend refuses a cancel then. */
+  canCancel: boolean
   moveDeadlineText: string
   makeupDays: number
   onClose: () => void
@@ -39,6 +41,7 @@ export default function TeacherClassDetailDialog({
   canStart,
   startLabel,
   canMove,
+  canCancel,
   moveDeadlineText,
   makeupDays,
   onClose,
@@ -84,7 +87,7 @@ export default function TeacherClassDetailDialog({
               >
                 Dời buổi
               </Button>
-              <Button type="button" variant="danger" appearance="outline" disabled={busy} onClick={onCancel}>
+              <Button type="button" variant="danger" appearance="outline" disabled={busy || !canCancel} onClick={onCancel}>
                 Hủy buổi
               </Button>
             </>

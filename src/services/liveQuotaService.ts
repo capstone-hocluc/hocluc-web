@@ -1,4 +1,4 @@
-import { request } from '../lib/api'
+import { ApiError, request } from '../lib/api'
 import type { ConsoleLiveClass } from './liveClassService'
 
 /** One teacher's share of a quota, as a manager sets it. */
@@ -211,12 +211,25 @@ export const BOOKING_ERROR_MESSAGES: Record<string, string> = {
   LIVE_CLASS_TOO_EARLY: 'Chưa đến giờ mở lớp.',
 }
 
+/**
+ * Codes whose server message already says what is wrong — a named teacher who cannot teach the
+ * subject, a total over the weekly cap, the allowed duration range — so it is shown as it is.
+ */
+const SERVER_MESSAGE_CODES = new Set(['LIVE_QUOTA_INVALID', 'LIVE_SESSION_DURATION_INVALID'])
+
+function serverMessage(error: unknown): string {
+  if (!(error instanceof ApiError) || !error.code || !SERVER_MESSAGE_CODES.has(error.code)) return ''
+  return error.message || ''
+}
+
 export function bookingErrorField(error: unknown): BookingErrorField {
   const code = (error as { code?: string } | null)?.code
   return (code && BOOKING_ERROR_FIELDS[code]) || 'form'
 }
 
 export function bookingErrorMessage(error: unknown, fallback: string): string {
+  const fromServer = serverMessage(error)
+  if (fromServer) return fromServer
   const code = (error as { code?: string } | null)?.code
   return (code && BOOKING_ERROR_MESSAGES[code]) || fallback
 }
@@ -233,6 +246,8 @@ export const QUOTA_ERROR_MESSAGES: Record<string, string> = {
 }
 
 export function quotaErrorMessage(error: unknown, fallback: string): string {
+  const fromServer = serverMessage(error)
+  if (fromServer) return fromServer
   const code = (error as { code?: string } | null)?.code
   return (code && QUOTA_ERROR_MESSAGES[code]) || fallback
 }

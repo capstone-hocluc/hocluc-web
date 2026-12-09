@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useScheduleResource } from './useScheduleResource'
 import { getErrorMessage } from '../lib/errors'
-import { getLiveClassRules } from '../services/liveClassSettingsService'
+import { getLiveClassRules } from '../services/liveBookingService'
 import {
   bookingErrorField,
   bookingErrorMessage,
@@ -56,7 +56,7 @@ export function useLiveSessionBooking(onBooked?: () => void) {
     makeupsResource.reload()
   }
 
-  const book = async (body: CreateTeacherLiveSessionRequest) => {
+  const book = async (body: CreateTeacherLiveSessionRequest, afterBooked?: () => void) => {
     setBusy(true)
     setError('')
     setFieldErrors({})
@@ -66,7 +66,7 @@ export function useLiveSessionBooking(onBooked?: () => void) {
       setPresetMakeupId(null)
       setNotice(created.length > 1 ? `Đã đặt ${created.length} buổi.` : 'Đã đặt buổi học.')
       reloadAll()
-      onBooked?.()
+      ;(afterBooked ?? onBooked)?.()
     } catch (e) {
       const field = bookingErrorField(e)
       const message = bookingErrorMessage(e, getErrorMessage(e))
@@ -80,7 +80,11 @@ export function useLiveSessionBooking(onBooked?: () => void) {
   return {
     rules: rulesResource.data,
     quotas: quotasResource.data ?? [],
+    quotasStatus: quotasResource.status,
+    quotasError: quotasResource.errorMessage,
     makeups: (makeupsResource.data ?? []) as TeacherPendingMakeup[],
+    makeupsStatus: makeupsResource.status,
+    makeupsError: makeupsResource.errorMessage,
     loading,
     open,
     presetMakeupId,
@@ -91,7 +95,7 @@ export function useLiveSessionBooking(onBooked?: () => void) {
     fieldErrors,
     notice,
     clearNotice: () => setNotice(''),
-    book: (body: CreateTeacherLiveSessionRequest) => void book(body),
+    book: (body: CreateTeacherLiveSessionRequest, afterBooked?: () => void) => void book(body, afterBooked),
     reloadAll,
   }
 }

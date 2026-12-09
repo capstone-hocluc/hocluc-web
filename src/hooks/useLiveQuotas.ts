@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useScheduleResource } from './useScheduleResource'
 import { getMainCourses, type Course } from '../services/courseService'
-import { getLiveClassRules } from '../services/liveClassSettingsService'
+import { getLiveClassRules } from '../services/liveBookingService'
 import {
   listLiveQuotas,
   quotaErrorMessage,

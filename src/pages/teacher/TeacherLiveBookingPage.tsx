@@ -2,7 +2,8 @@ import Notice from '../../components/console/notice'
 import Button from '../../components/console/button'
 import ScheduleResourceState from '../../components/console/schedule/schedule-resource-state'
 import WeekNavigator from '../../components/console/schedule/week-navigator'
-import { FilterToolbar } from '../../components/console/filter-toolbar'
+import { FilterGroup, FilterSelect, FilterToolbar } from '../../components/console/filter-toolbar'
+import { RefreshCw } from '../../components/console/icons'
 import TeacherPageHeader from '../../components/teacher/TeacherPageHeader'
 import LiveBookingDialog from '../../components/teacher/booking/LiveBookingDialog'
 import LiveBookingWeekGrid from '../../components/teacher/booking/LiveBookingWeekGrid'
@@ -11,10 +12,15 @@ import TeacherQuotaList from '../../components/teacher/booking/TeacherQuotaList'
 import { useLiveSessionBooking } from '../../hooks/useLiveSessionBooking'
 import { useTeacherBookingWeek } from '../../hooks/useTeacherBookingWeek'
 import { formatWeekRangeLabel } from '../../lib/liveScheduleFormat'
+import { useState } from 'react'
 
 export default function TeacherLiveBookingPage() {
-  const week = useTeacherBookingWeek()
-  const booking = useLiveSessionBooking(week.reload)
+  const [pickedQuotaId, setPickedQuotaId] = useState('')
+  const booking = useLiveSessionBooking()
+  // One share needs no choice; with several the grid shows the course of the one being looked at.
+  const quotaId =
+    booking.quotas.find((quota) => quota.quotaId === pickedQuotaId)?.quotaId ?? booking.quotas[0]?.quotaId ?? ''
+  const week = useTeacherBookingWeek(quotaId || undefined)
   const canBook = booking.quotas.length > 0
 
   return (
@@ -36,7 +42,23 @@ export default function TeacherLiveBookingPage() {
         <Notice tone="danger">Không tải được quy định đặt buổi.</Notice>
       ) : (
         <>
-          <TeacherQuotaList quotas={booking.quotas} />
+          <ScheduleResourceState
+            status={booking.quotasStatus}
+            errorMessage={booking.quotasError || 'Không tải được chỉ tiêu của bạn.'}
+            onRetry={booking.reloadAll}
+          >
+            <TeacherQuotaList quotas={booking.quotas} />
+          </ScheduleResourceState>
+
+          {booking.makeupsStatus === 'error' && (
+            <Notice tone="warning">
+              Không tải được các buổi bù đang chờ.
+              <Button size="sm" appearance="outline" onClick={booking.reloadAll}>
+                <RefreshCw size={14} />
+                Thử lại
+              </Button>
+            </Notice>
+          )}
 
           <section className="overflow-hidden rounded-xl border border-card-border bg-card-background">
             <FilterToolbar>
@@ -46,6 +68,19 @@ export default function TeacherLiveBookingPage() {
                 onNext={week.goNextWeek}
                 onThisWeek={week.goThisWeek}
               />
+              {booking.quotas.length > 1 && (
+                <FilterGroup>
+                  <FilterSelect
+                    ariaLabel="Chỉ tiêu"
+                    value={quotaId}
+                    onChange={setPickedQuotaId}
+                    options={booking.quotas.map((quota) => ({
+                      id: quota.quotaId,
+                      label: `${quota.courseTitle} · ${quota.subjectName}`,
+                    }))}
+                  />
+                </FilterGroup>
+              )}
             </FilterToolbar>
             <ScheduleResourceState
               inset
@@ -69,7 +104,7 @@ export default function TeacherLiveBookingPage() {
           error={booking.error}
           fieldErrors={booking.fieldErrors}
           onClose={booking.closeBooking}
-          onSubmit={booking.book}
+          onSubmit={(body) => booking.book(body, week.reload)}
         />
       )}
     </div>
