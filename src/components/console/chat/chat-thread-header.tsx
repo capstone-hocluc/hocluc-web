@@ -9,13 +9,17 @@ import { ArrowLeft } from '../icons'
 /**
  * The bar over an open conversation: whose it is, what it is about and its state, with the screen's actions on the
  * right. On a phone the list and the conversation take turns, so the bar starts with the way back to the list.
+ *
+ * `details` carries what only one side needs under that line, such as the student's mentor availability and what
+ * the question cost in Star.
  */
-export default function ChatThreadHeader({ name, title, status, statusLabel, meta = [], backLabel, onBack, children }: {
+export default function ChatThreadHeader({ name, title, status, statusLabel, meta = [], details, backLabel, onBack, children }: {
   name?: string
   title: string
   status?: ChatStatus
   statusLabel?: string
   meta?: (string | undefined)[]
+  details?: ReactNode
   backLabel: string
   onBack: () => void
   children?: ReactNode
@@ -35,6 +39,7 @@ export default function ChatThreadHeader({ name, title, status, statusLabel, met
               <span className="truncate">{[statusLabel, ...meta].filter(Boolean).join(' · ')}</span>
             </p>
           )}
+          {details}
         </div>
       </div>
       {children && <div className="flex shrink-0 flex-wrap items-center gap-2">{children}</div>}
