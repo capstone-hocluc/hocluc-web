@@ -87,10 +87,11 @@ export default function TeacherZoomCard({ zoomAccount, loading, busy, onConnect,
               </>
             ) : (
               <>
+                {/* With rooms of its own, an expired Zoom only means the teacher's option is off, not a problem to fix. */}
                 {ownRooms && <p className="text-sm text-text-secondary">Buổi học mở trong phòng của HocLuc, không cần Zoom.</p>}
-                {needsReconnect && <p className="text-sm text-text-tertiary">Kết nối Zoom đã hết hạn hoặc bị thu hồi.</p>}
+                {needsReconnect && !ownRooms && <p className="text-sm text-text-tertiary">Kết nối Zoom đã hết hạn hoặc bị thu hồi.</p>}
                 <Button className="w-full" appearance={ownRooms ? 'outline' : undefined} disabled={busy} onClick={onConnect}>
-                  {busy ? 'Đang chuyển tới Zoom…' : needsReconnect ? 'Kết nối lại Zoom' : ownRooms ? 'Kết nối Zoom riêng' : 'Kết nối Zoom'}
+                  {busy ? 'Đang chuyển tới Zoom…' : ownRooms ? 'Kết nối Zoom riêng' : needsReconnect ? 'Kết nối lại Zoom' : 'Kết nối Zoom'}
                 </Button>
               </>
             )}
