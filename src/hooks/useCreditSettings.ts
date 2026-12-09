@@ -6,7 +6,6 @@ import {
 } from '../services/creditSettingsService'
 const empty: CreditValues = {
   mentorQuestionPrice: 0,
-  liveClassPrice: 0,
   defaultHoldTtlSeconds: 0,
   holdSweepMs: 300000,
   holdSweepBatch: 200,

@@ -1,6 +1,6 @@
 import { request } from '../lib/api'
 export interface CreditValues {
-  mentorQuestionPrice: number; liveClassPrice: number; defaultHoldTtlSeconds: number; holdSweepMs: number; holdSweepBatch: number; mentorReplyWindowSeconds: number
+  mentorQuestionPrice: number; defaultHoldTtlSeconds: number; holdSweepMs: number; holdSweepBatch: number; mentorReplyWindowSeconds: number
   dailyReward: number; milestones: Record<string, number>; monthlyCap: number; bonusTtlSeconds: number; freezePrice: number; maxFreezes: number; practicePassPercentage: number
   aiSolvePrice: number; maxImageBytes: number; aiSolveHoldTtlSeconds: number
 }

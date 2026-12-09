@@ -6,7 +6,6 @@ export const creditFields: {
   max: number
 }[] = [
   { key: 'mentorQuestionPrice', label: 'Hỏi Mentor (Star)', max: 1000000 },
-  { key: 'liveClassPrice', label: 'Vào lớp trực tiếp (Star)', max: 1000000 },
   { key: 'aiSolvePrice', label: 'Giải ảnh bằng AI (Star)', max: 1000000 },
   { key: 'freezePrice', label: 'Bảo vệ chuỗi (Star)', max: 1000000 },
   { key: 'dailyReward', label: 'Thưởng mỗi ngày (Star)', max: 1000000 },
