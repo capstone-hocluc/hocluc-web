@@ -333,7 +333,7 @@ test('teacher schedule shows admissions without attendance controls and edits se
 
   await page.goto('/console/teacher/schedule')
   await expect(page.getByText('Chưa điểm danh')).toHaveCount(0)
-  await expect(page.getByText('3 học viên đã vào lớp')).toBeVisible()
+  await expect(page.getByText('3 học viên đã giữ chỗ')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Điểm danh', exact: true })).toHaveCount(0)
 
   // Open detail dialog: shows admissions and no attendance button.

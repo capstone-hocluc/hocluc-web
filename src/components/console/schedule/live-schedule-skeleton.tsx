@@ -3,7 +3,6 @@ import Skeleton from '../../ui/Skeleton'
 export type LiveScheduleSkeletonVariant =
   | 'management'
   | 'teacher'
-  | 'availability'
   | 'student'
   | 'wizard-sidebar'
 
@@ -31,15 +30,6 @@ export default function LiveScheduleSkeleton({ variant }: { variant: LiveSchedul
           <Skeleton className="h-96 min-w-0 flex-1 rounded-xl" />
           <Skeleton className="h-72 w-full rounded-xl lg:w-80" />
         </div>
-      </div>
-    )
-  }
-
-  if (variant === 'availability') {
-    return (
-      <div className="flex flex-wrap gap-5" role="status" aria-label="Đang tải giờ rảnh">
-        <Skeleton className="h-[480px] min-w-0 flex-1 rounded-xl" />
-        <Skeleton className="h-64 w-full rounded-xl lg:w-80" />
       </div>
     )
   }

@@ -9,7 +9,8 @@ import TeacherCourses from './TeacherCourses'
 import TeacherDashboardOverview from './TeacherDashboardOverview'
 
 const TeacherSchedulePage = lazy(() => import('../../pages/teacher/TeacherSchedulePage'))
-const TeacherAvailabilityPage = lazy(() => import('../../pages/teacher/TeacherAvailabilityPage'))
+const TeacherLiveBookingPage = lazy(() => import('../../pages/teacher/TeacherLiveBookingPage'))
+const TeacherKpiPage = lazy(() => import('../../pages/teacher/TeacherKpiPage'))
 
 interface TeacherDashboardProps {
   page?: string
@@ -77,9 +78,13 @@ function TeacherDashboard({
           <Suspense fallback={<SchedulingPageFallback title="Lịch dạy" />}>
             <TeacherSchedulePage />
           </Suspense>
-        ) : activePage === 'availability' ? (
-          <Suspense fallback={<SchedulingPageFallback title="Giờ rảnh" />}>
-            <TeacherAvailabilityPage />
+        ) : activePage === 'live-booking' ? (
+          <Suspense fallback={<SchedulingPageFallback title="Đăng ký dạy" />}>
+            <TeacherLiveBookingPage />
+          </Suspense>
+        ) : activePage === 'kpi' ? (
+          <Suspense fallback={<SchedulingPageFallback title="Chỉ số dạy" />}>
+            <TeacherKpiPage />
           </Suspense>
         ) : activePage === 'profile' ? (
           <ProfilePage />

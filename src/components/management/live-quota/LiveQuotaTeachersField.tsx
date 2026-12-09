@@ -1,9 +1,7 @@
 import Switch from '../../console/switch'
 import Skeleton from '../../ui/Skeleton'
 import type { EligibleTeacher } from '../../../services/liveQuotaService'
-
-/** teacherId → weekly sessions; a teacher not in the map holds no share. */
-export type QuotaShares = Record<string, number>
+import { sharesTotal, type QuotaShares } from './quota-shares'
 
 interface Props {
   teachers: EligibleTeacher[]
@@ -12,10 +10,6 @@ interface Props {
   weeklyCap: number
   disabled?: boolean
   onChange: (shares: QuotaShares) => void
-}
-
-export function sharesTotal(shares: QuotaShares) {
-  return Object.values(shares).reduce((sum, count) => sum + count, 0)
 }
 
 export default function LiveQuotaTeachersField({

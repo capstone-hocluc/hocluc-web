@@ -10,7 +10,7 @@ import {
 } from '../services/liveQuotaService'
 import { getErrorMessage } from '../lib/errors'
 import { localToday } from '../lib/scheduling'
-import { sharesTotal, type QuotaShares } from '../components/management/live-quota/LiveQuotaTeachersField'
+import { sharesTotal, type QuotaShares } from '../components/management/live-quota/quota-shares'
 
 export interface LiveQuotaFormState {
   courseId: string
