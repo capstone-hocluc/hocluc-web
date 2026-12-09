@@ -41,12 +41,10 @@ test('NextAdmin mentor filters and mobile back navigation remain functional', as
   await page.getByRole('button', { name: 'Chưa đọc', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Chưa đọc', exact: true })).toHaveAttribute('aria-pressed', 'true')
   await page.getByRole('button', { name: 'Tất cả', exact: true }).click()
-  const statusTrigger = page.getByRole('button', { name: /Trạng thái hội thoại$/ })
-  await statusTrigger.click()
-  await page.getByRole('option', { name: 'Đang hỗ trợ', exact: true }).click()
-  await expect(statusTrigger).toContainText('Đang hỗ trợ')
-  // The status list fades out in a layer of its own; measure the page once it has gone.
-  await expect(page.getByRole('listbox')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Chưa đọc', exact: true })).toHaveAttribute('aria-pressed', 'false')
+  const inProgress = page.getByRole('button', { name: 'Đang hỗ trợ', exact: true })
+  await inProgress.click()
+  await expect(inProgress).toHaveAttribute('aria-pressed', 'true')
   await page.setViewportSize({ width: 375, height: 812 })
   await expect(page.getByLabel('Danh sách hội thoại', { exact: true })).toBeHidden()
   await expect(page.getByLabel('Tin nhắn', { exact: true })).toBeVisible()
@@ -739,7 +737,7 @@ test('staff queue paginates more than one hundred requests without duplicates', 
   state.conversationPageSize = 25
   state.addConversations(110)
   await page.goto('/staff/chat-queue')
-  const queueRows = page.locator('section[aria-label="Hàng đợi Hỏi Mentor"] button[aria-pressed]')
+  const queueRows = page.locator('section[aria-label="Hàng đợi Hỏi Mentor"] button[data-chat-row]')
   await expect(queueRows).toHaveCount(25)
   const more = page.getByRole('button', { name: 'Tải thêm yêu cầu', exact: true })
   for (let step = 0; step < 6; step++) {
