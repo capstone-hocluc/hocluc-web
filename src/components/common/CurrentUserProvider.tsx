@@ -27,7 +27,9 @@ function CurrentUserProvider({ children }: { children: ReactNode }) {
   const loadCurrentUser = useCallback(() => {
     if (inFlight.current) return inFlight.current
     const requestEpoch = epoch.current
-    setStatus('loading')
+    // A profile already on screen is refreshed behind it: the guards take 'loading' to mean "nothing to show yet" and
+    // would swap the whole shell for a waiting screen, dropping the page that asked (a saved form, a new photo).
+    setStatus((current) => (current === 'ready' ? current : 'loading'))
     const request = (async () => {
       try {
         const response = await getCurrentProfile()
@@ -41,7 +43,8 @@ function CurrentUserProvider({ children }: { children: ReactNode }) {
         }
         return response.data
       } catch (error) {
-        if (requestEpoch === epoch.current) setStatus('error')
+        // A refresh that fails leaves the loaded profile in place; the caller still gets the error to report.
+        if (requestEpoch === epoch.current) setStatus((current) => (current === 'ready' ? current : 'error'))
         throw error
       } finally {
         if (requestEpoch === epoch.current) inFlight.current = null

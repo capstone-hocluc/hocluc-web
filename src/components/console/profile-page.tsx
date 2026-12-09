@@ -1,15 +1,14 @@
-import { useRef, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { GraduationCap, LockKeyhole, UserRound, type LucideIcon } from './icons'
 import MentorSelfProfile from './mentor-self-profile'
 import { useCurrentUser } from '../../hooks/useCurrentUser'
+import { getErrorMessage, getFieldErrors } from '../../lib/errors'
 import { ROLE_LABELS } from '../../lib/role-home'
 import {
   changePassword,
   updateProfile,
-  uploadAvatar,
   type UpdateProfileRequest,
 } from '../../services/userService'
-import { Avatar, AvatarFallback, AvatarImage } from '../tailgrids/core/avatar'
 import { Card } from '../tailgrids/core/card'
 import { Input } from '../tailgrids/core/input'
 import { Label } from '../tailgrids/core/label'
@@ -17,7 +16,7 @@ import { TextArea } from '../tailgrids/core/text-area'
 import { TextField } from '../tailgrids/core/text-field'
 import { cn } from '../../lib/cn'
 import Button from './button'
-import { getDisplayName, getInitials } from './profile-utils'
+import ProfileAvatar from './profile-avatar'
 
 type Tab = 'account' | 'mentor' | 'security'
 
@@ -36,12 +35,23 @@ function Feedback({ message, error }: { message: string; error?: boolean }) {
   )
 }
 
+/** The profile fields the backend may refuse, by the label the form gives them. */
+const FIELD_LABELS: Record<string, string> = {
+  lastName: 'Họ',
+  firstName: 'Tên',
+  displayName: 'Tên hiển thị',
+  phone: 'Số điện thoại',
+  bio: 'Giới thiệu',
+}
+
 function AccountTab() {
   const { profile, loadCurrentUser } = useCurrentUser()
-  const fileInput = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const [failed, setFailed] = useState(false)
+  const [rejected, setRejected] = useState<string[]>([])
+  // Counts saves: the form is rebuilt after each one so its fields show what the server kept.
+  const [saved, setSaved] = useState(0)
   if (!profile) return null
 
   const finish = (text: string, error = false) => {
@@ -62,67 +72,55 @@ function AccountTab() {
       bio: text('bio') || undefined,
     }
     setBusy(true)
+    setRejected([])
     try {
       await updateProfile(payload)
       await loadCurrentUser()
+      setSaved((count) => count + 1)
       finish('Đã lưu thay đổi.')
     } catch (err) {
-      finish(err instanceof Error ? err.message : 'Không lưu được thay đổi.', true)
+      const fields = Object.keys(getFieldErrors(err)).filter((field) => field in FIELD_LABELS)
+      setRejected(fields)
+      finish(
+        fields.length
+          ? `Kiểm tra lại ${fields.map((field) => FIELD_LABELS[field]).join(', ')}.`
+          : getErrorMessage(err) || 'Không lưu được thay đổi.',
+        true
+      )
     }
   }
 
-  const onPickAvatar = async (file?: File) => {
-    if (!file) return
-    setBusy(true)
-    try {
-      await uploadAvatar(file)
-      await loadCurrentUser()
-      finish('Đã cập nhật ảnh đại diện.')
-    } catch (err) {
-      finish(err instanceof Error ? err.message : 'Không tải được ảnh.', true)
-    }
-  }
+  // A value belongs on the TextField: it hands its own value to the input inside, so one set on the input is ignored.
+  const field = (name: string, value?: string) => ({
+    name,
+    defaultValue: value ?? '',
+    invalid: rejected.includes(name),
+    // Only marks the field: the default behaviour would also block the next submit, silently, until the mark is gone.
+    validationBehavior: 'aria' as const,
+    className: 'w-full gap-2.5',
+  })
 
   return (
     <Card className="bg-transparent p-5">
       <h2 className="mb-6 text-xl leading-7 font-semibold text-text-primary">Thông tin tài khoản</h2>
-      <form className="space-y-6" onSubmit={onSubmit} key={profile.updatedAt ?? profile.id}>
-        <div className="flex items-center gap-4">
-          <Avatar size="xxl">
-            {profile.avatarUrl && <AvatarImage src={profile.avatarUrl} alt={getDisplayName(profile)} />}
-            <AvatarFallback>{getInitials(profile)}</AvatarFallback>
-          </Avatar>
-          <div className="flex flex-col gap-2.5">
-            <Button appearance="outline" size="sm" disabled={busy} onClick={() => fileInput.current?.click()}>
-              Đổi ảnh
-            </Button>
-            <input
-              ref={fileInput}
-              type="file"
-              accept="image/png,image/jpeg,image/gif"
-              className="hidden"
-              onChange={(event) => void onPickAvatar(event.target.files?.[0])}
-            />
-            <p className="text-xs text-text-tertiary">PNG, JPEG hoặc GIF.</p>
-          </div>
-        </div>
-
+      <ProfileAvatar profile={profile} />
+      <form className="mt-6 space-y-6" onSubmit={onSubmit} key={saved}>
         <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-          <TextField className="w-full gap-2.5">
+          <TextField {...field('lastName', profile.lastName)}>
             <Label>Họ</Label>
-            <Input name="lastName" defaultValue={profile.lastName ?? ''} className="w-full" />
+            <Input className="w-full" />
           </TextField>
-          <TextField className="w-full gap-2.5">
+          <TextField {...field('firstName', profile.firstName)}>
             <Label>Tên</Label>
-            <Input name="firstName" defaultValue={profile.firstName ?? ''} className="w-full" />
+            <Input className="w-full" />
           </TextField>
-          <TextField className="w-full gap-2.5">
+          <TextField {...field('displayName', profile.displayName)}>
             <Label>Tên hiển thị</Label>
-            <Input name="displayName" defaultValue={profile.displayName ?? ''} className="w-full" />
+            <Input className="w-full" />
           </TextField>
-          <TextField className="w-full gap-2.5">
+          <TextField {...field('phone', profile.phone)} type="tel">
             <Label>Số điện thoại</Label>
-            <Input name="phone" defaultValue={profile.phone ?? ''} className="w-full" />
+            <Input className="w-full" />
           </TextField>
           <TextField className="w-full gap-2.5" readOnly>
             <Label>Email</Label>
@@ -132,9 +130,9 @@ function AccountTab() {
             <Label>Vai trò hiện tại</Label>
             <Input value={ROLE_LABELS[profile.role]} readOnly className="w-full" />
           </TextField>
-          <TextField className="col-span-1 w-full gap-2.5 md:col-span-2">
+          <TextField {...field('bio', profile.bio)} className="col-span-1 w-full gap-2.5 md:col-span-2">
             <Label>Giới thiệu</Label>
-            <TextArea name="bio" rows={4} defaultValue={profile.bio ?? ''} className="w-full" />
+            <TextArea rows={4} className="w-full" />
           </TextField>
         </div>
 
