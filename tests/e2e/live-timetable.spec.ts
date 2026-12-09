@@ -84,12 +84,13 @@ test('staff schedules without capacity, views admissions, corrects attendance fr
     'lc-live': [
       {
         studentId: IDS.student,
-        studentName: 'Nguyễn Minh Anh',
-        paidAmount: 2,
+        name: 'Nguyễn Minh Anh',
+        kind: 'BOOKED',
+        state: 'HELD',
+        amount: 4,
         paidAt: localDateTimeToInstant(tueDate, 14, 2),
+        cancelledAt: null,
         refundedAt: null,
-        joinedAt: localDateTimeToInstant(tueDate, 14, 3),
-        attendanceMinutes: 45,
       },
     ],
   }
@@ -231,7 +232,7 @@ test('staff schedules without capacity, views admissions, corrects attendance fr
   // LIVE class shows admissions, manual attendance button, and "Hoàn Star" action.
   await page.getByRole('button', { name: 'Xem chi tiết Buổi đang dạy', exact: true }).click()
   await expect(sheet.getByText('Nguyễn Minh Anh', { exact: true })).toBeVisible()
-  await expect(sheet.getByText(/45 phút/)).toBeVisible()
+  await expect(sheet.getByText('Đang giữ Star', { exact: true })).toBeVisible()
   await expect(sheet.getByRole('button', { name: 'Điểm danh', exact: true })).toBeVisible()
 
   await sheet.getByRole('button', { name: 'Hoàn Star', exact: true }).click()
@@ -306,12 +307,13 @@ test('teacher schedule shows admissions without attendance controls and edits se
         answer([
           {
             studentId: 'stu-1',
-            studentName: 'Nguyễn Minh Anh',
-            paidAmount: 2,
+            name: 'Nguyễn Minh Anh',
+            kind: 'BOOKED',
+            state: 'CAPTURED',
+            amount: 4,
             paidAt: localDateTimeToInstant(today, 18, 55),
+            cancelledAt: null,
             refundedAt: null,
-            joinedAt: localDateTimeToInstant(today, 19, 1),
-            attendanceMinutes: 50,
           },
         ])
       )
@@ -333,7 +335,7 @@ test('teacher schedule shows admissions without attendance controls and edits se
   await page.getByRole('button', { name: /Toán tối 2-4 · Buổi 1/ }).click()
   const detail = page.getByRole('dialog', { name: 'Toán tối 2-4 · Buổi 1', exact: true })
   await expect(detail.getByText('Nguyễn Minh Anh', { exact: true })).toBeVisible()
-  await expect(detail.getByText(/50 phút/)).toBeVisible()
+  await expect(detail.getByText('Đã trừ Star', { exact: true })).toBeVisible()
   await expect(detail.getByRole('button', { name: 'Điểm danh', exact: true })).toHaveCount(0)
 
   // Open content editor from detail dialog.
