@@ -1,5 +1,5 @@
 import { request } from '../lib/api'
-import type { AttendanceResponse, BatchAttendanceRequest, DayOfWeek } from '../types/scheduling'
+import type { DayOfWeek } from '../types/scheduling'
 
 /** Live class returned by GET /api/v1/live-classes and detail/mutation endpoints. */
 export interface ConsoleLiveClass {
@@ -347,26 +347,6 @@ export async function refundLiveClass(
     { method: 'POST', auth: true, body }
   )
   if (!response.data) throw new Error('Không thể hoàn Star cho buổi học.')
-  return response.data
-}
-
-export async function getLiveClassAttendances(liveClassId: string): Promise<AttendanceResponse[]> {
-  const response = await request<AttendanceResponse[]>(
-    `/api/v1/live-classes/${encodeURIComponent(liveClassId)}/attendances`,
-    { auth: true }
-  )
-  return response.data ?? []
-}
-
-export async function saveLiveClassAttendances(
-  liveClassId: string,
-  body: BatchAttendanceRequest
-): Promise<AttendanceResponse[]> {
-  const response = await request<AttendanceResponse[]>(
-    `/api/v1/live-classes/${encodeURIComponent(liveClassId)}/attendances`,
-    { method: 'PUT', auth: true, body }
-  )
-  if (!response.data) throw new Error('Không lưu được điểm danh.')
   return response.data
 }
 

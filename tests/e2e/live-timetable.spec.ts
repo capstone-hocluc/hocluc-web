@@ -6,6 +6,27 @@ import type { ConsoleLiveClass, LiveClassAdmissionItem } from '../../src/service
 
 const SUBJECT = '61000000-0000-0000-0000-000000000001'
 
+const LIVE_CLASS_RULES = {
+  bookingLeadDays: 3,
+  bookingCloseMinutes: 60,
+  studentCancelHours: 24,
+  bookPrice: 4,
+  walkInPrice: 6,
+  defaultWeeklyQuota: 3,
+  weeklyCap: 5,
+  minDurationMinutes: 45,
+  maxDurationMinutes: 120,
+  openBeforeMinutes: 15,
+  absentAfterMinutes: 15,
+  makeupDays: 7,
+  refundBelowPercent: 50,
+  kpiMaxLateMinutes: 10,
+  kpiMinTaughtPercent: 75,
+  minBookings: 0,
+  maxSeats: 0,
+  feedbackDays: 7,
+}
+
 function answer(data: unknown, status = 200) {
   return { status, contentType: 'application/json', body: JSON.stringify({ success: status < 400, status, message: 'OK', data }) }
 }
@@ -25,7 +46,7 @@ async function mockTeacherZoom(page: Page, connected = true) {
   )
 }
 
-test('staff schedules without capacity, views admissions, corrects attendance from detail and refunds a live session', async ({ page }) => {
+test('staff schedules without capacity, views admissions and refunds a live session', async ({ page }) => {
   test.setTimeout(120_000)
   await installCrudFixture(page, 'STAFF')
   await mockTeacherZoom(page, true)
@@ -165,24 +186,6 @@ test('staff schedules without capacity, views admissions, corrects attendance fr
 
     const [, id, action] = path.replace('/api/v1/live-classes', '').split('/')
     if (action === 'admissions') return route.fulfill(answer(admissionsByClass[id] ?? []))
-    if (action === 'attendances' && request.method() === 'GET') {
-      return route.fulfill(
-        answer([
-          {
-            id: 'att-1',
-            scheduleId: id,
-            studentId: IDS.student,
-            studentName: 'Nguyễn Minh Anh',
-            studentEmail: 'student@example.invalid',
-            status: 'PRESENT',
-            attendanceMinutes: 45,
-          },
-        ])
-      )
-    }
-    if (action === 'attendances' && request.method() === 'PUT') {
-      return route.fulfill(answer([]))
-    }
     if (action === 'refund' && request.method() === 'POST') {
       refundBodies.push(request.postDataJSON() as Record<string, unknown>)
       classes = classes.map((c) => (c.id === id ? { ...c, refunded: true } : c))
@@ -229,11 +232,12 @@ test('staff schedules without capacity, views admissions, corrects attendance fr
   await expect(sheet.getByRole('button', { name: 'Hoàn Star', exact: true })).toHaveCount(0)
   await sheet.getByRole('button', { name: 'Close', exact: true }).click()
 
-  // LIVE class shows admissions, manual attendance button, and "Hoàn Star" action.
+  // LIVE class shows admissions, the seat count and "Hoàn Star", and no attendance control.
   await page.getByRole('button', { name: 'Xem chi tiết Buổi đang dạy', exact: true }).click()
   await expect(sheet.getByText('Nguyễn Minh Anh', { exact: true })).toBeVisible()
   await expect(sheet.getByText('Đang giữ Star', { exact: true })).toBeVisible()
-  await expect(sheet.getByRole('button', { name: 'Điểm danh', exact: true })).toBeVisible()
+  await expect(sheet.getByText('Chỗ đã giữ', { exact: true })).toBeVisible()
+  await expect(sheet.getByRole('button', { name: 'Điểm danh', exact: true })).toHaveCount(0)
 
   await sheet.getByRole('button', { name: 'Hoàn Star', exact: true }).click()
   const refundDialog = page.getByRole('dialog', { name: 'Hoàn Star buổi học', exact: true })
@@ -300,6 +304,7 @@ test('teacher schedule shows admissions without attendance controls and edits se
     const request = route.request()
     const path = new URL(request.url()).pathname
     if (path === '/api/v1/live-classes') return route.fulfill(answer([completedClass, upcomingClass]))
+    if (path === '/api/v1/live-classes/rules') return route.fulfill(answer(LIVE_CLASS_RULES))
 
     const [, , action] = path.replace('/api/v1/live-classes', '').split('/')
     if (action === 'admissions') {
@@ -337,6 +342,9 @@ test('teacher schedule shows admissions without attendance controls and edits se
   await expect(detail.getByText('Nguyễn Minh Anh', { exact: true })).toBeVisible()
   await expect(detail.getByText('Đã trừ Star', { exact: true })).toBeVisible()
   await expect(detail.getByRole('button', { name: 'Điểm danh', exact: true })).toHaveCount(0)
+  // A SCHEDULED class of the teacher's own can be moved and cancelled.
+  await expect(detail.getByRole('button', { name: 'Dời buổi', exact: true })).toBeVisible()
+  await expect(detail.getByRole('button', { name: 'Hủy buổi', exact: true })).toBeVisible()
 
   // Open content editor from detail dialog.
   await detail.getByRole('button', { name: 'Nội dung buổi', exact: true }).click()

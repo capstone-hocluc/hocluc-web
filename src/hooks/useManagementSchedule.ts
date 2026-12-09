@@ -44,7 +44,6 @@ export function useManagementSchedule() {
   const [rescheduleTarget, setRescheduleTarget] = useState<ConsoleLiveClass | null>(null)
   const [changeTeacherTarget, setChangeTeacherTarget] = useState<ConsoleLiveClass | null>(null)
   const [cancelTarget, setCancelTarget] = useState<ConsoleLiveClass | null>(null)
-  const [attendanceTarget, setAttendanceTarget] = useState<ConsoleLiveClass | null>(null)
   const [refundTarget, setRefundTarget] = useState<ConsoleLiveClass | null>(null)
   const [mutationBusy, setMutationBusy] = useState(false)
   const [mutationError, setMutationError] = useState('')
@@ -227,8 +226,6 @@ export function useManagementSchedule() {
     setChangeTeacherTarget,
     cancelTarget,
     setCancelTarget,
-    attendanceTarget,
-    setAttendanceTarget,
     refundTarget,
     setRefundTarget,
     mutationBusy,
