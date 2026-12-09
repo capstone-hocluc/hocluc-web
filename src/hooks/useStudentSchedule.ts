@@ -1,12 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useScheduleResource } from './useScheduleResource'
-import {
-  getLiveClassesInRange,
-  getMyLiveAttendanceSummary,
-  type ConsoleLiveClass,
-} from '../services/liveClassService'
+import { getLiveClassesInRange, type ConsoleLiveClass } from '../services/liveClassService'
 import type { UserNotification } from '../services/notificationService'
 import { addLocalDays, localDateTimeToInstant, localToday } from '../lib/scheduling'
+
+/** A class that is over: finished, or left without a teacher. */
+const SETTLED_STATUSES = ['COMPLETED', 'TEACHER_ABSENT']
 
 export function useStudentSchedule() {
   const [tab, setTab] = useState<'upcoming' | 'past'>('upcoming')
@@ -29,10 +28,6 @@ export function useStudentSchedule() {
     `student-live-classes:${range.from}:${range.to}`,
     () => getLiveClassesInRange(range)
   )
-  const attendanceResource = useScheduleResource(
-    'student-live-attendance-summary',
-    getMyLiveAttendanceSummary
-  )
 
   const reloadClasses = classesResource.reload
   const classes = useMemo(() => classesResource.data ?? [], [classesResource.data])
@@ -50,7 +45,7 @@ export function useStudentSchedule() {
     const refresh = () => {
       if (document.hidden) return
       const now = Date.now()
-      if (classes.some(c => c.status !== 'CANCELLED' && c.status !== 'COMPLETED' && Date.parse(c.startTime) - 15 * 60_000 <= now && Date.parse(c.endTime) >= now)) reloadClasses()
+      if (classes.some(c => c.status !== 'CANCELLED' && !SETTLED_STATUSES.includes(c.status) && Date.parse(c.startTime) - 15 * 60_000 <= now && Date.parse(c.endTime) >= now)) reloadClasses()
     }
     const timer = window.setInterval(refresh, 30_000)
     document.addEventListener('visibilitychange', refresh)
@@ -62,7 +57,7 @@ export function useStudentSchedule() {
     const endKey = addLocalDays(today, 7)
     const endInstant = Date.parse(localDateTimeToInstant(endKey, 23, 59))
     return classes
-      .filter((c) => c.status !== 'CANCELLED' && c.status !== 'COMPLETED')
+      .filter((c) => c.status !== 'CANCELLED' && !SETTLED_STATUSES.includes(c.status))
       .filter((c) => {
         const endMs = Date.parse(c.endTime)
         const startMs = Date.parse(c.startTime)
@@ -74,7 +69,7 @@ export function useStudentSchedule() {
   const pastClasses = useMemo(
     () =>
       classes
-        .filter((c) => c.status === 'COMPLETED' || (c.status !== 'LIVE' && Date.parse(c.endTime) < nowMs))
+        .filter((c) => SETTLED_STATUSES.includes(c.status) || (c.status !== 'LIVE' && Date.parse(c.endTime) < nowMs))
         .sort((a, b) => Date.parse(b.startTime) - Date.parse(a.startTime)),
     [classes, nowMs]
   )
@@ -93,11 +88,6 @@ export function useStudentSchedule() {
     nextClass,
     upcoming7Days,
     pastClasses,
-    attendance: attendanceResource.data,
-    attendanceStatus: attendanceResource.status,
-    reload: () => {
-      reloadClasses()
-      attendanceResource.reload()
-    },
+    reload: reloadClasses,
   }
 }
