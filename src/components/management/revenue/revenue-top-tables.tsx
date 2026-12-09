@@ -76,24 +76,29 @@ export default function RevenueTopTables({ topCourses, topPacks }: Props) {
 
   return (
     <div className="grid items-start gap-4 lg:grid-cols-2">
-      <Card padding="none" className="overflow-hidden">
-        <h2 className="px-5 pt-5 pb-3 text-base font-medium text-text-primary">Khóa học bán chạy</h2>
-        <DataTable
-          columns={courseColumns}
-          data={topCourses}
-          getRowKey={(row) => row.title}
-          emptyMessage="Chưa có khóa học nào được mua trong khoảng này."
-        />
-      </Card>
-      <Card padding="none" className="overflow-hidden">
-        <h2 className="px-5 pt-5 pb-3 text-base font-medium text-text-primary">Gói {CREDIT_UNIT} bán chạy</h2>
-        <DataTable
-          columns={packColumns}
-          data={topPacks}
-          getRowKey={(row) => row.name}
-          emptyMessage={`Chưa có gói ${CREDIT_UNIT} nào được mua trong khoảng này.`}
-        />
-      </Card>
+      {/* Each title sits above its table, outside the table's card. */}
+      <section className="flex flex-col gap-3">
+        <h2 className="text-base font-medium text-text-primary">Khóa học bán chạy</h2>
+        <Card padding="none" className="overflow-hidden">
+          <DataTable
+            columns={courseColumns}
+            data={topCourses}
+            getRowKey={(row) => row.title}
+            emptyMessage="Chưa có khóa học nào được mua trong khoảng này."
+          />
+        </Card>
+      </section>
+      <section className="flex flex-col gap-3">
+        <h2 className="text-base font-medium text-text-primary">Gói {CREDIT_UNIT} bán chạy</h2>
+        <Card padding="none" className="overflow-hidden">
+          <DataTable
+            columns={packColumns}
+            data={topPacks}
+            getRowKey={(row) => row.name}
+            emptyMessage={`Chưa có gói ${CREDIT_UNIT} nào được mua trong khoảng này.`}
+          />
+        </Card>
+      </section>
     </div>
   )
 }
