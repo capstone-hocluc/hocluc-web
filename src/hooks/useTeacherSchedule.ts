@@ -7,6 +7,7 @@ import {
   endLiveClass,
   getLiveClassesInRange,
   getMyTeacherZoom,
+  setMyZoomForClasses,
   startLiveClass,
   zoomCallbackErrorMessage,
   zoomErrorMessage,
@@ -156,6 +157,21 @@ export function useTeacherSchedule() {
     }
   }
 
+  const handleZoomForClasses = async (use: boolean) => {
+    if (zoomBusy) return
+    setZoomBusy(true)
+    setErrorMessage('')
+    try {
+      await setMyZoomForClasses(use)
+      setNotice(use ? 'Buổi học xếp từ nay sẽ mở bằng Zoom của bạn.' : 'Buổi học xếp từ nay sẽ mở trong phòng HocLuc.')
+      zoomResource.reload()
+    } catch (error) {
+      setErrorMessage(zoomErrorMessage(error, getErrorMessage(error)))
+    } finally {
+      setZoomBusy(false)
+    }
+  }
+
   const handleStart = async (liveClass: ConsoleLiveClass) => {
     setBusy(true)
     setErrorMessage('')
@@ -210,6 +226,7 @@ export function useTeacherSchedule() {
     zoomBusy,
     handleConnectZoom,
     handleDisconnectZoom,
+    handleZoomForClasses,
     goPrevWeek: () => {
       setAnchorDate(addLocalDays(weekStart, -7))
       setSelectedClass(null)

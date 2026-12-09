@@ -2,6 +2,7 @@ import Button from '../console/button'
 import Notice from '../console/notice'
 import Panel from '../console/panel'
 import Status from '../console/status'
+import Switch from '../console/switch'
 import { Skeleton } from '../tailgrids/core/skeleton'
 import type { TeacherZoomAccount } from '../../services/liveClassService'
 
@@ -11,11 +12,18 @@ interface Props {
   busy: boolean
   onConnect: () => void
   onDisconnect: () => void
+  onUseForClasses: (use: boolean) => void
 }
 
-export default function TeacherZoomCard({ zoomAccount, loading, busy, onConnect, onDisconnect }: Props) {
+/**
+ * The teacher's Zoom. Where HocLuc has rooms of its own, classes open there and the teacher's Zoom is an option
+ * they switch on; otherwise every class needs it.
+ */
+export default function TeacherZoomCard({ zoomAccount, loading, busy, onConnect, onDisconnect, onUseForClasses }: Props) {
   const connected = Boolean(zoomAccount?.connected)
   const needsReconnect = !connected && (zoomAccount?.status === 'ERROR' || zoomAccount?.status === 'REVOKED')
+  const ownRooms = Boolean(zoomAccount?.videoSdk)
+  const usesZoom = !ownRooms || Boolean(zoomAccount?.useForClasses)
   const planLabel =
     zoomAccount?.planType === 'BASIC'
       ? 'Gói miễn phí (tối đa 40 phút/buổi)'
@@ -26,10 +34,12 @@ export default function TeacherZoomCard({ zoomAccount, loading, busy, onConnect,
   return (
     <div id="teacher-zoom-card" className="w-full">
       <Panel
-        title="Tài khoản Zoom"
+        title={ownRooms ? 'Phòng dạy' : 'Tài khoản Zoom'}
         action={
           loading ? (
             <Skeleton className="h-7 w-24 rounded-lg" />
+          ) : ownRooms ? (
+            <Status tone="success">{connected && usesZoom ? 'Zoom riêng' : 'Phòng HocLuc'}</Status>
           ) : connected ? (
             <Status tone="success">Đã kết nối</Status>
           ) : needsReconnect ? (
@@ -52,9 +62,18 @@ export default function TeacherZoomCard({ zoomAccount, loading, busy, onConnect,
                   <strong className="font-medium break-all text-text-primary">
                     {zoomAccount?.zoomEmail || 'Tài khoản Zoom cá nhân'}
                   </strong>
-                  {planLabel && <span className="text-xs text-text-tertiary">{planLabel}</span>}
+                  {planLabel && <span className="text-text-tertiary">{planLabel}</span>}
                 </div>
-                {zoomAccount?.planType === 'BASIC' && (
+                {ownRooms && (
+                  <label className="flex items-center justify-between gap-3 text-sm text-text-primary">
+                    <span className="flex flex-col">
+                      Dạy bằng Zoom riêng
+                      <span className="text-text-tertiary">Áp dụng cho buổi học xếp sau.</span>
+                    </span>
+                    <Switch checked={usesZoom} disabled={busy} onCheckedChange={onUseForClasses} />
+                  </label>
+                )}
+                {usesZoom && zoomAccount?.planType === 'BASIC' && (
                   <Notice tone="warning">Buổi học dài hơn 40 phút trên Zoom miễn phí sẽ tự ngắt sau 40 phút.</Notice>
                 )}
                 <div className="flex flex-wrap gap-2">
@@ -68,13 +87,14 @@ export default function TeacherZoomCard({ zoomAccount, loading, busy, onConnect,
               </>
             ) : (
               <>
+                {ownRooms && <p className="text-sm text-text-secondary">Buổi học mở trong phòng của HocLuc, không cần Zoom.</p>}
                 {needsReconnect && <p className="text-sm text-text-tertiary">Kết nối Zoom đã hết hạn hoặc bị thu hồi.</p>}
-                <Button className="w-full" disabled={busy} onClick={onConnect}>
-                  {busy ? 'Đang chuyển tới Zoom…' : needsReconnect ? 'Kết nối lại Zoom' : 'Kết nối Zoom'}
+                <Button className="w-full" appearance={ownRooms ? 'outline' : undefined} disabled={busy} onClick={onConnect}>
+                  {busy ? 'Đang chuyển tới Zoom…' : needsReconnect ? 'Kết nối lại Zoom' : ownRooms ? 'Kết nối Zoom riêng' : 'Kết nối Zoom'}
                 </Button>
               </>
             )}
-            {zoomAccount && !zoomAccount.zoomEnabled && (
+            {zoomAccount && !zoomAccount.zoomEnabled && !ownRooms && (
               <p className="text-xs text-text-tertiary">Chế độ thử nghiệm: đang tạo phòng Zoom mô phỏng.</p>
             )}
           </div>

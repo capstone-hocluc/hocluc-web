@@ -59,6 +59,9 @@ export default function TeacherDashboardOverview({ onNavigate }: TeacherDashboar
   const zoom = zoomResource.data
   const zoomConnected = Boolean(zoom?.connected)
   const zoomNeedsReconnect = !zoomConnected && (zoom?.status === 'ERROR' || zoom?.status === 'REVOKED')
+  // Where HocLuc has rooms of its own, the teacher's Zoom is only an option.
+  const ownRooms = Boolean(zoom?.videoSdk)
+  const ownZoom = zoomConnected && (!ownRooms || Boolean(zoom?.useForClasses))
 
   return (
     <div className="grid gap-5 lg:grid-cols-2">
@@ -114,10 +117,12 @@ export default function TeacherDashboardOverview({ onNavigate }: TeacherDashboar
       </Panel>
 
       <Panel
-        title="Tài khoản Zoom"
+        title={ownRooms ? 'Phòng dạy' : 'Tài khoản Zoom'}
         action={
           zoomResource.status === 'loading' ? (
             <Skeleton className="h-6 w-24 rounded-lg" />
+          ) : ownRooms ? (
+            <Status tone="success">{ownZoom ? 'Zoom riêng' : 'Phòng HocLuc'}</Status>
           ) : zoomConnected ? (
             <Status tone="success">Đã kết nối</Status>
           ) : zoomNeedsReconnect ? (
@@ -144,16 +149,18 @@ export default function TeacherDashboardOverview({ onNavigate }: TeacherDashboar
             <div className="flex items-center gap-2.5 text-sm">
               <Video size={17} className="shrink-0 text-icon-tertiary" aria-hidden="true" />
               <span className="truncate font-medium text-text-primary">
-                {zoomConnected
+                {ownZoom
                   ? zoom?.zoomEmail || 'Tài khoản Zoom cá nhân'
-                  : zoomNeedsReconnect
-                    ? 'Kết nối Zoom đã hết hạn hoặc bị thu hồi'
-                    : 'Chưa kết nối tài khoản Zoom'}
+                  : ownRooms
+                    ? 'Buổi học mở trong phòng của HocLuc'
+                    : zoomNeedsReconnect
+                      ? 'Kết nối Zoom đã hết hạn hoặc bị thu hồi'
+                      : 'Chưa kết nối tài khoản Zoom'}
               </span>
             </div>
             <div>
               <Button size="sm" appearance="outline" onClick={() => onNavigate('schedule')}>
-                {zoomConnected ? 'Quản lý tại Lịch dạy' : 'Kết nối tại Lịch dạy'}
+                {zoomConnected || ownRooms ? 'Quản lý tại Lịch dạy' : 'Kết nối tại Lịch dạy'}
               </Button>
             </div>
           </div>

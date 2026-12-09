@@ -254,6 +254,9 @@ export interface LiveRoom {
   zak: string | null
   registrantToken: string | null
   fallbackUrl: string | null
+  /** ZOOM_VIDEO_SDK: a room inside HocLuc, `signature` is its token and `sessionName` its name. */
+  provider: 'ZOOM' | 'ZOOM_VIDEO_SDK' | 'GOOGLE_MEET' | 'OTHER' | null
+  sessionName: string | null
 }
 
 export async function getLiveRoom(liveClassId: string, signal?: AbortSignal): Promise<LiveRoom> {
@@ -357,6 +360,10 @@ export interface TeacherZoomAccount {
   planType: 'BASIC' | 'LICENSED' | null
   /** Real Zoom meetings are made: a teacher without a connected account cannot be given a live class. */
   zoomEnabled: boolean
+  /** Classes can run in rooms inside HocLuc, so every teacher can teach without their own Zoom. */
+  videoSdk: boolean
+  /** The teacher chose to teach new classes on their own Zoom rather than in HocLuc's rooms. */
+  useForClasses: boolean
   status: 'CONNECTED' | 'REVOKED' | 'ERROR' | null
   lastError: string | null
 }
@@ -366,8 +373,24 @@ const EMPTY_TEACHER_ZOOM: TeacherZoomAccount = {
   zoomEmail: null,
   planType: null,
   zoomEnabled: false,
+  videoSdk: false,
+  useForClasses: false,
   status: null,
   lastError: null,
+}
+
+/** A teacher without their own Zoom cannot be given a class: only where HocLuc has no rooms of its own. */
+export function teacherNeedsZoom(account: TeacherZoomAccount | null | undefined) {
+  return Boolean(account?.zoomEnabled && !account.videoSdk && !account.connected)
+}
+
+export async function setMyZoomForClasses(useForClasses: boolean): Promise<TeacherZoomAccount> {
+  const response = await request<TeacherZoomAccount>('/api/v1/teacher/zoom/use-for-classes', {
+    method: 'PUT',
+    auth: true,
+    body: { useForClasses },
+  })
+  return response.data ?? EMPTY_TEACHER_ZOOM
 }
 
 export async function getTeacherZoomAccount(userId: string): Promise<TeacherZoomAccount> {

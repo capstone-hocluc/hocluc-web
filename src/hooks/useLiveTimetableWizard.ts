@@ -6,6 +6,7 @@ import {
   getTeachableSubjects,
   getTeacherZoomAccount,
   previewLiveTimetable,
+  teacherNeedsZoom,
   zoomErrorMessage,
   type LiveTimetablePreviewSession,
   type LiveTimetableResponse,
@@ -95,7 +96,7 @@ export function useLiveTimetableWizard({
   const selectedTeacher = teachers.find((t) => t.id === teacherId)
   const teacherName = formatTeacherLabel(selectedTeacher)
   const subjectName = subjects.find((s) => s.id === subjectId)?.name ?? ''
-  const zoomMissing = Boolean(zoomResource.data?.zoomEnabled && !zoomResource.data?.connected)
+  const zoomMissing = teacherNeedsZoom(zoomResource.data)
 
   const teachingLoadLabel = useMemo(() => {
     const list = teacherClassesResource.data ?? []
