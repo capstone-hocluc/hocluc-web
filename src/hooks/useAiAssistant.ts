@@ -349,9 +349,15 @@ export interface BankPaperList {
 
 const NO_BANK_PAPERS: BankPaperList = { papers: [], loading: false, error: null, refresh: () => undefined }
 
-interface QuizConversationScope {
-  quizId: string
-  readSheet: () => AiExamSheet
+/**
+ * An assistant that sits inside another screen instead of being the page: it leaves the page's address and this tab's
+ * list of exams alone, and takes the number of questions from the words, not from the exam settings.
+ */
+export interface EmbeddedScope {
+  /** The quiz its conversations belong to (the quiz editor); none in the question bank's editor. */
+  quizId?: string
+  /** The questions of the quiz as its sheet prints them, for the assistant to read. */
+  readSheet?: () => AiExamSheet
 }
 
 /** The open exam's sheet, as the page lends it to the runs that replace its exam. */
@@ -380,8 +386,9 @@ function atMost(promise: Promise<void>, ms: number) {
 export function useAiAssistant(
   bank: BankPaperList = NO_BANK_PAPERS,
   onPaperImport?: (conversationId: string, paper: AiPaperImport) => void,
-  scope?: QuizConversationScope,
+  scope?: EmbeddedScope,
 ) {
+  const embedded = scope !== undefined
   const quizId = scope?.quizId
   const readQuizSheet = scope?.readSheet
   const sheetRef = useRef<ExamSheet | null>(null)
@@ -395,7 +402,7 @@ export function useAiAssistant(
   })
   // After a reload the list this tab showed last is shown at once, while it is asked for again.
   const [cachedConversations] = useState(() => {
-    if (quizId) return null
+    if (embedded) return null
     return readSessionCache<AiConversation[]>(CONVERSATIONS_CACHE)?.filter((conversation) => !conversation.quizId) ?? null
   })
   const [conversations, setConversations] = useState<AiConversation[]>(cachedConversations ?? [])
@@ -408,11 +415,16 @@ export function useAiAssistant(
   const [messages, setMessages] = useState<AiChatMessage[]>([])
   const [draft, setDraft] = useState<AiDraftResponse | null>(null)
   const [draftLoading, setDraftLoading] = useState(false)
-  const [mode, setMode] = useState<AiAssistantMode>('compose')
+  // The mode picked in the composer, or the one an opened exam was last sent in.
+  const [pickedMode, setMode] = useState<AiAssistantMode>('compose')
   // Whether the assistant takes every message, as the server says with an exam's draft. It is the same for every exam,
   // so once known it holds for a new exam too.
   const [assistantOn, setAssistantOn] = useState(false)
   const assistantOnRef = useRef(false)
+  // With the assistant taking every message there is no mode to pick, and the composer shows none. A mode left from an
+  // exam opened earlier (a mock exam) must then decide nothing: a new exam the assistant proposes, sent on once the
+  // teacher agrees, would otherwise go as a mock exam of whichever loaded paper the settings hold.
+  const mode: AiAssistantMode = assistantOn ? 'compose' : pickedMode
   const [runStore] = useState<AiRunStore>(() => createValueStore<AiRun | null>(null))
   const [sending, setSending] = useState(false)
   const [cancelling, setCancelling] = useState(false)
@@ -458,9 +470,11 @@ export function useAiAssistant(
   const cursorsRef = useRef(new Map<string, string>())
   const runTimerRef = useRef<number | null>(null)
   const cancelTimerRef = useRef<number | null>(null)
-  const autoSelectRef = useRef(true)
+  // Beside a screen that is not a quiz (the bank's question editor) the chat starts empty: the latest conversation is
+  // some exam of the teacher's, perhaps one still being written, and is opened only when they pick it.
+  const autoSelectRef = useRef(!embedded || Boolean(quizId))
   const cancelRequestedRef = useRef(false)
-  const addressConversationRef = useRef<string | null>(quizId ? null : conversationInAddress())
+  const addressConversationRef = useRef<string | null>(embedded ? null : conversationInAddress())
   /** An exam opened before the list arrived: its mode comes from the list, unless the teacher picks one first. */
   const modeFromListRef = useRef<string | null>(null)
   /** Questions streamed in since the last paint; they reach the draft (and the document) together. */
@@ -506,8 +520,8 @@ export function useAiAssistant(
   const updateConversations = useCallback((next: AiConversation[]) => {
     conversationsRef.current = next
     setConversations(next)
-    if (!quizId) writeSessionCache(CONVERSATIONS_CACHE, next)
-  }, [quizId])
+    if (!embedded) writeSessionCache(CONVERSATIONS_CACHE, next)
+  }, [embedded])
 
   const updateMessages = useCallback((next: AiChatMessage[]) => {
     messagesRef.current = next
@@ -1072,8 +1086,8 @@ export function useAiAssistant(
 
   useEffect(() => {
     // Until the list has loaded the address may still name the exam to open, so it is left alone.
-    if (listed && !quizId) showConversationInAddress(activeId)
-  }, [activeId, listed, quizId])
+    if (listed && !embedded) showConversationInAddress(activeId)
+  }, [activeId, listed, embedded])
 
   useEffect(() => {
     // A mock exam is built on a paper the bank has read: settings naming none of them take the first one.
@@ -1132,7 +1146,7 @@ export function useAiAssistant(
       if (runMode === 'ask') return document ? { document } : undefined
       return {
         examFormat: settings.examFormat,
-        ...(!quizId ? { questionCount: settings.questionCount } : {}),
+        ...(!embedded ? { questionCount: settings.questionCount } : {}),
         bankRatio: settings.bankRatio,
         solutionStyle: settings.solutionStyle,
         instruction: text,
@@ -1144,7 +1158,7 @@ export function useAiAssistant(
         ...(compose?.confirmed && compose.agreed ? { agreed: true } : {}),
       }
     },
-    [quizId, settings]
+    [embedded, settings]
   )
 
   /**
@@ -1459,7 +1473,9 @@ export function useAiAssistant(
       const text = words.trim()
       if (!text) return Promise.resolve(false)
       const revise = extra?.revise
-      return startRun(text, revise?.length ? 'revise' : (extra?.mode ?? mode), revise, extra?.document, extra?.attachments, extra?.after, extra?.compose)
+      // The ref is ahead of the state by a render: the assistant's first answer may be what turned it on.
+      const unpicked = assistantOnRef.current ? 'compose' : mode
+      return startRun(text, revise?.length ? 'revise' : (extra?.mode ?? unpicked), revise, extra?.document, extra?.attachments, extra?.after, extra?.compose)
     },
     [mode, startRun]
   )
@@ -1874,7 +1890,7 @@ export function useAiAssistant(
     numberOf,
     draftLoading,
     // With the assistant taking every message there is one way to send, the compose settings beside it.
-    mode: assistantOn ? ('compose' as const) : mode,
+    mode,
     running,
     sending,
     creatingConversation,

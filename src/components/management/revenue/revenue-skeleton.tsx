@@ -28,12 +28,14 @@ export default function RevenueSkeleton() {
       </Card>
       <div className="grid items-start gap-4 lg:grid-cols-2">
         {[0, 1].map((table) => (
-          <Card key={table} className="flex flex-col gap-4">
-            <Skeleton className="h-5 w-40" />
-            {[0, 1, 2, 3, 4].map((row) => (
-              <Skeleton key={row} className="h-5 w-full" />
-            ))}
-          </Card>
+          <div key={table} className="flex flex-col gap-3">
+            <Skeleton className="h-6 w-40" />
+            <Card className="flex flex-col gap-4">
+              {[0, 1, 2, 3, 4].map((row) => (
+                <Skeleton key={row} className="h-5 w-full" />
+              ))}
+            </Card>
+          </div>
         ))}
       </div>
     </div>

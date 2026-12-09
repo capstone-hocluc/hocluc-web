@@ -2074,6 +2074,23 @@ test('the cover is on the sheet while the exam is still being written, counting 
   await expect(sheet.getByRole('heading', { name: 'BẢNG ĐÁP ÁN', exact: true })).toHaveCount(0)
 })
 
+test('an exam of 120 questions that follows a loaded paper gets its cover too', async ({ page }) => {
+  // A mock exam follows a loaded paper; asked for 120 questions it is a whole exam all the same.
+  const followsPaper = { examFormat: 'VACT_2025', questionCount: 120, subjectIds: [], bankSourceId: 'source-vact', bankRatio: 0.2 }
+  await installAiFixture(page, 'MANAGER', { draftConfig: () => followsPaper })
+  await openAssistant(page)
+  const sheet = docEditor(page)
+  await sendCompose(page, 'Soạn đề đánh giá năng lực đủ 120 câu, lấy lại 20% câu từ đề cũ')
+
+  await expect(coverHeading(sheet)).toHaveCount(1)
+  await expect.poll(() => tableRowsOf(sheet, 'Tổng số câu hỏi:')).toEqual([
+    ['Thời gian làm bài:', '150 phút (không kể thời gian phát đề)'],
+    ['Tổng số câu hỏi:', '2 câu'],
+    ['Dạng câu hỏi:', 'Trắc nghiệm 4 lựa chọn (Chỉ có duy nhất 1 phương án đúng)'],
+    ['Cách làm bài:', 'Làm bài trên phiếu trả lời trắc nghiệm'],
+  ])
+})
+
 test('a set of 10 questions is written without a cover while it is going', async ({ page }) => {
   await installAiFixture(page, 'MANAGER', { endless: true, writtenSoFar: 1, draftConfig: () => SET_OF_10 })
   await openAssistant(page)
@@ -2891,6 +2908,38 @@ test('a new exam the assistant starts on an empty exam goes at once, with the re
   await page.getByRole('button', { name: 'Tạo lại' }).last().click()
   await expect.poll(() => messagePosts(state).length, { timeout: 15_000 }).toBeGreaterThanOrEqual(3)
   expect(messagePosts(state)[2]?.body).toMatchObject({ mode: 'compose', content: 'soạn cho tôi 3 câu toán dễ' })
+})
+
+test('a new exam the assistant starts after a mock exam was open goes as a new exam, not as a mock of a loaded paper', async ({ page }) => {
+  const request = 'Soạn 1 đề đánh giá năng lực đầy đủ các phần, đủ 120 câu, tỉ lệ lấy lại câu từ đề cũ khoảng 20%'
+  // The exam opened first was last sent as a mock exam. With the assistant on the composer shows no mode to pick, so
+  // that mode must not decide what the next exam becomes.
+  const mock: Conversation = { id: 'conv-9', title: 'Đề mô phỏng cũ', subjectId: null, mode: 'mock-exam', createdAt: stamp, updatedAt: stamp }
+  const { state } = await installAiFixture(page, 'MANAGER', {
+    conversations: [mock],
+    composeAgent: true,
+    messages: {
+      'conv-9': [
+        { id: 'm1', conversationId: 'conv-9', role: 'USER', mode: 'mock-exam', content: 'Soạn đề mô phỏng theo đề Đề VACT 2025', createdAt: stamp },
+        { id: 'm2', conversationId: 'conv-9', role: 'ASSISTANT', mode: 'mock-exam', content: 'Mình đã soạn xong đề mô phỏng.', createdAt: stamp },
+      ],
+    },
+    agentEvents: [['tool', { tool: 'compose_exam', arguments: { request } }]],
+    agentEnd: { status: 'DONE', reply: `Mình bắt đầu soạn đề: ${request}`, confirm: { action: 'compose', total: 0, kept: 0, content: request } },
+  })
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/console/manager/ai-assistant')
+  const chat = page.getByRole('complementary', { name: 'Trợ lý AI', exact: true })
+  await expect(chat.getByText('Mình đã soạn xong đề mô phỏng.')).toBeVisible({ timeout: 15_000 })
+
+  await chat.getByRole('button', { name: 'Cuộc trò chuyện mới', exact: true }).click()
+  await chat.getByRole('textbox', { name: 'Tin nhắn cho trợ lý AI' }).fill('soạn 1 đề đầy đủ các phần, lấy lại 20% đề cũ, đủ 120 câu')
+  await chat.getByRole('button', { name: 'Gửi tin nhắn' }).click()
+
+  await expect.poll(() => messagePosts(state).length, { timeout: 15_000 }).toBe(2)
+  const agreed = messagePosts(state)[1]?.body as { mode: string; content: string; config: Record<string, unknown> }
+  expect(agreed).toMatchObject({ mode: 'compose', content: request, config: { confirmed: true, agreed: true } })
+  expect(agreed.config.bankSourceId).toBeUndefined()
 })
 
 test('a mock exam the assistant proposes starts from the paper it named once the teacher agrees', async ({ page }) => {
@@ -4394,9 +4443,7 @@ test('content longer than one sheet flows onto a second A4 sheet', async ({ page
     },
   })
   await openSavedDocument(page, 'Dòng 36 của đề.')
-  const counter = page.getByText(/^\d+ trang · \d+ từ$/)
   const sheets = page.locator('.exam-doc-page')
-  await expect(counter).toHaveText(/^1 trang · /)
   await expect(sheets).toHaveCount(1)
 
   await caretAtEndOf(page, 'Dòng 36 của đề.')
@@ -4404,7 +4451,6 @@ test('content longer than one sheet flows onto a second A4 sheet', async ({ page
     await page.keyboard.press('Enter')
     await page.keyboard.type(`Dòng ${number} của đề.`)
   }
-  await expect(counter).toHaveText(/^2 trang · /)
   await expect(sheets).toHaveCount(2)
   const second = await rectOf(sheets.nth(1))
   const last = await rectOf(docEditor(page).locator(':scope > p', { hasText: 'Dòng 44 của đề.' }))

@@ -316,10 +316,9 @@ export default function QuestionBankScreen({ readOnly = false, title, onNavigate
 
   if (editor)
     return (
-      <>
-        <PageHeading title={title} readOnly={readOnly} />
-        <BankQuestionEditorScreen id={editor.id} onBack={() => { setEditor(null); refreshLists() }} />
-      </>
+      <BankQuestionEditorScreen id={editor.id} parent={title}
+        assistant={Boolean(profile && canAccessPage(profile.role, 'ai-assistant'))}
+        onBack={() => { setEditor(null); refreshLists() }} />
     )
 
   const canAuthor = Boolean(

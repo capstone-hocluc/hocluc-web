@@ -298,20 +298,26 @@ const FULL_QUESTIONS = 120
 /**
  * Whether the request was for an exam over every part of the format, as the server composes it: no subject named and
  * no count, the whole paper, or a count past a set of questions ("đề 60 câu" is half of every part). An exam imitating
- * a loaded paper follows that paper, not the format.
+ * a loaded paper is as long as that paper when no count was asked, so it is an exam once it holds (`written`) more
+ * than a set.
  */
-function wholeFormat(config: Record<string, unknown> | null | undefined): boolean {
-  if (!config || config.bankSourceId) return false
+function wholeFormat(config: Record<string, unknown> | null | undefined, written = 0): boolean {
+  if (!config) return false
   if (Array.isArray(config.subjectIds) && config.subjectIds.length > 0) return false
   const count = config.questionCount
-  if (count == null || count === '' || count === 'full') return true
+  if (count == null || count === '' || count === 'full') return config.bankSourceId ? written > SET_MAX : true
   return typeof count === 'number' && count > SET_MAX
 }
 
-/** The time of a full paper, and of an exam cut down from it at the same pace (60 of 120 questions: 75 minutes), as the server gives it. */
+/**
+ * The time of a full paper, and of an exam cut down from it at the same pace (60 of 120 questions: 75 minutes), as the
+ * server gives it. An exam imitating a loaded paper keeps the full time: its length is that paper's, not the count's.
+ */
 function examMinutes(config: Record<string, unknown> | null | undefined): number {
   const count = config?.questionCount
-  return typeof count === 'number' && wholeFormat(config) ? Math.ceil((FULL_MINUTES * Math.min(count, FULL_QUESTIONS)) / FULL_QUESTIONS) : FULL_MINUTES
+  return typeof count === 'number' && !config?.bankSourceId && wholeFormat(config)
+    ? Math.ceil((FULL_MINUTES * Math.min(count, FULL_QUESTIONS)) / FULL_QUESTIONS)
+    : FULL_MINUTES
 }
 
 /** The draft the backend stores, as the A4 paper prints it. */
@@ -408,7 +414,7 @@ export function buildPaper(
     title: title || record?.name || 'Đề thi mới',
     durationMinutes: examMinutes(record?.config),
     examFormat: format,
-    whole: wholeFormat(record?.config),
+    whole: wholeFormat(record?.config, questions.length),
     parts,
     groups: [...groupMap.values()],
     questions,

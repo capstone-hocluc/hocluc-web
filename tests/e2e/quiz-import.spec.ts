@@ -1,16 +1,17 @@
 import { expect, test, type Page } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
-import { closeEditorSettings, installQuizFixture, openEditorSettings, QUIZ_IDS, quizToken, waitForEditor } from './quiz-permissions-fixture'
+import { closeEditorMenu, closeEditorSettings, editorMenuItem, installQuizFixture, openEditorSettings, QUIZ_IDS, quizToken, saveEditor, waitForEditor } from './quiz-permissions-fixture'
 
 const editUrl = `/console/staff/quizzes/${QUIZ_IDS.quiz}/edit`
 const importUrl = '**/api/v1/teacher/quizzes/*/import/file?mode=APPEND'
-const entry = (page: Page) => page.getByRole('button', { name: 'Nhập câu hỏi từ file', exact: true })
+/** The import entry of the Công cụ menu, with the menu opened. */
+const entry = (page: Page) => editorMenuItem(page, 'Công cụ', 'Nhập câu hỏi từ file…')
 const payload = (extension = 'txt') => ({ name: `cau-hoi.${extension}`, mimeType: 'application/octet-stream', buffer: Buffer.from('Câu 1. 2 + 2?\nA. 3\nB. 4\nĐáp án: B') })
 const result = { sectionsAdded: 0, groupsAdded: 0, questionsAdded: 1, needsReview: 1, missingAnswers: 1,
   answerKeySource: 'INLINE', warnings: ['Kiểm tra đáp án câu mới.'], totalQuestions: 2 }
 
 async function choose(page: Page, extension = 'txt') {
-  await entry(page).click()
+  await (await entry(page)).click()
   await page.getByLabel('File câu hỏi (.docx, .txt, .md)', { exact: true }).setInputFiles(payload(extension))
 }
 
@@ -46,10 +47,11 @@ for (const [role, area, path, id, extension] of [
     await expect(dialog.getByText('Kiểm tra đáp án câu mới.')).toBeVisible()
     await dialog.getByRole('button', { name: 'Tải lại bài để kiểm tra' }).click()
     if (path !== 'placements') {
-      await expect(page.getByRole('button', { name: 'Câu 2. Câu hỏi vừa nhập', exact: true })).toBeVisible()
+      await expect(page.locator('[data-exam-item]', { hasText: /^Câu 2\. Câu hỏi vừa nhập$/ })).toBeVisible()
     } else {
       await page.getByRole('navigation', { name: 'Danh sách câu hỏi' }).getByRole('button', { name: /^Câu 2(,|$)/ }).click()
-      await expect(page.getByText('Câu hỏi vừa nhập', { exact: true })).toBeVisible()
+      // In the question's panel; the list beside the sheet shows the start of the stem too.
+      await expect(page.getByRole('article', { name: 'Câu 2', exact: true }).getByText('Câu hỏi vừa nhập', { exact: true })).toBeVisible()
     }
     expect(uploads).toBe(1)
     expect(state.requests.filter(r => r.path.endsWith('/publish'))).toEqual([])
@@ -61,18 +63,18 @@ for (const [role, area, path, id, extension] of [
 test('unsaved changes block append', async ({ page }) => {
   await installQuizFixture(page, 'STAFF')
   await page.goto(editUrl)
-  await expect(entry(page)).toBeEnabled()
+  await expect(await entry(page)).toBeEnabled(); await closeEditorMenu(page)
   const title = page.getByLabel('Tên bài kiểm tra', { exact: true })
   await openEditorSettings(page)
   await title.fill('Chưa lưu')
   await closeEditorSettings(page)
-  await expect(entry(page)).toBeDisabled()
+  await expect(await entry(page)).toBeDisabled(); await closeEditorMenu(page)
   await openEditorSettings(page)
   await title.fill('Quiz được giao')
   await closeEditorSettings(page)
-  await page.getByRole('button', { name: /^Câu 1\. / }).click()
+  await page.locator('[data-exam-item]', { hasText: /^Câu 1\. / }).click()
   await page.getByRole('textbox', { name: 'Nội dung câu hỏi', exact: true }).fill('Câu hỏi chưa lưu')
-  await expect(entry(page)).toBeDisabled()
+  await expect(await entry(page)).toBeDisabled(); await closeEditorMenu(page)
 })
 
 for (const status of ['PUBLISHED', 'ARCHIVED', 'ATTEMPT'] as const) {
@@ -81,7 +83,7 @@ for (const status of ['PUBLISHED', 'ARCHIVED', 'ATTEMPT'] as const) {
     if (status === 'ATTEMPT') state.quizzes[0].attemptCount = 1
     else state.quizzes[0].status = status
     await page.goto(editUrl)
-    await expect(entry(page)).toBeDisabled()
+    await expect(await entry(page)).toBeDisabled(); await closeEditorMenu(page)
   })
 }
 
@@ -155,7 +157,7 @@ test('format guide downloads real Word, TXT and Markdown templates with matching
   await installQuizFixture(page, 'STAFF')
   await page.setViewportSize({ width: 1440, height: 950 })
   await page.goto(editUrl)
-  await entry(page).click()
+  await (await entry(page)).click()
   const dialog = page.getByRole('dialog')
   await dialog.getByText('Hướng dẫn định dạng và file mẫu').click()
   await expect(dialog.getByText('Ba định dạng cùng một mẫu điền trống.', { exact: false })).toBeVisible()
@@ -186,7 +188,8 @@ test('active-role switch removes import and Teacher cannot invoke import service
     ;(await import(path)).setTokens({ accessToken: token })
   }, quizToken('TEACHER'))
   await expect(page.getByRole('dialog')).toHaveCount(0)
-  await expect(entry(page)).toHaveCount(0)
+  // No editor is shown, so there is no menu to hold the import entry.
+  await expect(page.getByRole('menubar')).toHaveCount(0)
   const statuses = await page.evaluate(async id => {
     const servicePath = '/src/services/teacherQuizService.ts'
     const service = await import(servicePath)
@@ -200,7 +203,8 @@ test('Teacher direct editor URL denies access before exposing import', async ({ 
   const state = await installQuizFixture(page, 'TEACHER')
   await page.goto(`/console/teacher/quizzes/${QUIZ_IDS.quiz}/edit`)
   await expect(page.getByRole('heading', { name: 'Không tìm thấy trang', exact: true })).toBeVisible()
-  await expect(entry(page)).toHaveCount(0)
+  // No editor is shown, so there is no menu to hold the import entry.
+  await expect(page.getByRole('menubar')).toHaveCount(0)
   expect(state.requests.filter(r => r.path.startsWith('/api/v1/teacher/quizzes/'))).toEqual([])
 })
 
@@ -219,10 +223,10 @@ test('imported passage groups stay intact when editing questions after reload', 
   await page.getByRole('button', { name: 'Nhập vào bản nháp', exact: true }).click()
   await page.getByRole('button', { name: 'Tải lại bài để kiểm tra' }).click()
   await expect(page.getByText('Đoạn văn dùng chung', { exact: true })).toBeVisible()
-  await expect(entry(page)).toBeDisabled()
-  await page.getByRole('button', { name: /^Câu 1\. / }).click()
+  await expect(await entry(page)).toBeDisabled(); await closeEditorMenu(page)
+  await page.locator('[data-exam-item]', { hasText: /^Câu 1\. / }).click()
   await page.getByRole('textbox', { name: 'Nội dung câu hỏi', exact: true }).fill('Câu hỏi sau khi sửa')
-  await page.getByRole('button', { name: 'Lưu thay đổi', exact: true }).click()
+  await saveEditor(page)
   await expect(page.getByRole('heading', { name: 'Bài kiểm tra', exact: true })).toBeVisible()
   expect(state.questions[0]).toMatchObject({ questionText: 'Câu hỏi sau khi sửa', groupId: 'group-1' })
   expect(state.requests.filter(request => request.method === 'PUT' && /sections$|questions\/order$/.test(request.path))).toEqual([])

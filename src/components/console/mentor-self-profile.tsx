@@ -63,13 +63,14 @@ export default function MentorSelfProfile() {
       ) : (
         <div className="grid gap-6 lg:grid-cols-2">
           <form className="space-y-5" onSubmit={onSubmit}>
-            <TextField className="w-full gap-2.5">
+            {/* The value sits on the TextField: it hands its own value to the text area, so one set there is ignored. */}
+            <TextField name="achievements" maxLength={3000} defaultValue={card.achievements ?? ''} className="w-full gap-2.5">
               <Label>Thành tích</Label>
-              <TextArea name="achievements" rows={5} maxLength={3000} defaultValue={card.achievements ?? ''} className="w-full" />
+              <TextArea rows={5} className="w-full" />
             </TextField>
-            <TextField className="w-full gap-2.5">
+            <TextField name="experience" maxLength={3000} defaultValue={card.experience ?? ''} className="w-full gap-2.5">
               <Label>Kinh nghiệm</Label>
-              <TextArea name="experience" rows={5} maxLength={3000} defaultValue={card.experience ?? ''} className="w-full" />
+              <TextArea rows={5} className="w-full" />
             </TextField>
             <div className="flex items-center justify-end gap-3">
               {message && (

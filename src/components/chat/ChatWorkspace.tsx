@@ -5,14 +5,18 @@ import ConsoleNotice from '../console/notice'
 import StudentButton from '../ui/Button'
 import StudentNotice from '../ui/Notice'
 import ConsoleDialog from '../console/dialog'
-import ConsoleSelect from '../console/select-field'
-import ConsoleStatus from '../console/status'
 import { fieldControlClass } from '../console/form-field'
 import FormulaTextarea from '../ui/math/FormulaTextarea'
 import MathText from '../ui/MathText'
 import FormulaPreview from './FormulaPreview'
-import { ChatAvatar, ChatInboxRow, ChatMessageBubble } from '../console/chat-presentation'
-import { chatDay } from '../console/chat-format'
+import { ChatMessageBubble } from '../console/chat-presentation'
+import { chatDay, chatStatusDot } from '../console/chat-format'
+import ChatComposerBox from '../console/chat/chat-composer-box'
+import ChatFilterTabs from '../console/chat/chat-filter-tabs'
+import ChatListRow from '../console/chat/chat-list-row'
+import ChatListSkeleton from '../console/chat/chat-list-skeleton'
+import ChatThreadHeader from '../console/chat/chat-thread-header'
+import { SearchInput } from '../console/filter-toolbar'
 import Modal from '../ui/Modal'
 import { ArrowLeft, BarChart3, Send, Search, RefreshCw, FileText, Check, Plus } from '../console/icons'
 import { chatService } from '../../services/chatService'
@@ -59,6 +63,18 @@ const studentStatusChip: Record<ChatStatus, string> = {
   IN_PROGRESS: 'bg-primary-soft text-primary-text',
   RESOLVED: 'bg-badge-success-bg text-badge-success-text',
 }
+// The mentor's list has one row of filters: everything, what is unread, or one state. A request waits (OPEN) only
+// until someone is put in charge of it, so no waiting request ever reaches a mentor's list.
+type ConsoleFilter = 'all' | 'unread' | ChatStatus
+const consoleFilters: { id: ConsoleFilter; label: string; dot?: string }[] = [
+  { id: 'all', label: 'Tất cả' },
+  { id: 'unread', label: 'Chưa đọc' },
+  ...(['IN_PROGRESS', 'RESOLVED'] as const).map((id) => ({
+    id,
+    label: statusLabels[id],
+    dot: chatStatusDot[id],
+  })),
+]
 const MAX_BODY_LENGTH = 4000
 
 function mentorOf(conversation: Pick<ChatConversation, 'mentor' | 'assignedMentor'>) {
@@ -368,6 +384,54 @@ export default function ChatWorkspace({
   function actionButton(props: ComponentProps<typeof StudentButton>) {
     return <Button {...props} />
   }
+  const startsDay = (index: number) =>
+    index === 0 || chatDay(chat.messages[index].createdAt) !== chatDay(chat.messages[index - 1].createdAt)
+  const sendLocked = !canSend || busy || Boolean(pendingSend)
+  const messageField = (
+    <FormulaTextarea
+      ariaLabel="Tin nhắn"
+      rows={3}
+      unstyled
+      className={
+        isConsole
+          ? 'block min-h-20 w-full resize-none bg-transparent px-4 py-3 text-base text-text-primary outline-none placeholder:text-input-placeholder-text disabled:cursor-not-allowed'
+          : field
+      }
+      placeholder="Viết tin nhắn…"
+      value={draft}
+      disabled={sendLocked}
+      onValueChange={(value) => {
+        setDraft(value)
+        chat.sendTyping()
+      }}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+          event.preventDefault()
+          void send()
+        }
+      }}
+    />
+  )
+  const attachInput = (
+    <input
+      aria-label="Đính kèm ảnh hoặc PDF"
+      className="sr-only"
+      type="file"
+      multiple
+      accept="image/jpeg,image/png,image/webp,application/pdf"
+      disabled={sendLocked || uploading}
+      onChange={(event) => {
+        void attach(event.target.files)
+        event.target.value = ''
+      }}
+    />
+  )
+  const sendButton = (
+    <Button type="submit" disabled={!canSend || busy || uploading || (!draft.trim() && !attachments.length)}>
+      <Send size={16} />
+      {busy ? 'Đang gửi…' : pendingSend ? 'Thử gửi lại' : 'Gửi'}
+    </Button>
+  )
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -378,7 +442,7 @@ export default function ChatWorkspace({
               : 'text-2xl font-bold tracking-[-0.4px] text-text-heading'
           }
         >
-          {isConsole ? 'Hỗ trợ học sinh' : 'Hỏi Mentor'}
+          {isConsole ? 'Hỗ trợ học viên' : 'Hỏi Mentor'}
         </h1>
         <div className="flex gap-2">
           {isConsole && (
@@ -428,104 +492,100 @@ export default function ChatWorkspace({
         </Notice>
       )}
       <div
-        className={`grid min-h-[560px] overflow-hidden ${isConsole ? 'rounded-xl border' : 'rounded-2xl border shadow-card'} md:h-[min(720px,calc(100dvh-210px))] ${isConsole ? 'md:grid-cols-[320px_minmax(0,1fr)]' : 'md:grid-cols-[300px_minmax(0,1fr)]'} ${surface}`}
+        className={`grid min-h-[560px] overflow-hidden ${isConsole ? 'rounded-xl border' : 'rounded-2xl border shadow-card'} md:h-[min(720px,calc(100dvh-210px))] ${isConsole ? 'md:grid-cols-[320px_minmax(0,1fr)] xl:grid-cols-[420px_minmax(0,1fr)]' : 'md:grid-cols-[300px_minmax(0,1fr)]'} ${surface}`}
       >
         <aside
           aria-label="Danh sách hội thoại"
           className={`flex min-h-0 flex-col border-r ${line} ${conversationId ? 'hidden md:flex' : 'flex'}`}
         >
-          <div className={`space-y-3 border-b p-4 ${line}`}>
-            <label className="relative block">
-              <Search
-                size={16}
-                className={`absolute left-3 ${isConsole ? 'top-3' : 'top-3.5'} ${muted}`}
-              />
-              <input
-                aria-label="Tìm hội thoại"
-                className={`${field} pl-9`}
+          {isConsole ? (
+            <div className="space-y-3 p-4">
+              <h2 className="text-lg font-semibold text-text-primary">Hội thoại</h2>
+              <SearchInput
                 value={query}
-                onChange={(event) => setQuery(event.target.value)}
+                onChange={setQuery}
                 placeholder="Tìm hội thoại"
+                className="h-11 sm:max-w-none"
               />
-            </label>
-            {isConsole ? (
-              <>
-                <ConsoleSelect
-                  ariaLabel="Trạng thái hội thoại"
-                  className="w-full"
-                  triggerClassName="w-full"
-                  value={status || 'all'}
-                  onChange={(value) => setStatus(value === 'all' ? '' : (value as ChatStatus))}
-                  options={[
-                    { id: 'all', label: 'Tất cả trạng thái' },
-                    ...Object.entries(statusLabels).map(([id, label]) => ({ id, label })),
-                  ]}
+              <ChatFilterTabs
+                label="Lọc hội thoại"
+                tabs={consoleFilters}
+                value={unread ? 'unread' : status || 'all'}
+                onChange={(next) => {
+                  setUnread(next === 'unread')
+                  setStatus(next === 'all' || next === 'unread' ? '' : next)
+                }}
+              />
+            </div>
+          ) : (
+            <div className={`space-y-3 border-b p-4 ${line}`}>
+              <label className="relative block">
+                <Search size={16} className={`absolute top-3.5 left-3 ${muted}`} />
+                <input
+                  aria-label="Tìm hội thoại"
+                  className={`${field} pl-9`}
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  placeholder="Tìm hội thoại"
                 />
-                <div className="flex gap-2" aria-label="Lọc hội thoại">
-                  <Button
-                    appearance="ghost"
-                    size="sm"
-                    aria-pressed={!unread}
-                    className={`min-h-11 flex-1 ${!unread ? 'bg-background-gray-secondary text-text-primary' : ''}`}
-                    onClick={() => setUnread(false)}
-                  >
-                    Tất cả
-                  </Button>
-                  <Button
-                    appearance="ghost"
-                    size="sm"
-                    aria-pressed={unread}
-                    className={`min-h-11 flex-1 ${unread ? 'bg-background-gray-secondary text-text-primary' : ''}`}
-                    onClick={() => setUnread(true)}
-                  >
-                    Chưa đọc
-                  </Button>
-                </div>
-              </>
-            ) : (
-              <>
-                <SelectField
-                  ariaLabel="Trạng thái hội thoại"
-                  triggerClassName={field}
-                  value={status}
-                  onChange={(nextValue) => setStatus(nextValue as ChatStatus | '')}
-                  options={[
-                    { id: '', label: 'Tất cả trạng thái' },
-                    ...Object.entries(statusLabels).map(([key, label]) => ({
-                      id: String(key),
-                      label,
-                    })),
-                  ]}
+              </label>
+              <SelectField
+                ariaLabel="Trạng thái hội thoại"
+                triggerClassName={field}
+                value={status}
+                onChange={(nextValue) => setStatus(nextValue as ChatStatus | '')}
+                options={[
+                  { id: '', label: 'Tất cả trạng thái' },
+                  ...Object.entries(statusLabels).map(([key, label]) => ({
+                    id: String(key),
+                    label,
+                  })),
+                ]}
+              />
+              <label className="flex min-h-11 items-center gap-2 text-[15px] font-bold text-text-heading">
+                <input
+                  type="checkbox"
+                  className="size-4 accent-primary"
+                  checked={unread}
+                  onChange={(event) => setUnread(event.target.checked)}
                 />
-                <label className="flex min-h-11 items-center gap-2 text-[15px] font-bold text-text-heading">
-                  <input
-                    type="checkbox"
-                    className="size-4 accent-primary"
-                    checked={unread}
-                    onChange={(event) => setUnread(event.target.checked)}
-                  />
-                  Chưa đọc
-                </label>
-              </>
-            )}
-          </div>
-          <div className="min-h-0 flex-1 app-scroll overflow-y-auto">
-            {chat.loading && !chat.inbox.length && (
-              <p role="status" className={`p-5 text-sm ${muted}`}>
-                Đang tải hội thoại…
-              </p>
-            )}
+                Chưa đọc
+              </label>
+            </div>
+          )}
+          <div className={`min-h-0 flex-1 app-scroll overflow-y-auto ${isConsole ? 'px-2 pb-2' : ''}`}>
+            {chat.loading && !chat.inbox.length &&
+              (isConsole ? (
+                <ChatListSkeleton label="Đang tải hội thoại" />
+              ) : (
+                <p role="status" className={`p-5 text-sm ${muted}`}>
+                  Đang tải hội thoại…
+                </p>
+              ))}
             {!chat.loading && !chat.inbox.length && !chat.error && (
               <p className={`p-5 text-sm ${muted}`}>Chưa có hội thoại phù hợp.</p>
             )}
             {chat.inbox.map((item) =>
               isConsole ? (
-                <ChatInboxRow
+                <ChatListRow
                   key={item.id}
-                  item={item}
-                  active={item.id === conversationId}
+                  name={item.student.displayName}
+                  updatedAt={item.updatedAt}
+                  line={item.title}
+                  status={item.status}
                   statusLabel={statusLabels[item.status]}
+                  active={item.id === conversationId}
                   onSelect={() => select(item.id)}
+                  trailing={
+                    item.unreadCount > 0 && (
+                      <span
+                        aria-label={`${item.unreadCount} tin chưa đọc`}
+                        className="min-w-5 shrink-0 rounded-full bg-button-primary-background px-1.5 py-0.5 text-center text-xs font-medium text-button-primary-text tabular-nums"
+                      >
+                        {item.unreadCount}
+                      </span>
+                    )
+                  }
                 />
               ) : (
                 <button
@@ -549,9 +609,7 @@ export default function ChatWorkspace({
                     )}
                   </div>
                   <p className={`mt-1 text-xs ${muted}`}>
-                    {isConsole
-                      ? item.student.displayName
-                      : mentorOf(item)?.displayName || 'Đang chờ Mentor'}{' '}
+                    {mentorOf(item)?.displayName || 'Đang chờ Mentor'}{' '}
                     · {item.subjectName || 'Môn học'}
                   </p>
                   <p className={`mt-2 line-clamp-2 text-sm ${muted}`}>
@@ -588,82 +646,17 @@ export default function ChatWorkspace({
             </div>
           ) : (
             <>
-              <div
-                className={`flex items-start justify-between gap-3 border-b p-4 ${line} ${isConsole ? '' : 'bg-surface-brand'}`}
-              >
-                <div className="flex min-w-0 items-start gap-2">
-                  <Button
-                    appearance="ghost"
-                    size="icon"
-                    aria-label="Quay lại danh sách hội thoại"
-                    className="md:hidden"
-                    onClick={() => select()}
-                  >
-                    <ArrowLeft size={18} />
-                  </Button>
-                  {isConsole && chat.detail && (
-                    <ChatAvatar name={chat.detail.student.displayName} />
-                  )}
-                  <div className="min-w-0">
-                    <h2
-                      className={
-                        isConsole
-                          ? 'font-semibold break-words'
-                          : 'text-lg font-bold tracking-[-0.3px] break-words text-text-heading'
-                      }
-                    >
-                      {chat.detail?.title || 'Hội thoại'}
-                    </h2>
-                    {isConsole && chat.detail && (
-                      <ConsoleStatus
-                        tone={chat.detail.status === 'RESOLVED' ? 'success' : 'info'}
-                        className="mt-2 text-xs"
-                      >
-                        {statusLabels[chat.detail.status]}
-                      </ConsoleStatus>
-                    )}
-                    {chat.detail && (
-                      <>
-                        <p className={`mt-1 text-xs ${muted}`}>
-                          {isConsole
-                            ? [chat.detail.student.displayName, chat.detail.subjectName]
-                                .filter(Boolean)
-                                .join(' · ')
-                            : [
-                                activeMentor?.displayName || 'Đang chờ phân công Mentor',
-                                chat.detail.subjectName,
-                                statusLabels[chat.detail.status],
-                              ]
-                                .filter(Boolean)
-                                .join(' · ')}
-                        </p>
-                        <p className={`mt-1 text-xs ${muted}`}>
-                          {chat.detail.mentorAvailability?.label || 'Chưa thiết lập lịch hỗ trợ'}
-                          {!isConsole && activeMentor && (
-                            <>
-                              {' · '}
-                              <button
-                                type="button"
-                                className="font-semibold text-primary-text underline-offset-2 hover:underline"
-                                onClick={() => setMentorCardId(activeMentor.id)}
-                              >
-                                Xem hồ sơ Mentor
-                              </button>
-                            </>
-                          )}
-                        </p>
-                        {!isConsole && chat.detail.creditCost ? (
-                          <p className={`mt-1 inline-flex items-center gap-1 text-xs ${muted}`}>
-                            <CreditAmount value={chat.detail.creditCost} size={14} />
-                            {creditStatusLabels[chat.detail.creditStatus ?? 'HELD']}
-                          </p>
-                        ) : null}
-                      </>
-                    )}
-                  </div>
-                </div>
-                <div className="flex shrink-0 flex-wrap items-center gap-2">
-                  {isConsole && chat.detail?.student?.id && (
+              {isConsole ? (
+                <ChatThreadHeader
+                  name={chat.detail?.student.displayName}
+                  title={chat.detail?.title || 'Hội thoại'}
+                  status={chat.detail?.status}
+                  statusLabel={chat.detail && statusLabels[chat.detail.status]}
+                  meta={[chat.detail?.student.displayName, chat.detail?.subjectName]}
+                  backLabel="Quay lại danh sách hội thoại"
+                  onBack={() => select()}
+                >
+                  {chat.detail?.student?.id && (
                     <Button
                       appearance="outline"
                       size="sm"
@@ -689,8 +682,74 @@ export default function ChatWorkspace({
                       Hoàn tất
                     </Button>
                   )}
+                </ChatThreadHeader>
+              ) : (
+                <div className={`flex items-start justify-between gap-3 border-b bg-surface-brand p-4 ${line}`}>
+                  <div className="flex min-w-0 items-start gap-2">
+                    <Button
+                      appearance="ghost"
+                      size="icon"
+                      aria-label="Quay lại danh sách hội thoại"
+                      className="md:hidden"
+                      onClick={() => select()}
+                    >
+                      <ArrowLeft size={18} />
+                    </Button>
+                    <div className="min-w-0">
+                      <h2 className="text-lg font-bold tracking-[-0.3px] break-words text-text-heading">
+                        {chat.detail?.title || 'Hội thoại'}
+                      </h2>
+                      {chat.detail && (
+                        <>
+                          <p className={`mt-1 text-xs ${muted}`}>
+                            {[
+                              activeMentor?.displayName || 'Đang chờ phân công Mentor',
+                              chat.detail.subjectName,
+                              statusLabels[chat.detail.status],
+                            ]
+                              .filter(Boolean)
+                              .join(' · ')}
+                          </p>
+                          <p className={`mt-1 text-xs ${muted}`}>
+                            {chat.detail.mentorAvailability?.label || 'Chưa thiết lập lịch hỗ trợ'}
+                            {activeMentor && (
+                              <>
+                                {' · '}
+                                <button
+                                  type="button"
+                                  className="font-semibold text-primary-text underline-offset-2 hover:underline"
+                                  onClick={() => setMentorCardId(activeMentor.id)}
+                                >
+                                  Xem hồ sơ Mentor
+                                </button>
+                              </>
+                            )}
+                          </p>
+                          {chat.detail.creditCost ? (
+                            <p className={`mt-1 inline-flex items-center gap-1 text-xs ${muted}`}>
+                              <CreditAmount value={chat.detail.creditCost} size={14} />
+                              {creditStatusLabels[chat.detail.creditStatus ?? 'HELD']}
+                            </p>
+                          ) : null}
+                        </>
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 flex-wrap items-center gap-2">
+                  {canSend && chat.detail && chat.detail.status !== 'RESOLVED' && (
+                    <Button
+                      appearance="outline"
+                      size="sm"
+                      disabled={busy || Boolean(draft.trim()) || attachments.length > 0}
+                      onClick={() => void resolve()}
+                    >
+                      <Check size={14} />
+                      Hoàn tất
+                    </Button>
+                  )}
+                  </div>
                 </div>
-              </div>
+              )}
               {chat.detailError && (
                 <div className="p-4">
                   <Notice tone="danger">{chat.detailError}</Notice>
@@ -765,9 +824,10 @@ export default function ChatWorkspace({
                       key={message.id}
                       message={message}
                       outgoing={message.senderId === currentUserId}
-                      showDay={
-                        index === 0 ||
-                        chatDay(message.createdAt) !== chatDay(chat.messages[index - 1].createdAt)
+                      showDay={startsDay(index)}
+                      showSender={
+                        message.senderId !== currentUserId &&
+                        (startsDay(index) || chat.messages[index - 1].senderId !== message.senderId)
                       }
                       onDownload={(id, name) => {
                         void download(id, name)
@@ -828,7 +888,7 @@ export default function ChatWorkspace({
               )}
               {chat.detail && (
                 <form
-                  className={`space-y-3 border-t p-4 ${line}`}
+                  className={isConsole ? 'space-y-3 px-4 pb-4' : `space-y-3 border-t p-4 ${line}`}
                   onSubmit={(event) => {
                     event.preventDefault()
                     void send()
@@ -870,75 +930,42 @@ export default function ChatWorkspace({
                     </ul>
                   )}
                   <FormulaPreview text={draft} className={line} />
-                  <FormulaTextarea
-                    ariaLabel="Tin nhắn"
-                    rows={3}
-                    unstyled={!isConsole}
-                    className={isConsole ? 'min-h-24 resize-y text-base' : field}
-                    placeholder="Viết tin nhắn…"
-                    value={draft}
-                    disabled={!canSend || busy || Boolean(pendingSend)}
-                    onValueChange={(value) => {
-                      setDraft(value)
-                      chat.sendTyping()
-                    }}
-                    onKeyDown={(event) => {
-                      if (
-                        event.key === 'Enter' &&
-                        !event.shiftKey &&
-                        !event.nativeEvent.isComposing
-                      ) {
-                        event.preventDefault()
-                        void send()
+                  {isConsole ? (
+                    <ChatComposerBox
+                      hint="Enter để gửi · Shift+Enter để xuống dòng"
+                      field={messageField}
+                      action={sendButton}
+                      tools={
+                        chat.capabilities?.attachmentsEnabled && (
+                          <label
+                            className={`inline-flex h-8 items-center gap-1.5 rounded-md px-2 text-sm text-text-secondary focus-within:ring-2 focus-within:ring-input-primary-focus-border ${sendLocked || uploading ? 'cursor-not-allowed opacity-50' : 'cursor-pointer hover:bg-card-background hover:text-text-primary'}`}
+                          >
+                            <FileText size={16} aria-hidden="true" />
+                            {uploading ? 'Đang tải tệp…' : 'Đính kèm ảnh / PDF'}
+                            {attachInput}
+                          </label>
+                        )
                       }
-                    }}
-                  />
-                  {isConsole && (
-                    <p className="text-xs text-text-tertiary">
-                      Enter để gửi · Shift+Enter để xuống dòng
-                    </p>
+                    />
+                  ) : (
+                    <>
+                      {messageField}
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div className={`text-xs ${muted}`}>
+                          {chat.capabilities?.attachmentsEnabled ? (
+                            <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-line px-3 text-sm font-semibold text-primary-text transition-colors hover:bg-surface-brand focus-within:outline-3 focus-within:outline-offset-2 focus-within:outline-focus-ring">
+                              <FileText size={18} aria-hidden="true" />
+                              {uploading ? 'Đang tải tệp…' : 'Đính kèm ảnh / PDF'}
+                              {attachInput}
+                            </label>
+                          ) : (
+                            'Tệp đính kèm chưa khả dụng'
+                          )}
+                        </div>
+                        {sendButton}
+                      </div>
+                    </>
                   )}
-                  <div
-                    className={`flex flex-wrap items-center justify-between gap-3 ${isConsole ? 'border-t border-card-border pt-3' : ''}`}
-                  >
-                    <div className={`text-xs ${muted}`}>
-                      {chat.capabilities?.attachmentsEnabled ? (
-                        <label
-                          className={
-                            isConsole
-                              ? `inline-flex min-h-11 items-center gap-2 rounded-lg border border-card-border px-3 text-sm text-text-secondary focus-within:ring-2 focus-within:ring-input-primary-focus-border ${!canSend || uploading || busy || pendingSend ? 'cursor-not-allowed opacity-50' : 'cursor-pointer hover:bg-background-gray-secondary'}`
-                              : 'inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-line px-3 text-sm font-semibold text-primary-text transition-colors hover:bg-surface-brand focus-within:outline-3 focus-within:outline-offset-2 focus-within:outline-focus-ring'
-                          }
-                        >
-                          <FileText size={18} aria-hidden="true" />
-                          {uploading ? 'Đang tải tệp…' : 'Đính kèm ảnh / PDF'}
-                          <input
-                            aria-label="Đính kèm ảnh hoặc PDF"
-                            className="sr-only"
-                            type="file"
-                            multiple
-                            accept="image/jpeg,image/png,image/webp,application/pdf"
-                            disabled={!canSend || uploading || busy || Boolean(pendingSend)}
-                            onChange={(event) => {
-                              void attach(event.target.files)
-                              event.target.value = ''
-                            }}
-                          />
-                        </label>
-                      ) : (
-                        'Tệp đính kèm chưa khả dụng'
-                      )}
-                    </div>
-                    <Button
-                      type="submit"
-                      disabled={
-                        !canSend || busy || uploading || (!draft.trim() && !attachments.length)
-                      }
-                    >
-                      <Send size={16} />
-                      {busy ? 'Đang gửi…' : pendingSend ? 'Thử gửi lại' : 'Gửi'}
-                    </Button>
-                  </div>
                   {pendingSend && !busy && (
                     <p className={`text-xs ${muted}`}>
                       Tin chưa được xác nhận. Thử gửi lại sẽ dùng cùng mã tin để tránh gửi trùng.{' '}
