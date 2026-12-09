@@ -2074,6 +2074,23 @@ test('the cover is on the sheet while the exam is still being written, counting 
   await expect(sheet.getByRole('heading', { name: 'BẢNG ĐÁP ÁN', exact: true })).toHaveCount(0)
 })
 
+test('an exam of 120 questions that follows a loaded paper gets its cover too', async ({ page }) => {
+  // A mock exam follows a loaded paper; asked for 120 questions it is a whole exam all the same.
+  const followsPaper = { examFormat: 'VACT_2025', questionCount: 120, subjectIds: [], bankSourceId: 'source-vact', bankRatio: 0.2 }
+  await installAiFixture(page, 'MANAGER', { draftConfig: () => followsPaper })
+  await openAssistant(page)
+  const sheet = docEditor(page)
+  await sendCompose(page, 'Soạn đề đánh giá năng lực đủ 120 câu, lấy lại 20% câu từ đề cũ')
+
+  await expect(coverHeading(sheet)).toHaveCount(1)
+  await expect.poll(() => tableRowsOf(sheet, 'Tổng số câu hỏi:')).toEqual([
+    ['Thời gian làm bài:', '150 phút (không kể thời gian phát đề)'],
+    ['Tổng số câu hỏi:', '2 câu'],
+    ['Dạng câu hỏi:', 'Trắc nghiệm 4 lựa chọn (Chỉ có duy nhất 1 phương án đúng)'],
+    ['Cách làm bài:', 'Làm bài trên phiếu trả lời trắc nghiệm'],
+  ])
+})
+
 test('a set of 10 questions is written without a cover while it is going', async ({ page }) => {
   await installAiFixture(page, 'MANAGER', { endless: true, writtenSoFar: 1, draftConfig: () => SET_OF_10 })
   await openAssistant(page)
