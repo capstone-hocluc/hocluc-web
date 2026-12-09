@@ -52,6 +52,30 @@ async function install(page: Page, role: 'STAFF' | 'TEACHER', author = role === 
       },
     })
   )
+  await page.route('**/api/v1/ai-assistant/**', async (route) => {
+    const path = new URL(route.request().url()).pathname
+    const ok = (data: unknown) => route.fulfill({ json: { success: true, status: 200, data } })
+    if (route.request().method() !== 'GET') return route.fulfill({ status: 404, json: { success: false, status: 404, message: 'unmatched' } })
+    if (path.endsWith('/conversations')) {
+      return ok({ content: [{ id: 'conv-1', title: 'Câu Toán về đạo hàm', createdAt: '2026-12-09T08:00:00Z', updatedAt: '2026-12-09T08:00:00Z' }],
+        pageNumber: 0, pageSize: 50, totalElements: 1, totalPages: 1, last: true })
+    }
+    if (path.endsWith('/conv-1/messages')) return ok([])
+    if (path.endsWith('/conv-1/draft')) {
+      return ok({
+        draft: { id: 'draft-1', conversationId: 'conv-1', name: 'Câu Toán về đạo hàm', examFormat: 'VACT_2025', status: 'DRAFT', config: {}, createdAt: '2026-12-09T08:00:00Z', updatedAt: '2026-12-09T08:00:00Z' },
+        items: [{
+          id: 'item-1', sectionCode: 'P2', groupKey: null, position: 1, source: 'AI', kept: true, checkResult: null,
+          question: {
+            text: 'Đạo hàm của $x^2$ là gì?', difficulty: 'KHO', explanation: 'Vì $(x^n)\' = n x^{n-1}$.',
+            options: [{ label: 'A', text: '$x$' }, { label: 'B', text: '$2x$', correct: true }, { label: 'C', text: '$x^2$' }, { label: 'D', text: '$2$' }],
+          },
+        }],
+        run: null,
+      })
+    }
+    return ok([])
+  })
   await page.route('**/api/v1/question-bank/**', async (route) => {
     const req = route.request()
     const path = new URL(req.url()).pathname
@@ -177,6 +201,60 @@ test('staff authors, submits, edits and handles a concurrent save', async ({ pag
     page.getByText('Câu hỏi đã được người khác thay đổi. Hãy tải lại trước khi lưu.')
   ).toBeVisible()
   await expect(page.getByRole('button', { name: 'Tải lại' })).toBeVisible()
+  expect(state.unmatched).toEqual([])
+  expect(state.pageErrors).toEqual([])
+})
+
+test('the editor names its place, goes back by its arrow and takes a question the assistant wrote', async ({ page }) => {
+  const { calls, state } = await install(page, 'STAFF')
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/console/staff/question-bank')
+  await page.getByRole('button', { name: 'Soạn câu' }).click()
+
+  // Ngân hàng câu hỏi > Soạn câu, and an arrow back beside the title instead of a button on the right.
+  await expect(page.getByRole('link', { name: 'Ngân hàng câu hỏi', exact: true })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Soạn câu', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'Soạn câu' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Quay lại', exact: true })).toHaveCount(0)
+
+  // The assistant's chat is beside the editor and starts empty: an earlier conversation opens only when picked.
+  await expect(page.getByRole('textbox', { name: 'Tin nhắn cho trợ lý AI' })).toBeVisible()
+  await expect(page.getByText('Bạn muốn soạn câu hỏi nào?')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Đưa câu 1 vào ô soạn' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Cuộc trò chuyện', exact: true }).click()
+  await page.getByRole('button', { name: 'Câu Toán về đạo hàm' }).click()
+  await page.getByLabel('Nội dung câu hỏi').fill('Câu đang gõ dở')
+  await page.getByRole('button', { name: 'Đưa câu 1 vào ô soạn' }).click()
+  // Words already in the editor are only replaced once the author agrees.
+  const ask = page.getByRole('dialog', { name: 'Thay nội dung đang soạn?' })
+  await ask.getByRole('button', { name: 'Giữ nội dung' }).click()
+  await expect(page.getByLabel('Nội dung câu hỏi')).toHaveValue('Câu đang gõ dở')
+  await page.getByRole('button', { name: 'Đưa câu 1 vào ô soạn' }).click()
+  await ask.getByRole('button', { name: 'Thay', exact: true }).click()
+  await expect(page.getByLabel('Nội dung câu hỏi')).toHaveValue('Đạo hàm của $x^2$ là gì?')
+  await expect(page.getByPlaceholder('Lựa chọn B')).toHaveValue('$2x$')
+  await expect(page.getByLabel('Đánh dấu lựa chọn B là đáp án đúng')).toBeChecked()
+
+  // The subject is the author's to choose; then it saves as a question they wrote.
+  await page.getByRole('button', { name: /Chọn môn Môn học$/ }).click()
+  await page.getByRole('option', { name: 'Toán học' }).click()
+  await page.getByRole('button', { name: 'Lưu', exact: true }).click()
+  await expect(page.getByText('Nháp', { exact: true })).toBeVisible()
+  const post = calls.find((call) => call.path.endsWith('/questions') && call.method === 'POST')
+  expect(post?.body).toEqual({
+    question: {
+      questionText: 'Đạo hàm của $x^2$ là gì?',
+      questionType: 'SINGLE_CHOICE',
+      explanation: "Vì $(x^n)' = n x^{n-1}$.",
+      categoryId: 'category-1',
+      options: [['$x$', false], ['$2x$', true], ['$x^2$', false], ['$2$', false]].map(([text, correct]) => ({ text, correct })),
+    },
+    difficulty: 'KHO',
+    changeNote: null,
+  })
+
+  await page.getByRole('button', { name: 'Quay lại Ngân hàng câu hỏi' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Ngân hàng câu hỏi' })).toBeVisible()
   expect(state.unmatched).toEqual([])
   expect(state.pageErrors).toEqual([])
 })

@@ -1,7 +1,9 @@
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
+import { useMinWidth } from '../../../hooks/use-min-width'
 import { useScheduleResource } from '../../../hooks/useScheduleResource'
 import { ApiError } from '../../../lib/api'
 import { getErrorMessage } from '../../../lib/errors'
+import type { AiDraftQuestion } from '../../../services/aiAssistantService'
 import { getCategories } from '../../../services/categoryService'
 import {
   changeBankQuestionStatus,
@@ -15,13 +17,21 @@ import {
   type BankQuestionDetail,
 } from '../../../services/questionBankService'
 import Button from '../../console/button'
+import ConfirmDialog from '../../console/confirm-dialog'
 import Notice from '../../console/notice'
+import PageHeading from '../../console/page-heading'
 import ScheduleResourceState from '../../console/schedule/schedule-resource-state'
 import Status from '../../console/status'
 import { Skeleton } from '../../tailgrids/core/skeleton'
+import AiToggleButton from '../exam-doc/ai-toggle-button'
 import QuestionEditor from '../question/QuestionEditor'
 import type { QuestionDraft } from '../question/question-draft'
+import { hasContent, questionFromAssistant } from './bank-assistant-draft'
+import BankDockSkeleton from './BankDockSkeleton'
 import { BANK_STATUS_LABELS, BANK_STATUS_TONES } from './question-bank-labels'
+
+// The chat brings the assistant's whole runtime with it: it is fetched when the editor opens it.
+const BankAssistantDock = lazy(() => import('./BankAssistantDock'))
 
 type EditorData = {
   scopes: Awaited<ReturnType<typeof getBankScopes>>
@@ -67,10 +77,6 @@ function draftFrom(
 function EditorSkeleton() {
   return (
     <div role="status" aria-label="Đang tải trình soạn câu" className="flex flex-col gap-5">
-      <div className="flex justify-between">
-        <Skeleton className="h-7 w-40" />
-        <Skeleton className="h-10 w-24 rounded-lg" />
-      </div>
       <div className="flex flex-col gap-4 rounded-xl border border-card-border bg-card-background p-6">
         {[0, 1, 2, 3].map((i) => (
           <div key={i} className="flex flex-col gap-2">
@@ -159,12 +165,26 @@ function History({ versions, events }: Pick<EditorData, 'versions' | 'events'>) 
 
 export default function BankQuestionEditorScreen({
   id,
+  parent,
+  assistant,
   onBack,
 }: {
   id: string | null
+  /** The bank's own page title, the step before this one in the breadcrumb. */
+  parent: string
+  /** The viewer may use the AI assistant: it sits beside the editor. */
+  assistant: boolean
   onBack: () => void
 }) {
   const [currentId, setCurrentId] = useState(id)
+  // Beside the editor on a wide screen, where it is open from the start; a sheet over it on a narrow one.
+  const docked = useMinWidth(1280)
+  const [assistantOpen, setAssistantOpen] = useState<boolean | null>(null)
+  const open = assistant && (assistantOpen ?? docked)
+  const heading = (
+    <PageHeading title={currentId ? 'Sửa câu hỏi' : 'Soạn câu'} parent={parent} onBack={onBack} backLabel={`Quay lại ${parent}`}
+      action={assistant && <AiToggleButton pressed={open} onToggle={() => setAssistantOpen(!open)} label="Trợ lý AI" />} />
+  )
   const resource = useScheduleResource(`bank-editor:${currentId ?? 'new'}`, async () => {
     const [scopes, categories, question, versions, events] = await Promise.all([
       getBankScopes(),
@@ -176,36 +196,44 @@ export default function BankQuestionEditorScreen({
     return { scopes, categories, question, versions, events }
   })
   if (!resource.data) {
-    if (resource.status === 'loading' || resource.status === 'idle') return <EditorSkeleton />
     return (
-      <ScheduleResourceState
-        status={resource.status}
-        errorMessage={resource.errorMessage}
-        onRetry={resource.reload}
-      >
-        {null}
-      </ScheduleResourceState>
+      <>
+        {heading}
+        {resource.status === 'loading' || resource.status === 'idle' ? <EditorSkeleton /> : (
+          <ScheduleResourceState
+            status={resource.status}
+            errorMessage={resource.errorMessage}
+            onRetry={resource.reload}
+          >
+            {null}
+          </ScheduleResourceState>
+        )}
+      </>
     )
   }
   return (
-    <Editor
-      key={`${currentId ?? 'new'}:${resource.data.question?.headVersionNo ?? 0}`}
-      data={resource.data}
-      onBack={onBack}
-      onReload={resource.reload}
-      onCreated={setCurrentId}
-    />
+    <>
+      {heading}
+      <Editor
+        key={`${currentId ?? 'new'}:${resource.data.question?.headVersionNo ?? 0}`}
+        data={resource.data}
+        assistant={assistant ? { open, docked, onClose: () => setAssistantOpen(false) } : null}
+        onReload={resource.reload}
+        onCreated={setCurrentId}
+      />
+    </>
   )
 }
 
 function Editor({
   data,
-  onBack,
+  assistant,
   onReload,
   onCreated,
 }: {
   data: EditorData
-  onBack: () => void
+  /** The assistant's chat beside the editor, or null where the viewer has none. */
+  assistant: { open: boolean; docked: boolean; onClose: () => void } | null
   onReload: () => void
   onCreated: (id: string) => void
 }) {
@@ -220,6 +248,8 @@ function Editor({
   const [conflict, setConflict] = useState(false)
   const [saved, setSaved] = useState(false)
   const [dirty, setDirty] = useState(false)
+  // A question of the assistant's that would take the place of words already in the editor: the author is asked first.
+  const [offered, setOffered] = useState<AiDraftQuestion | null>(null)
   const options = data.categories
     .filter(
       (category) => data.scopes.administrator || data.scopes.authorSubjectIds.includes(category.id)
@@ -233,6 +263,12 @@ function Editor({
     setDraft(next)
     setSaved(false)
     setDirty(true)
+  }
+
+  function takeFromAssistant(taken: AiDraftQuestion) {
+    setOffered(null)
+    changeDraft(questionFromAssistant(taken, draft))
+    setError('')
   }
 
   async function refreshHistory(id: string) {
@@ -320,15 +356,8 @@ function Editor({
   }
 
   return (
-    <div className="flex flex-col gap-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="m-0 text-xl font-semibold text-text-primary">
-          {data.question ? 'Sửa câu hỏi' : 'Soạn câu'}
-        </h2>
-        <Button appearance="outline" onClick={onBack}>
-          Quay lại
-        </Button>
-      </div>
+    <div className="flex items-start gap-5">
+    <div className="flex min-w-0 flex-1 flex-col gap-5">
       {question && (
         <div>
           <Status tone={BANK_STATUS_TONES[question.status]}>
@@ -375,6 +404,17 @@ function Editor({
         </div>
       </section>
       {question && <History versions={versions} events={events} />}
+    </div>
+      {assistant && canSave && (
+        <Suspense fallback={assistant.open && assistant.docked ? <BankDockSkeleton /> : null}>
+          <BankAssistantDock open={assistant.open} docked={assistant.docked} busy={busy} onClose={assistant.onClose}
+            onUse={(taken) => (hasContent(draft) ? setOffered(taken) : takeFromAssistant(taken))} />
+        </Suspense>
+      )}
+      {offered && (
+        <ConfirmDialog title="Thay nội dung đang soạn?" description="Nội dung câu hỏi, các lựa chọn và giải thích đang có sẽ được thay bằng câu AI soạn."
+          cancelLabel="Giữ nội dung" confirmLabel="Thay" onCancel={() => setOffered(null)} onConfirm={() => takeFromAssistant(offered)} />
+      )}
     </div>
   )
 }
