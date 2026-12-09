@@ -7,7 +7,7 @@ import Field, { fieldControlClass, textareaControlClass } from '../../console/fo
 import Notice from '../../console/notice'
 import SelectField from '../../console/select-field'
 import Switch from '../../console/switch'
-import { formatDdMmYyyy } from '../../../lib/liveScheduleFormat'
+import { dateKeyOfInstant, formatClockFromInstant, formatDdMmYyyy } from '../../../lib/liveScheduleFormat'
 import { localDateTimeToInstant } from '../../../lib/scheduling'
 import type { LiveClassRules } from '../../../services/liveClassSettingsService'
 import type {
@@ -55,9 +55,12 @@ export default function LiveBookingDialog({
 }: Props) {
   const [quotaId, setQuotaId] = useState(() => quotas[0]?.quotaId ?? '')
   const [earliestMs] = useState(() => Date.now() + rules.bookingLeadDays * 86_400_000)
+  // The app's dates are wall-clock in the scheduling timezone, not UTC.
   const earliestIso = new Date(earliestMs).toISOString()
-  const [dateKey, setDateKey] = useState(() => earliestIso.slice(0, 10))
-  const [startClock, setStartClock] = useState(() => earliestIso.slice(11, 16))
+  const earliestDateKey = dateKeyOfInstant(earliestIso)
+  const earliestClock = formatClockFromInstant(earliestIso)
+  const [dateKey, setDateKey] = useState(earliestDateKey)
+  const [startClock, setStartClock] = useState(earliestClock)
   const [duration, setDuration] = useState(60)
   /** What the teacher typed; empty keeps the suggested name for the chosen subject. */
   const [titleDraft, setTitleDraft] = useState('')
@@ -80,7 +83,7 @@ export default function LiveBookingDialog({
       const [hour, minute] = startClock.split(':').map(Number)
       const instant = localDateTimeToInstant(dateKey, hour, minute)
       if (Date.parse(instant) < earliestMs) {
-        problems.start = `Chỉ đặt được từ ${formatDdMmYyyy(earliestIso.slice(0, 10))} ${earliestIso.slice(11, 16)} trở đi.`
+        problems.start = `Chỉ đặt được từ ${formatDdMmYyyy(earliestDateKey)} ${earliestClock} trở đi.`
       }
     }
     if (!Number.isFinite(duration) || duration < rules.minDurationMinutes || duration > rules.maxDurationMinutes) {
@@ -126,6 +129,7 @@ export default function LiveBookingDialog({
 
         <div className="flex flex-col gap-2">
           <SelectField
+            id="booking-quota"
             ariaLabel="Chỉ tiêu"
             value={quotaId}
             onChange={(value) => {
@@ -150,7 +154,7 @@ export default function LiveBookingDialog({
             onChange={setDateKey}
             disabled={busy}
             required
-            min={earliestIso.slice(0, 10)}
+            min={earliestDateKey}
           />
           <label className="flex flex-col gap-2 text-sm font-medium text-text-primary">
             Giờ bắt đầu
