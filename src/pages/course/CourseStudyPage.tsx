@@ -148,7 +148,7 @@ function CourseStudyPage({
               <TabsContent value="content" className="flex flex-col gap-5">
                 {study.nextLiveClass && (
                   <div className="grid grid-cols-[repeat(auto-fit,minmax(min(320px,100%),1fr))] gap-5">
-                    <NextLiveClassCard liveClass={study.nextLiveClass} />
+                    <NextLiveClassCard liveClass={study.nextLiveClass} onChanged={reload} />
                   </div>
                 )}
                 <StudyCurriculum

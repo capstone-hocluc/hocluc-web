@@ -1,12 +1,13 @@
 import Button from '../../ui/Button'
 import Card, { CardTitle } from '../../ui/Card'
 import StatusBadge from '../../ui/StatusBadge'
-import LiveClassJoinButton from '../live/LiveClassJoinButton'
+import LiveClassActions from '../live/LiveClassActions'
 import type { ConsoleLiveClass } from '../../../services/liveClassService'
 import {
   dateKeyOfInstant,
   formatDdMm,
   formatTimeRangeFromInstants,
+  liveClassStatusLabel,
   relativeDayLabel,
 } from '../../../lib/liveScheduleFormat'
 import { localToday } from '../../../lib/scheduling'
@@ -16,6 +17,7 @@ interface Props {
   onTabChange: (tab: 'upcoming' | 'past') => void
   upcoming: ConsoleLiveClass[]
   past: ConsoleLiveClass[]
+  onChanged?: () => void
 }
 
 const TABS = [
@@ -23,7 +25,7 @@ const TABS = [
   { id: 'past' as const, label: 'Đã học' },
 ]
 
-export default function StudentAgendaCard({ tab, onTabChange, upcoming, past }: Props) {
+export default function StudentAgendaCard({ tab, onTabChange, upcoming, past, onChanged }: Props) {
   const todayKey = localToday()
   const list = tab === 'upcoming' ? upcoming : past
 
@@ -70,14 +72,14 @@ export default function StudentAgendaCard({ tab, onTabChange, upcoming, past }: 
                     <strong className="font-semibold text-text-heading">{item.title}</strong>
                     <span className="text-sm text-text-secondary">{subtext}</span>
                   </div>
-                  {tab === 'past' ? (
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <StatusBadge tone="neutral">Đã học</StatusBadge>
-                      {item.refunded && <StatusBadge tone="warning">Đã hoàn Star</StatusBadge>}
-                    </div>
-                  ) : (
-                    <LiveClassJoinButton liveClass={item} size="sm" shape="pill" />
-                  )}
+                  <div className="flex flex-wrap items-center gap-3">
+                    {tab === 'past' && (
+                      <StatusBadge tone={item.status === 'TEACHER_ABSENT' ? 'warning' : 'neutral'} size="sm">
+                        {liveClassStatusLabel(item.status)}
+                      </StatusBadge>
+                    )}
+                    <LiveClassActions liveClass={item} size="sm" shape="pill" onChanged={onChanged} />
+                  </div>
                 </div>
               </li>
             )

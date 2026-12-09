@@ -169,15 +169,6 @@ export interface LiveClassRefundResponse {
   refundedAmount: number
 }
 
-export interface StudentLiveAttendanceSummary {
-  totalClasses: number
-  presentCount: number
-  lateCount: number
-  absentCount: number
-  excusedCount: number
-  attendanceRate: number
-}
-
 export async function previewLiveTimetable(
   body: CreateLiveTimetableRequest & { courseId: string }
 ): Promise<LiveTimetablePreviewResponse> {
@@ -348,21 +339,6 @@ export async function refundLiveClass(
   )
   if (!response.data) throw new Error('Không thể hoàn Star cho buổi học.')
   return response.data
-}
-
-export async function getMyLiveAttendanceSummary(): Promise<StudentLiveAttendanceSummary> {
-  const response = await request<StudentLiveAttendanceSummary>(
-    '/api/v1/live-classes/my-attendance-summary',
-    { auth: true }
-  )
-  return response.data ?? {
-    totalClasses: 0,
-    presentCount: 0,
-    lateCount: 0,
-    absentCount: 0,
-    excusedCount: 0,
-    attendanceRate: 0,
-  }
 }
 
 /** A teacher's personal Zoom OAuth account or mock Zoom status. */

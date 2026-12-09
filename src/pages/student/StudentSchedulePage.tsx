@@ -4,7 +4,6 @@ import StudentPageContainer from '../../components/student/layout/StudentPageCon
 import StudentPageHeader from '../../components/student/layout/StudentPageHeader'
 import StudentNextClassCard from '../../components/student/schedule/StudentNextClassCard'
 import StudentAgendaCard from '../../components/student/schedule/StudentAgendaCard'
-import StudentAttendanceBar from '../../components/student/schedule/StudentAttendanceBar'
 import LiveScheduleSkeleton from '../../components/console/schedule/live-schedule-skeleton'
 import { useStudentSchedule } from '../../hooks/useStudentSchedule'
 
@@ -30,6 +29,7 @@ export default function StudentSchedulePage() {
             <StudentNextClassCard
               liveClass={s.nextClass}
               nowMs={s.nowMs}
+              onChanged={s.reload}
             />
           )}
 
@@ -38,9 +38,8 @@ export default function StudentSchedulePage() {
             onTabChange={s.setTab}
             upcoming={s.upcoming7Days}
             past={s.pastClasses}
+            onChanged={s.reload}
           />
-
-          <StudentAttendanceBar summary={s.attendance} />
         </>
       )}
     </StudentPageContainer>

@@ -1,5 +1,6 @@
 import { request } from '../lib/api'
 import type { ExamSessionSummary } from './examYearService'
+import type { ConsoleLiveClass } from './liveClassService'
 
 export interface Course {
   id: string
@@ -263,30 +264,16 @@ export interface CourseStudyPhase {
   sections: CourseStudySection[]
 }
 
-export interface CourseStudyLiveClass {
-  id: string
-  title: string
-  description?: string | null
-  startTime: string
-  endTime: string
-  timezone?: string | null
-  status: string
+/** A live class on a study page: the seat and settlement fields plus the curriculum extras. */
+export interface CourseStudyLiveClass extends ConsoleLiveClass {
   provider?: string | null
-  instructorName?: string | null
-  teacherName?: string | null
   type?: 'COURSE' | 'OVERALL_PRACTICE' | string | null
   seriesName?: string | null
   dayNumber?: number | null
   lessonId?: string | null
   lessonTitle?: string | null
-  meetingUrl?: string | null
-  recordingUrl?: string | null
   recordings?: { id: string; recordingUrl: string; recordingType?: string | null; fileType?: string | null }[]
   joinable: boolean
-  joinPrice?: number
-  admitted?: boolean
-  admittedCount?: number
-  refunded?: boolean
 }
 
 export interface CourseStudy {
@@ -331,6 +318,16 @@ export interface CourseLiveClasses {
   next: CourseStudyLiveClass | null
   upcoming: CourseStudyLiveClass[]
   past: CourseStudyLiveClass[]
+  /** The course's phases, in sequence order. */
+  phases: CourseLivePhase[]
+  /** The first phase with published lessons the student has not finished; null when there is none. */
+  currentPhaseId: string | null
+}
+
+export interface CourseLivePhase {
+  id: string
+  name: string
+  sequence: number
 }
 
 export async function getCourseLiveClasses(courseId: string): Promise<CourseLiveClasses> {

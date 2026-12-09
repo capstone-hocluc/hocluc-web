@@ -1,6 +1,6 @@
 import Card from '../../ui/Card'
 import StatusBadge from '../../ui/StatusBadge'
-import LiveClassJoinButton from '../live/LiveClassJoinButton'
+import LiveClassActions from '../live/LiveClassActions'
 import type { ConsoleLiveClass } from '../../../services/liveClassService'
 import {
   dateKeyOfInstant,
@@ -14,9 +14,10 @@ import { localToday } from '../../../lib/scheduling'
 interface Props {
   liveClass: ConsoleLiveClass
   nowMs: number
+  onChanged?: () => void
 }
 
-export default function StudentNextClassCard({ liveClass, nowMs }: Props) {
+export default function StudentNextClassCard({ liveClass, nowMs, onChanged }: Props) {
   const dateKey = dateKeyOfInstant(liveClass.startTime)
   const dayText = `${relativeDayLabel(dateKey, localToday())}, ${formatDdMm(dateKey)}`
   const timeText = formatTimeRangeFromInstants(liveClass.startTime, liveClass.endTime)
@@ -36,7 +37,7 @@ export default function StudentNextClassCard({ liveClass, nowMs }: Props) {
         </p>
       </div>
 
-      <LiveClassJoinButton liveClass={liveClass} shape="pill" showIcon />
+      <LiveClassActions liveClass={liveClass} shape="pill" showIcon onChanged={onChanged} />
     </Card>
   )
 }
