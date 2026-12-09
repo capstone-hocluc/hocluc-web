@@ -120,7 +120,7 @@ test('administrator sees the four figures on the default 30-day range', async ({
   expect(requests[0]).toEqual({ from: shiftDays(today, -29), to: today, groupBy: 'DAY' })
 })
 
-test('quick ranges and the month grouping request the chosen range', async ({ page }) => {
+test('quick ranges request the chosen range, by day or by month as its length asks', async ({ page }) => {
   await installQuizFixture(page, 'ADMINISTRATOR')
   const requests = await installRevenue(page)
   await page.goto('/console/admin/revenue')
@@ -139,15 +139,17 @@ test('quick ranges and the month grouping request the chosen range', async ({ pa
   // The change line names the compared span by its length: 1st..today inclusive.
   await expect(page.getByText(`+12% so với ${Number(today.slice(8, 10))} ngày liền trước`)).toBeVisible()
 
-  await page.getByRole('tab', { name: 'Theo tháng' }).click()
-  await expect.poll(() => requests.at(-1)?.groupBy).toBe('MONTH')
-  await page.getByRole('tab', { name: 'Theo ngày' }).click()
-  await expect.poll(() => requests.at(-1)?.groupBy).toBe('DAY')
+  // The range is the only thing to choose: no second control says "by month" beside "this month".
+  await expect(page.getByRole('tab')).toHaveCount(0)
+  await expect(page.getByText('Theo tháng', { exact: true })).toHaveCount(0)
 
+  // A range past a quarter is drawn a column a month; the year is one from the start of April on.
   await page.getByRole('button', { name: 'Năm nay', exact: true }).click()
+  const yearStart = `${today.slice(0, 4)}-01-01`
+  const daysOfYear = Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${yearStart}T00:00:00Z`)) / 86_400_000) + 1
   await expect
     .poll(() => requests.at(-1))
-    .toEqual({ from: `${today.slice(0, 4)}-01-01`, to: today, groupBy: 'DAY' })
+    .toEqual({ from: yearStart, to: today, groupBy: daysOfYear > 92 ? 'MONTH' : 'DAY' })
 })
 
 test('a range with no paid order shows the empty state', async ({ page }) => {
