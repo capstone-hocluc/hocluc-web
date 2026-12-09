@@ -415,11 +415,16 @@ export function useAiAssistant(
   const [messages, setMessages] = useState<AiChatMessage[]>([])
   const [draft, setDraft] = useState<AiDraftResponse | null>(null)
   const [draftLoading, setDraftLoading] = useState(false)
-  const [mode, setMode] = useState<AiAssistantMode>('compose')
+  // The mode picked in the composer, or the one an opened exam was last sent in.
+  const [pickedMode, setMode] = useState<AiAssistantMode>('compose')
   // Whether the assistant takes every message, as the server says with an exam's draft. It is the same for every exam,
   // so once known it holds for a new exam too.
   const [assistantOn, setAssistantOn] = useState(false)
   const assistantOnRef = useRef(false)
+  // With the assistant taking every message there is no mode to pick, and the composer shows none. A mode left from an
+  // exam opened earlier (a mock exam) must then decide nothing: a new exam the assistant proposes, sent on once the
+  // teacher agrees, would otherwise go as a mock exam of whichever loaded paper the settings hold.
+  const mode: AiAssistantMode = assistantOn ? 'compose' : pickedMode
   const [runStore] = useState<AiRunStore>(() => createValueStore<AiRun | null>(null))
   const [sending, setSending] = useState(false)
   const [cancelling, setCancelling] = useState(false)
@@ -1468,7 +1473,9 @@ export function useAiAssistant(
       const text = words.trim()
       if (!text) return Promise.resolve(false)
       const revise = extra?.revise
-      return startRun(text, revise?.length ? 'revise' : (extra?.mode ?? mode), revise, extra?.document, extra?.attachments, extra?.after, extra?.compose)
+      // The ref is ahead of the state by a render: the assistant's first answer may be what turned it on.
+      const unpicked = assistantOnRef.current ? 'compose' : mode
+      return startRun(text, revise?.length ? 'revise' : (extra?.mode ?? unpicked), revise, extra?.document, extra?.attachments, extra?.after, extra?.compose)
     },
     [mode, startRun]
   )
@@ -1883,7 +1890,7 @@ export function useAiAssistant(
     numberOf,
     draftLoading,
     // With the assistant taking every message there is one way to send, the compose settings beside it.
-    mode: assistantOn ? ('compose' as const) : mode,
+    mode,
     running,
     sending,
     creatingConversation,
