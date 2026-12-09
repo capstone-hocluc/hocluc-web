@@ -15,6 +15,8 @@ import { addLocalDays, localDateTimeToInstant, localToday, startOfLocalWeek } fr
 import { getErrorMessage } from '../lib/errors'
 import { ApiError } from '../lib/api'
 
+const NEXT_CLASS_LOOKAHEAD_DAYS = 90
+
 async function loadMainCourses(): Promise<Course[]> {
   const res = await getMainCourses()
   return res.data ?? []
@@ -68,6 +70,20 @@ export function useManagementSchedule() {
   )
 
   const allClasses = useMemo(() => classesResource.data ?? [], [classesResource.data])
+
+  // An empty week says when the next class is, so classes scheduled further ahead are not missed.
+  const weekEmpty = classesResource.status === 'ready' && allClasses.length === 0
+  const nextClassResource = useScheduleResource(
+    weekEmpty ? `management-next-class:${weekStart}:${courseFilter || 'all'}:${teacherFilter || 'all'}` : null,
+    () =>
+      getLiveClassesInRange({
+        ...range,
+        from: range.to,
+        to: localDateTimeToInstant(addLocalDays(weekStart, 7 + NEXT_CLASS_LOOKAHEAD_DAYS), 0, 0),
+        includeCancelled: false,
+      })
+  )
+  const nextClass = weekEmpty ? (nextClassResource.data?.[0] ?? null) : null
   const attentionClasses = useMemo(
     () => allClasses.filter((c) => c.status !== 'CANCELLED' && c.status !== 'COMPLETED' && c.needsAttention),
     [allClasses]
@@ -99,6 +115,11 @@ export function useManagementSchedule() {
 
   const goThisWeek = () => {
     setAnchorDate(localToday())
+    setSelectedId(null)
+  }
+
+  const goToDate = (dateKey: string) => {
+    setAnchorDate(dateKey)
     setSelectedId(null)
   }
 
@@ -188,6 +209,7 @@ export function useManagementSchedule() {
     attentionClasses,
     zoomReconnectCount: allClasses.filter((c) => c.hostZoomReconnectRequired).length,
     displayedClasses,
+    nextClass,
     classesStatus: classesResource.status,
     classesError: classesResource.errorMessage,
     reloadClasses: classesResource.reload,
@@ -217,6 +239,7 @@ export function useManagementSchedule() {
     goPrevWeek,
     goNextWeek,
     goThisWeek,
+    goToDate,
     runReschedule,
     runChangeTeacher,
     runCancel,

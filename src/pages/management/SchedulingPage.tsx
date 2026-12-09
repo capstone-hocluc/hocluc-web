@@ -14,6 +14,7 @@ import LiveClassAttendanceDialog from '../../components/console/schedule/live-cl
 import LiveClassRefundDialog from '../../components/console/schedule/live-class-refund-dialog'
 import RescheduleLiveClassDialog from '../../components/console/schedule/reschedule-live-class-dialog'
 import ChangeTeacherDialog from '../../components/console/schedule/change-teacher-dialog'
+import NextClassNotice from '../../components/console/schedule/next-class-notice'
 import ScheduleResourceState from '../../components/console/schedule/schedule-resource-state'
 import ScheduleViewToggle from '../../components/console/schedule/schedule-view-toggle'
 import WeekNavigator from '../../components/console/schedule/week-navigator'
@@ -74,6 +75,7 @@ export default function SchedulingPage({ role, navigation }: Props) {
           </Button>
         </Notice>
       )}
+      {s.nextClass && <NextClassNotice liveClass={s.nextClass} onOpenWeek={s.goToDate} />}
 
       <section className="overflow-hidden rounded-xl border border-card-border bg-card-background">
         <FilterToolbar>
