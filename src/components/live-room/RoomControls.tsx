@@ -1,10 +1,24 @@
-import { Camera, CameraOff, Headphones, LayoutGrid, LogOut, Maximize, MessageCircle, Mic, MicOff, Minimize, MonitorUp, Users, View } from 'lucide-react'
+import { Camera, CameraOff, CircleDot, Headphones, LayoutGrid, LogOut, Maximize, MessageCircle, Mic, MicOff, Minimize, MonitorUp, Users, View } from 'lucide-react'
 import Button from '../console/button'
 import ControlButton from './ControlButton'
-import { useRoomControls } from '../../hooks/useRoomControls'
+import type { RoomView } from '../../hooks/useZoomMeeting'
+
+/** What the bar needs from either kind of room: a Zoom meeting or a room inside HocLuc. */
+export interface RoomControlState {
+  self: { audio?: unknown; muted?: boolean; bVideoOn?: boolean; sharerOn?: boolean } | null
+  /** HocLuc's own mic, camera and share buttons work; otherwise Zoom's toolbar shows them. */
+  custom: boolean
+  mic: () => void
+  camera: () => void
+  share: () => void
+  view: RoomView
+  toggleView: () => void
+}
 
 interface RoomControlsProps {
-  controls: ReturnType<typeof useRoomControls>
+  controls: RoomControlState
+  /** The teacher's cloud recording, where the room has it. */
+  recording?: { on: boolean; busy: boolean; onToggle: () => void } | null
   teacher: boolean
   panel: 'class' | 'chat' | null
   unread: number
@@ -18,7 +32,7 @@ interface RoomControlsProps {
   onEnd: () => void
 }
 
-export default function RoomControls({ controls, teacher, panel, unread, speaking, fullscreen, onFullscreen, onChat, onParticipants, onLeave, onEnd }: RoomControlsProps) {
+export default function RoomControls({ controls, recording, teacher, panel, unread, speaking, fullscreen, onFullscreen, onChat, onParticipants, onLeave, onEnd }: RoomControlsProps) {
   const { self } = controls
   return (
     <footer className="flex shrink-0 flex-wrap items-center justify-center gap-x-4 gap-y-2 border-t border-card-border bg-card-background px-4 py-2 lg:grid lg:grid-cols-[1fr_auto_1fr]">
@@ -35,6 +49,7 @@ export default function RoomControls({ controls, teacher, panel, unread, speakin
               ? <ControlButton label="Tắt camera" icon={Camera} onClick={controls.camera} />
               : <ControlButton label="Bật camera" icon={CameraOff} tone="off" onClick={controls.camera} />}
             <ControlButton label={self?.sharerOn ? 'Dừng chia sẻ' : 'Chia sẻ'} icon={MonitorUp} tone={self?.sharerOn ? 'active' : 'default'} onClick={controls.share} />
+            {recording && <ControlButton label={recording.on ? 'Dừng ghi hình' : 'Ghi hình'} icon={CircleDot} tone={recording.on ? 'off' : 'default'} onClick={() => { if (!recording.busy) recording.onToggle() }} />}
             <span className="mx-2 h-9 w-px bg-card-border" aria-hidden="true" />
           </>
         )}

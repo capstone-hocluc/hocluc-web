@@ -3,7 +3,9 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
-  "workspaces": ["packages/zoom-meeting-sdk"],
+  "workspaces": [
+    "packages/zoom-meeting-sdk"
+  ],
   "scripts": {
     "test:e2e:purchase": "tsc --noEmit -p tsconfig.e2e.purchase.json && playwright test purchase.spec.ts",
     "dev": "vite",
@@ -18,11 +20,11 @@
     "test:e2e:landing": "tsc --noEmit -p tsconfig.e2e.json && playwright test landing.spec.ts"
   },
   "dependencies": {
-    "@hocluc/zoom-meeting-sdk": "1.0.0",
     "@assistant-ui/react": "^0.15.36",
     "@assistant-ui/react-markdown": "^0.14.26",
     "@base-ui/react": "^1.8.0",
     "@floating-ui/react": "^0.27.20",
+    "@hocluc/zoom-meeting-sdk": "1.0.0",
     "@internationalized/date": "^3.12.4",
     "@lottiefiles/dotlottie-react": "^0.19.16",
     "@microsoft/fetch-event-source": "^2.0.1",
@@ -51,6 +53,7 @@
     "@tiptap/react": "3.31.4",
     "@tiptap/starter-kit": "3.31.4",
     "@xyflow/react": "^12.12.0",
+    "@zoom/videosdk": "2.6.10",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "cmdk": "^1.1.1",

@@ -12,11 +12,12 @@ import LiveWeekGrid from '../../components/console/schedule/live-week-grid'
 import LiveClassContentDialog from '../../components/console/schedule/live-class-content-dialog'
 import { useTeacherSchedule } from '../../hooks/useTeacherSchedule'
 import { formatWeekRangeLabel } from '../../lib/liveScheduleFormat'
+import { teacherNeedsZoom } from '../../services/liveClassService'
 
 export default function TeacherSchedulePage() {
   const t = useTeacherSchedule()
   const weekLabel = formatWeekRangeLabel(t.weekStart)
-  const zoomMissing = Boolean(t.zoomAccount?.zoomEnabled && !t.zoomAccount?.connected)
+  const zoomMissing = teacherNeedsZoom(t.zoomAccount)
 
   return (
     <div className="space-y-5">
@@ -69,6 +70,7 @@ export default function TeacherSchedulePage() {
                 busy={t.zoomBusy}
                 onConnect={() => void t.handleConnectZoom()}
                 onDisconnect={() => void t.handleDisconnectZoom()}
+                onUseForClasses={(use) => void t.handleZoomForClasses(use)}
               />
               <TeacherTodoPanel
                 todos={t.todos}

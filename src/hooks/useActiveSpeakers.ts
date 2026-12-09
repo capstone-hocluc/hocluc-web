@@ -1,11 +1,18 @@
 import { useEffect, useState } from 'react'
-import type { EmbeddedClient } from '@hocluc/zoom-meeting-sdk'
 
 // Zoom reports talkers while they speak; a talker who has not been reported for this long has stopped.
 const QUIET_AFTER_MS = 1200
 
+type SpeakerListener = (speakers: { userId: number }[]) => void
+
+/** A Zoom client of either kind of room: both report talkers through 'active-speaker'. */
+interface SpeakerClient {
+  on(event: 'active-speaker', listener: SpeakerListener): void
+  off(event: 'active-speaker', listener: SpeakerListener): void
+}
+
 /** The user ids that are talking right now, from Zoom's active-speaker events. */
-export function useActiveSpeakers(client: typeof EmbeddedClient | null) {
+export function useActiveSpeakers(client: SpeakerClient | null) {
   const [speaking, setSpeaking] = useState<ReadonlySet<number>>(new Set())
   useEffect(() => {
     if (!client) return
@@ -18,7 +25,7 @@ export function useActiveSpeakers(client: typeof EmbeddedClient | null) {
         return next.size === previous.size && [...next].every((userId) => previous.has(userId)) ? previous : next
       })
     }
-    const heard = (speakers: { userId: number }[]) => {
+    const heard: SpeakerListener = (speakers) => {
       const now = Date.now()
       for (const { userId } of speakers) lastHeard.set(userId, now)
       prune()

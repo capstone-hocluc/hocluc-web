@@ -80,9 +80,14 @@ export default function TeacherAvailabilitySummaryCard({
         <dd className="m-0 text-text-primary">
           {busyDates.length ? busyDates.slice(0, 3).join(', ') : 'Không có'}
         </dd>
-        <dt className="text-text-tertiary">Zoom</dt>
+        <dt className="text-text-tertiary">{zoomAccount?.videoSdk ? 'Phòng dạy' : 'Zoom'}</dt>
         <dd className="m-0 inline-flex items-center gap-1.5 text-text-primary">
-          {zoomAccount?.connected ? (
+          {zoomAccount?.videoSdk ? (
+            <>
+              <Check size={14} className="text-badge-success-icon-color" aria-hidden="true" />
+              <span>{zoomAccount.connected && zoomAccount.useForClasses ? 'Zoom riêng' : 'Phòng HocLuc'}</span>
+            </>
+          ) : zoomAccount?.connected ? (
             <>
               <Check size={14} className="text-badge-success-icon-color" aria-hidden="true" />
               <span>
