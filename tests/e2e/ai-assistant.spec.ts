@@ -3435,6 +3435,20 @@ test('editing inside the piece sent to "Nhờ AI sửa" drops its suggestion', a
   await expect(sheet.locator('.ai-pending')).toHaveCount(0)
 })
 
+test('a formula a model wrote between \\( \\) shows typeset on the sheet', async ({ page }) => {
+  const stem = 'Cho số phức \\(z\\) thỏa mãn \\((1+i)z=2i\\). Môđun của \\(z\\) bằng'
+  const content = tiptapDoc(heading(1, 'ĐỀ KIỂM TRA TOÁN 12'), paragraph(run('Câu 1. ', 'bold'), run(stem)), paragraph(run('--- HẾT ---', 'bold')))
+  await installAiFixture(page, 'MANAGER', {
+    conversations: [savedExam],
+    documents: { 'conv-9': { mode: 'FREE', content, version: 3, updatedAt: stamp } },
+  })
+  await openSavedDocument(page, 'Môđun của')
+  const line = docEditor(page).locator(':scope > p', { hasText: 'Môđun của' })
+
+  await expect(line.locator('[data-math]')).toHaveCount(3)
+  await expect(line).not.toContainText('\\(')
+})
+
 test('a question in ask mode carries the exam on the sheet, its outline and every question', async ({ page }) => {
   const { state } = await installAiFixture(page, 'MANAGER', {
     conversations: [savedExam],

@@ -2,9 +2,8 @@ import { useRef, useState, type KeyboardEvent } from 'react'
 import { cn } from '../../../lib/cn'
 import { fieldControlClass, textareaControlClass } from '../../console/form-field'
 import FormulaDialog, { type FormulaValue } from './FormulaDialog'
-
-// Mirrors the delimiters MathText renders: `$$…$$` is a display formula, `$…$` an inline one.
-const FORMULA = /(?<!\\)\$\$([\s\S]+?)\$\$|(?<!\\)\$(?=[^\s$])((?:\\.|[^$\\\n])*?)(?<=\S)\$/g
+// The delimiters MathText renders: `$$…$$` and `\[…\]` are display formulas, `$…$` and `\(…\)` inline ones.
+import { FORMULA, formulaOf } from '../math-split'
 
 type Control = HTMLInputElement | HTMLTextAreaElement
 
@@ -20,12 +19,8 @@ function formulaAt(text: string, position: number) {
     const start = match.index ?? 0
     const end = start + match[0].length
     if (position >= start && position <= end) {
-      return {
-        start,
-        end,
-        body: match[1] ?? match[2] ?? '',
-        display: match[1] !== undefined,
-      }
+      const { formula, display } = formulaOf(match)
+      return { start, end, body: formula, display }
     }
   }
   return null
