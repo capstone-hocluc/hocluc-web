@@ -26,6 +26,7 @@ export function useChatThreadController(
   const [composerError, setComposerError] = useState('')
   const [newMessages, setNewMessages] = useState(false)
   const scroll = useRef<HTMLDivElement>(null)
+  const content = useRef<HTMLDivElement>(null)
   const previousMessageCount = useRef(0)
   const nearBottom = useRef(true)
   const scrollToEnd = useRef(false)
@@ -119,6 +120,20 @@ export function useChatThreadController(
       document.removeEventListener('visibilitychange', markVisibleRead)
     }
   }, [markVisibleRead])
+  useEffect(() => {
+    // A rendered formula or an attachment can grow after the transcript was pinned to its bottom
+    // (web fonts land late), which would leave the newest message under the fold. While the reader
+    // is at the bottom, any growth of the transcript keeps them there.
+    const container = scroll.current
+    const observed = content.current
+    if (!container || !observed || typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(() => {
+      if (nearBottom.current || scrollToEnd.current)
+        container.scrollTop = container.scrollHeight
+    })
+    observer.observe(observed)
+    return () => observer.disconnect()
+  }, [])
 
   const send = useCallback(async () => {
     if (!conversationId || !canSend || busy || uploading || (!draft.trim() && !attachments.length))
@@ -288,6 +303,7 @@ export function useChatThreadController(
 
   return {
     scroll,
+    content,
     controller: {
       draft,
       setDraft,

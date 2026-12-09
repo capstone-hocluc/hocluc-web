@@ -142,6 +142,9 @@ html[data-learner] [class~='hover:shadow-card-hover']:hover {
 .student-layout {
   font-weight: 500;
   line-height: 1.6;
+  /* What the shell's top bar and page padding take above a screen that fills the window, so the
+     chat inbox can size itself to what is left instead of growing the page past it. */
+  --chat-page-top: 152px;
 }
 .student-layout :where(h1, h2, h3, h4) {
   letter-spacing: -0.025em;

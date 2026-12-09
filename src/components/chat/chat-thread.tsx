@@ -21,6 +21,7 @@ export default function ChatThread({
   messages,
   currentUserId,
   scroll,
+  content,
   thread,
   headerName,
   headerMeta,
@@ -42,6 +43,7 @@ export default function ChatThread({
   messages: ChatMessage[]
   currentUserId: string
   scroll: RefObject<HTMLDivElement | null>
+  content: RefObject<HTMLDivElement | null>
   thread: ChatThreadController
   headerName?: string
   headerMeta: (string | undefined)[]
@@ -88,31 +90,33 @@ export default function ChatThread({
           <div
             ref={scroll}
             onScroll={thread.onScroll}
-            className="min-h-[240px] flex-1 space-y-4 app-scroll overflow-y-auto p-4 md:min-h-0"
+            className="min-h-[240px] flex-1 app-scroll overflow-y-auto p-4 md:min-h-0"
             aria-live="polite"
             aria-busy={detailLoading}
           >
-            {detailLoading && <p className="text-sm text-text-tertiary">Đang tải tin nhắn…</p>}
-            {thread.hasOlder && (
-              <Button appearance="outline" size="sm" onClick={thread.loadOlderAtTop}>
-                Tải tin nhắn cũ
-              </Button>
-            )}
-            {messages.map((message, index) => (
-              <ChatMessageBubble
-                key={message.id}
-                message={message}
-                outgoing={message.senderId === currentUserId}
-                showDay={startsNewDay(messages, index)}
-                showSender={startsSenderRun(messages, index, currentUserId)}
-                onDownload={(id, name) => {
-                  void thread.download(id, name)
-                }}
-              />
-            ))}
-            {!detailLoading && detail && !messages.length && (
-              <p className="text-sm text-text-tertiary">Chưa có tin nhắn.</p>
-            )}
+            <div ref={content} className="space-y-4">
+              {detailLoading && <p className="text-sm text-text-tertiary">Đang tải tin nhắn…</p>}
+              {thread.hasOlder && (
+                <Button appearance="outline" size="sm" onClick={thread.loadOlderAtTop}>
+                  Tải tin nhắn cũ
+                </Button>
+              )}
+              {messages.map((message, index) => (
+                <ChatMessageBubble
+                  key={message.id}
+                  message={message}
+                  outgoing={message.senderId === currentUserId}
+                  showDay={startsNewDay(messages, index)}
+                  showSender={startsSenderRun(messages, index, currentUserId)}
+                  onDownload={(id, name) => {
+                    void thread.download(id, name)
+                  }}
+                />
+              ))}
+              {!detailLoading && detail && !messages.length && (
+                <p className="text-sm text-text-tertiary">Chưa có tin nhắn.</p>
+              )}
+            </div>
           </div>
           {thread.newMessages && (
             <div className="px-4 pb-2">

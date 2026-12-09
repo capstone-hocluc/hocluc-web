@@ -73,7 +73,11 @@ export default function ChatWorkspace({
   })
   // A capability-level send block (account restriction) applies on top of the per-conversation flag.
   const canSend = chat.capabilities?.canSend !== false && Boolean(chat.detail?.canSend)
-  const { scroll, controller: thread } = useChatThreadController(conversationId, chat, canSend)
+  const { scroll, content, controller: thread } = useChatThreadController(
+    conversationId,
+    chat,
+    canSend
+  )
   const [newRequest, setNewRequest] = useState(false)
   const [hoursOpen, setHoursOpen] = useState(false)
   const [mentorCardId, setMentorCardId] = useState<string | null>(null)
@@ -157,7 +161,15 @@ export default function ChatWorkspace({
     </>
   )
   return (
-    <div className="space-y-4">
+    <div
+      className={
+        isConsole
+          ? 'space-y-4'
+          : // The student shell gives the page no height of its own, so the workspace takes what is left of the
+            // window: the list then scrolls inside the pane and the page never grows past the window.
+            'flex min-h-0 flex-col gap-4 md:h-[calc(100dvh-var(--chat-page-top,210px))]'
+      }
+    >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1
           className={
@@ -213,14 +225,15 @@ export default function ChatWorkspace({
         </Notice>
       )}
       <div
-        className={`grid min-h-[560px] overflow-hidden border md:h-[min(720px,calc(100dvh-210px))] border-card-border bg-card-background text-text-primary ${
+        className={`grid min-h-[560px] overflow-hidden border border-card-border bg-card-background text-text-primary ${
           isConsole
-            ? 'rounded-xl md:grid-cols-[320px_minmax(0,1fr)] xl:grid-cols-[420px_minmax(0,1fr)]'
-            : 'rounded-2xl shadow-card md:grid-cols-[300px_minmax(0,1fr)]'
+            ? 'rounded-xl md:h-[min(720px,calc(100dvh-210px))] md:grid-cols-[320px_minmax(0,1fr)] xl:grid-cols-[420px_minmax(0,1fr)]'
+            : 'min-h-0 flex-1 rounded-2xl shadow-card md:grid-cols-[300px_minmax(0,1fr)]'
         }`}
       >
         <ChatInboxList
           title="Hội thoại"
+          wrapTabs={!isConsole}
           tabs={isConsole ? consoleFilters : studentFilters}
           tab={unread ? 'unread' : status || 'all'}
           onTab={(next) => {
@@ -246,6 +259,7 @@ export default function ChatWorkspace({
           messages={chat.messages}
           currentUserId={currentUserId}
           scroll={scroll}
+          content={content}
           thread={thread}
           headerName={
             isConsole ? chat.detail?.student.displayName : activeMentor?.displayName
