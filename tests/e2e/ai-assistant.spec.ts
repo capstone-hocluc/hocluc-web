@@ -4443,9 +4443,7 @@ test('content longer than one sheet flows onto a second A4 sheet', async ({ page
     },
   })
   await openSavedDocument(page, 'Dòng 36 của đề.')
-  const counter = page.getByText(/^\d+ trang · \d+ từ$/)
   const sheets = page.locator('.exam-doc-page')
-  await expect(counter).toHaveText(/^1 trang · /)
   await expect(sheets).toHaveCount(1)
 
   await caretAtEndOf(page, 'Dòng 36 của đề.')
@@ -4453,7 +4451,6 @@ test('content longer than one sheet flows onto a second A4 sheet', async ({ page
     await page.keyboard.press('Enter')
     await page.keyboard.type(`Dòng ${number} của đề.`)
   }
-  await expect(counter).toHaveText(/^2 trang · /)
   await expect(sheets).toHaveCount(2)
   const second = await rectOf(sheets.nth(1))
   const last = await rectOf(docEditor(page).locator(':scope > p', { hasText: 'Dòng 44 của đề.' }))

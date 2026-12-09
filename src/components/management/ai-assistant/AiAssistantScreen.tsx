@@ -27,7 +27,6 @@ import { useDraftBank } from './use-draft-bank'
 import DocHeader from '../exam-doc/DocHeader'
 import DocSheet from '../exam-doc/DocSheet'
 import DocToolbar from '../exam-doc/DocToolbar'
-import StatusBar from '../exam-doc/StatusBar'
 import TemplateLibrary from '../exam-doc/templates/TemplateLibrary'
 import ExamListTab from './exam-list-tab'
 import WorkspaceTree, { ShowExamListButton } from './WorkspaceTree'
@@ -1288,8 +1287,6 @@ export default function AiAssistantScreen({
             }}
           />
         )}
-
-        <StatusBar />
       </div>
       </ExamDocContext.Provider>
   )
