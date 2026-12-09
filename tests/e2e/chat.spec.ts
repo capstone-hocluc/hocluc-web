@@ -143,7 +143,7 @@ test('lost send response retries same key and does not duplicate committed messa
 test('student unread inbox and deep links work without WebSocket', async ({ page }) => {
   const state = await installChatFixture(page)
   await page.goto('/student/chat')
-  await page.getByLabel('Chưa đọc', { exact: true }).check()
+  await page.getByRole('button', { name: 'Chưa đọc', exact: true }).click()
   await page.getByRole('button', { name: /Bài toán xác suất QA/ }).click()
   await expect(page).toHaveURL(new RegExp(`/student/chat/${CHAT_ID}$`))
   await expect(page.getByText('Lời giải riêng tư QA', { exact: true })).toBeVisible()
@@ -153,6 +153,24 @@ test('student unread inbox and deep links work without WebSocket', async ({ page
   await page.getByRole('button', { name: 'Tải lại chat', exact: true }).click()
   await expect(page.getByText('Lời giải riêng tư QA', { exact: true })).toBeVisible()
   expect(state.unmatched).toEqual([])
+})
+
+test('student chat is laid out as the inbox', async ({ page }) => {
+  const state = await installChatFixture(page)
+  await page.goto(`/student/chat/${CHAT_ID}`)
+  await expect(page.getByText('Lời giải riêng tư QA', { exact: true })).toBeVisible()
+  // The list pane is the inbox: one search field, state pills, avatar rows.
+  await expect(page.getByLabel('Tìm hội thoại', { exact: true })).toBeVisible()
+  await expect(page.getByRole('group', { name: 'Lọc hội thoại', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Chờ hỗ trợ', exact: true })).toBeVisible()
+  await expect(page.locator('[data-chat-row]').first()).toBeVisible()
+  // The old select and checkbox are gone: the pills replaced them.
+  await expect(page.getByRole('button', { name: /Trạng thái hội thoại/ })).toHaveCount(0)
+  await expect(page.getByLabel('Chưa đọc', { exact: true })).toHaveCount(0)
+  // The thread pane is the inbox too: sender bubbles and the composer tray.
+  await expect(page.locator('article[data-chat-direction]').first()).toBeVisible()
+  await expect(page.getByText('Enter để gửi · Shift+Enter để xuống dòng', { exact: true })).toBeVisible()
+  expect(state.pageErrors).toEqual([])
 })
 
 test('mentor resolves assigned conversation and composer becomes read only', async ({ page }) => {
@@ -1275,7 +1293,7 @@ test('an unread background refresh removes conversations that were read', async 
   const state = await installChatFixture(page)
   state.rows.get('d0000000-0000-0000-0000-000000000002')!.unreadCount = 0
   await page.goto('/student/chat')
-  await page.getByLabel('Chưa đọc', { exact: true }).check()
+  await page.getByRole('button', { name: 'Chưa đọc', exact: true }).click()
   await expect(page.getByRole('button', { name: /Bài toán hình học QA/ })).toHaveCount(0)
   let returnedEmpty = false
   await page.route('**/api/v1/chat/conversations?**', async route => {
@@ -1329,7 +1347,7 @@ test('filtered background refresh reconciles all loaded pages and keeps paginati
   state.conversationPageSize = 1
   state.addConversations(2)
   await page.goto('/student/chat')
-  await page.getByLabel('Chưa đọc', { exact: true }).check()
+  await page.getByRole('button', { name: 'Chưa đọc', exact: true }).click()
   await expect(page.getByRole('button', { name: /Bài toán xác suất QA/ })).toBeVisible()
   await page.getByRole('button', { name: 'Tải thêm hội thoại', exact: true }).click()
   await expect(page.getByRole('button', { name: /Bài toán hình học QA/ })).toBeVisible()
@@ -1349,7 +1367,7 @@ test('a resolved conversation leaves the in-progress inbox filter', async ({ pag
   const state = await installChatFixture(page)
   await page.goto(`/student/chat/${CHAT_ID}`)
   await expect(page.getByText('Lời giải riêng tư QA', { exact: true })).toBeVisible()
-  await pick(page, page, /Trạng thái hội thoại/, 'Đang hỗ trợ')
+  await page.getByRole('button', { name: 'Đang hỗ trợ', exact: true }).click()
   await expect(page.getByRole('button', { name: /Bài toán xác suất QA/ })).toBeVisible()
   await page.getByRole('button', { name: 'Hoàn tất', exact: true }).click()
   await expect.poll(() => state.rows.get(CHAT_ID)!.status).toBe('RESOLVED')
