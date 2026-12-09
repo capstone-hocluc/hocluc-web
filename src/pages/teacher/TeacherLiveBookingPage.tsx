@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import Notice from '../../components/console/notice'
 import Button from '../../components/console/button'
 import ScheduleResourceState from '../../components/console/schedule/schedule-resource-state'
@@ -12,7 +13,6 @@ import TeacherQuotaList from '../../components/teacher/booking/TeacherQuotaList'
 import { useLiveSessionBooking } from '../../hooks/useLiveSessionBooking'
 import { useTeacherBookingWeek } from '../../hooks/useTeacherBookingWeek'
 import { formatWeekRangeLabel } from '../../lib/liveScheduleFormat'
-import { useState } from 'react'
 
 export default function TeacherLiveBookingPage() {
   const [pickedQuotaId, setPickedQuotaId] = useState('')
@@ -20,7 +20,9 @@ export default function TeacherLiveBookingPage() {
   // One share needs no choice; with several the grid shows the course of the one being looked at.
   const quotaId =
     booking.quotas.find((quota) => quota.quotaId === pickedQuotaId)?.quotaId ?? booking.quotas[0]?.quotaId ?? ''
-  const week = useTeacherBookingWeek(quotaId || undefined)
+  const week = useTeacherBookingWeek(
+    booking.quotasStatus === 'loading' ? null : quotaId || undefined
+  )
   const canBook = booking.quotas.length > 0
 
   return (

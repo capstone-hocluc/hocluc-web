@@ -3,8 +3,11 @@ import { useScheduleResource } from './useScheduleResource'
 import { getMyBusySlots } from '../services/liveQuotaService'
 import { addLocalDays, localDateTimeToInstant, localToday, startOfLocalWeek } from '../lib/scheduling'
 
-/** The week of busy slots the teacher books around. The API takes at most 31 days; a week is well inside that. */
-export function useTeacherBookingWeek(quotaId?: string) {
+/**
+ * The week of busy slots the teacher books around. The API takes at most 31 days; a week is well
+ * inside that. `quotaId` null means the shares are not known yet, so nothing is asked for.
+ */
+export function useTeacherBookingWeek(quotaId?: string | null) {
   const [anchorDate, setAnchorDate] = useState(localToday)
   const weekStart = startOfLocalWeek(anchorDate)
 
@@ -17,8 +20,9 @@ export function useTeacherBookingWeek(quotaId?: string) {
   )
 
   // Without a quota the API returns only the teacher's own classes, never the course's other ones.
-  const busyResource = useScheduleResource(`teacher-busy-week:${weekStart}:${quotaId ?? 'all'}`, () =>
-    getMyBusySlots({ ...range, quotaId })
+  const busyResource = useScheduleResource(
+    quotaId === null ? null : `teacher-busy-week:${weekStart}:${quotaId || 'all'}`,
+    () => getMyBusySlots({ ...range, quotaId: quotaId || undefined })
   )
 
   return {
