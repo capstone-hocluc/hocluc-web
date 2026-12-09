@@ -209,8 +209,12 @@ export function liveClassStatusLabel(status: string): string {
   return LIVE_CLASS_STATUS_LABELS[status] ?? 'Chưa rõ trạng thái'
 }
 
-/** A seat the student still holds: HELD or CAPTURED, or an old row with no state at all. */
-export function holdsLiveSeat(liveClass: Pick<ConsoleLiveClass, 'seat'>): boolean {
+/**
+ * A seat the student still holds. The server decides it as `admitted`, which also knows that an old
+ * stateless seat was refunded; the seat state is only the fallback for a response without it.
+ */
+export function holdsLiveSeat(liveClass: Pick<ConsoleLiveClass, 'seat' | 'admitted'>): boolean {
+  if (liveClass.admitted != null) return liveClass.admitted
   const state = liveClass.seat?.state
   return liveClass.seat != null && (state === 'HELD' || state === 'CAPTURED' || state == null)
 }
