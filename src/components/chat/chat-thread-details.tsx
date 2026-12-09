@@ -20,7 +20,7 @@ export default function ChatThreadDetails({
       {mentorId && (
         <button
           type="button"
-          className="cursor-pointer font-medium text-primary-text underline-offset-2 hover:underline"
+          className="block cursor-pointer font-medium text-primary-text underline-offset-2 hover:underline"
           onClick={() => onOpenMentorCard(mentorId)}
         >
           Xem hồ sơ Mentor
