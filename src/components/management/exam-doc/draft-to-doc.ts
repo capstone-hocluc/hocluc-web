@@ -62,6 +62,39 @@ function markBlock(node: JSONContent): JSONContent {
   return { ...node, content: content.map(markBlock) }
 }
 
+const BRACKET_FORMULA = /(?<!\\)\\\[([\s\S]+?)(?<!\\)\\\]|(?<!\\)\\\(([\s\S]+?)(?<!\\)\\\)/g
+
+/**
+ * A sheet saved while `\(…\)` and `\[…\]` were not read as formulas still holds them as text (a question the AI wrote
+ * with them): each becomes the formula it stands for. A sheet without them comes back as it is.
+ */
+export function bracketFormulas(doc: JSONContent): JSONContent {
+  return /\\\\[([]/.test(JSON.stringify(doc)) ? formulaBlock(doc) : doc
+}
+
+function formulaBlock(node: JSONContent): JSONContent {
+  if (!node.content) return node
+  const content = node.content.flatMap((child): JSONContent[] => {
+    if (child.type !== 'text' || !child.text) return [formulaBlock(child)]
+    const out: JSONContent[] = []
+    const text = child.text
+    let last = 0
+    for (const found of text.matchAll(BRACKET_FORMULA)) {
+      // The first group is the display form, the second the inline one.
+      const formula = (found[1] ?? found[2] ?? '').trim()
+      const display = found[1] !== undefined
+      if (!formula) continue
+      if (found.index > last) out.push({ ...child, text: text.slice(last, found.index) })
+      out.push({ type: 'math', attrs: { latex: formula, display } })
+      last = found.index + found[0].length
+    }
+    if (last === 0) return [child]
+    if (last < text.length) out.push({ ...child, text: text.slice(last) })
+    return out
+  })
+  return { ...node, content }
+}
+
 const paragraph = (content: JSONContent[], attrs?: Record<string, unknown>): JSONContent => ({
   type: 'paragraph',
   ...(attrs ? { attrs } : {}),

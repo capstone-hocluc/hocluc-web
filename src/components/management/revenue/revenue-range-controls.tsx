@@ -1,7 +1,5 @@
 import Button from '../../console/button'
 import DateRangeField from '../../console/date-range-field'
-import { ConsoleSubTabsList, ConsoleSubTabsTrigger, ConsoleTabs } from '../../console/tabs'
-import type { RevenueGroupBy } from '../../../services/revenueService'
 import type { RevenuePreset, RevenueRange } from '../../../hooks/useRevenueReport'
 
 const PRESETS: Array<{ id: Exclude<RevenuePreset, 'custom'>; label: string }> = [
@@ -14,13 +12,12 @@ const PRESETS: Array<{ id: Exclude<RevenuePreset, 'custom'>; label: string }> = 
 interface Props {
   preset: RevenuePreset
   range: RevenueRange
-  groupBy: RevenueGroupBy
   onPreset: (preset: Exclude<RevenuePreset, 'custom'>) => void
   onCustomRange: (range: RevenueRange) => void
-  onGroupBy: (groupBy: RevenueGroupBy) => void
 }
 
-export default function RevenueRangeControls({ preset, range, groupBy, onPreset, onCustomRange, onGroupBy }: Props) {
+/** The range the revenue is shown for: a quick one, or dates of the viewer's own. The chart groups its columns by it. */
+export default function RevenueRangeControls({ preset, range, onPreset, onCustomRange }: Props) {
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
       <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Khoảng thời gian nhanh">
@@ -38,17 +35,10 @@ export default function RevenueRangeControls({ preset, range, groupBy, onPreset,
       <DateRangeField
         label="Khoảng ngày tùy chọn"
         hideLabel
-        compact
         className="w-fit"
         value={range}
         onChange={onCustomRange}
       />
-      <ConsoleTabs value={groupBy} onValueChange={(value) => onGroupBy(value as RevenueGroupBy)}>
-        <ConsoleSubTabsList aria-label="Cách gộp doanh thu">
-          <ConsoleSubTabsTrigger value="DAY">Theo ngày</ConsoleSubTabsTrigger>
-          <ConsoleSubTabsTrigger value="MONTH">Theo tháng</ConsoleSubTabsTrigger>
-        </ConsoleSubTabsList>
-      </ConsoleTabs>
     </div>
   )
 }

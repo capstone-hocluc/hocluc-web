@@ -20,10 +20,8 @@ export default function RevenueManagement({ title }: { title: string }) {
       <RevenueRangeControls
         preset={model.preset}
         range={model.range}
-        groupBy={model.groupBy}
         onPreset={model.setPreset}
         onCustomRange={model.setCustomRange}
-        onGroupBy={model.setGroupBy}
       />
       {model.rangeError && <Notice tone="danger">{model.rangeError}</Notice>}
       {status === 'loading' && <RevenueSkeleton />}

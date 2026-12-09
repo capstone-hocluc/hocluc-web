@@ -57,6 +57,10 @@ export interface AiChatMessage {
   role: 'user' | 'assistant'
   body: string
   createdAt: string
+  /** The piece of the sheet the teacher's words are about ("Nhờ AI sửa"), formulas between $…$. */
+  quote?: string
+  /** A reply the page wrote itself (a piece of the sheet rewritten): nothing to copy or ask again. */
+  pageReply?: boolean
   mode?: AiAssistantMode
   /** One line per think/tool step of an ask reply. */
   trace?: string[]

@@ -1,5 +1,5 @@
 import { Extension, InputRule, Mark, Node, PasteRule, isNodeActive, mergeAttributes, type CommandProps } from '@tiptap/core'
-import { FORMULA } from '../../ui/math-split'
+import { FORMULA, formulaOf } from '../../ui/math-split'
 import { closeHistory } from '@tiptap/pm/history'
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
 import { NodeSelection, Plugin, PluginKey, type EditorState, type Transaction } from '@tiptap/pm/state'
@@ -400,13 +400,12 @@ export const MathNode = Node.create<MathOptions>({
   },
   addPasteRules() {
     const type = this.type
-    // Text pasted from elsewhere (an AI answer, another document) keeps its `$…$` as formulas.
+    // Text pasted from elsewhere (an AI answer, another document) keeps its `$…$` and `\(…\)` as formulas.
     return [
       new PasteRule({
         find: new RegExp(FORMULA.source, 'g'),
         handler: ({ state, range, match }) => {
-          const display = match[1] !== undefined
-          const latex = (display ? match[1] : match[2]) ?? ''
+          const { formula: latex, display } = formulaOf(match)
           if (!latex.trim() || state.doc.textBetween(range.from, range.to) !== match[0]) return null
           state.tr.replaceWith(range.from, range.to, type.create({ latex, display }))
         },

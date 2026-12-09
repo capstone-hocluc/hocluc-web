@@ -5,12 +5,14 @@ import type { StepMap } from '@tiptap/pm/transform'
 import { splitText } from '../../../ui/math-split'
 import { loadKatex } from '../../../ui/katex-loader'
 import { inlineContent, textBlocks } from '../draft-to-doc'
+import { writingBox, writingCaret } from './live-draft-widget'
 
 /*
  * What the AI would change on the sheet, shown before it is changed: the words it would replace struck through and
  * its words beside them, with ✓ / ✗. Nothing here is part of the document, so it is never saved and never exported;
- * only an accepted suggestion becomes an edit (Ctrl+Z takes it back). A piece of the sheet sent to the AI is marked
- * while the answer is on its way, and follows the edits made meanwhile.
+ * only an accepted suggestion becomes an edit (Ctrl+Z takes it back). A piece of the sheet put in the chat stays
+ * marked until the teacher says there what to change; sent to the AI, it is marked while the answer is on its way.
+ * Both follow the edits made meanwhile.
  */
 
 /** A piece of the sheet the AI is working on. */
@@ -34,12 +36,16 @@ export interface AiSuggestion extends AiEditRange {
 }
 
 export interface AiSuggestionsState {
+  /** The piece put in the chat ("Nhờ AI sửa"), waiting there for what to change; one at a time. */
+  quoted: AiEditRange | null
   pending: AiEditRange[]
   suggestions: AiSuggestion[]
 }
 
 type Action =
-  | { type: 'pend'; range: AiEditRange }
+  | { type: 'quote'; range: AiEditRange }
+  | { type: 'unquote' }
+  | { type: 'pend-quoted' }
   | { type: 'resolve'; suggestion: Omit<AiSuggestion, 'from' | 'to'> }
   | { type: 'add'; suggestions: AiSuggestion[] }
   | { type: 'remove'; ids: string[] }
@@ -47,7 +53,7 @@ type Action =
 
 export const aiSuggestionsKey = new PluginKey<AiSuggestionsState>('aiSuggestions')
 
-const EMPTY: AiSuggestionsState = { pending: [], suggestions: [] }
+const EMPTY: AiSuggestionsState = { quoted: null, pending: [], suggestions: [] }
 
 /**
  * The range after an edit, or null when the edit wrote inside it (its words are no longer those the AI read) or took
@@ -76,9 +82,10 @@ const overlaps = (a: AiEditRange, b: AiEditRange) => a.from < b.to && b.from < a
 function apply(tr: Transaction, previous: AiSuggestionsState): AiSuggestionsState {
   const action = tr.getMeta(aiSuggestionsKey) as Action | undefined
   let state = previous
-  if (tr.docChanged && (state.pending.length || state.suggestions.length)) {
+  if (tr.docChanged && (state.quoted || state.pending.length || state.suggestions.length)) {
     const maps = tr.mapping.maps
     state = {
+      quoted: state.quoted && mapRange(state.quoted, maps),
       pending: state.pending.map((range) => mapRange(range, maps)).filter((range) => range !== null),
       suggestions: state.suggestions.map((range) => mapRange(range, maps)).filter((range) => range !== null),
     }
@@ -86,20 +93,26 @@ function apply(tr: Transaction, previous: AiSuggestionsState): AiSuggestionsStat
   if (!action) return state
   const taken = [...state.pending, ...state.suggestions]
   switch (action.type) {
-    case 'pend':
-      return taken.some((range) => overlaps(range, action.range)) ? state : { ...state, pending: [...state.pending, action.range] }
+    case 'quote':
+      return taken.some((range) => overlaps(range, action.range)) ? state : { ...state, quoted: action.range }
+    case 'unquote':
+      return state.quoted ? { ...state, quoted: null } : state
+    case 'pend-quoted':
+      return state.quoted ? { ...state, quoted: null, pending: [...state.pending, state.quoted] } : state
     case 'resolve': {
       const range = state.pending.find((entry) => entry.id === action.suggestion.id)
       if (!range) return state
       return {
+        ...state,
         pending: state.pending.filter((entry) => entry.id !== range.id),
         suggestions: [...state.suggestions, { ...action.suggestion, from: range.from, to: range.to }],
       }
     }
     case 'add': {
+      // The piece in the chat is spoken for too: it goes to the AI as it is.
       const added: AiSuggestion[] = []
       for (const suggestion of action.suggestions) {
-        if ([...taken, ...added].some((range) => overlaps(range, suggestion))) continue
+        if ([...taken, ...(state.quoted ? [state.quoted] : []), ...added].some((range) => overlaps(range, suggestion))) continue
         added.push(suggestion)
       }
       return added.length ? { ...state, suggestions: [...state.suggestions, ...added] } : state
@@ -107,6 +120,7 @@ function apply(tr: Transaction, previous: AiSuggestionsState): AiSuggestionsStat
     case 'remove': {
       const ids = new Set(action.ids)
       return {
+        ...state,
         pending: state.pending.filter((range) => !ids.has(range.id)),
         suggestions: state.suggestions.filter((range) => !ids.has(range.id)),
       }
@@ -114,7 +128,7 @@ function apply(tr: Transaction, previous: AiSuggestionsState): AiSuggestionsStat
     case 'clear':
       return action.source
         ? { ...state, suggestions: state.suggestions.filter((suggestion) => suggestion.source !== action.source) }
-        : { pending: [], suggestions: [] }
+        : EMPTY
   }
 }
 
@@ -130,11 +144,27 @@ function dispatch(editor: Editor, action: Action) {
 let nextId = 0
 const newId = () => `ai-${Date.now().toString(36)}-${(nextId++).toString(36)}`
 
-/** Marks `from`–`to` as sent to the AI; null when part of it is already waiting for or showing a suggestion. */
-export function pendAiEdit(editor: Editor, from: number, to: number): string | null {
+/**
+ * Marks `from`–`to` as the piece put in the chat, in place of the one there before; false when part of it is already
+ * with the AI or showing a suggestion.
+ */
+export function quoteAiEdit(editor: Editor, from: number, to: number): boolean {
   const range = { id: newId(), from, to }
-  dispatch(editor, { type: 'pend', range })
-  return aiSuggestions(editor.state).pending.some((entry) => entry.id === range.id) ? range.id : null
+  dispatch(editor, { type: 'quote', range })
+  return aiSuggestions(editor.state).quoted?.id === range.id
+}
+
+/** The piece put in the chat is taken out of it: no longer marked. */
+export function unquoteAiEdit(editor: Editor) {
+  if (aiSuggestions(editor.state).quoted) dispatch(editor, { type: 'unquote' })
+}
+
+/** Sends the piece put in the chat to the AI: marked while its answer is on its way. Null when there is none. */
+export function pendQuotedAiEdit(editor: Editor): AiEditRange | null {
+  const quoted = editor.isDestroyed ? null : aiSuggestions(editor.state).quoted
+  if (!quoted) return null
+  dispatch(editor, { type: 'pend-quoted' })
+  return quoted
 }
 
 /** The AI's answer for a marked range, shown as a suggestion; false when the range was edited meanwhile. */
@@ -259,12 +289,22 @@ function suggestionElement(editor: Editor, suggestion: AiSuggestion) {
   return box
 }
 
+/** A piece with the AI, as the sheet shows the questions being written: the same box, with its caret blinking. */
 function pendingElement() {
-  const label = el('span', 'ai-pending-label', 'AI đang sửa…')
-  label.setAttribute('data-ai-suggestion', '')
-  label.setAttribute('contenteditable', 'false')
-  label.setAttribute('aria-live', 'polite')
-  return label
+  const box = writingBox('Trợ lý AI đang sửa đoạn này…')
+  box.setAttribute('data-ai-suggestion', '')
+  box.setAttribute('data-ai-pending', '')
+  box.append(writingCaret())
+  return box
+}
+
+/**
+ * Where the box of a piece with the AI goes: at the end of the line the piece ends in, so it sits below the words
+ * (a line the piece only touches at its start keeps the box at its start, above its own words).
+ */
+function pendingPos(doc: EditorState['doc'], range: AiEditRange) {
+  const $to = doc.resolve(range.to)
+  return $to.parent.isTextblock && $to.parentOffset > 0 ? $to.end() : range.to
 }
 
 export const AiSuggestions = Extension.create({
@@ -277,13 +317,18 @@ export const AiSuggestions = Extension.create({
         state: { init: () => EMPTY, apply },
         props: {
           decorations(state) {
-            const { pending, suggestions } = aiSuggestions(state)
-            if (pending.length === 0 && suggestions.length === 0) return null
+            const { quoted, pending, suggestions } = aiSuggestions(state)
+            if (!quoted && pending.length === 0 && suggestions.length === 0) return null
             const decorations: Decoration[] = []
+            if (quoted) decorations.push(Decoration.inline(quoted.from, quoted.to, { class: 'ai-quoted' }))
             for (const range of pending) {
               decorations.push(
                 Decoration.inline(range.from, range.to, { class: 'ai-pending' }),
-                Decoration.widget(range.to, pendingElement, { key: `pending-${range.id}`, side: 1, ignoreSelection: true })
+                Decoration.widget(pendingPos(state.doc, range), pendingElement, {
+                  key: `pending-${range.id}`,
+                  side: 1,
+                  ignoreSelection: true,
+                })
               )
             }
             for (const suggestion of suggestions) {

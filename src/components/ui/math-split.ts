@@ -1,5 +1,14 @@
 // `$$…$$` is a display formula; `$…$` an inline one that must start and end on a non-space, so "5$ và 6$" stays text.
-export const FORMULA = /(?<!\\)\$\$([\s\S]+?)\$\$|(?<!\\)\$(?=[^\s$])((?:\\.|[^$\\\n])*?)(?<=\S)\$/g
+// LaTeX's own brackets are read too, since a model sometimes writes them: `\[…\]` (display) and `\(…\)` (inline). A
+// bracket after two backslashes is a row break of a formula (`\\[2pt]`), not an opener.
+export const FORMULA =
+  /(?<!\\)\$\$([\s\S]+?)\$\$|(?<!\\)\$(?=[^\s$])((?:\\.|[^$\\\n])*?)(?<=\S)\$|(?<!\\)\\\[([\s\S]+?)(?<!\\)\\\]|(?<!\\)\\\(([\s\S]+?)(?<!\\)\\\)/g
+
+/** The formula a `FORMULA` match holds: its LaTeX, and whether it stands on a line of its own. */
+export function formulaOf(match: RegExpMatchArray | RegExpExecArray): { formula: string; display: boolean } {
+  const display = match[1] !== undefined || match[3] !== undefined
+  return { formula: match[1] ?? match[2] ?? (match[3] ?? match[4] ?? '').trim(), display }
+}
 
 /**
  * The marks a question's words may carry, the way an exam marks the words it points at: `<u>…</u>` underlines (the
@@ -54,13 +63,13 @@ export class MarkReader {
   }
 }
 
-/** Cuts a text into formulas (`$…$`, `$$…$$`) and text runs, each run with the marks its tags set. */
+/** Cuts a text into formulas (`$…$`, `$$…$$`, `\(…\)`, `\[…\]`) and text runs, each run with the marks its tags set. */
 export function splitText(text: string): Piece[] {
   const pieces: Piece[] = []
   let last = 0
   for (const match of text.matchAll(FORMULA)) {
     if (match.index > last) pieces.push({ text: text.slice(last, match.index) })
-    pieces.push({ formula: match[1] ?? match[2], display: match[1] !== undefined })
+    pieces.push(formulaOf(match))
     last = match.index + match[0].length
   }
   if (last < text.length) pieces.push({ text: text.slice(last) })
