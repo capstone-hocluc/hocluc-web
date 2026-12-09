@@ -221,6 +221,22 @@ export function bookingErrorMessage(error: unknown, fallback: string): string {
   return (code && BOOKING_ERROR_MESSAGES[code]) || fallback
 }
 
+/** What a manager sees when a quota cannot be saved. */
+export const QUOTA_ERROR_MESSAGES: Record<string, string> = {
+  COURSE_NOT_FOUND: 'Không tìm thấy khóa học.',
+  NOT_A_MAIN_COURSE: 'Chỉ khóa học chính mới đặt được chỉ tiêu.',
+  COURSE_PHASE_NOT_FOUND: 'Không tìm thấy giai đoạn này.',
+  CATEGORY_NOT_FOUND: 'Không tìm thấy môn học này.',
+  LIVE_QUOTA_EXISTS: 'Môn này ở giai đoạn này đã có chỉ tiêu.',
+  LIVE_QUOTA_INVALID: 'Chỉ tiêu không hợp lệ.',
+  LIVE_QUOTA_NOT_FOUND: 'Không tìm thấy chỉ tiêu.',
+}
+
+export function quotaErrorMessage(error: unknown, fallback: string): string {
+  const code = (error as { code?: string } | null)?.code
+  return (code && QUOTA_ERROR_MESSAGES[code]) || fallback
+}
+
 export async function listLiveQuotas(courseId?: string): Promise<LiveQuota[]> {
   const query = courseId ? `?courseId=${encodeURIComponent(courseId)}` : ''
   const response = await request<LiveQuota[]>(`/api/v1/live-quotas${query}`, { auth: true })
