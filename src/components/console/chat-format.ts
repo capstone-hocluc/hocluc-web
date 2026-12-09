@@ -25,6 +25,27 @@ export function chatClock(value: string) {
   return Number.isNaN(date.getTime()) ? '' : clock.format(date)
 }
 
+/** Whether a message opens a new day in the transcript, which is where its day separator goes. */
+export function startsNewDay(messages: { createdAt: string }[], index: number) {
+  return index === 0 || chatDay(messages[index].createdAt) !== chatDay(messages[index - 1].createdAt)
+}
+
+/**
+ * Whether a message opens a run from one sender: the sender's name is written over the first of their messages,
+ * not over each one. A reader never sees their own name, and a new day starts a run again.
+ */
+export function startsSenderRun(
+  messages: { senderId: string; createdAt: string }[],
+  index: number,
+  currentUserId: string
+) {
+  const message = messages[index]
+  return (
+    message.senderId !== currentUserId &&
+    (startsNewDay(messages, index) || messages[index - 1].senderId !== message.senderId)
+  )
+}
+
 /** The dot that stands for a request's state in a chat list, its filters and the conversation header. */
 export const chatStatusDot = {
   OPEN: 'bg-warning-500',
