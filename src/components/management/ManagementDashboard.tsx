@@ -226,6 +226,8 @@ function ManagementDashboard({
         // The backend lets staff and above load a paper (it costs tokens); a teacher only opens loaded ones.
         canImport={role === 'STAFF' || role === 'MANAGER' || role === 'ADMINISTRATOR'}
         backHref={roleHome(role).replace('/dashboard', '/question-bank')}
+        // The exam editor is laid out as this workspace is: the list on the left opens an exam there.
+        onOpenExam={canAccessPage(role, 'mock-exams') && role !== 'TEACHER' ? (id) => onNavigate(`mock-exams-edit-${id}`) : undefined}
       />
     )
   }

@@ -1,7 +1,8 @@
 // The workspace's left panel, laid out like a word processor's document tabs: every exam being composed and every
 // paper loaded into the bank, in groups that fold (drafts, exams that went out through "Xuất bản", loaded papers),
 // with the open one lit. Each exam's menu copies its link or unfolds its outline under it (a double click does too).
-// The viewer picks the groups shown and the order. The exam templates are a second tab of the free document.
+// The viewer picks the groups shown and the order. The exam templates are a second tab of the free document, and the
+// console's mock exams a tab of their own.
 import { useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import * as Menu from '@radix-ui/react-dropdown-menu'
 import * as Tabs from '@radix-ui/react-tabs'
@@ -207,6 +208,8 @@ interface WorkspaceTreeProps {
   loading: boolean
   /** Content of the "Mẫu đề thi" tab; without it the panel has no tabs. */
   templates?: ReactNode
+  /** Content of the "Đề thi" tab: the console's mock exams, each opened in its editor. */
+  exams?: ReactNode
   onSelect: (id: string) => void
   onSelectPaper?: (id: string) => void
   /** Starts a new exam, listed first among the drafts until it is saved. */
@@ -233,6 +236,7 @@ export default function WorkspaceTree({
   activePaperId = null,
   loading,
   templates,
+  exams,
   onSelect,
   onSelectPaper,
   onNew,
@@ -558,28 +562,42 @@ export default function WorkspaceTree({
         )}
         <div className="ml-auto flex items-center gap-1">{actions}</div>
       </div>
-      {templates ? (
+      {templates || exams ? (
         // The tabs name the panel, so it carries no title of its own.
         <Tabs.Root defaultValue="exams" className="flex min-h-0 flex-1 flex-col">
           <header className={header}>
             <Tabs.List
               aria-label="Tài liệu"
-              className="grid w-full min-w-0 grid-cols-2 gap-1 rounded-xl bg-background-gray-secondary p-1"
+              className="grid w-full min-w-0 auto-cols-fr grid-flow-col gap-1 rounded-xl bg-background-gray-secondary p-1"
             >
               <Tabs.Trigger value="exams" title="Đề của tôi" className={TAB_CLASS}>
                 Đề
               </Tabs.Trigger>
-              <Tabs.Trigger value="templates" title="Mẫu đề thi" className={TAB_CLASS}>
-                Mẫu đề thi
-              </Tabs.Trigger>
+              {templates && (
+                <Tabs.Trigger value="templates" title="Mẫu đề thi" className={TAB_CLASS}>
+                  Mẫu đề thi
+                </Tabs.Trigger>
+              )}
+              {exams && (
+                <Tabs.Trigger value="mock-exams" title="Đề thi thử và đề đánh giá đầu vào" className={TAB_CLASS}>
+                  Đề thi
+                </Tabs.Trigger>
+              )}
             </Tabs.List>
           </header>
           <Tabs.Content value="exams" className="min-h-0 flex-1 outline-none">
             {tree}
           </Tabs.Content>
-          <Tabs.Content value="templates" className="min-h-0 flex-1 outline-none">
-            <ScrollArea className="h-full">{templates}</ScrollArea>
-          </Tabs.Content>
+          {templates && (
+            <Tabs.Content value="templates" className="min-h-0 flex-1 outline-none">
+              <ScrollArea className="h-full">{templates}</ScrollArea>
+            </Tabs.Content>
+          )}
+          {exams && (
+            <Tabs.Content value="mock-exams" className="min-h-0 flex-1 outline-none">
+              {exams}
+            </Tabs.Content>
+          )}
         </Tabs.Root>
       ) : (
         <>

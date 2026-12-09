@@ -29,6 +29,7 @@ import DocSheet from '../exam-doc/DocSheet'
 import DocToolbar from '../exam-doc/DocToolbar'
 import StatusBar from '../exam-doc/StatusBar'
 import TemplateLibrary from '../exam-doc/templates/TemplateLibrary'
+import ExamListTab from './exam-list-tab'
 import WorkspaceTree, { ShowExamListButton } from './WorkspaceTree'
 import { parentHeadingText, partHeadings, questionsToBlocks } from '../exam-doc/draft-to-doc'
 import { scrollToPos } from '../exam-doc/doc-outline'
@@ -99,12 +100,15 @@ export default function AiAssistantScreen({
   backHref,
   backLabel,
   canImport = false,
+  onOpenExam,
 }: {
   onBack: () => void
   backHref: string
   backLabel?: string
   /** The viewer may load papers into the bank (the AI reads them here, as it writes an exam). */
   canImport?: boolean
+  /** Opens a mock exam of the console in its editor; with it the left panel lists them under "Đề thi". */
+  onOpenExam?: (id: string) => void
 }) {
   const bankPapers = useBankPapers(true)
   const ai = useAiAssistant(bankPapers, canImport ? (conversationId, paper) => void loadPaper(conversationId, paper) : undefined)
@@ -814,6 +818,7 @@ export default function AiAssistantScreen({
       onDelete={(id) => setPendingDelete(ai.conversations.find((item) => item.id === id) ?? null)}
       outlined={outlined}
       onOutlineChange={showOutline}
+      exams={onOpenExam && <ExamListTab onOpen={onOpenExam} />}
       {...chrome}
     />
   )
