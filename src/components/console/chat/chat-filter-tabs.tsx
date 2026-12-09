@@ -2,17 +2,24 @@ import { cn } from '../../../lib/cn'
 
 /**
  * The row of pill filters over a chat list; one is always chosen. A pill for a request state carries that state's
- * dot, which is what the dots in the list rows refer to. The pills stay on one line: a list narrower than the row
- * scrolls it sideways instead of stacking it over two lines.
+ * dot, which is what the dots in the list rows refer to.
+ *
+ * A wide console list keeps the pills on one line and scrolls them sideways; a narrow list that cannot fit them
+ * even scrolled, like the student's, passes `wrap` so every pill stays reachable on a second line.
  */
-export default function ChatFilterTabs<T extends string>({ tabs, value, onChange, label }: {
+export default function ChatFilterTabs<T extends string>({ tabs, value, onChange, label, wrap = false }: {
   tabs: { id: T; label: string; dot?: string }[]
   value: T
   onChange: (value: T) => void
   label: string
+  wrap?: boolean
 }) {
   return (
-    <div role="group" aria-label={label} className="flex gap-1 overflow-x-auto [scrollbar-width:none]">
+    <div
+      role="group"
+      aria-label={label}
+      className={cn('flex gap-1', wrap ? 'flex-wrap' : 'overflow-x-auto [scrollbar-width:none]')}
+    >
       {tabs.map((tab) => (
         <button
           key={tab.id}

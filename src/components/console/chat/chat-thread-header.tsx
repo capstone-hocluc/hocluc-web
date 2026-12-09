@@ -26,8 +26,14 @@ export default function ChatThreadHeader({ name, title, status, statusLabel, met
 }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 border-b border-card-border px-4 py-3.5 sm:px-5">
-      <div className="flex min-w-0 items-center gap-3">
-        <Button appearance="ghost" size="icon" aria-label={backLabel} className="md:hidden" onClick={onBack}>
+      <div className={cn('flex min-w-0 gap-3', details ? 'items-start' : 'items-center')}>
+        <Button
+          appearance="ghost"
+          size="icon"
+          aria-label={backLabel}
+          className={cn('md:hidden', details && 'mt-0.5')}
+          onClick={onBack}
+        >
           <ArrowLeft size={18} />
         </Button>
         {name && <ChatAvatar name={name} />}

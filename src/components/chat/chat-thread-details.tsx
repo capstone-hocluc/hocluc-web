@@ -15,23 +15,23 @@ export default function ChatThreadDetails({
 }) {
   const mentorId = detail.mentor?.id ?? detail.assignedMentor?.id
   return (
-    <div className="mt-1 space-y-1 text-sm text-text-tertiary">
-      <p className="truncate">{detail.mentorAvailability?.label || 'Chưa thiết lập lịch hỗ trợ'}</p>
+    <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-text-tertiary">
+      <span className="truncate">{detail.mentorAvailability?.label || 'Chưa thiết lập lịch hỗ trợ'}</span>
       {mentorId && (
         <button
           type="button"
-          className="block cursor-pointer font-medium text-primary-text underline-offset-2 hover:underline"
+          className="cursor-pointer font-medium text-primary-text underline-offset-2 hover:underline"
           onClick={() => onOpenMentorCard(mentorId)}
         >
           Xem hồ sơ Mentor
         </button>
       )}
       {detail.creditCost ? (
-        <p className="inline-flex items-center gap-1">
+        <span className="inline-flex items-center gap-1">
           <CreditAmount value={detail.creditCost} size={14} />
-          {creditStatusLabels[detail.creditStatus ?? 'HELD']}
-        </p>
+          Star {creditStatusLabels[detail.creditStatus ?? 'HELD']}
+        </span>
       ) : null}
-    </div>
+    </p>
   )
 }

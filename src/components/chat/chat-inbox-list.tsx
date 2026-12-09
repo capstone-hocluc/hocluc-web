@@ -11,6 +11,7 @@ import type { ChatButton, ChatListRowData } from './chat-kit'
  */
 export default function ChatInboxList({
   title,
+  wrapTabs = false,
   tabs,
   tab,
   onTab,
@@ -26,6 +27,8 @@ export default function ChatInboxList({
   Button,
 }: {
   title: string
+  /** Let the state pills wrap instead of scrolling sideways, for a list too narrow to show them all. */
+  wrapTabs?: boolean
   tabs: { id: string; label: string; dot?: string }[]
   tab: string
   onTab: (value: string) => void
@@ -53,7 +56,7 @@ export default function ChatInboxList({
           placeholder="Tìm hội thoại"
           className="h-11 sm:max-w-none"
         />
-        <ChatFilterTabs label="Lọc hội thoại" tabs={tabs} value={tab} onChange={onTab} />
+        <ChatFilterTabs label="Lọc hội thoại" wrap={wrapTabs} tabs={tabs} value={tab} onChange={onTab} />
       </div>
       <div className="min-h-0 flex-1 app-scroll overflow-y-auto px-2 pb-2">
         {loading && rows.length === 0 && <ChatListSkeleton label="Đang tải hội thoại" />}
