@@ -39,14 +39,28 @@ function text(tag: string, className: string, content: string) {
   return element
 }
 
-function draftElement({ view, label = 'Trợ lý AI đang viết…', numbers }: LiveDraftShown) {
+/**
+ * The box the sheet shows the AI's work in while it goes on, outside the document: dashed, its line on top. The
+ * questions being written fill it; a piece being rewritten shows only the line and the caret.
+ */
+export function writingBox(label: string) {
   const box = document.createElement('div')
-  box.setAttribute('data-live-draft', '')
   box.setAttribute('contenteditable', 'false')
   box.setAttribute('aria-live', 'polite')
   box.className =
     'my-2 select-none rounded-md border border-dashed border-primary-text/35 bg-badge-primary-background/40 px-3 py-2 text-text-secondary'
   box.append(text('p', 'mb-1 text-[0.85em] font-semibold italic text-primary-text', label))
+  return box
+}
+
+/** The caret blinking where the AI's next words go. */
+export function writingCaret() {
+  return text('span', 'inline-block h-[1em] w-[2px] bg-primary-text motion-safe:animate-pulse', '')
+}
+
+function draftElement({ view, label = 'Trợ lý AI đang viết…', numbers }: LiveDraftShown) {
+  const box = writingBox(label)
+  box.setAttribute('data-live-draft', '')
   if (view.passage) box.append(text('p', 'mb-1 whitespace-pre-line', view.passage))
   view.questions.forEach((question, index) => {
     const stem = text('p', 'mb-0.5', '')
@@ -58,13 +72,12 @@ function draftElement({ view, label = 'Trợ lý AI đang viết…', numbers }:
       box.append(line)
     })
     if (index === view.questions.length - 1) {
-      const caret = text('span', 'ml-0.5 inline-block h-[1em] w-[2px] translate-y-[2px] bg-primary-text motion-safe:animate-pulse', '')
+      const caret = writingCaret()
+      caret.classList.add('ml-0.5', 'translate-y-[2px]')
       ;(box.lastElementChild ?? box).append(caret)
     }
   })
-  if (view.questions.length === 0 && !view.passage) {
-    box.append(text('span', 'inline-block h-[1em] w-[2px] bg-primary-text motion-safe:animate-pulse', ''))
-  }
+  if (view.questions.length === 0 && !view.passage) box.append(writingCaret())
   return box
 }
 

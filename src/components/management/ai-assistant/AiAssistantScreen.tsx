@@ -45,7 +45,9 @@ import { applySheetEdit, renumber } from '../exam-doc/sheet-edits'
 import { createValueStore, useStoreValue } from '../../../lib/value-store'
 import type { ReadingTurn } from './reading-turn'
 import type { AiRun } from '../../../hooks/useAiAssistant'
-import AiSelectionMenu from '../exam-doc/ai-selection-menu'
+import SheetQuoteBridge from './SheetQuoteBridge'
+import { sendQuotedPiece } from '../exam-doc/sheet-rewrite'
+import { cancelAiEdit, resolveAiEdit } from '../exam-doc/nodes/ai-suggestions'
 import { useWheelZoom } from '../exam-doc/use-wheel-zoom'
 import { revisedNumbers } from './revise-request'
 import { AssistantChatProvider } from './chat/AssistantChatProvider'
@@ -648,11 +650,38 @@ export default function AiAssistantScreen({
     void sendMessage(text, true).then((sent) => giveBack(sent ? null : text))
   }
 
-  /** "Nhờ AI sửa" on a selection: the exam's conversation (made now for a new exam) asks the AI for the new words. */
-  async function rewriteSelection(request: { selection: string; context: string; instruction: string }) {
-    const id = ai.activeId ?? (await ai.ensureConversation(ai.activeConversation?.title || 'Đề thi mới'))
-    if (!id) throw new Error('Chưa mở được đề để nhờ trợ lý AI sửa.')
-    return rewriteAiSelection(id, request)
+  /**
+   * The teacher's words about the piece of the sheet they put in the chat ("Nhờ AI sửa"): the piece goes to the AI,
+   * marked on the sheet as the questions being written are, and its new words come back beside it as a suggestion to
+   * accept or turn down. The chat shows the request and says how it went; the exam's conversation is made now for a
+   * new exam. Resolves false (the words go back to the composer) when the piece is no longer on the sheet.
+   */
+  async function rewriteQuoted(instruction: string): Promise<boolean> {
+    const piece = editor ? sendQuotedPiece(editor) : null
+    if (!editor || !piece) {
+      ai.setNotice('Đoạn đã chọn không còn trên trang đề. Hãy chọn lại rồi bấm "Nhờ AI sửa".')
+      return false
+    }
+    const conversationId = ai.activeId ?? (await ai.ensureConversation(ai.activeConversation?.title || 'Đề thi mới'))
+    if (!conversationId) {
+      cancelAiEdit(editor, piece.id)
+      ai.setNotice('Chưa mở được đề để nhờ trợ lý AI sửa.')
+      return false
+    }
+    const settle = ai.addPageTurn(instruction, piece.selection, 'Đang sửa đoạn đã chọn trên trang đề…')
+    void rewriteAiSelection(conversationId, { selection: piece.selection, context: piece.context, instruction })
+      .then((replacement) => {
+        settle(
+          resolveAiEdit(editor, piece.id, { replacement, shape: piece.shape })
+            ? 'Đã sửa xong. Gợi ý hiện ngay cạnh đoạn đã chọn trên trang đề: bấm ✓ để nhận, ✕ để bỏ.'
+            : 'Đoạn đã chọn vừa bị sửa nên chưa đưa gợi ý vào. Hãy chọn lại rồi nhờ AI sửa lần nữa.'
+        )
+      })
+      .catch((error: unknown) => {
+        cancelAiEdit(editor, piece.id)
+        settle(`Chưa sửa được đoạn này: ${getErrorMessage(error)}`)
+      })
+    return true
   }
 
   /** The answer key written again from the questions the sheet holds now, in the chosen solution style. */
@@ -711,10 +740,17 @@ export default function AiAssistantScreen({
     composerOf()?.setText(prompt)
   }
 
+  /** The bar fits any width; the panel beside the paper is a sheet on a narrow screen. */
+  const chatInline = () => chatDock === 'bottom' || window.matchMedia('(min-width: 1024px)').matches
+
   function toggleChat() {
-    // The bar fits any width; the panel beside the paper is a sheet on a narrow screen.
-    if (chatDock === 'bottom' || window.matchMedia('(min-width: 1024px)').matches) setChatOpen((open) => !open)
+    if (chatInline()) setChatOpen((open) => !open)
     else setChatSheet((open) => !open)
+  }
+
+  function openChat() {
+    if (chatInline()) setChatOpen(true)
+    else setChatSheet(true)
   }
 
   function dockBottom() {
@@ -849,10 +885,11 @@ export default function AiAssistantScreen({
         running={ai.running}
         loading={ai.draftLoading}
         sendBlocked={ai.mode === 'mock-exam' && !ai.settings.bankSourceId}
-        onSend={(text, attachments) => {
+        onSend={(text, attachments, quote) => {
           // The assistant works on the exam: a message sent while a paper is shown goes back to that exam.
           setViewingId(null)
-          return sendMessage(text, false, attachments)
+          // Words under a piece of the sheet say how to rewrite it.
+          return quote !== undefined ? rewriteQuoted(text) : sendMessage(text, false, attachments)
         }}
         // A question takes images and PDFs; where the assistant changes the exam, staff attach a paper for it to load.
         // Files go to a question, or to the assistant (a paper to load into the bank). With no exam open yet, attaching
@@ -947,12 +984,7 @@ export default function AiAssistantScreen({
   return withChat(
       <ExamDocContext.Provider value={docContext}>
       <div className="flex h-dvh w-full flex-col overflow-hidden bg-background-gray-secondary_alt_2 font-sans text-text-primary">
-        <AiSelectionMenu
-          editor={editor}
-          enabled={editable}
-          onRewrite={rewriteSelection}
-          onError={showErrorToast}
-        />
+        <SheetQuoteBridge editor={editor} enabled={editable} onOpenChat={openChat} onError={showErrorToast} />
         <DocHeader
           title={ai.activeConversation?.title ?? ''}
           editable={Boolean(ai.activeConversation)}

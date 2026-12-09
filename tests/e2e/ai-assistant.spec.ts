@@ -3340,12 +3340,18 @@ test('"Sửa câu 2" on a question the teacher typed sends its words from the sh
   await expect(questionLines(sheet).nth(1)).not.toHaveAttribute('data-exam-item', /.+/)
 })
 
-/** Selects the whole line of question 4 and asks "Nhờ AI sửa" to change its numbers. */
-async function askToRewriteQuestion4(page: Page) {
+/** Selects the whole line of question 4 and puts it in the chat with "Nhờ AI sửa". */
+async function quoteQuestion4(page: Page) {
   await caretAtEndOf(page, EXAM_STEMS[3])
   await page.keyboard.press('Shift+Home')
   await page.getByRole('button', { name: 'Nhờ AI sửa', exact: true }).click()
-  await page.getByRole('textbox', { name: 'Yêu cầu sửa đoạn đã chọn' }).fill('đổi số liệu')
+  await expect(page.getByRole('textbox', { name: 'Tin nhắn cho trợ lý AI' })).toBeFocused()
+}
+
+/** Puts the whole line of question 4 in the chat with "Nhờ AI sửa" and asks there to change its numbers. */
+async function askToRewriteQuestion4(page: Page) {
+  await quoteQuestion4(page)
+  await page.keyboard.type('đổi số liệu')
   await page.keyboard.press('Enter')
 }
 
@@ -3353,6 +3359,23 @@ async function askToRewriteQuestion4(page: Page) {
 async function marked(sheet: Locator, selector: string) {
   return (await sheet.locator(selector).allTextContents()).join('')
 }
+
+test('"Nhờ AI sửa" puts the selection in the chat, marked on the sheet until the teacher drops it', async ({ page }) => {
+  const { state } = await installAiFixture(page, 'MANAGER', { conversations: [savedExam], documents: { 'conv-9': examDocument() } })
+  await openSavedExam(page)
+  const sheet = docEditor(page)
+
+  await quoteQuestion4(page)
+  // No box of its own beside the sheet: the selection waits in the chat's message box, marked on the sheet.
+  await expect(page.getByRole('textbox', { name: 'Yêu cầu sửa đoạn đã chọn' })).toHaveCount(0)
+  await expect(page.locator('.aui-composer-root')).toContainText(`Câu 4. ${EXAM_STEMS[3]}`)
+  await expect.poll(() => marked(sheet, '.ai-quoted')).toBe(`Câu 4. ${EXAM_STEMS[3]}`)
+
+  await page.getByRole('button', { name: 'Bỏ đoạn đã chọn khỏi tin nhắn' }).click()
+  await expect(page.locator('.aui-composer-root')).not.toContainText(EXAM_STEMS[3])
+  await expect(sheet.locator('.ai-quoted')).toHaveCount(0)
+  expect(state.requests.some((entry) => entry.path.endsWith('/rewrite'))).toBe(false)
+})
 
 test('"Nhờ AI sửa" shows the rewrite as a suggestion; accepting puts it in place and Ctrl+Z takes it back', async ({ page }) => {
   const { state } = await installAiFixture(page, 'MANAGER', { conversations: [savedExam], documents: { 'conv-9': examDocument() } })
@@ -3362,6 +3385,11 @@ test('"Nhờ AI sửa" shows the rewrite as a suggestion; accepting puts it in p
 
   await askToRewriteQuestion4(page)
 
+  // The chat keeps the request under the piece it is about, and says where the answer went.
+  const thread = page.locator('[data-role="user"]').last()
+  await expect(thread).toContainText(line)
+  await expect(thread).toContainText('đổi số liệu')
+  await expect(page.getByText('Đã sửa xong. Gợi ý hiện ngay cạnh đoạn đã chọn', { exact: false })).toBeVisible()
   // Shown beside the old words, which stay in the document until the teacher accepts.
   const suggestion = sheet.locator('[data-ai-suggestion]')
   await expect(suggestion).toContainText('có bao nhiêu nghiệm?')
@@ -3404,6 +3432,11 @@ test('the piece sent to "Nhờ AI sửa" follows edits made elsewhere while the 
 
   await askToRewriteQuestion4(page)
   await expect.poll(() => marked(sheet, '.ai-pending')).toContain(EXAM_STEMS[3])
+  // Marked as the questions being written are: the same box, under the piece.
+  const writing = sheet.locator('[data-ai-pending]')
+  await expect(writing).toHaveText('Trợ lý AI đang sửa đoạn này…')
+  await expect(writing).toHaveClass(/border-dashed/)
+  await expect(page.getByText('Đang sửa đoạn đã chọn trên trang đề…')).toBeVisible()
   // Words typed in question 1 move question 4 down the document.
   await caretAtEndOf(page, EXAM_STEMS[0])
   await page.keyboard.type(' (thêm)')
@@ -3425,12 +3458,12 @@ test('editing inside the piece sent to "Nhờ AI sửa" drops its suggestion', a
 
   await askToRewriteQuestion4(page)
   await expect.poll(() => marked(sheet, '.ai-pending')).toContain(EXAM_STEMS[3])
-  await caretAtEndOf(page, EXAM_STEMS[3])
-  await page.keyboard.press('ArrowLeft')
+  // Into the marked words themselves: the box under them takes no caret.
+  await sheet.locator('.ai-pending').last().click()
   await page.keyboard.type('x')
   answer()
 
-  await expect(page.getByText('Đoạn đã chọn vừa bị sửa nên chưa hiện gợi ý của AI.', { exact: false })).toBeVisible()
+  await expect(page.getByText('Đoạn đã chọn vừa bị sửa nên chưa đưa gợi ý vào.', { exact: false })).toBeVisible()
   await expect(sheet.locator('[data-ai-suggestion]')).toHaveCount(0)
   await expect(sheet.locator('.ai-pending')).toHaveCount(0)
 })

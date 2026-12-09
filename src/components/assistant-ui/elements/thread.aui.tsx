@@ -5,10 +5,12 @@ import {
   ComposerAttachments,
   UserMessageAttachments,
 } from "@/components/assistant-ui/elements/attachment.aui";
+import { ComposerQuote } from "@/components/assistant-ui/elements/composer-quote";
 import { File, getFileHref } from "@/components/assistant-ui/elements/file";
 import { ThreadFollowupSuggestions } from "@/components/assistant-ui/elements/follow-up-suggestions.aui";
 import { Image } from "@/components/assistant-ui/elements/image";
 import { MarkdownText } from "@/components/assistant-ui/elements/markdown-text";
+import { QuoteBlock } from "@/components/assistant-ui/elements/quote-block";
 import {
   Reasoning,
   ReasoningContent,
@@ -584,6 +586,7 @@ const Composer: FC<{ autoFocus: boolean; placeholder: string | undefined }> = ({
           data-slot="aui_composer-shell"
           className="border-foreground/10 focus-within:border-foreground/25 data-[dragging=true]:border-ring flex w-full cursor-text flex-col gap-2 rounded-(--composer-radius) border bg-(--composer-bg) p-(--composer-padding) transition-[border-color] data-[dragging=true]:border-dashed data-[dragging=true]:bg-[color-mix(in_oklab,var(--color-accent)_50%,var(--color-background))]"
         >
+          <ComposerQuote />
           <ComposerAttachments />
           <ComposerPrimitive.Input
             placeholder={placeholder}
@@ -978,6 +981,9 @@ const UserMessage: FC = () => {
 
       <div className="aui-user-message-content-wrapper relative col-start-2 min-w-0">
         <div className="aui-user-message-content peer bg-muted text-foreground rounded-(--composer-radius) px-4 py-2 wrap-break-word empty:hidden">
+          <MessagePrimitive.Quote>
+            {({ text }) => <QuoteBlock text={text} className="mb-1.5" />}
+          </MessagePrimitive.Quote>
           <MessagePrimitive.Parts
             components={{ File: UserFilePart, Image: UserImagePart }}
           />

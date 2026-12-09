@@ -6,6 +6,7 @@ import {
   type AppendMessage,
   type AttachmentAdapter,
   type CompleteAttachment,
+  type QuoteInfo,
   type ThreadMessage,
   type ThreadMessageLike,
 } from '@assistant-ui/react'
@@ -113,8 +114,14 @@ function convertMessage(message: AiChatMessage, examCard: boolean, askedAt: numb
       id: message.id,
       role: 'user',
       createdAt,
-      // The request the assistant proposed and the teacher agreed to is the assistant's words, said in its reply.
-      ...(message.agreed ? { metadata: { custom: { hidden: true } } } : {}),
+      metadata: {
+        custom: {
+          // The request the assistant proposed and the teacher agreed to is the assistant's words, said in its reply.
+          ...(message.agreed ? { hidden: true } : {}),
+          // The piece of the sheet the words are about, shown above them.
+          ...(message.quote ? { quote: { text: message.quote, messageId: message.id } } : {}),
+        },
+      },
       content: [{ type: 'text', text: message.body }],
       attachments: (message.attachments ?? []).map(attachedFile),
     }
@@ -137,7 +144,10 @@ function convertMessage(message: AiChatMessage, examCard: boolean, askedAt: numb
     role: 'assistant',
     createdAt,
     status: { type: 'complete', reason: 'stop' },
-    metadata: { custom: { source: message, stageHeads: stageHeads(message.stages) } },
+    metadata: {
+      // The page's own reply (a piece rewritten on the sheet) has nothing to copy or ask again.
+      custom: { source: message, stageHeads: stageHeads(message.stages), ...(message.pageReply ? { actionsHidden: true } : {}) },
+    },
     content: [
       ...stepParts(message, askedAt, runTime),
       ...(message.body ? [{ type: 'text' as const, text: message.body }] : []),
@@ -164,10 +174,11 @@ export interface AssistantChatOptions {
   /** Nothing can be sent yet (a mock exam with no paper chosen); the words can still be typed. */
   sendBlocked: boolean
   /**
-   * Sends the composer's words, with the files attached to them. Resolves false when they were not sent (the page
-   * asks first, or the request was refused): the composer then gets them back.
+   * Sends the composer's words, with the files attached to them and the words quoted above them (a piece of the sheet
+   * to rewrite). Resolves false when they were not sent (the page asks first, or the request was refused): the
+   * composer then gets them back.
    */
-  onSend: (text: string, attachments: AiAttachment[]) => Promise<boolean>
+  onSend: (text: string, attachments: AiAttachment[], quote?: string) => Promise<boolean>
   /** Stores a file the teacher attaches; only an ask question takes files, so other modes leave this out. */
   onAttach?: (file: File) => Promise<AiAttachment>
   onCancel: () => void
@@ -282,7 +293,8 @@ export function useAssistantChatRuntime({
         const file = stored.current.get(attachment.id)
         return file ? [file] : []
       })
-      if (!(await onSend(text, files))) throw new MessageNotSentError()
+      const quote = (message.metadata?.custom?.quote as QuoteInfo | undefined)?.text
+      if (!(await onSend(text, files, quote))) throw new MessageNotSentError()
     },
     onEdit: async (message: AppendMessage) => {
       const text = message.content

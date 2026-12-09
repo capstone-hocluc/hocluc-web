@@ -16,6 +16,7 @@ import {
   Filter,
 } from '../../console/icons'
 import { ComposerSend } from '../../assistant-ui/elements/composer'
+import { ComposerQuote } from '../../assistant-ui/elements/composer-quote'
 import { composerChip, composerTool, floating, paper } from '../../assistant-ui/elements/console-surfaces'
 import Button from '../../console/button'
 import Notice from '../../console/notice'
@@ -198,6 +199,7 @@ export default function Composer({
               )
           )}
         >
+          {bar && <ComposerQuote className="px-3 pt-2" />}
           {bar ? (
             <div className="flex min-w-0 items-end gap-0.5 py-1.5 pr-1.5 pl-2">
               <div className="flex shrink-0 items-center gap-0.5">
@@ -210,6 +212,7 @@ export default function Composer({
             </div>
           ) : (
             <>
+              <ComposerQuote className="px-2" />
               <div className="px-2 pt-1">{textarea}</div>
               <div className="flex min-w-0 items-center gap-1.5">
                 <div className="flex shrink-0 items-center">

@@ -254,31 +254,14 @@ html:not([data-theme='dark']) .exam-doc-ui {
   pointer-events: none;
 }
 
-/* What the AI would change, before it is changed: the old words struck through, the new ones beside them with ✓ / ✕. */
+/*
+ * What the AI would change, before it is changed: the old words struck through, the new ones beside them with ✓ / ✕.
+ * A piece put in the chat, or with the AI, stays tinted until its answer is in.
+ */
+.exam-doc-content .ai-quoted,
 .exam-doc-content .ai-pending {
   background: rgb(37 99 235 / 0.12);
   border-radius: 2px;
-}
-
-.exam-doc-content .ai-pending-label {
-  margin-left: 0.35em;
-  font-family: system-ui, sans-serif;
-  font-size: 0.78em;
-  font-style: italic;
-  color: rgb(37 99 235);
-  user-select: none;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .exam-doc-content .ai-pending-label {
-    animation: ai-pending-pulse 1.4s ease-in-out infinite;
-  }
-}
-
-@keyframes ai-pending-pulse {
-  50% {
-    opacity: 0.45;
-  }
 }
 
 .exam-doc-content .ai-suggest-old {
@@ -423,6 +406,7 @@ html:not([data-theme='dark']) .exam-doc-ui {
   }
 
   .exam-doc-content .ai-suggest-old,
+  .exam-doc-content .ai-quoted,
   .exam-doc-content .ai-pending {
     background: none;
     text-decoration: none;

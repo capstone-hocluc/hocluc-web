@@ -1503,12 +1503,43 @@ export function useAiAssistant(
     [updateRun]
   )
 
+  /**
+   * A turn the page answers itself (a piece of the sheet rewritten, which the server keeps no message of): the teacher's
+   * words under the piece they quoted, and a reply that says `waiting` until `settle` gives its words. Only this page
+   * holds them; a reload of the thread keeps them after the message they followed.
+   */
+  const addPageTurn = useCallback(
+    (words: string, quote: string, waiting: string) => {
+      const userId = `local-${crypto.randomUUID()}`
+      const replyId = `local-${crypto.randomUUID()}`
+      const createdAt = new Date().toISOString()
+      const parentId = [...messagesRef.current].reverse().find((message) => !LOCAL_ID.test(message.id))?.id ?? null
+      updateMessages([
+        ...messagesRef.current,
+        { id: userId, parentId, role: 'user', body: words, quote, createdAt },
+        { id: replyId, parentId: userId, role: 'assistant', body: waiting, createdAt, pageReply: true },
+      ])
+      return (reply: string) => {
+        // Gone with the exam the teacher left meanwhile.
+        if (!messagesRef.current.some((message) => message.id === replyId)) return
+        updateMessages(
+          messagesRef.current.map((message) =>
+            message.id === replyId ? { ...message, body: reply, createdAt: new Date().toISOString() } : message
+          )
+        )
+      }
+    },
+    [updateMessages]
+  )
+
   const regenerate = useCallback(() => {
     if (sendingRef.current || runRef.current) return
-    const lastAssistant = [...messagesRef.current].reverse().find((message) => message.role === 'assistant')
+    const lastAssistant = [...messagesRef.current].reverse().find((message) => message.role === 'assistant' && !message.pageReply)
     // The teacher's own words: a request they agreed to (the assistant's, sent for them) is not shown, so asking again
-    // starts from what they asked.
-    const lastUser = [...messagesRef.current].reverse().find((message) => message.role === 'user' && !message.agreed)
+    // starts from what they asked. A piece of the sheet they asked to rewrite is no request to the assistant.
+    const lastUser = [...messagesRef.current]
+      .reverse()
+      .find((message) => message.role === 'user' && !message.agreed && !message.quote)
     if (!lastUser) return
     const lastMode = normalizeMode(lastAssistant?.mode) ?? mode
     // A request to rewrite numbered questions needs those questions looked up again; composing it anew would
@@ -1912,6 +1943,7 @@ export function useAiAssistant(
     chooseSubject,
     answerReadingPermission,
     addRunStep,
+    addPageTurn,
     cancel,
     ensureConversation,
     uploadAttachment,
