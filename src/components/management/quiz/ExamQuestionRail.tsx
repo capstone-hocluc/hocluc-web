@@ -2,31 +2,21 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Button as AriaButton, Disclosure, DisclosurePanel, Heading } from 'react-aria-components'
 import { cn } from '../../../lib/cn'
 import Button from '../../console/button'
-import { ChevronDown, Plus } from '../../console/icons'
+import { ArrowLeft, ChevronDown, Plus } from '../../console/icons'
 import { useDragReorder } from '../crud/use-drag-reorder'
 import ScrollArea from '../../ui/ScrollArea'
 import { Checkbox } from '../../tailgrids/core/checkbox'
-import { questionStatus, type DraftSection, type QuestionStatus } from './exam-draft'
+import { questionStatus, type DraftSection } from './exam-draft'
+import ExamRailRow from './exam-rail-row'
+import { STATUS_DOT } from './exam-rail-status'
 
-const CELL_TONE: Record<QuestionStatus, string> = {
-  ok: 'border-card-border bg-card-background text-text-secondary hover:bg-background-gray-secondary',
-  'missing-answer': 'border-badge-warning-text/30 bg-badge-warning-bg text-badge-warning-text',
-  'needs-review': 'border-badge-info-text/30 bg-badge-info-bg text-badge-info-text',
-}
-
-const CELL_SELECTED = 'border-transparent bg-primary text-white'
-
-const STATUS_LABEL: Record<QuestionStatus, string> = {
-  ok: '',
-  'missing-answer': ', thiếu đáp án',
-  'needs-review': ', cần rà soát',
-}
 
 const LEGEND: Array<{ label: string; tone: string }> = [
-  { label: 'Đang chọn', tone: CELL_SELECTED },
-  { label: 'Thiếu đáp án', tone: CELL_TONE['missing-answer'] },
-  { label: 'Cần rà soát', tone: CELL_TONE['needs-review'] },
+  { label: 'Thiếu đáp án', tone: STATUS_DOT['missing-answer'] },
+  { label: 'Cần rà soát', tone: STATUS_DOT['needs-review'] },
 ]
+
+const ICON_BUTTON = 'inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border-0 bg-transparent text-icon-tertiary transition-colors hover:bg-background-gray-secondary hover:text-text-primary focus-visible:ring-2 focus-visible:ring-input-primary-focus-border focus-visible:outline-none'
 
 /** Reveal a newly active question without remounting the group's focused controls. */
 function QuestionGroup({ selectedId, children }: { selectedId: string | null; children: ReactNode }) {
@@ -37,9 +27,12 @@ function QuestionGroup({ selectedId, children }: { selectedId: string | null; ch
   return <Disclosure isExpanded={state.expanded} onExpandedChange={(expanded) => setState({ selectedId, expanded })} className="rounded-lg">{children}</Disclosure>
 }
 
-/** The exam's sections as foldable groups, each with a grid of numbered cells coloured by what the question still needs. */
+/**
+ * The exam's sections as foldable groups, each listing its questions one to a line as the AI workspace's outline
+ * does: the number, the start of the stem, and a dot for what the question still needs.
+ */
 export default function ExamQuestionRail({
-  sections, selectedId, canEditStructure, busy, footer, onSelect, onAddQuestion, onAddSection, onReorderQuestion, onShiftQuestion,
+  sections, selectedId, canEditStructure, busy, footer, onSelect, onAddQuestion, onAddSection, onReorderQuestion, onShiftQuestion, onCollapse,
 }: {
   sections: DraftSection[]
   selectedId: string | null
@@ -53,6 +46,8 @@ export default function ExamQuestionRail({
   onAddSection: () => void
   onReorderQuestion?: (fromId: string, toId: string) => void
   onShiftQuestion?: (id: string, direction: -1 | 1) => void
+  /** Puts the list away; the toolbar then offers to bring it back. */
+  onCollapse?: () => void
 }) {
   const [onlyUnresolved, setOnlyUnresolved] = useState(false)
   const railRef = useRef<HTMLDivElement>(null)
@@ -79,8 +74,13 @@ export default function ExamQuestionRail({
 
   return (
     <div ref={railRef} className="flex min-h-0 flex-1 flex-col">
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 pt-4 pb-2 text-sm">
-        <strong className="font-semibold text-text-primary">{counter} câu</strong>
+      <div className="flex min-h-12 shrink-0 flex-wrap items-center gap-x-2 gap-y-1 px-2 py-2 text-sm">
+        {onCollapse && (
+          <button type="button" onClick={onCollapse} aria-label="Thu gọn danh sách câu" title="Thu gọn danh sách câu" className={ICON_BUTTON}>
+            <ArrowLeft size={18} />
+          </button>
+        )}
+        <strong className="px-1 font-semibold text-text-primary">{counter} câu</strong>
         {(unresolved > 0 || onlyUnresolved) && (
           <Checkbox isSelected={onlyUnresolved} onChange={setOnlyUnresolved} className="text-xs text-text-secondary">
             Chỉ câu cần xử lý ({unresolved})
@@ -88,7 +88,7 @@ export default function ExamQuestionRail({
         )}
       </div>
 
-      <ScrollArea as="nav" aria-label="Danh sách câu hỏi" className="flex min-h-0 flex-1 flex-col gap-1 px-2 pb-3">
+      <ScrollArea as="nav" aria-label="Danh sách câu hỏi" className="flex min-h-0 flex-1 flex-col gap-0.5 px-2 pb-3">
         {rows.map(({ section, cells }, index) => {
           const shown = onlyUnresolved ? cells.filter((cell) => cell.status !== 'ok') : cells
           if ((onlyUnresolved || !canEditStructure) && shown.length === 0) return null
@@ -98,50 +98,43 @@ export default function ExamQuestionRail({
               {startsGroup && <p className="m-0 px-2 pt-3 pb-1 text-xs font-semibold tracking-wide text-text-tertiary uppercase">{section.parentTitle}</p>}
               <QuestionGroup selectedId={cells.some(cell => cell.question.clientId === selectedId) ? selectedId : null}>
                 <Heading className="m-0 text-sm">
-                  <AriaButton slot="trigger" className="group flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg border-0 bg-transparent px-2 py-2 text-left font-medium text-text-primary hover:bg-background-gray-secondary">
-                    <span className="min-w-0 break-words">{section.childTitle ?? section.title}</span>
-                    <span className="flex shrink-0 items-center gap-1.5 text-xs font-normal text-text-tertiary">
-                      {cells.length}
-                      <ChevronDown size={14} aria-hidden className="-rotate-90 transition-transform group-aria-expanded:rotate-0" />
-                    </span>
+                  <AriaButton slot="trigger" className="group flex w-full cursor-pointer items-center gap-1.5 rounded-full border-0 bg-transparent py-2 pr-3 pl-1.5 text-left font-medium text-text-primary hover:bg-background-gray-secondary focus-visible:ring-2 focus-visible:ring-input-primary-focus-border focus-visible:outline-none">
+                    <ChevronDown size={15} aria-hidden className="shrink-0 -rotate-90 text-icon-tertiary transition-transform group-aria-expanded:rotate-0" />
+                    <span className="min-w-0 flex-1 truncate">{section.childTitle ?? section.title}</span>
+                    <span className="shrink-0 text-xs font-normal text-text-tertiary tabular-nums">{cells.length}</span>
                   </AriaButton>
                 </Heading>
                 <DisclosurePanel>
-                  <div className="grid grid-cols-6 gap-1.5 px-2 pt-1 pb-2">
+                  {/* The guide line under the chevron, as the outline of an exam in the AI workspace has. */}
+                  <div className="relative flex flex-col gap-px pb-1 pl-5 before:absolute before:inset-y-0.5 before:left-3.5 before:w-px before:bg-card-border">
                     {shown.map(({ question, number, status }) => {
-                      const selected = question.clientId === selectedId
                       const sortable = canDrag ? drag.rowProps(question.clientId) : undefined
                       const handle = canDrag ? drag.handleProps(question.clientId, `câu ${number}`, busy) : undefined
                       return (
-                        <button
+                        <ExamRailRow
                           {...sortable}
                           key={question.clientId}
-                          type="button"
-                          aria-current={selected ? 'true' : undefined}
-                          aria-label={`Câu ${number}${STATUS_LABEL[status]}`}
+                          number={number}
+                          text={question.questionText}
+                          status={status}
+                          selected={question.clientId === selectedId}
                           onClick={() => onSelect(question.clientId)}
                           onPointerDown={handle?.onPointerDown}
                           onPointerUp={handle?.onPointerUp}
                           onKeyDown={handle?.onKeyDown}
                           aria-keyshortcuts={canDrag ? 'ArrowUp ArrowDown' : undefined}
-                          className={cn(
-                            'grid h-9 cursor-pointer place-items-center rounded-lg border text-xs font-semibold transition-colors',
-                            selected ? CELL_SELECTED : CELL_TONE[status],
-                            sortable?.className,
-                          )}
-                        >
-                          {number}
-                        </button>
+                          className={sortable?.className}
+                        />
                       )
                     })}
+                    {canEditStructure && !onlyUnresolved && (
+                      <div>
+                        <Button appearance="ghost" size="sm" disabled={busy} onClick={() => onAddQuestion(section.clientId)}>
+                          <Plus size={14} />Thêm câu hỏi
+                        </Button>
+                      </div>
+                    )}
                   </div>
-                  {canEditStructure && !onlyUnresolved && (
-                    <div className="px-2 pb-2">
-                      <Button appearance="ghost" size="sm" disabled={busy} onClick={() => onAddQuestion(section.clientId)}>
-                        <Plus size={14} />Thêm câu hỏi
-                      </Button>
-                    </div>
-                  )}
                 </DisclosurePanel>
               </QuestionGroup>
             </div>
@@ -161,7 +154,7 @@ export default function ExamQuestionRail({
       <ul aria-label="Chú thích màu" className="m-0 flex list-none flex-wrap gap-x-4 gap-y-1.5 border-t border-card-border px-4 py-3 text-xs text-text-secondary">
         {LEGEND.map((item) => (
           <li key={item.label} className="flex items-center gap-1.5">
-            <span aria-hidden className={cn('size-3.5 rounded border', item.tone)} />
+            <span aria-hidden className={cn('size-2 rounded-full', item.tone)} />
             {item.label}
           </li>
         ))}

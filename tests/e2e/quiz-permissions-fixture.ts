@@ -310,6 +310,10 @@ export async function installQuizFixture(page: Page, role: UserRole, { authentic
     if (match?.[2] === 'labels' && method === 'GET') {
       return answer({ labels: [], patterns: [], status: null, progress: null })
     }
+    // The assistant rests beside a draft's sheet and lists its conversations: none here.
+    if (path === '/api/v1/ai-assistant/conversations' && method === 'GET') {
+      return answer({ content: [], pageNumber: 0, pageSize: 20, totalElements: 0, totalPages: 0, last: true })
+    }
     state.unmatched.push(`${method} ${path}`)
     return answer(null, 501, 'Fixture has no handler')
   })
@@ -319,12 +323,34 @@ export async function installQuizFixture(page: Page, role: UserRole, { authentic
 
 /** Waits until a quiz editor has loaded its quiz: its top bar then offers the settings. */
 export async function waitForEditor(page: Page) {
-  await expect(page.getByRole('button', { name: 'Thiết lập', exact: true })).toBeVisible()
+  await expect(page.getByRole('menubar').getByRole('menuitem', { name: 'Tệp', exact: true })).toBeVisible()
 }
 
-/** Every quiz editor keeps its settings in a side panel; open it before touching a setting. */
+/**
+ * An item of the editor's menus (Tệp, Xem, Công cụ), with its menu opened: saving, publishing, the settings and the
+ * tools are there, as in the AI exam workspace. Close the menu with `closeEditorMenu` when the item is only read.
+ */
+export async function editorMenuItem(page: Page, menu: 'Tệp' | 'Xem' | 'Công cụ', name: string | RegExp) {
+  const trigger = page.getByRole('menubar').getByRole('menuitem', { name: menu, exact: true })
+  if (await trigger.getAttribute('aria-expanded') !== 'true') await trigger.click()
+  return page.getByRole('menu').getByRole('menuitem', { name, exact: true })
+}
+
+export async function closeEditorMenu(page: Page) {
+  await page.keyboard.press('Escape')
+}
+
+export async function saveEditor(page: Page) {
+  await (await editorMenuItem(page, 'Tệp', 'Lưu thay đổi')).click()
+}
+
+export async function publishEditor(page: Page) {
+  await (await editorMenuItem(page, 'Tệp', 'Lưu và xuất bản')).click()
+}
+
+/** Every quiz editor keeps its settings in a dialog, opened from the Công cụ menu; open it before touching a setting. */
 export async function openEditorSettings(page: Page) {
-  await page.getByRole('button', { name: 'Thiết lập', exact: true }).click()
+  await (await editorMenuItem(page, 'Công cụ', 'Thiết lập…')).click()
 }
 
 /**

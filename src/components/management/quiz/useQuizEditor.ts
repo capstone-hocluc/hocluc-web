@@ -343,7 +343,7 @@ export function useQuizEditor(initial: TeacherQuizEditor, onSaved: (message: str
   return {
     quiz, courseQuiz, kind, updateKind, settings, sections, numbered, selectedId, setSelectedId, focusQuestion, settingsOpen, showSettings,
     chatOpen, chatMounted, closeChat, closePanel, toggleChat, error, busy, setBusy, fieldErrors, ambiguousQuestionSave,
-    settingsLocked, published, canEditContent, canEditQuestions, importBlockedReason, appendBlockedReason,
+    settingsLocked, published, canEditContent, canEditQuestions, hasUnsavedChanges, importBlockedReason, appendBlockedReason,
     publishConfirmation, publishConfirmOpen, requestPublish, confirmPublish, cancelPublish,
     selectPaperItem, updateSettings, updateSection, updateQuestion, addSection, addQuestion, deleteQuestion,
     moveSection, removeSection, moveQuestion, reorderQuestion, shiftQuestion, save,

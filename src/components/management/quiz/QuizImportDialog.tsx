@@ -22,31 +22,26 @@ const sampleFiles = [
 ]
 
 interface Props {
-  quizId: string | null
-  blockedReason: string
-  busy: boolean
+  quizId: string
+  open: boolean
+  onClose: () => void
   onReload: () => void
   onBusyChange?: (busy: boolean) => void
 }
 
-/** One entry point for course quizzes, placement assessments and mock exams. */
-export default function QuizImportDialog({ quizId, blockedReason, busy, onReload, onBusyChange }: Props) {
-  const access = useQuizAccess()
-  const [open, setOpen] = useState(false)
+/**
+ * One entry point for course quizzes, placement assessments and mock exams, opened from the editor's Công cụ menu.
+ * The chosen file is kept while the dialog is closed.
+ */
+export default function QuizImportDialog({ quizId, open, onClose, onReload, onBusyChange }: Props) {
   const [file, setFile] = useState<File | null>(null)
-  if (!access.canWrite) return null
+  if (!open) return null
   return (
-    // Why it is off shows on hover: the button sits in the editor's toolbar, which has no room for a sentence.
-    <div className="flex items-center" title={blockedReason || undefined}>
-      <Button appearance="outline" disabled={busy || Boolean(blockedReason) || !quizId} onClick={() => setOpen(true)}>
-        Nhập câu hỏi từ file
-      </Button>
-      {open && quizId && <ImportDialog quizId={quizId} file={file} onFileChange={setFile}
-        onBusyChange={onBusyChange} onExit={(reload) => {
-          setOpen(false)
-          if (reload) onReload()
-        }} />}
-    </div>
+    <ImportDialog quizId={quizId} file={file} onFileChange={setFile}
+      onBusyChange={onBusyChange} onExit={(reload) => {
+        onClose()
+        if (reload) onReload()
+      }} />
   )
 }
 

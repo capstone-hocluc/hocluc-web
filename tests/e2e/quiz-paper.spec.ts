@@ -43,6 +43,8 @@ test('a quiz is read on the A4 sheets of the exam workspace or as a dense list, 
   await expect(page.getByRole('tab', { name: 'Giấy A4', exact: true })).toHaveAttribute('aria-selected', 'true')
   const sheet = page.getByLabel('Đề Quiz được giao (chỉ đọc)')
   await expect(sheet.getByRole('heading', { name: 'QUIZ ĐƯỢC GIAO' })).toBeVisible()
+  // Read here, never typed on.
+  await expect(sheet).toHaveAttribute('contenteditable', 'false')
   await expect(sheet.getByText('Thời gian làm bài: 150 phút')).toBeVisible()
   await expect(sheet.getByRole('heading', { name: 'PHẦN 2. TOÁN HỌC' })).toBeVisible()
   await expect(sheet.getByText('Dựa vào thông tin dưới đây để trả lời câu 2')).toBeVisible()
