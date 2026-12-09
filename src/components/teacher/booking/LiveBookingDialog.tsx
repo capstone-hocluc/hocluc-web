@@ -54,7 +54,9 @@ export default function LiveBookingDialog({
   onSubmit,
 }: Props) {
   const [quotaId, setQuotaId] = useState(() => quotas[0]?.quotaId ?? '')
-  const [earliestMs] = useState(() => Date.now() + rules.bookingLeadDays * 86_400_000)
+  // Round up to the minute so the default clock, which only shows minutes,
+  // never lands before the earliest bookable instant it is derived from.
+  const [earliestMs] = useState(() => Math.ceil((Date.now() + rules.bookingLeadDays * 86_400_000) / 60_000) * 60_000)
   // The app's dates are wall-clock in the scheduling timezone, not UTC.
   const earliestIso = new Date(earliestMs).toISOString()
   const earliestDateKey = dateKeyOfInstant(earliestIso)
