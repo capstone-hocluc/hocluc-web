@@ -10,6 +10,7 @@ interface Options {
   readOnly: boolean
   busy: boolean
   onPreview: (video: VideoLibraryItem) => void
+  onAttach: (video: VideoLibraryItem) => void
   onDelete: (video: VideoLibraryItem) => void
 }
 
@@ -18,6 +19,7 @@ export function videoLibraryColumns({
   readOnly,
   busy,
   onPreview,
+  onAttach,
   onDelete,
 }: Options): ColumnDef<VideoLibraryItem>[] {
   return [
@@ -78,6 +80,16 @@ export function videoLibraryColumns({
             <Button size="sm" appearance="outline" disabled={busy} onClick={() => onPreview(video)}>
               Xem trước
             </Button>
+            {!readOnly && (
+              <Button
+                size="sm"
+                appearance="outline"
+                disabled={busy}
+                onClick={() => onAttach(video)}
+              >
+                Gắn vào bài
+              </Button>
+            )}
             {!readOnly && (
               <Button
                 size="sm"
