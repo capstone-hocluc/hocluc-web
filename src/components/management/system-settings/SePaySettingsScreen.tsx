@@ -72,6 +72,7 @@ export default function SePaySettingsScreen() {
                           value={s.form.bankCode}
                           disabled={s.busy}
                           onChange={(e) => s.update('bankCode', e.target.value)}
+                          placeholder="Nhập mã ngân hàng"
                         />
                       </Field>
                       <Field label="Số tài khoản">
@@ -83,6 +84,7 @@ export default function SePaySettingsScreen() {
                           value={s.form.accountNumber}
                           disabled={s.busy}
                           onChange={(e) => s.update('accountNumber', e.target.value)}
+                          placeholder="Nhập số tài khoản"
                         />
                       </Field>
                       <Field label="Tên chủ tài khoản">
@@ -94,6 +96,7 @@ export default function SePaySettingsScreen() {
                           value={s.form.accountName}
                           disabled={s.busy}
                           onChange={(e) => s.update('accountName', e.target.value)}
+                          placeholder="Nhập tên chủ tài khoản"
                         />
                       </Field>
                       <Field label="Khóa webhook">
@@ -123,6 +126,7 @@ export default function SePaySettingsScreen() {
                           value={s.form.webhookMaxAgeSeconds}
                           disabled={s.busy}
                           onChange={(e) => s.update('webhookMaxAgeSeconds', Number(e.target.value))}
+                          placeholder="Ví dụ: 300"
                         />
                       </Field>
                       <Field label="Thời hạn thanh toán (phút)">
@@ -138,6 +142,7 @@ export default function SePaySettingsScreen() {
                           value={s.form.paymentExpireMinutes}
                           disabled={s.busy}
                           onChange={(e) => s.update('paymentExpireMinutes', Number(e.target.value))}
+                          placeholder="Ví dụ: 15"
                         />
                       </Field>
                       <Field label="URL webhook">
@@ -145,6 +150,7 @@ export default function SePaySettingsScreen() {
                           readOnly
                           className={fieldControlClass}
                           value={`${API_BASE_URL}/api/v1/payments/webhook/sepay`}
+                          placeholder="https://..."
                         />
                       </Field>
                     </div>

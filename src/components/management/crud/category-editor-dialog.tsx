@@ -105,6 +105,7 @@ export default function CategoryEditorDialog({
             defaultValue={category?.name}
             className={fieldControlClass}
             aria-invalid={!!fieldErrors.name}
+            placeholder="Nhập tên môn học"
           />
         </Field>
         <Field label="Thứ tự">
@@ -117,6 +118,7 @@ export default function CategoryEditorDialog({
             required
             defaultValue={category?.sortOrder ?? 0}
             className={fieldControlClass}
+            placeholder="Ví dụ: 1"
           />
         </Field>
         <Checkbox isSelected={active} onChange={setActive} isDisabled={busy}>
@@ -142,6 +144,7 @@ export default function CategoryEditorDialog({
               maxLength={10000}
               defaultValue={category?.description ?? ''}
               className={textareaControlClass}
+              placeholder="Nhập mô tả ngắn"
             />
           </Field>
         </DetailSection>

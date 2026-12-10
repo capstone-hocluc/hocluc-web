@@ -280,6 +280,7 @@ export default function ExportQuizDialog({
               maxLength={500}
               disabled={busy}
               onChange={(event) => setName(event.target.value)}
+              placeholder="Nhập tên quiz"
             />
           </Field>
           <Field label="Thời gian (phút)">

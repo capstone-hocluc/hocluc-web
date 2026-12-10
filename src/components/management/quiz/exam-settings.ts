@@ -14,6 +14,8 @@ export interface ExamSettings {
   availableUntil: string
   showAnswers: boolean
   practiceAllowed: boolean
+  /** A mock exam also listed on the public free mock exam page, open to every student. */
+  freeForAll: boolean
 }
 
 export function examSettingsOf(quiz: TeacherQuizRecord | null, placement: boolean): ExamSettings {
@@ -28,6 +30,7 @@ export function examSettingsOf(quiz: TeacherQuizRecord | null, placement: boolea
     availableUntil: toDateTimeLocal(quiz?.availableUntil),
     showAnswers: quiz?.showAnswers ?? false,
     practiceAllowed: quiz?.practiceAllowed ?? !placement,
+    freeForAll: quiz?.freeForAll ?? false,
   }
 }
 
@@ -70,6 +73,7 @@ function examRules(settings: ExamSettings, placement: boolean) {
       passingPercentage: Number(settings.passingPercentage),
       showAnswers: settings.showAnswers,
       practiceAllowed: settings.practiceAllowed,
+      freeForAll: settings.freeForAll,
       ...(fromDateTimeLocal(settings.availableFrom) ? { availableFrom: fromDateTimeLocal(settings.availableFrom) } : {}),
       ...(fromDateTimeLocal(settings.availableUntil) ? { availableUntil: fromDateTimeLocal(settings.availableUntil) } : {}),
     } : {}),
@@ -118,7 +122,7 @@ export function examSavePayload(settings: ExamSettings, type: AssessmentType, sa
 export function withKindDefaults(settings: ExamSettings, type: AssessmentType): ExamSettings {
   const usual = { EXAM: '120', PLACEMENT: '30' }
   const other = type === 'EXAM' ? usual.PLACEMENT : usual.EXAM
-  return { ...settings, practiceAllowed: type === 'EXAM', duration: settings.duration === other ? usual[type] : settings.duration }
+  return { ...settings, practiceAllowed: type === 'EXAM', freeForAll: type === 'EXAM' && settings.freeForAll, duration: settings.duration === other ? usual[type] : settings.duration }
 }
 
 export function toDateTimeLocal(value: string | null | undefined) {

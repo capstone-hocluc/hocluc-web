@@ -5,6 +5,7 @@ import Notice from '../../console/notice'
 import ExamKindFields from './ExamKindFields'
 import ExamRuleFields from './ExamRuleFields'
 import ExamScheduleFields from './ExamScheduleFields'
+import ExamFreeForAllField from './ExamFreeForAllField'
 import type { AssessmentType, ExamSettings } from './exam-settings'
 
 /**
@@ -46,12 +47,12 @@ export default function ExamSettingsDialog({
         <label className="flex flex-col gap-1.5 text-sm font-medium text-text-primary">
           Tên đề
           <input className={fieldControlClass} value={settings.title} maxLength={500} disabled={nameDisabled}
-            onChange={(event) => onChange('title', event.target.value)} />
+            onChange={(event) => onChange('title', event.target.value)} placeholder="Nhập tên đề" />
         </label>
         <label className="flex flex-col gap-1.5 text-sm font-medium text-text-primary">
           Mô tả
           <textarea className={textareaControlClass} value={settings.description} disabled={nameDisabled}
-            onChange={(event) => onChange('description', event.target.value)} />
+            onChange={(event) => onChange('description', event.target.value)} placeholder="Nhập mô tả ngắn" />
         </label>
         {!rulesDisabled ? (
           <ExamKindFields type={kind} courseId={settings.courseId} disabled={false}
@@ -66,6 +67,9 @@ export default function ExamSettingsDialog({
         {mockExam && (
           <ExamScheduleFields settings={settings} onChange={onChange} disabled={rulesDisabled}
             fromRequired={fromRequired} untilRequired={untilRequired} />
+        )}
+        {mockExam && (
+          <ExamFreeForAllField checked={settings.freeForAll} onChange={(checked) => onChange('freeForAll', checked)} disabled={rulesDisabled} />
         )}
         {locked && <Notice tone="warning">Đề đã có lượt thi. Các quy định và câu hỏi được khóa; bạn vẫn có thể đổi tên đề.</Notice>}
         {published && <Notice tone="info">Đề đã xuất bản hoặc lưu trữ được mở chỉ xem. Hãy tạo bản nháp để chỉnh sửa nhằm giữ nguyên đề gốc.</Notice>}

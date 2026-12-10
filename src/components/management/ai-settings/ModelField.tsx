@@ -93,6 +93,7 @@ export default function ModelField({
               value={value}
               disabled={disabled}
               onChange={(event) => onChange(event.target.value)}
+              placeholder="Nhập tên model"
             />
           )}
         </div>

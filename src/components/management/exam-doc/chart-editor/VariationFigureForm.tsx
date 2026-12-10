@@ -94,6 +94,7 @@ export default function VariationFigureForm({ draft, check, onChange, shows }: V
             autoComplete="off"
             onChange={(event) => onChange({ ...draft, name: event.currentTarget.value }, [variationFieldKey.name])}
             className={`${FIGURE_INPUT} w-24 italic`}
+            placeholder="f"
           />
         </label>
         <FieldError fieldKey={variationFieldKey.name} message={nameProblem} />
@@ -123,6 +124,7 @@ export default function VariationFigureForm({ draft, check, onChange, shows }: V
                         autoComplete="off"
                         onChange={(event) => setColumn(index, { x: event.currentTarget.value }, xChangedKeys(index))}
                         className={`${FIGURE_INPUT} text-center`}
+                        placeholder="Giá trị"
                       />
                       <FieldError fieldKey={key} message={problem} />
                     </td>,
@@ -232,6 +234,7 @@ export default function VariationFigureForm({ draft, check, onChange, shows }: V
                             autoComplete="off"
                             onChange={(event) => setColumn(index, { value: event.currentTarget.value }, [valueKey])}
                             className={`${FIGURE_INPUT} text-center`}
+                            placeholder="Giá trị"
                           />
                           <FieldError fieldKey={valueKey} message={valueProblem} />
                         </>

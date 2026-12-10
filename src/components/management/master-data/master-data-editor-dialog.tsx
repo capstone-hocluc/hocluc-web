@@ -129,6 +129,7 @@ function CodeField({
         maxLength={50}
         spellCheck={false}
         className={`${fieldControlClass} font-mono`}
+        placeholder="Nhập mã"
       />
     </Field>
   )
@@ -141,6 +142,7 @@ function TextInput({
   required,
   hint,
   max = 255,
+  placeholder,
 }: {
   label: string
   value: string
@@ -148,6 +150,7 @@ function TextInput({
   required?: boolean
   hint?: string
   max?: number
+  placeholder: string
 }) {
   return (
     <Field label={label} hint={hint}>
@@ -157,6 +160,7 @@ function TextInput({
         required={required}
         maxLength={max}
         className={fieldControlClass}
+        placeholder={placeholder}
       />
     </Field>
   )
@@ -166,10 +170,12 @@ function TextArea({
   label,
   value,
   onChange,
+  placeholder,
 }: {
   label: string
   value: string
   onChange: (value: string) => void
+  placeholder: string
 }) {
   return (
     <Field label={label}>
@@ -178,6 +184,7 @@ function TextArea({
         onChange={(event) => onChange(event.target.value)}
         maxLength={10000}
         className={textareaControlClass}
+        placeholder={placeholder}
       />
     </Field>
   )
@@ -306,17 +313,17 @@ function DomainForm({
       }}
     >
       <CodeField value={code} onChange={setCode} locked={!!record} />
-      <TextInput label="Tên domain" value={nameVi} onChange={setNameVi} required />
-      <TextArea label="Phạm vi" value={scope} onChange={setScope} />
+      <TextInput label="Tên domain" value={nameVi} onChange={setNameVi} required placeholder="Nhập tên domain" />
+      <TextArea label="Phạm vi" value={scope} onChange={setScope} placeholder="Nhập phạm vi" />
       <DetailSection
         title="Thông tin thêm"
         collapsible
         defaultOpen={Boolean(record?.nameEn || record?.curriculumLevel || record?.notes)}
       >
-        <TextInput label="Tên tiếng Anh" value={nameEn} onChange={setNameEn} />
-        <TextInput label="Cấp độ chương trình" value={level} onChange={setLevel} max={100} />
-        <TextInput label="Nguồn" value={source} onChange={setSource} max={100} />
-        <TextArea label="Ghi chú" value={notes} onChange={setNotes} />
+        <TextInput label="Tên tiếng Anh" value={nameEn} onChange={setNameEn} placeholder="Nhập tên tiếng Anh" />
+        <TextInput label="Cấp độ chương trình" value={level} onChange={setLevel} max={100} placeholder="Ví dụ: Lớp 12" />
+        <TextInput label="Nguồn" value={source} onChange={setSource} max={100} placeholder="Nhập nguồn" />
+        <TextArea label="Ghi chú" value={notes} onChange={setNotes} placeholder="Nhập ghi chú" />
       </DetailSection>
     </Shell>
   )
@@ -414,7 +421,7 @@ function PatternForm({
       }}
     >
       <CodeField value={code} onChange={setCode} locked={!!record} />
-      <TextInput label="Tên dạng câu" value={nameVi} onChange={setNameVi} required />
+      <TextInput label="Tên dạng câu" value={nameVi} onChange={setNameVi} required placeholder="Nhập tên dạng câu" />
       <Select
         label="Domain"
         value={domain}
@@ -429,7 +436,7 @@ function PatternForm({
         }}
         options={content.domains.map((d) => ({ id: d.code, label: d.nameVi }))}
       />
-      <TextArea label="Câu hỏi mẫu" value={prompt} onChange={setPrompt} />
+      <TextArea label="Câu hỏi mẫu" value={prompt} onChange={setPrompt} placeholder="Nhập câu hỏi mẫu" />
       {!record && (
         <div className="grid gap-4 sm:grid-cols-2">
           <Select
@@ -464,6 +471,7 @@ function PatternForm({
           onChange={setStimulusType}
           max={100}
           hint="Ví dụ: Câu đơn, Đoạn văn, Passage văn học."
+          placeholder="Ví dụ: Đoạn văn"
         />
         <Select
           label="Loại ngữ liệu"
@@ -477,10 +485,11 @@ function PatternForm({
           onChange={setResponseType}
           max={50}
           hint="Ví dụ: MCQ."
+          placeholder="Ví dụ: MCQ"
         />
-        <TextInput label="Liên quan V-ACT" value={vact} onChange={setVact} max={100} />
-        <TextInput label="Nguồn" value={source} onChange={setSource} max={100} />
-        <TextArea label="Ghi chú" value={notes} onChange={setNotes} />
+        <TextInput label="Liên quan V-ACT" value={vact} onChange={setVact} max={100} placeholder="Nhập phần V-ACT liên quan" />
+        <TextInput label="Nguồn" value={source} onChange={setSource} max={100} placeholder="Nhập nguồn" />
+        <TextArea label="Ghi chú" value={notes} onChange={setNotes} placeholder="Nhập ghi chú" />
       </DetailSection>
     </Shell>
   )
@@ -552,7 +561,7 @@ function SkillForm({
       }}
     >
       <CodeField value={code} onChange={setCode} locked={!!record} />
-      <TextInput label="Tên kỹ năng" value={nameVi} onChange={setNameVi} required />
+      <TextInput label="Tên kỹ năng" value={nameVi} onChange={setNameVi} required placeholder="Nhập tên kỹ năng" />
       <Field label="Domain">
         <DomainChecks content={content} value={domains} onChange={setDomains} />
       </Field>
@@ -578,17 +587,17 @@ function SkillForm({
           }
         />
       </div>
-      <TextArea label="Mô tả" value={description} onChange={setDescription} />
-      <TextArea label="Biểu hiện quan sát được" value={behavior} onChange={setBehavior} />
+      <TextArea label="Mô tả" value={description} onChange={setDescription} placeholder="Nhập mô tả ngắn" />
+      <TextArea label="Biểu hiện quan sát được" value={behavior} onChange={setBehavior} placeholder="Nhập biểu hiện quan sát được" />
       <DetailSection
         title="Thông tin thêm"
         collapsible
         defaultOpen={Boolean(record?.nameEn || record?.skillCategory)}
       >
-        <TextInput label="Tên tiếng Anh" value={nameEn} onChange={setNameEn} />
-        <TextInput label="Nhóm kỹ năng" value={category} onChange={setCategory} max={100} />
-        <TextInput label="Liên quan V-ACT" value={vact} onChange={setVact} max={100} />
-        <TextInput label="Nguồn" value={source} onChange={setSource} max={100} />
+        <TextInput label="Tên tiếng Anh" value={nameEn} onChange={setNameEn} placeholder="Nhập tên tiếng Anh" />
+        <TextInput label="Nhóm kỹ năng" value={category} onChange={setCategory} max={100} placeholder="Nhập nhóm kỹ năng" />
+        <TextInput label="Liên quan V-ACT" value={vact} onChange={setVact} max={100} placeholder="Nhập phần V-ACT liên quan" />
+        <TextInput label="Nguồn" value={source} onChange={setSource} max={100} placeholder="Nhập nguồn" />
       </DetailSection>
     </Shell>
   )
@@ -661,7 +670,7 @@ function MicroSkillForm({
       }}
     >
       <CodeField value={code} onChange={setCode} locked={!!record} />
-      <TextInput label="Tên micro-skill" value={nameVi} onChange={setNameVi} required />
+      <TextInput label="Tên micro-skill" value={nameVi} onChange={setNameVi} required placeholder="Nhập tên micro-skill" />
       <Select
         label="Thuộc kỹ năng"
         value={skill}
@@ -686,9 +695,9 @@ function MicroSkillForm({
           })),
         ]}
       />
-      <TextArea label="Mô tả" value={description} onChange={setDescription} />
-      <TextArea label="Bằng chứng thành thạo" value={evidence} onChange={setEvidence} />
-      <TextArea label="Bài luyện gợi ý" value={drill} onChange={setDrill} />
+      <TextArea label="Mô tả" value={description} onChange={setDescription} placeholder="Nhập mô tả ngắn" />
+      <TextArea label="Bằng chứng thành thạo" value={evidence} onChange={setEvidence} placeholder="Nhập bằng chứng thành thạo" />
+      <TextArea label="Bài luyện gợi ý" value={drill} onChange={setDrill} placeholder="Nhập bài luyện gợi ý" />
       <DetailSection
         title="Thông tin thêm"
         collapsible
@@ -700,7 +709,7 @@ function MicroSkillForm({
           onChange={setBand}
           options={[{ id: NONE, label: 'Chưa đặt' }, ...bands.map((b) => ({ id: b, label: b }))]}
         />
-        <TextInput label="Nguồn" value={source} onChange={setSource} max={100} />
+        <TextInput label="Nguồn" value={source} onChange={setSource} max={100} placeholder="Nhập nguồn" />
       </DetailSection>
     </Shell>
   )
@@ -756,16 +765,17 @@ function ErrorCodeForm({
       }}
     >
       <CodeField value={code} onChange={setCode} locked={!!record} />
-      <TextInput label="Tên lỗi sai" value={nameVi} onChange={setNameVi} required />
+      <TextInput label="Tên lỗi sai" value={nameVi} onChange={setNameVi} required placeholder="Nhập tên lỗi sai" />
       <TextInput
         label="Nhóm lỗi"
         value={category}
         onChange={setCategory}
         max={100}
         hint="Ví dụ: Từ vựng, Suy luận, Thời gian."
+        placeholder="Ví dụ: Từ vựng"
       />
-      <TextArea label="Dấu hiệu nhận biết" value={rule} onChange={setRule} />
-      <TextArea label="Gợi ý hỗ trợ" value={fix} onChange={setFix} />
+      <TextArea label="Dấu hiệu nhận biết" value={rule} onChange={setRule} placeholder="Nhập dấu hiệu nhận biết" />
+      <TextArea label="Gợi ý hỗ trợ" value={fix} onChange={setFix} placeholder="Nhập gợi ý hỗ trợ" />
       <Field label="Áp dụng cho">
         <div className="flex flex-col gap-2">
           <Checkbox isSelected={all} onChange={setAll}>
@@ -885,10 +895,11 @@ function MappingForm({
             value={weight}
             onChange={(event) => setWeight(event.target.value)}
             className={fieldControlClass}
+            placeholder="Ví dụ: 1"
           />
         </Field>
       </div>
-      <TextArea label="Ghi chú" value={notes} onChange={setNotes} />
+      <TextArea label="Ghi chú" value={notes} onChange={setNotes} placeholder="Nhập ghi chú" />
     </Shell>
   )
 }

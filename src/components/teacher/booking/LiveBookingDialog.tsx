@@ -178,6 +178,7 @@ export default function LiveBookingDialog({
             disabled={busy}
             onChange={(event) => setDuration(Number(event.target.value))}
             className={fieldControlClass}
+            placeholder="Nhập số phút"
           />
         </Field>
         {shown('duration') && (
@@ -193,6 +194,7 @@ export default function LiveBookingDialog({
             disabled={busy}
             onChange={(event) => setTitleDraft(event.target.value)}
             className={fieldControlClass}
+            placeholder="Nhập tên buổi"
           />
         </Field>
 
@@ -204,6 +206,7 @@ export default function LiveBookingDialog({
             disabled={busy}
             onChange={(event) => setDescription(event.target.value)}
             className={textareaControlClass}
+            placeholder="Nhập mô tả ngắn"
           />
         </Field>
       </div>

@@ -1,13 +1,13 @@
-import { useState } from 'react'
-import { cn } from '../../../lib/cn'
-import Button from '../../console/button'
-import FileField from '../../console/file-field'
+import { useRef, useState, type ReactNode } from 'react'
+import { IconAction } from '../../console/icon-action'
 import Notice from '../../console/notice'
-import { fieldControlClass, RequiredMark } from '../../console/form-field'
+import { RequiredMark } from '../../console/form-field'
+import { Pencil, Trash2, Upload } from '../../console/icons'
 import { imageFileProblem, uploadPublicImage } from '../../../services/fileService'
+import { courseImageSrc } from './course-image-src'
 
 interface Props {
-  /** Form field the chosen address is submitted under. */
+  /** Form field the image address is submitted under. */
   name: string
   defaultValue: string
   disabled?: boolean
@@ -17,10 +17,14 @@ interface Props {
   onChange?: (value: string) => void
   /** Shows the required star. */
   required?: boolean
+  /** Shown under the picture, as the rest of the course card. */
+  children?: ReactNode
 }
 
-// Paste an image address or upload a file to set the same form value.
-// Either way the form submits one address through a hidden input.
+const ACCEPT = 'image/png,image/jpeg,image/webp'
+
+// A cover tile: click it to upload the picture; once set it shows the picture, with edit and delete buttons on its corner.
+// The form submits the address through a hidden input.
 export default function CourseImageField({
   name,
   defaultValue,
@@ -28,10 +32,12 @@ export default function CourseImageField({
   onUploadingChange,
   onChange,
   required,
+  children,
 }: Props) {
   const [value, setValue] = useState(defaultValue)
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState('')
+  const input = useRef<HTMLInputElement>(null)
 
   function change(next: string) {
     setValue(next)
@@ -39,7 +45,7 @@ export default function CourseImageField({
     setError('')
   }
 
-  async function pick(file: File | null) {
+  async function pick(file: File | undefined) {
     if (!file) return
     const problem = imageFileProblem(file)
     if (problem) {
@@ -59,41 +65,81 @@ export default function CourseImageField({
     }
   }
 
+  const busy = disabled || uploading
+  const src = courseImageSrc(value)
   return (
     <div
       role="group"
       aria-label="Ảnh khóa học"
-      className="flex flex-col gap-2 text-sm font-medium text-text-primary"
+      className="flex flex-col gap-1.5 text-sm font-medium text-text-primary"
     >
       <span>
         Ảnh khóa học
         {required && <RequiredMark />}
       </span>
       <input type="hidden" name={name} value={value} />
-      <div className="flex items-center gap-2">
-        <input
-          aria-label="Địa chỉ ảnh"
-          maxLength={2000}
-          value={value}
-          onChange={(event) => change(event.target.value)}
-          placeholder="https://…"
-          disabled={disabled || uploading}
-          className={cn(fieldControlClass, 'min-w-0 flex-1')}
-        />
-        {value && !uploading && (
-          <Button appearance="ghost" disabled={disabled} onClick={() => change('')}>
-            Bỏ ảnh
-          </Button>
-        )}
-      </div>
-      <FileField
-        value={null}
-        accept="image/png,image/jpeg,image/webp"
-        ariaLabel="Tải ảnh lên"
-        placeholder={uploading ? 'Đang tải ảnh lên…' : 'Tải ảnh lên (PNG, JPG, WebP · tối đa 5 MB)'}
-        disabled={disabled || uploading}
-        onChange={(file) => void pick(file)}
+      <input
+        ref={input}
+        type="file"
+        accept={ACCEPT}
+        aria-label="Chọn ảnh khóa học"
+        className="sr-only"
+        tabIndex={-1}
+        onChange={(event) => {
+          const file = event.target.files?.[0]
+          event.target.value = ''
+          void pick(file)
+        }}
       />
+      <div className="overflow-hidden rounded-lg border border-card-border bg-card-background">
+        <div className="relative">
+          <button
+            type="button"
+            disabled={busy || !!value}
+            onClick={() => input.current?.click()}
+            title="PNG, JPG hoặc WebP, tối đa 5 MB"
+            aria-label="Tải ảnh khóa học lên"
+            className="relative grid aspect-video w-full place-items-center bg-background-gray-secondary text-text-secondary transition-colors enabled:cursor-pointer enabled:hover:text-primary disabled:cursor-default"
+          >
+            {src ? (
+              <img
+                src={src}
+                alt="Ảnh khóa học"
+                className="absolute inset-0 size-full object-cover"
+              />
+            ) : (
+              <span className="flex flex-col items-center gap-1.5 text-sm font-medium">
+                <Upload size={20} aria-hidden="true" />
+                {uploading ? 'Đang tải ảnh…' : 'Tải ảnh lên'}
+              </span>
+            )}
+            {value && uploading && (
+              <span className="absolute inset-0 grid place-items-center bg-black/40 text-sm text-white">
+                Đang tải ảnh…
+              </span>
+            )}
+          </button>
+          {value && !uploading && (
+            <div className="absolute top-2 right-2 flex gap-1 rounded-lg bg-card-background/90 p-0.5 shadow-sm">
+              <IconAction
+                hover="info"
+                label="Đổi ảnh khóa học"
+                icon={Pencil}
+                disabled={disabled}
+                onClick={() => input.current?.click()}
+              />
+              <IconAction
+                label="Xóa ảnh khóa học"
+                icon={Trash2}
+                variant="danger"
+                disabled={disabled}
+                onClick={() => change('')}
+              />
+            </div>
+          )}
+        </div>
+        {children && <div className="border-t border-card-border p-3">{children}</div>}
+      </div>
       {error && (
         <Notice tone="danger">
           <span role="alert">{error}</span>

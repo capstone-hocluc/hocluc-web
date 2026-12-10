@@ -20,7 +20,7 @@ export default function CourseStepper({
 }) {
   return (
     <section aria-label="Các bước đưa khóa lên bán">
-      <ol className="flex flex-col gap-3 sm:grid sm:grid-cols-5 sm:gap-0">
+      <ol className="flex flex-col gap-3 sm:grid sm:grid-cols-6 sm:gap-0">
         {steps.map((step, index) => {
           const done = step.state === 'done'
           const active = step.state === 'current'

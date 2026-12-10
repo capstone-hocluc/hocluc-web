@@ -72,10 +72,10 @@ export default function CourseTrackManagement({
       },
       {
         id: 'courses',
-        header: 'Số lộ trình',
+        header: 'Khóa đang dùng',
         enableSorting: false,
         meta: { className: 'w-28' },
-        cell: ({ row }) => <span className="tabular-nums">{row.original.courseCount}</span>,
+        cell: ({ row }) => <span className="tabular-nums">{row.original.courseCount} khóa</span>,
       },
       {
         id: 'state',
@@ -107,7 +107,7 @@ export default function CourseTrackManagement({
                   <IconAction
                     label={
                       row.original.courseCount > 0
-                        ? 'Đang có lộ trình dùng, hãy ẩn thay vì xóa'
+                        ? 'Đang có khóa dùng hướng này, hãy ẩn thay vì xóa'
                         : 'Xóa hướng lộ trình'
                     }
                     icon={Trash2}

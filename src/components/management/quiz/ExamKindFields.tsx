@@ -6,7 +6,7 @@ import { RadioGroup, RadioGroupItem } from '../../ui/RadioGroup'
 import type { AssessmentType } from './exam-settings'
 
 const KINDS: { type: AssessmentType; label: string; note: string }[] = [
-  { type: 'EXAM', label: 'Thi thử', note: 'Dành cho học viên của khóa học được chọn.' },
+  { type: 'EXAM', label: 'Thi thử', note: 'Dành cho học viên của khóa học được chọn, hoặc mở miễn phí cho mọi người.' },
   { type: 'PLACEMENT', label: 'Đánh giá đầu vào', note: 'Miễn phí cho mọi học sinh. Lần thi chính thức đầu tiên dùng để đánh giá năng lực.' },
 ]
 

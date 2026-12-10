@@ -255,7 +255,7 @@ function MentorProfileForm({
         <DateField label="Ngày bắt đầu" value={draft.startedOn} disabled={saving} onChange={set('startedOn')} />
         <DateField label="Ngày sinh" value={draft.dateOfBirth} max={today} disabled={saving} onChange={set('dateOfBirth')} />
         <FormField label="MSSV">
-          <input value={draft.studentCode} maxLength={30} className={fieldControlClass} onChange={(event) => set('studentCode')(event.target.value)} />
+          <input value={draft.studentCode} maxLength={30} className={fieldControlClass} onChange={(event) => set('studentCode')(event.target.value)} placeholder="Ví dụ: SE123456" />
         </FormField>
         <FormField label="Câu hỏi tối đa mỗi ngày">
           <input
@@ -270,16 +270,16 @@ function MentorProfileForm({
         </FormField>
       </div>
       <FormField label="Ghi chú nội bộ">
-        <textarea value={draft.internalNote} maxLength={5000} className={textareaControlClass} onChange={(event) => set('internalNote')(event.target.value)} />
+        <textarea value={draft.internalNote} maxLength={5000} className={textareaControlClass} onChange={(event) => set('internalNote')(event.target.value)} placeholder="Nhập ghi chú" />
       </FormField>
 
       <DetailSection title="Học sinh thấy">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <FormField label="Trường">
-            <input value={draft.university} maxLength={200} className={fieldControlClass} onChange={(event) => set('university')(event.target.value)} />
+            <input value={draft.university} maxLength={200} className={fieldControlClass} onChange={(event) => set('university')(event.target.value)} placeholder="Nhập tên trường" />
           </FormField>
           <FormField label="Ngành">
-            <input value={draft.major} maxLength={200} className={fieldControlClass} onChange={(event) => set('major')(event.target.value)} />
+            <input value={draft.major} maxLength={200} className={fieldControlClass} onChange={(event) => set('major')(event.target.value)} placeholder="Nhập ngành học" />
           </FormField>
           <FormField label="Năm nhập học">
             <input
@@ -289,15 +289,16 @@ function MentorProfileForm({
               value={draft.enrollmentYear}
               className={fieldControlClass}
               onChange={(event) => set('enrollmentYear')(event.target.value)}
+              placeholder="Ví dụ: 2022"
             />
           </FormField>
         </div>
         <div className="grid gap-4 lg:grid-cols-2">
           <FormField label="Thành tích">
-            <textarea value={draft.achievements} maxLength={3000} className={textareaControlClass} onChange={(event) => set('achievements')(event.target.value)} />
+            <textarea value={draft.achievements} maxLength={3000} className={textareaControlClass} onChange={(event) => set('achievements')(event.target.value)} placeholder="Nhập thành tích nổi bật" />
           </FormField>
           <FormField label="Kinh nghiệm">
-            <textarea value={draft.experience} maxLength={3000} className={textareaControlClass} onChange={(event) => set('experience')(event.target.value)} />
+            <textarea value={draft.experience} maxLength={3000} className={textareaControlClass} onChange={(event) => set('experience')(event.target.value)} placeholder="Nhập kinh nghiệm" />
           </FormField>
         </div>
       </DetailSection>

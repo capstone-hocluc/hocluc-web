@@ -349,6 +349,7 @@ export default function WorkspaceTree({
               }}
               aria-label="Tên đề"
               className="h-8 min-w-0 flex-1 rounded-md border border-input-primary-focus-border bg-input-background px-2 text-sm text-text-primary outline-none"
+              placeholder="Nhập tên đề"
             />
             <button type="submit" aria-label="Lưu tên" title="Lưu tên" className={ROW_ACTION}>
               <Check size={13} strokeWidth={2} />

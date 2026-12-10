@@ -113,6 +113,7 @@ export default function SlotTemplateDialog({ slot, busy, error, onClose, onSave 
                 value={effectiveDuration}
                 disabled={busy}
                 onChange={(event) => setDuration(event.target.value)}
+                placeholder="Nhập số phút"
               />
             </Field>
           </form>

@@ -41,6 +41,7 @@ export default function ComposeSettingsSection() {
             value={state.form.mathSandboxUrl ?? ''}
             disabled={state.busy}
             onChange={(e) => state.update('mathSandboxUrl', e.target.value)}
+            placeholder="https://..."
           />
         ) : (
           <input
@@ -53,6 +54,7 @@ export default function ComposeSettingsSection() {
             value={state.form[field.key]}
             disabled={state.busy}
             onChange={(e) => state.update(field.key, Number(e.target.value))}
+            placeholder="Nhập số"
           />
         )
       },

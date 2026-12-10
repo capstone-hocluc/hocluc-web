@@ -1,8 +1,8 @@
 import type { CourseAdmin } from '../../../services/courseAdminService'
 
-export type CourseStepTab = 'overview' | 'content' | 'gifts'
+export type CourseStepTab = 'overview' | 'instructors' | 'content' | 'gifts'
 export interface CourseStep {
-  id: 'info' | 'content' | 'publish' | 'review' | 'live'
+  id: 'info' | 'teachers' | 'content' | 'publish' | 'review' | 'live'
   title: string
   /** done = finished; current = the next thing to do; todo = later; unknown = still loading, never blocks. */
   state: 'done' | 'current' | 'todo' | 'unknown'
@@ -58,7 +58,7 @@ export interface CourseSaleGap {
   label: string
 }
 
-// The route from an empty course to one on sale. The first three steps mirror what the backend
+// The route from an empty course to one on sale. The first four steps mirror what the backend
 // requires (CourseAdminServiceImpl.requireReady); the backend stays the judge, this only tells staff early.
 export function courseSteps(
   course: CourseAdmin,
@@ -74,6 +74,7 @@ export function courseSteps(
   const loading = chapters === null
 
   const infoDone = titled && priced && gaps.length === 0
+  const taught = course.instructors.length > 0
   const contentDone = (chapters?.length ?? 0) > 0 || gifts.length > 0
   const publishDone = (published > 0 || gifts.length > 0) && unfinishedGifts === 0
   const live = course.status === 'PUBLISHED'
@@ -91,6 +92,13 @@ export function courseSteps(
           : gaps.length > 0
             ? `Còn thiếu: ${gaps.map((gap) => gap.label).join(', ')}. Bấm “Sửa thông tin” để điền.`
             : undefined,
+    },
+    {
+      id: 'teachers',
+      title: 'Giáo viên',
+      state: taught ? 'done' : 'todo',
+      tab: 'instructors',
+      note: taught ? undefined : 'Gán ít nhất một giáo viên dạy khóa ở tab Giáo viên.',
     },
     {
       id: 'content',
@@ -133,7 +141,7 @@ export function courseSteps(
   return steps
 }
 
-/** The first of the three preparation steps that stops the course from being sent or sold. */
+/** The first of the preparation steps that stops the course from being sent or sold. */
 export function firstBlocker(steps: CourseStep[]): CourseStep | undefined {
-  return steps.slice(0, 3).find((step) => step.state === 'todo' || step.state === 'current')
+  return steps.slice(0, 4).find((step) => step.state === 'todo' || step.state === 'current')
 }

@@ -13,18 +13,18 @@ export default function ExamRuleFields({ settings, onChange, placement, disabled
       <label className="flex flex-col gap-1.5 text-sm font-medium text-text-primary">
         Thời gian làm bài (phút)
         <input className={fieldControlClass} type="number" min="1" max="600" value={settings.duration}
-          onChange={(event) => onChange('duration', event.target.value)} disabled={disabled} />
+          onChange={(event) => onChange('duration', event.target.value)} disabled={disabled} placeholder="Ví dụ: 90" />
       </label>
       <label className="flex flex-col gap-1.5 text-sm font-medium text-text-primary">
         Số lượt làm tối đa
         <input className={fieldControlClass} type="number" min="1" max="999" value={settings.maxAttempts}
-          onChange={(event) => onChange('maxAttempts', event.target.value)} disabled={disabled} />
+          onChange={(event) => onChange('maxAttempts', event.target.value)} disabled={disabled} placeholder="Ví dụ: 1" />
       </label>
       {!placement && (
         <label className="flex flex-col gap-1.5 text-sm font-medium text-text-primary">
           Điểm đạt (%)
           <input className={fieldControlClass} type="number" min="0" max="100" step="0.01" value={settings.passingPercentage}
-            onChange={(event) => onChange('passingPercentage', event.target.value)} disabled={disabled} />
+            onChange={(event) => onChange('passingPercentage', event.target.value)} disabled={disabled} placeholder="Ví dụ: 50" />
         </label>
       )}
     </div>

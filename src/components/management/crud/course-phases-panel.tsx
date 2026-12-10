@@ -157,6 +157,7 @@ export default function CoursePhasesPanel({
                 maxLength={200}
                 defaultValue={editor.phase?.name}
                 className={fieldControlClass}
+                placeholder="Nhập tên giai đoạn"
               />
             </Field>
             <Field label="Mô tả">
@@ -165,6 +166,7 @@ export default function CoursePhasesPanel({
                 maxLength={10000}
                 defaultValue={editor.phase?.description ?? ''}
                 className={textareaControlClass}
+                placeholder="Nhập mô tả ngắn"
               />
             </Field>
           </fieldset>

@@ -96,6 +96,7 @@ export default function MasterDataCloneDialog({
             required
             maxLength={50}
             className={fieldControlClass}
+            placeholder="Ví dụ: Bản 2027"
           />
         </Field>
         <Field label="Ghi chú">

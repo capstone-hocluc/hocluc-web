@@ -77,6 +77,7 @@ export default function TeacherCancelClassDialog({
             disabled={busy}
             onChange={(event) => setReason(event.target.value)}
             className={textareaControlClass}
+            placeholder="Nhập lý do"
           />
         </Field>
       </div>

@@ -47,7 +47,7 @@ export default function QuizSettingsDialog({ open, onClose, quiz, values, onChan
           <label className="flex flex-col gap-1.5 text-sm font-medium text-text-primary">
             Tên bài kiểm tra
             <input className={`${fieldControlClass} aria-invalid:border-input-error-focus-border`} value={values.title} maxLength={500} disabled={nameDisabled}
-              aria-invalid={fieldErrors.title ? true : undefined} aria-describedby={describedBy('title')} onChange={(event) => onChange('title', event.target.value)} />
+              aria-invalid={fieldErrors.title ? true : undefined} aria-describedby={describedBy('title')} onChange={(event) => onChange('title', event.target.value)} placeholder="Nhập tên bài kiểm tra" />
           </label>
           {fieldError('title')}
         </div>
@@ -56,7 +56,7 @@ export default function QuizSettingsDialog({ open, onClose, quiz, values, onChan
             <label className="flex flex-col gap-1.5 text-sm font-medium text-text-primary">
               Thời gian (phút)
               <input className={fieldControlClass} type="number" min="1" max="600" value={values.duration} disabled={rulesDisabled}
-                aria-invalid={fieldErrors.duration ? true : undefined} aria-describedby={describedBy('duration')} onChange={(event) => onChange('duration', event.target.value)} />
+                aria-invalid={fieldErrors.duration ? true : undefined} aria-describedby={describedBy('duration')} onChange={(event) => onChange('duration', event.target.value)} placeholder="Ví dụ: 45" />
             </label>
             {fieldError('duration')}
           </div>
@@ -64,7 +64,7 @@ export default function QuizSettingsDialog({ open, onClose, quiz, values, onChan
             <label className="flex flex-col gap-1.5 text-sm font-medium text-text-primary">
               Số lần làm tối đa
               <input className={fieldControlClass} type="number" min="1" max="999" value={values.attempts} disabled={rulesDisabled}
-                aria-invalid={fieldErrors.attempts ? true : undefined} aria-describedby={describedBy('attempts')} onChange={(event) => onChange('attempts', event.target.value)} />
+                aria-invalid={fieldErrors.attempts ? true : undefined} aria-describedby={describedBy('attempts')} onChange={(event) => onChange('attempts', event.target.value)} placeholder="Ví dụ: 3" />
             </label>
             {fieldError('attempts')}
           </div>

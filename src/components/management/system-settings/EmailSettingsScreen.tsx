@@ -68,6 +68,7 @@ export default function EmailSettingsScreen() {
                           value={s.form.host}
                           disabled={s.busy}
                           onChange={(e) => s.update('host', e.target.value)}
+                          placeholder="Ví dụ: smtp.example.com"
                         />
                       </Field>
                       <Field label="Cổng">
@@ -82,6 +83,7 @@ export default function EmailSettingsScreen() {
                           value={s.form.port}
                           disabled={s.busy}
                           onChange={(e) => s.update('port', Number(e.target.value))}
+                          placeholder="Ví dụ: 587"
                         />
                       </Field>
                       <Field label="Tên đăng nhập">
@@ -93,6 +95,7 @@ export default function EmailSettingsScreen() {
                           value={s.form.username}
                           disabled={s.busy}
                           onChange={(e) => s.update('username', e.target.value)}
+                          placeholder="Nhập tên đăng nhập"
                         />
                       </Field>
                       <Field label="Mật khẩu SMTP">
@@ -119,6 +122,7 @@ export default function EmailSettingsScreen() {
                           value={s.form.from}
                           disabled={s.busy}
                           onChange={(e) => s.update('from', e.target.value)}
+                          placeholder="ten@email.com"
                         />
                       </Field>
                       <Field label="Tên người gửi">
@@ -130,6 +134,7 @@ export default function EmailSettingsScreen() {
                           value={s.form.fromName}
                           disabled={s.busy}
                           onChange={(e) => s.update('fromName', e.target.value)}
+                          placeholder="Nhập tên người gửi"
                         />
                       </Field>
                     </div>

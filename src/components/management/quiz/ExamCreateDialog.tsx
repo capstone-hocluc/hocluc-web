@@ -6,6 +6,7 @@ import ConsoleDialog from '../../console/dialog'
 import { fieldControlClass, textareaControlClass } from '../../console/form-field'
 import Notice from '../../console/notice'
 import ExamKindFields from './ExamKindFields'
+import ExamFreeForAllField from './ExamFreeForAllField'
 import ExamRuleFields from './ExamRuleFields'
 import { findPendingExamCreateCandidates, pendingExamCreate, type PendingExamCreate } from './exam-create'
 import { examCreatePayload, examSettingsOf, validateExam, withKindDefaults, type AssessmentType, type ExamSettings } from './exam-settings'
@@ -99,9 +100,12 @@ export default function ExamCreateDialog({ onClose, onCreated }: {
         <label className="flex flex-col gap-1.5 text-sm font-medium text-text-primary">
           Mô tả
           <textarea className={textareaControlClass} value={settings.description} disabled={busy || ambiguous}
-            onChange={(event) => update('description', event.target.value)} />
+            onChange={(event) => update('description', event.target.value)} placeholder="Nhập mô tả ngắn" />
         </label>
         {type && <ExamRuleFields settings={settings} onChange={update} placement={type === 'PLACEMENT'} disabled={busy || ambiguous} />}
+        {type === 'EXAM' && (
+          <ExamFreeForAllField checked={settings.freeForAll} onChange={(checked) => update('freeForAll', checked)} disabled={busy || ambiguous} />
+        )}
         {error && <Notice tone={ambiguous ? 'warning' : 'danger'} role="alert">{error}</Notice>}
       </div>
     </ConsoleDialog>

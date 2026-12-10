@@ -185,6 +185,7 @@ export default function ChatNewRequestDialog({
             value={title}
             disabled={busy || locked}
             onChange={(event) => setTitle(event.target.value)}
+            placeholder="Nhập tiêu đề"
           />
         </label>
         <label className="block text-sm font-semibold text-text-heading">
@@ -200,6 +201,7 @@ export default function ChatNewRequestDialog({
               value={body}
               disabled={busy || locked}
               onValueChange={setBody}
+              placeholder="Nhập bài toán hoặc câu hỏi"
             />
           </div>
         </label>

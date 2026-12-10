@@ -65,6 +65,7 @@ export default function LiveClassRefundDialog({
             value={reason}
             onChange={(e) => setReason(e.target.value)}
             className={textareaControlClass}
+            placeholder="Nhập lý do"
           />
         </Field>
       </div>

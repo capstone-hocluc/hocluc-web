@@ -54,8 +54,10 @@ export default function QuizCatalog({ items, status, errorMessage, onRetry, read
   // archived ones sink to the bottom
   const filteredItems = stoppedLast(typeFilter === 'ALL' ? items : items.filter(quiz => (exam ? examKind(quiz) : quiz.type) === typeFilter),
     quiz => quiz.status === 'ARCHIVED')
-  const kindLabel = (quiz: TeacherQuizRecord) =>
-    exam ? EXAM_KINDS.find(kind => kind.id === examKind(quiz))?.label ?? quizTypeLabel(quiz.type) : quizTypeLabel(quiz.type)
+  const kindLabel = (quiz: TeacherQuizRecord) => {
+    const label = exam ? EXAM_KINDS.find(kind => kind.id === examKind(quiz))?.label ?? quizTypeLabel(quiz.type) : quizTypeLabel(quiz.type)
+    return quiz.type === 'EXAM' && quiz.freeForAll ? `${label} · Miễn phí` : label
+  }
   const columns: ColumnDef<TeacherQuizRecord>[] = [
     {
       accessorKey: 'title', header: exam ? 'Đề thi' : 'Bài kiểm tra',
