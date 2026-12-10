@@ -59,13 +59,16 @@ export default function LiveClassListView({
         cell: ({ row }) => {
           const item = row.original
           const isCancelled = item.status === 'CANCELLED'
-          const isAttention = !isCancelled && item.status !== 'COMPLETED' && Boolean(item.needsAttention)
+          const isAttention =
+            !isCancelled && item.status !== 'COMPLETED' && Boolean(item.needsAttention)
           return (
             <div className="flex flex-wrap items-center gap-2">
               <span className={cn('font-medium', isCancelled && 'line-through')}>{item.title}</span>
               {item.refunded && <Status tone="warning">Đã hoàn Star</Status>}
               {isAttention && <Status tone="warning">Ngoài giờ rảnh</Status>}
-              {item.hostZoomReconnectRequired && <Status tone="danger">Zoom GV cần kết nối lại</Status>}
+              {item.hostZoomReconnectRequired && (
+                <Status tone="danger">Zoom GV cần kết nối lại</Status>
+              )}
             </div>
           )
         },
@@ -92,7 +95,9 @@ export default function LiveClassListView({
         id: 'status',
         header: 'Trạng thái',
         meta: { className: 'whitespace-nowrap' },
-        cell: ({ row }) => <LiveClassStatus status={row.original.status} />,
+        cell: ({ row }) => (
+          <LiveClassStatus status={row.original.status} published={row.original.published} />
+        ),
       },
       {
         id: 'actions',

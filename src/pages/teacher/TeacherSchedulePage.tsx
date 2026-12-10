@@ -1,4 +1,5 @@
 import Notice from '../../components/console/notice'
+import TeacherScheduleMakeups from '../../components/teacher/booking/TeacherScheduleMakeups'
 import TeacherPageHeader from '../../components/teacher/TeacherPageHeader'
 import TeacherNextClassCard from '../../components/teacher/TeacherNextClassCard'
 import TeacherTodoPanel from '../../components/teacher/TeacherTodoPanel'
@@ -32,7 +33,11 @@ export default function TeacherSchedulePage() {
       {t.status === 'loading' ? (
         <LiveScheduleSkeleton variant="teacher" />
       ) : (
-        <ScheduleResourceState status={t.status} errorMessage={t.errorMessage || 'Không tải được lịch dạy.'} onRetry={t.reloadAll}>
+        <ScheduleResourceState
+          status={t.status}
+          errorMessage={t.errorMessage || 'Không tải được lịch dạy.'}
+          onRetry={t.reloadAll}
+        >
           {t.errorMessage && <Notice tone="danger">{t.errorMessage}</Notice>}
 
           {t.nextClass && (
@@ -86,6 +91,8 @@ export default function TeacherSchedulePage() {
           </div>
         </ScheduleResourceState>
       )}
+
+      <TeacherScheduleMakeups onBooked={t.reloadAll} />
 
       {t.selectedClass && (
         <TeacherClassDetailDialog

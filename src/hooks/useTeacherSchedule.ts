@@ -13,7 +13,12 @@ import {
   zoomErrorMessage,
   type ConsoleLiveClass,
 } from '../services/liveClassService'
-import { addLocalDays, localDateTimeToInstant, localToday, startOfLocalWeek } from '../lib/scheduling'
+import {
+  addLocalDays,
+  localDateTimeToInstant,
+  localToday,
+  startOfLocalWeek,
+} from '../lib/scheduling'
 import { dateKeyOfInstant, formatClockFromInstant, formatDdMmYyyy } from '../lib/liveScheduleFormat'
 import { getErrorMessage } from '../lib/errors'
 import { ApiError } from '../lib/api'
@@ -121,8 +126,11 @@ export function useTeacherSchedule() {
   /** A SCHEDULED class of the teacher's own can still be moved while the lead time holds. */
   const moveDeadlineMs = (liveClass: ConsoleLiveClass) => Date.parse(liveClass.startTime) - leadMs
   const canMoveClass = (liveClass: ConsoleLiveClass) =>
-    liveClass.status === 'SCHEDULED' && nowMs <= moveDeadlineMs(liveClass)
-  const moveDeadlineText = (liveClass: ConsoleLiveClass) => `Chỉ dời được đến ${deadlineLabel(moveDeadlineMs(liveClass))}.`
+    liveClass.published !== false &&
+    liveClass.status === 'SCHEDULED' &&
+    nowMs <= moveDeadlineMs(liveClass)
+  const moveDeadlineText = (liveClass: ConsoleLiveClass) =>
+    `Chỉ dời được đến ${deadlineLabel(moveDeadlineMs(liveClass))}.`
   /** True when cancelling now already counts as an absence. */
   const isLateCancel = (liveClass: ConsoleLiveClass) => {
     const startMs = Date.parse(liveClass.startTime)
@@ -136,8 +144,11 @@ export function useTeacherSchedule() {
   }
   /** The backend refuses a cancel once the class has started. */
   const canCancelClass = (liveClass: ConsoleLiveClass) =>
-    liveClass.status === 'SCHEDULED' && nowMs < Date.parse(liveClass.startTime)
+    liveClass.published !== false &&
+    liveClass.status === 'SCHEDULED' &&
+    nowMs < Date.parse(liveClass.startTime)
   const canOpenClass = (liveClass: ConsoleLiveClass) =>
+    liveClass.published !== false &&
     (liveClass.status === 'LIVE' || liveClass.status === 'SCHEDULED') &&
     nowMs >= Date.parse(liveClass.startTime) - openMs &&
     nowMs <= Date.parse(liveClass.endTime)
@@ -154,7 +165,8 @@ export function useTeacherSchedule() {
 
   const nextClass = useMemo(() => {
     const candidates = summaryClasses.filter((c) => {
-      if (c.status === 'CANCELLED' || c.status === 'COMPLETED') return false
+      if (c.published === false || c.status === 'CANCELLED' || c.status === 'COMPLETED')
+        return false
       return c.status === 'LIVE' || Date.parse(c.endTime) >= nowMs
     })
     candidates.sort((a, b) => Date.parse(a.startTime) - Date.parse(b.startTime))
@@ -215,7 +227,11 @@ export function useTeacherSchedule() {
     setErrorMessage('')
     try {
       await setMyZoomForClasses(use)
-      setNotice(use ? 'Buổi học xếp từ nay sẽ mở bằng Zoom của bạn.' : 'Buổi học xếp từ nay sẽ mở trong phòng HocLuc.')
+      setNotice(
+        use
+          ? 'Buổi học xếp từ nay sẽ mở bằng Zoom của bạn.'
+          : 'Buổi học xếp từ nay sẽ mở trong phòng HocLuc.'
+      )
       zoomResource.reload()
     } catch (error) {
       setErrorMessage(zoomErrorMessage(error, getErrorMessage(error)))
@@ -229,7 +245,9 @@ export function useTeacherSchedule() {
     setErrorMessage('')
     try {
       await startLiveClass(liveClass.id)
-      window.dispatchEvent(new CustomEvent('hl-navigate', { detail: { path: teacherLiveRoomPath(liveClass.id) } }))
+      window.dispatchEvent(
+        new CustomEvent('hl-navigate', { detail: { path: teacherLiveRoomPath(liveClass.id) } })
+      )
     } catch (error) {
       if (error instanceof ApiError && error.code === 'ZOOM_RECONNECT_REQUIRED') {
         setSelectedClass(null)
@@ -315,7 +333,10 @@ export function useTeacherSchedule() {
     weekStart,
     nowMs,
     weekClasses: weekResource.data ?? [],
-    status: weekResource.status === 'loading' || summaryResource.status === 'loading' ? ('loading' as const) : weekResource.status,
+    status:
+      weekResource.status === 'loading' || summaryResource.status === 'loading'
+        ? ('loading' as const)
+        : weekResource.status,
     errorMessage: errorMessage || weekResource.errorMessage,
     notice,
     nextClass,

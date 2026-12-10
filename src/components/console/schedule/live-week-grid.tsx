@@ -11,7 +11,13 @@ import { addLocalDays, localToday } from '../../../lib/scheduling'
 import { cn } from '../../../lib/cn'
 import Status from '../status'
 import LiveClassLegend from './live-class-legend'
-import { hourLinesStyle, LIVE_CLASS_TONE_CLASS, selectedRing, WEEK_COLUMNS, type LiveClassTone } from './live-class-tones'
+import {
+  hourLinesStyle,
+  LIVE_CLASS_TONE_CLASS,
+  selectedRing,
+  WEEK_COLUMNS,
+  type LiveClassTone,
+} from './live-class-tones'
 
 interface Props {
   weekStart: string
@@ -94,7 +100,10 @@ export default function LiveWeekGrid({
               <div
                 key={dateKey}
                 aria-current={isToday ? 'date' : undefined}
-                className={cn('text-center text-xs', isToday ? 'font-semibold text-brand-500' : 'text-text-tertiary')}
+                className={cn(
+                  'text-center text-xs',
+                  isToday ? 'font-semibold text-brand-500' : 'text-text-tertiary'
+                )}
               >
                 {WEEKDAYS_ORDERED[idx].short}
                 <strong
@@ -114,7 +123,10 @@ export default function LiveWeekGrid({
 
         <div
           className={cn(WEEK_COLUMNS, 'relative')}
-          style={{ gridTemplateRows: `repeat(${totalRows}, ${ROW_HEIGHT_PX}px)`, ...hourLinesStyle(ROW_HEIGHT_PX * 2) }}
+          style={{
+            gridTemplateRows: `repeat(${totalRows}, ${ROW_HEIGHT_PX}px)`,
+            ...hourLinesStyle(ROW_HEIGHT_PX * 2),
+          }}
         >
           {hours.map((hour) => (
             <div
@@ -152,6 +164,7 @@ export default function LiveWeekGrid({
             const isSelected = selectedId === item.id
 
             const secondaryLine = (() => {
+              if (item.published === false) return 'Chưa công bố'
               if (tone === 'cancelled') return 'Đã hủy'
               if (tone === 'absent') return 'Giảng viên vắng'
               if (tone === 'attention') return 'Ngoài giờ rảnh'
@@ -176,16 +189,32 @@ export default function LiveWeekGrid({
                   selectedRing(isSelected, tone === 'attention')
                 )}
               >
-                <strong className={cn('flex items-center gap-1 font-semibold', tone === 'cancelled' && 'line-through')}>
+                <strong
+                  className={cn(
+                    'flex items-center gap-1 font-semibold',
+                    tone === 'cancelled' && 'line-through'
+                  )}
+                >
                   {tone === 'attention' && (
-                    <AlertTriangle size={13} className="shrink-0 text-badge-warning-icon-color" aria-hidden="true" />
+                    <AlertTriangle
+                      size={13}
+                      className="shrink-0 text-badge-warning-icon-color"
+                      aria-hidden="true"
+                    />
                   )}
                   <span className="truncate">{item.title}</span>
                 </strong>
                 {mode === 'management' && item.hostZoomReconnectRequired && (
-                  <Status tone="danger" className="shrink-0 px-1 py-0 text-[10px] leading-3 whitespace-normal">Zoom GV cần kết nối lại</Status>
+                  <Status
+                    tone="danger"
+                    className="shrink-0 px-1 py-0 text-[10px] leading-3 whitespace-normal"
+                  >
+                    Zoom GV cần kết nối lại
+                  </Status>
                 )}
-                <span className="whitespace-nowrap">{formatTimeRangeFromInstants(item.startTime, item.endTime)}</span>
+                <span className="whitespace-nowrap">
+                  {formatTimeRangeFromInstants(item.startTime, item.endTime)}
+                </span>
                 {secondaryLine && (
                   <span
                     className={cn(

@@ -10,7 +10,6 @@ import {
   getTeacherLiveKpi,
   type BookingErrorField,
   type CreateTeacherLiveSessionRequest,
-  type TeacherPendingMakeup,
 } from '../services/liveQuotaService'
 
 export type BookingFieldErrors = Partial<Record<BookingErrorField, string>>
@@ -38,11 +37,11 @@ export function useLiveSessionBooking(onBooked?: () => void) {
     quotasResource.status === 'loading' ||
     makeupsResource.status === 'loading'
 
-  const openBooking = (makeupForId?: string | null) => {
+  const openBooking = (makeupForId: string) => {
     setError('')
     setFieldErrors({})
     setNotice('')
-    setPresetMakeupId(makeupForId ?? null)
+    setPresetMakeupId(makeupForId)
     setOpen(true)
   }
 
@@ -82,7 +81,10 @@ export function useLiveSessionBooking(onBooked?: () => void) {
     quotas: quotasResource.data ?? [],
     quotasStatus: quotasResource.status,
     quotasError: quotasResource.errorMessage,
-    makeups: (makeupsResource.data ?? []) as TeacherPendingMakeup[],
+    makeups: makeupsResource.data ?? [],
+    rulesStatus: rulesResource.status,
+    rulesError: rulesResource.errorMessage,
+    reloadRules: rulesResource.reload,
     makeupsStatus: makeupsResource.status,
     makeupsError: makeupsResource.errorMessage,
     loading,
@@ -95,7 +97,8 @@ export function useLiveSessionBooking(onBooked?: () => void) {
     fieldErrors,
     notice,
     clearNotice: () => setNotice(''),
-    book: (body: CreateTeacherLiveSessionRequest, afterBooked?: () => void) => void book(body, afterBooked),
+    book: (body: CreateTeacherLiveSessionRequest, afterBooked?: () => void) =>
+      void book(body, afterBooked),
     reloadAll,
   }
 }

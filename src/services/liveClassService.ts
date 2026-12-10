@@ -10,6 +10,7 @@ export interface ConsoleLiveClass {
   endTime: string
   timezone?: string | null
   status: string
+  published?: boolean
   type?: string | null
   courseId?: string | null
   courseTitle?: string | null
@@ -204,19 +205,22 @@ export async function getTeachableSubjects(
   return response.data ?? []
 }
 
-export async function getLiveClassesInRange(params: {
-  from?: string
-  to?: string
-  courseId?: string
-  teacherId?: string
-  includeCancelled?: boolean
-} = {}): Promise<ConsoleLiveClass[]> {
+export async function getLiveClassesInRange(
+  params: {
+    from?: string
+    to?: string
+    courseId?: string
+    teacherId?: string
+    includeCancelled?: boolean
+  } = {}
+): Promise<ConsoleLiveClass[]> {
   const search = new URLSearchParams()
   if (params.from) search.set('from', params.from)
   if (params.to) search.set('to', params.to)
   if (params.courseId) search.set('courseId', params.courseId)
   if (params.teacherId) search.set('teacherId', params.teacherId)
-  if (params.includeCancelled !== undefined) search.set('includeCancelled', String(params.includeCancelled))
+  if (params.includeCancelled !== undefined)
+    search.set('includeCancelled', String(params.includeCancelled))
   const query = search.toString()
   const response = await request<ConsoleLiveClass[]>(
     query ? `/api/v1/live-classes?${query}` : '/api/v1/live-classes',
@@ -321,7 +325,9 @@ export async function joinLiveClass(liveClassId: string): Promise<LiveClassJoinR
   return response.data
 }
 
-export async function getLiveClassAdmissions(liveClassId: string): Promise<LiveClassAdmissionItem[]> {
+export async function getLiveClassAdmissions(
+  liveClassId: string
+): Promise<LiveClassAdmissionItem[]> {
   const response = await request<LiveClassAdmissionItem[]>(
     `/api/v1/live-classes/${encodeURIComponent(liveClassId)}/admissions`,
     { auth: true }

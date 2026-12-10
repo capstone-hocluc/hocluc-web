@@ -6,15 +6,13 @@ import DateField from '../../console/date-field'
 import Field, { fieldControlClass, textareaControlClass } from '../../console/form-field'
 import Notice from '../../console/notice'
 import SelectField from '../../console/select-field'
-import Switch from '../../console/switch'
-import { dateKeyOfInstant, formatDdMmYyyy } from '../../../lib/liveScheduleFormat'
+import { dateKeyOfInstant } from '../../../lib/liveScheduleFormat'
 import { localDateTimeToInstant } from '../../../lib/scheduling'
 import type { LiveClassRules } from '../../../services/liveBookingService'
 import type {
   BookingErrorField,
   CreateTeacherLiveSessionRequest,
   TeacherLiveQuota,
-  TeacherPendingMakeup,
 } from '../../../services/liveQuotaService'
 import type { BookingFieldErrors } from '../../../hooks/useLiveSessionBooking'
 import { suggestBookingStart } from './booking-suggestion'
@@ -22,8 +20,7 @@ import { suggestBookingStart } from './booking-suggestion'
 interface Props {
   rules: LiveClassRules
   quotas: TeacherLiveQuota[]
-  makeups: TeacherPendingMakeup[]
-  presetMakeupId: string | null
+  makeupForId: string
   busy: boolean
   error: string
   /** What the server refused, per field. */
@@ -36,16 +33,10 @@ function quotaLabel(quota: TeacherLiveQuota) {
   return `${quota.courseTitle} · ${quota.phaseName} · ${quota.subjectName}`
 }
 
-function makeupLabel(makeup: TeacherPendingMakeup) {
-  const due = makeup.makeupDueAt ? ` · hạn ${formatDdMmYyyy(dateKeyOfInstant(makeup.makeupDueAt))}` : ''
-  return `${makeup.title}${due}`
-}
-
 export default function LiveBookingDialog({
   rules,
   quotas,
-  makeups,
-  presetMakeupId,
+  makeupForId,
   busy,
   error,
   fieldErrors,
@@ -60,9 +51,6 @@ export default function LiveBookingDialog({
   /** What the teacher typed; empty keeps the suggested name for the chosen subject. */
   const [titleDraft, setTitleDraft] = useState('')
   const [description, setDescription] = useState('')
-  const [repeat, setRepeat] = useState(false)
-  const [repeatWeeks, setRepeatWeeks] = useState(2)
-  const [makeupForId, setMakeupForId] = useState(presetMakeupId ?? '')
   const [local, setLocal] = useState<BookingFieldErrors>({})
 
   const quota = quotas.find((item) => item.quotaId === quotaId)
@@ -81,11 +69,14 @@ export default function LiveBookingDialog({
         problems.start = `Chỉ đặt được từ ${suggested.earliestText} trở đi.`
       }
     }
-    if (!Number.isFinite(duration) || duration < rules.minDurationMinutes || duration > rules.maxDurationMinutes) {
+    if (
+      !Number.isFinite(duration) ||
+      duration < rules.minDurationMinutes ||
+      duration > rules.maxDurationMinutes
+    ) {
       problems.duration = `Thời lượng từ ${rules.minDurationMinutes} đến ${rules.maxDurationMinutes} phút.`
     }
     if (!title.trim()) problems.form = 'Đặt tên cho buổi học.'
-    if (repeat && (repeatWeeks < 1 || repeatWeeks > 12)) problems.form = 'Số tuần lặp lại từ 1 đến 12.'
     setLocal(problems)
     if (Object.keys(problems).length) return
 
@@ -96,8 +87,8 @@ export default function LiveBookingDialog({
       durationMinutes: duration,
       title: title.trim(),
       description: description.trim() || null,
-      repeatWeeks: repeat ? repeatWeeks : 1,
-      makeupForId: repeat ? null : makeupForId || null,
+      repeatWeeks: 1,
+      makeupForId,
     })
   }
 
@@ -106,7 +97,7 @@ export default function LiveBookingDialog({
       open
       onClose={onClose}
       dismissable={!busy}
-      title="Đăng ký buổi giải đáp"
+      title="Đặt buổi bù"
       maxWidth={600}
       footer={
         <>
@@ -120,7 +111,16 @@ export default function LiveBookingDialog({
       }
     >
       <div className="flex flex-col gap-4">
-        {(error || shown('form')) && <Notice tone="danger">{error || shown('form')}</Notice>}
+        {(error || shown('form')) && (
+          <Notice className="border-card-border bg-card-background" tone="danger">
+            {error || shown('form')}
+          </Notice>
+        )}
+        {shown('makeup') && (
+          <Notice className="border-card-border bg-card-background" tone="danger">
+            {shown('makeup')}
+          </Notice>
+        )}
 
         <div className="flex flex-col gap-2">
           <SelectField
@@ -137,7 +137,8 @@ export default function LiveBookingDialog({
           {shown('quota') && <span className="text-sm text-danger">{shown('quota')}</span>}
           {quota && (
             <span className="text-sm text-text-tertiary">
-              Phần của bạn: {quota.myWeeklySessions} buổi/tuần · tuần này bạn đã đặt {quota.thisWeek.mine}
+              Phần của bạn: {quota.myWeeklySessions} buổi/tuần · tuần này bạn đã đặt{' '}
+              {quota.thisWeek.mine}
             </span>
           )}
         </div>
@@ -153,15 +154,19 @@ export default function LiveBookingDialog({
           />
           <label className="flex flex-col gap-2 text-sm font-medium text-text-primary">
             Giờ bắt đầu
-            <ClockSelect ariaLabel="Giờ bắt đầu" value={startClock} onChange={setStartClock} disabled={busy} />
+            <ClockSelect
+              ariaLabel="Giờ bắt đầu"
+              value={startClock}
+              onChange={setStartClock}
+              disabled={busy}
+            />
           </label>
         </div>
         {shown('start') && <span className="-mt-2 text-sm text-danger">{shown('start')}</span>}
 
         <Field
-          label="Thời lượng (phút)"
+          label={`Thời lượng (${rules.minDurationMinutes}–${rules.maxDurationMinutes} phút)`}
           required
-          hint={`${rules.minDurationMinutes} – ${rules.maxDurationMinutes} phút`}
         >
           <input
             type="number"
@@ -175,7 +180,9 @@ export default function LiveBookingDialog({
             className={fieldControlClass}
           />
         </Field>
-        {shown('duration') && <span className="-mt-2 text-sm text-danger">{shown('duration')}</span>}
+        {shown('duration') && (
+          <span className="-mt-2 text-sm text-danger">{shown('duration')}</span>
+        )}
 
         <Field label="Tên buổi" required>
           <input
@@ -199,53 +206,6 @@ export default function LiveBookingDialog({
             className={textareaControlClass}
           />
         </Field>
-
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-card-border px-4 py-3">
-          <span className="text-sm font-medium text-text-primary">Lặp lại hằng tuần</span>
-          <Switch
-            aria-label="Lặp lại hằng tuần"
-            checked={repeat}
-            disabled={busy}
-            onCheckedChange={(next) => {
-              setRepeat(next)
-              if (next) setMakeupForId('')
-            }}
-          />
-        </div>
-        {repeat && (
-          <Field label="Số tuần lặp lại">
-            <input
-              type="number"
-              name="repeatWeeks"
-              min={1}
-              max={12}
-              step={1}
-              value={repeatWeeks}
-              disabled={busy}
-              onChange={(event) => setRepeatWeeks(Number(event.target.value))}
-              className={fieldControlClass}
-            />
-          </Field>
-        )}
-
-        {!repeat && makeups.length > 0 && (
-          <div className="flex flex-col gap-2">
-            <SelectField
-              ariaLabel="Buổi bù cho"
-              value={makeupForId}
-              onChange={(value) => {
-                setMakeupForId(value)
-                setLocal((current) => ({ ...current, makeup: undefined }))
-              }}
-              disabled={busy}
-              options={[
-                { id: '', label: 'Không phải buổi bù' },
-                ...makeups.map((makeup) => ({ id: makeup.liveClassId, label: makeupLabel(makeup) })),
-              ]}
-            />
-            {shown('makeup') && <span className="text-sm text-danger">{shown('makeup')}</span>}
-          </div>
-        )}
       </div>
     </ConsoleDialog>
   )

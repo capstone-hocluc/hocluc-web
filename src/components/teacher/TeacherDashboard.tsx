@@ -27,10 +27,11 @@ function TeacherDashboard({
   onLogout,
   logoutLoading = false,
 }: TeacherDashboardProps) {
-  const linkedCourseId = page === 'courses' ? new URLSearchParams(window.location.search).get('courseId') : null
+  const linkedCourseId =
+    page === 'courses' ? new URLSearchParams(window.location.search).get('courseId') : null
   const [view, setView] = useState(page)
-  const [selectedCourse, setSelectedCourse] = useState<Pick<CourseAdmin, 'id' | 'title'> | null>(() =>
-    linkedCourseId ? { id: linkedCourseId, title: 'Khóa học' } : null
+  const [selectedCourse, setSelectedCourse] = useState<Pick<CourseAdmin, 'id' | 'title'> | null>(
+    () => (linkedCourseId ? { id: linkedCourseId, title: 'Khóa học' } : null)
   )
 
   const activePage = onNavigate ? page : view
@@ -79,7 +80,7 @@ function TeacherDashboard({
             <TeacherSchedulePage />
           </Suspense>
         ) : activePage === 'live-booking' ? (
-          <Suspense fallback={<SchedulingPageFallback title="Đăng ký dạy" />}>
+          <Suspense fallback={<SchedulingPageFallback title="Nhận ca" />}>
             <TeacherLiveBookingPage />
           </Suspense>
         ) : activePage === 'kpi' ? (
