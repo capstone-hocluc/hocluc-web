@@ -1,7 +1,9 @@
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { cn } from '../../../lib/cn'
 import { introVideoSource } from '../../../lib/introVideo'
 import Button from '../../console/button'
+import FileField from '../../console/file-field'
+import Notice from '../../console/notice'
 import { fieldControlClass } from '../../console/form-field'
 import IntroVideo from '../../course/IntroVideo'
 import { uploadCoursePreviewVideo, videoFileProblem } from '../../../services/fileService'
@@ -17,11 +19,15 @@ interface Props {
 
 // Intro video picker, same shape as the cover picker: paste a YouTube or video link, or upload a file.
 // Either way the form submits one address through a hidden input.
-export default function CourseVideoField({ name, defaultValue, disabled, onUploadingChange }: Props) {
+export default function CourseVideoField({
+  name,
+  defaultValue,
+  disabled,
+  onUploadingChange,
+}: Props) {
   const [value, setValue] = useState(defaultValue)
   const [progress, setProgress] = useState<number | null>(null)
   const [error, setError] = useState('')
-  const picker = useRef<HTMLInputElement>(null)
   const uploading = progress !== null
 
   function change(next: string) {
@@ -29,7 +35,7 @@ export default function CourseVideoField({ name, defaultValue, disabled, onUploa
     setError('')
   }
 
-  async function pick(file?: File) {
+  async function pick(file: File | null) {
     if (!file) return
     const problem = videoFileProblem(file)
     if (problem) {
@@ -46,7 +52,6 @@ export default function CourseVideoField({ name, defaultValue, disabled, onUploa
     } finally {
       setProgress(null)
       onUploadingChange?.(false)
-      if (picker.current) picker.current.value = ''
     }
   }
 
@@ -66,27 +71,28 @@ export default function CourseVideoField({ name, defaultValue, disabled, onUploa
           maxLength={2000}
           value={value}
           onChange={(event) => change(event.target.value)}
-          placeholder="Dán link YouTube hoặc tải video lên"
+          placeholder="Link YouTube hoặc tệp video HTTPS"
           disabled={disabled || uploading}
           className={cn(fieldControlClass, 'min-w-0 flex-1')}
         />
-        <Button appearance="outline" disabled={disabled || uploading} onClick={() => picker.current?.click()}>
-          {uploading ? `Đang tải ${Math.round((progress ?? 0) * 100)}%` : 'Tải video lên'}
-        </Button>
         {value && !uploading && (
           <Button appearance="ghost" disabled={disabled} onClick={() => change('')}>
             Bỏ video
           </Button>
         )}
-        <input
-          ref={picker}
-          type="file"
-          accept="video/mp4,video/webm"
-          className="hidden"
-          tabIndex={-1}
-          onChange={(event) => void pick(event.target.files?.[0])}
-        />
       </div>
+      <FileField
+        value={null}
+        accept="video/mp4,video/webm"
+        ariaLabel="Tải video lên"
+        placeholder={
+          uploading
+            ? `Đang tải ${Math.round((progress ?? 0) * 100)}%`
+            : 'Tải video lên (MP4, WebM · tối đa 500 MB)'
+        }
+        disabled={disabled || uploading}
+        onChange={(file) => void pick(file)}
+      />
       {uploading && (
         <div
           role="progressbar"
@@ -96,18 +102,19 @@ export default function CourseVideoField({ name, defaultValue, disabled, onUploa
           aria-valuenow={Math.round((progress ?? 0) * 100)}
           className="h-1.5 overflow-hidden rounded-full bg-background-gray-secondary"
         >
-          <div className="h-full bg-primary transition-[width]" style={{ width: `${(progress ?? 0) * 100}%` }} />
+          <div
+            className="h-full bg-primary transition-[width]"
+            style={{ width: `${(progress ?? 0) * 100}%` }}
+          />
         </div>
       )}
-      <p className="text-xs font-normal text-text-tertiary">
-        Video MP4 hoặc WebM, tối đa 500MB. Hiện trên trang giới thiệu khóa học.
-      </p>
       {error && (
-        <p role="alert" className="text-xs font-normal text-badge-error-text">
-          {error}
-        </p>
+        <Notice tone="danger">
+          <span role="alert">{error}</span>
+        </Notice>
       )}
-      {value && !uploading &&
+      {value &&
+        !uploading &&
         (playable ? (
           <IntroVideo
             url={value}
@@ -115,7 +122,7 @@ export default function CourseVideoField({ name, defaultValue, disabled, onUploa
             className="aspect-video w-full max-w-80 rounded-lg border border-card-border bg-black"
           />
         ) : (
-          <p className="text-xs font-normal text-text-tertiary">
+          <p className="text-sm font-normal text-text-tertiary">
             Chưa phát được địa chỉ này. Dùng link YouTube hoặc link tệp video https://….
           </p>
         ))}

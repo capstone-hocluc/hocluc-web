@@ -1,30 +1,19 @@
-import { useState } from 'react'
 import Button from '../../console/button'
 import Status from '../../console/status'
 import ScheduleResourceState from '../../console/schedule/schedule-resource-state'
 import ChatFilterTabs from '../../console/chat/chat-filter-tabs'
 import { Search } from '../../console/icons'
 import { fieldControlClass } from '../../console/form-field'
-import { useScheduleResource } from '../../../hooks/useScheduleResource'
-import {
-  getCourseTeacherChoices,
-  type CourseTeacherChoice,
-} from '../../../services/courseAdminService'
+import { Skeleton } from '../../tailgrids/core/skeleton'
 import CourseTeacherCard from './course-teacher-card'
+import TeacherListSkeleton from './course-teachers/teacher-list-skeleton'
+import {
+  useCourseTeacherChoices,
+  type PickedTeacher,
+} from './course-teachers/use-course-teacher-choices'
 
-/** A teacher picked for the course; the first picked is the main one until another is marked. */
-export interface PickedTeacher {
-  id: string
-  primary: boolean
-}
+export type { PickedTeacher } from './course-teachers/use-course-teacher-choices'
 
-const fold = (text: string) =>
-  text.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').toLowerCase()
-
-/**
- * The course's teachers as cards, and the active teachers to add: for a course on one subject only
- * those who teach it, unless "Tất cả" is chosen. Nothing is saved here: the page saves the list with the course.
- */
 export default function CourseTeachersField({
   subjectId,
   subjectName,
@@ -38,42 +27,36 @@ export default function CourseTeachersField({
   onChange: (teachers: PickedTeacher[]) => void
   disabled?: boolean
 }) {
-  const choices = useScheduleResource('course-teacher-choices', getCourseTeacherChoices)
-  const [query, setQuery] = useState('')
-  const [scope, setScope] = useState<'subject' | 'all'>('subject')
-  // A roadmap or a course on several subjects has no subject to narrow by.
-  const bySubject = !!subjectId && scope === 'subject'
-  const all = choices.data ?? []
-  const byId = new Map(all.map((teacher) => [teacher.id, teacher]))
-  const teachesSubject = (teacher: CourseTeacherChoice) =>
-    !!subjectId && teacher.subjects.some((subject) => subject.id === subjectId)
-  const wanted = fold(query.trim())
-  const free = all.filter((teacher) => !value.some((picked) => picked.id === teacher.id))
-  const ofSubject = free.filter(teachesSubject)
-  const candidates = (bySubject ? ofSubject : free)
-    .filter(
-      (teacher) =>
-        !wanted ||
-        fold(teacher.name).includes(wanted) ||
-        fold(teacher.email).includes(wanted) ||
-        teacher.subjects.some((subject) => fold(subject.name).includes(wanted))
-    )
-    .sort((a, b) => Number(teachesSubject(b)) - Number(teachesSubject(a)))
+  const {
+    choices,
+    query,
+    setQuery,
+    scope,
+    setScope,
+    bySubject,
+    all,
+    byId,
+    teachesSubject,
+    free,
+    ofSubject,
+    list: { last, loading, scrollRef, sentinelRef },
+    candidates,
+    add,
+    remove,
+    makePrimary,
+  } = useCourseTeacherChoices(subjectId, value, onChange)
 
-  const add = (id: string) => onChange([...value, { id, primary: value.length === 0 }])
-  const remove = (id: string) => {
-    const rest = value.filter((picked) => picked.id !== id)
-    // Someone must stay the main teacher while any teacher is left.
-    if (rest.length && !rest.some((picked) => picked.primary))
-      rest[0] = { ...rest[0], primary: true }
-    onChange(rest)
+  if (choices.status === 'loading') {
+    return (
+      <div className="flex flex-col gap-4">
+        <Skeleton className="h-10 w-full sm:max-w-md" />
+        <TeacherListSkeleton count={6} className="grid gap-x-4 md:grid-cols-2" />
+      </div>
+    )
   }
-  const makePrimary = (id: string) =>
-    onChange(value.map((picked) => ({ ...picked, primary: picked.id === id })))
 
   return (
     <ScheduleResourceState
-      skeleton="table"
       status={choices.status}
       errorMessage={choices.errorMessage}
       onRetry={choices.reload}
@@ -110,7 +93,7 @@ export default function CourseTeachersField({
         {value.length > 0 && (
           <div className="flex flex-col gap-2">
             <h3 className="text-sm font-semibold text-text-primary">Đã chọn ({value.length})</h3>
-            <ul className="grid gap-3 md:grid-cols-2">
+            <ul className="grid gap-x-4 md:grid-cols-2">
               {value.map((picked) => {
                 const teacher = byId.get(picked.id)
                 if (!teacher) return null
@@ -118,8 +101,13 @@ export default function CourseTeachersField({
                   <CourseTeacherCard
                     key={picked.id}
                     teacher={teacher}
-                    highlight={picked.primary}
-                    badge={picked.primary && <Status tone="info">Giáo viên chính</Status>}
+                    badge={
+                      picked.primary && (
+                        <Status tone="info" className="text-sm">
+                          Giáo viên chính
+                        </Status>
+                      )
+                    }
                   >
                     {!picked.primary && (
                       <Button
@@ -148,7 +136,7 @@ export default function CourseTeachersField({
         )}
         <div className="flex flex-col gap-2">
           <h3 className="text-sm font-semibold text-text-primary">Thêm giáo viên</h3>
-          {candidates.length === 0 ? (
+          {last && candidates.length === 0 ? (
             <p className="text-sm text-text-tertiary">
               {all.length === 0
                 ? 'Chưa có giáo viên đang hoạt động.'
@@ -159,27 +147,47 @@ export default function CourseTeachersField({
                     : 'Không có giáo viên nào khác khớp.'}
             </p>
           ) : (
-            <ul className="grid max-h-80 gap-3 overflow-y-auto md:grid-cols-2">
-              {candidates.map((teacher) => (
-                <CourseTeacherCard
-                  key={teacher.id}
-                  teacher={teacher}
-                  badge={
-                    !bySubject &&
-                    teachesSubject(teacher) && <Status tone="success">Cùng môn</Status>
-                  }
-                >
-                  <Button
-                    size="sm"
-                    appearance="outline"
-                    disabled={disabled}
-                    onClick={() => add(teacher.id)}
+            <div
+              key={JSON.stringify([subjectId, scope, query.trim()])}
+              ref={scrollRef}
+              role="region"
+              aria-label="Giáo viên có thể thêm"
+              tabIndex={0}
+              className="max-h-80 overflow-y-auto pr-2"
+            >
+              <ul className="grid gap-x-4 md:grid-cols-2">
+                {candidates.map((teacher) => (
+                  <CourseTeacherCard
+                    key={teacher.id}
+                    teacher={teacher}
+                    badge={
+                      !bySubject &&
+                      teachesSubject(teacher) && (
+                        <Status tone="success" className="text-sm">
+                          Cùng môn
+                        </Status>
+                      )
+                    }
                   >
-                    Thêm
-                  </Button>
-                </CourseTeacherCard>
-              ))}
-            </ul>
+                    <Button
+                      size="sm"
+                      appearance="outline"
+                      disabled={disabled}
+                      onClick={() => add(teacher.id)}
+                    >
+                      Thêm
+                    </Button>
+                  </CourseTeacherCard>
+                ))}
+              </ul>
+              {loading && (
+                <TeacherListSkeleton
+                  count={candidates.length ? 2 : 6}
+                  className="grid gap-x-4 md:grid-cols-2"
+                />
+              )}
+              {!last && !loading && <div ref={sentinelRef} className="h-px" aria-hidden="true" />}
+            </div>
           )}
         </div>
       </div>

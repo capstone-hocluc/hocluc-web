@@ -40,6 +40,9 @@ import DragHandle from './drag-handle'
 import { arrayMove, useDragReorder } from './use-drag-reorder'
 import ChapterEditorDialog from './chapter-editor-dialog'
 import LessonEditorDialog from './lesson-editor-dialog'
+import LessonVideoUploadAction from './lesson-video-upload-action'
+import LessonUploadProgress from './lesson-upload-progress'
+import { useLessonVideoUploads } from './use-lesson-video-uploads'
 import LessonSkillsDialog from './lesson-skills-dialog'
 import LessonSkillSuggestionsPanel from './lesson-skill-suggestions-panel'
 import { getLessonLabels } from '../../../services/lessonLabelService'
@@ -113,6 +116,7 @@ export default function CourseContentPanel({
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [removal, setRemoval] = useState<Removal | null>(null)
+  const videoUploads = useLessonVideoUploads()
   const [chapterEditor, setChapterEditor] = useState<{
     chapter: ChapterAdmin | null
     sectionId?: string | null
@@ -586,6 +590,9 @@ export default function CourseContentPanel({
                                     <p className="text-xs text-text-tertiary">
                                       {lessonMeta(lesson)}
                                     </p>
+                                    {videoUploads.get(lesson.id) && (
+                                      <LessonUploadProgress upload={videoUploads.get(lesson.id)!} />
+                                    )}
                                   </div>
                                   {showsStatus(lesson.published) && (
                                     <div className="w-28 shrink-0">
@@ -616,6 +623,13 @@ export default function CourseContentPanel({
                                           >
                                             Nhãn
                                           </Button>
+                                        )}
+                                        {lesson.contentType === 'VIDEO' && (
+                                          <LessonVideoUploadAction
+                                            lesson={lesson}
+                                            disabled={busy || videoUploads.has(lesson.id)}
+                                            onDone={reloadLessons(chapter.id)}
+                                          />
                                         )}
                                         <IconAction
                                           hover="info"

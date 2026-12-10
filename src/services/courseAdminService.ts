@@ -75,6 +75,7 @@ export interface CourseAdminInstructor {
   name: string
   primaryInstructor: boolean
   displayOrder: number
+  avatarUrl: string | null
 }
 export interface CourseAdminPage {
   content: CourseAdmin[]

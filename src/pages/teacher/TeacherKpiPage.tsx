@@ -34,7 +34,11 @@ export default function TeacherKpiPage() {
       {k.status === 'loading' || booking.loading ? (
         <TeacherKpiSkeleton />
       ) : (
-        <ScheduleResourceState status={k.status} errorMessage={k.errorMessage || 'Không tải được chỉ số dạy.'} onRetry={k.reload}>
+        <ScheduleResourceState
+          status={k.status}
+          errorMessage={k.errorMessage || 'Không tải được chỉ số dạy.'}
+          onRetry={k.reload}
+        >
           {k.kpi && (
             <div className="flex flex-col gap-5">
               <TeacherKpiSummary kpi={k.kpi} />
@@ -45,12 +49,11 @@ export default function TeacherKpiPage() {
         </ScheduleResourceState>
       )}
 
-      {booking.open && booking.rules && (
+      {booking.open && booking.rules && booking.presetMakeupId && (
         <LiveBookingDialog
           rules={booking.rules}
           quotas={booking.quotas}
-          makeups={booking.makeups}
-          presetMakeupId={booking.presetMakeupId}
+          makeupForId={booking.presetMakeupId}
           busy={booking.busy}
           error={booking.error}
           fieldErrors={booking.fieldErrors}

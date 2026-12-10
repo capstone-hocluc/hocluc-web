@@ -4,9 +4,9 @@ import Card from '../../console/card'
 import ConfirmDialog from '../../console/confirm-dialog'
 import Notice from '../../console/notice'
 import PageHeading from '../../console/page-heading'
-import ChatFilterTabs from '../../console/chat/chat-filter-tabs'
+import DataTable from '../../console/data-table'
 import ScheduleResourceState from '../../console/schedule/schedule-resource-state'
-import { FilterGroup, FilterToolbar, SearchInput } from '../../console/filter-toolbar'
+import { FilterGroup, FilterSelect, FilterToolbar, SearchInput } from '../../console/filter-toolbar'
 import { Plus } from '../../console/icons'
 import { Pagination } from '../../tailgrids/core/pagination'
 import { useScheduleResource } from '../../../hooks/useScheduleResource'
@@ -18,15 +18,14 @@ import {
   type VideoUsageFilter,
 } from '../../../services/videoLibraryService'
 import { crudError } from '../crud/crud-errors'
-import VideoLibraryRow from './video-library-row'
-import VideoLibrarySkeleton from './video-library-skeleton'
+import { videoLibraryColumns } from './video-library-columns'
 import { useVideoUploads } from './use-video-uploads'
 import VideoUploadList from './video-upload-list'
 import VideoPreviewDialog from './video-preview-dialog'
-import VideoUsageDialog from './video-usage-dialog'
+import VideoAttachDialog from './video-attach-dialog'
 
-const USAGE_TABS: { id: VideoUsageFilter; label: string }[] = [
-  { id: 'ALL', label: 'Tất cả' },
+const USAGE_OPTIONS: { id: VideoUsageFilter; label: string }[] = [
+  { id: 'ALL', label: 'Tất cả video' },
   { id: 'USED', label: 'Đang dùng' },
   { id: 'UNUSED', label: 'Chưa dùng' },
 ]
@@ -51,7 +50,7 @@ export default function VideoLibraryScreen({
   )
   const uploads = useVideoUploads(resource.reload)
   const [preview, setPreview] = useState<VideoLibraryItem | null>(null)
-  const [usage, setUsage] = useState<VideoLibraryItem | null>(null)
+  const [attaching, setAttaching] = useState<VideoLibraryItem | null>(null)
   const [deleting, setDeleting] = useState<VideoLibraryItem | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -132,63 +131,72 @@ export default function VideoLibraryScreen({
             />
           </form>
           <FilterGroup>
-            <ChatFilterTabs
-              tabs={USAGE_TABS}
+            <FilterSelect
+              ariaLabel="Lọc video theo sử dụng"
+              className="w-40 sm:w-40"
               value={query.usage}
-              onChange={(usage) => setQuery((old) => ({ ...old, usage, page: 0 }))}
-              label="Lọc video theo sử dụng"
+              options={USAGE_OPTIONS}
+              onChange={(usage) =>
+                setQuery((old) => ({ ...old, usage: usage as VideoUsageFilter, page: 0 }))
+              }
             />
           </FilterGroup>
         </FilterToolbar>
         <VideoUploadList uploads={uploads.uploads} onDismiss={uploads.dismiss} />
-        {resource.status === 'loading' ? (
-          <VideoLibrarySkeleton />
-        ) : (
-          <ScheduleResourceState
-            inset
-            status={resource.status}
-            errorMessage={resource.errorMessage}
-            onRetry={resource.reload}
-            empty={(resource.data?.content.length ?? 0) === 0 && uploads.uploads.length === 0}
-            emptyMessage={
-              query.q || query.usage !== 'ALL' ? 'Không có video nào khớp.' : 'Chưa có video nào.'
-            }
-          >
-            <ul className="flex list-none flex-col">
-              {resource.data?.content.map((video) => (
-                <VideoLibraryRow
-                  key={video.fileId}
-                  video={video}
-                  readOnly={readOnly}
-                  busy={busy}
-                  onPreview={setPreview}
-                  onUsage={setUsage}
-                  onDelete={(item) => {
-                    setError('')
-                    setDeleting(item)
-                  }}
-                />
-              ))}
-            </ul>
-            <div className="flex flex-col gap-3 border-t border-card-border px-5 py-4">
-              <p className="text-sm text-text-tertiary">
-                {resource.data?.totalElements ?? 0} video
-              </p>
-              {(resource.data?.totalPages ?? 0) > 1 && (
-                <Pagination
-                  currentPage={query.page + 1}
-                  totalPages={resource.data?.totalPages ?? 1}
-                  onPageChange={(page) => setQuery((old) => ({ ...old, page: page - 1 }))}
-                  sideLayout="icon"
-                />
-              )}
-            </div>
-          </ScheduleResourceState>
-        )}
+        <ScheduleResourceState
+          skeleton="table"
+          inset
+          status={resource.status}
+          errorMessage={resource.errorMessage}
+          onRetry={resource.reload}
+          empty={(resource.data?.content.length ?? 0) === 0 && uploads.uploads.length === 0}
+          emptyMessage={
+            query.q || query.usage !== 'ALL' ? 'Không có video nào khớp.' : 'Chưa có video nào.'
+          }
+        >
+          <DataTable
+            columns={videoLibraryColumns({
+              readOnly,
+              busy,
+              onAttach: (item) => {
+                setNotice('')
+                setAttaching(item)
+              },
+              onDelete: (item) => {
+                setError('')
+                setDeleting(item)
+              },
+            })}
+            data={resource.data?.content ?? []}
+            onRowClick={(video) => setPreview(video)}
+            getRowKey={(video) => video.fileId}
+          />
+          <div className="flex flex-col gap-3 border-t border-card-border px-5 py-4">
+            <p className="text-sm text-text-tertiary">{resource.data?.totalElements ?? 0} video</p>
+            {(resource.data?.totalPages ?? 0) > 1 && (
+              <Pagination
+                currentPage={query.page + 1}
+                totalPages={resource.data?.totalPages ?? 1}
+                onPageChange={(page) => setQuery((old) => ({ ...old, page: page - 1 }))}
+                sideLayout="icon"
+              />
+            )}
+          </div>
+        </ScheduleResourceState>
       </Card>
 
       {preview && <VideoPreviewDialog video={preview} onClose={() => setPreview(null)} />}
-      {usage && <VideoUsageDialog video={usage} onClose={() => setUsage(null)} />}
+      {attaching && (
+        <VideoAttachDialog
+          video={attaching}
+          onClose={() => setAttaching(null)}
+          onAttached={(lessonTitle) => {
+            setAttaching(null)
+            setNotice(`Đã gắn video vào bài "${lessonTitle}".`)
+            resource.reload()
+          }}
+        />
+      )}
       {deleting && (
         <ConfirmDialog
           title="Xóa video?"

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import DataTable from '../../console/data-table'
 import PageHeading from '../../console/page-heading'
 import ScheduleResourceState from '../../console/schedule/schedule-resource-state'
@@ -10,7 +11,13 @@ import LiveKpiNextWeekList from './LiveKpiNextWeekList'
 import LiveKpiNextWeekSkeleton from './LiveKpiNextWeekSkeleton'
 import LiveKpiSkeleton from './LiveKpiSkeleton'
 
-export default function LiveKpiScreen() {
+export default function LiveKpiScreen({
+  title,
+  navigation,
+}: {
+  title: string
+  navigation?: ReactNode
+}) {
   const s = useLiveKpi()
   const teachers = s.kpi?.teachers ?? []
   // Nothing is asked for until both ends of the range are picked.
@@ -20,13 +27,14 @@ export default function LiveKpiScreen() {
   return (
     <section className="flex flex-col gap-5">
       <PageHeading
-        title="KPI giảng viên"
+        title={title}
         action={
           <Button appearance="outline" onClick={s.thisWeek}>
             Tuần này
           </Button>
         }
       />
+      {navigation}
 
       <section className="overflow-hidden rounded-xl border border-card-border bg-card-background">
         <FilterToolbar>
@@ -53,7 +61,12 @@ export default function LiveKpiScreen() {
         {loading ? (
           <LiveKpiSkeleton />
         ) : rangeReady ? (
-          <ScheduleResourceState inset status={s.status} errorMessage={s.errorMessage} onRetry={s.reload}>
+          <ScheduleResourceState
+            inset
+            status={s.status}
+            errorMessage={s.errorMessage}
+            onRetry={s.reload}
+          >
             <DataTable
               columns={liveKpiColumns()}
               data={teachers}

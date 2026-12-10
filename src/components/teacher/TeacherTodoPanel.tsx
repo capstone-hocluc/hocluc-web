@@ -2,11 +2,7 @@ import Button from '../console/button'
 import Panel from '../console/panel'
 import type { TeacherTodoItem } from '../../hooks/useTeacherSchedule'
 import type { ConsoleLiveClass } from '../../services/liveClassService'
-import {
-  dateKeyOfInstant,
-  formatDdMm,
-  shortDayLabel,
-} from '../../lib/liveScheduleFormat'
+import { dateKeyOfInstant, formatDdMm, shortDayLabel } from '../../lib/liveScheduleFormat'
 
 interface Props {
   todos: TeacherTodoItem[]
@@ -27,11 +23,19 @@ export default function TeacherTodoPanel({ todos, onOpenContent }: Props) {
                 key={`${item.kind}-${item.liveClass.id}`}
                 className="flex flex-col gap-2 rounded-xl border border-card-border p-3"
               >
-                <strong className="text-sm font-medium text-text-primary">{item.liveClass.title}</strong>
-                <span className="text-xs text-text-tertiary">
+                <strong className="text-sm font-medium text-text-primary">
+                  {item.liveClass.title}
+                </strong>
+                <span className="text-sm text-text-tertiary">
                   {`${shortDayLabel(dateKey)} ${formatDdMm(dateKey)} · chưa có nội dung buổi`}
+                  {item.liveClass.published === false && ' · Chưa công bố'}
                 </span>
-                <Button size="sm" appearance="outline" className="self-start" onClick={() => onOpenContent(item.liveClass)}>
+                <Button
+                  size="sm"
+                  appearance="outline"
+                  className="self-start"
+                  onClick={() => onOpenContent(item.liveClass)}
+                >
                   Thêm nội dung
                 </Button>
               </li>

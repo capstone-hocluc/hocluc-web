@@ -92,10 +92,8 @@ export interface CreateTeacherLiveSessionRequest {
   durationMinutes: number
   title: string
   description?: string | null
-  /** 1–12 weekly occurrences. */
-  repeatWeeks?: number
-  /** Only with `repeatWeeks = 1`. */
-  makeupForId?: string | null
+  repeatWeeks?: 1
+  makeupForId: string
 }
 
 export interface UpdateTeacherLiveSessionRequest {
@@ -218,7 +216,8 @@ export const BOOKING_ERROR_MESSAGES: Record<string, string> = {
 const SERVER_MESSAGE_CODES = new Set(['LIVE_QUOTA_INVALID', 'LIVE_SESSION_DURATION_INVALID'])
 
 function serverMessage(error: unknown): string {
-  if (!(error instanceof ApiError) || !error.code || !SERVER_MESSAGE_CODES.has(error.code)) return ''
+  if (!(error instanceof ApiError) || !error.code || !SERVER_MESSAGE_CODES.has(error.code))
+    return ''
   return error.message || ''
 }
 
@@ -268,7 +267,10 @@ export async function createLiveQuota(body: CreateLiveQuotaRequest): Promise<Liv
   return response.data
 }
 
-export async function updateLiveQuota(quotaId: string, body: UpdateLiveQuotaRequest): Promise<LiveQuota> {
+export async function updateLiveQuota(
+  quotaId: string,
+  body: UpdateLiveQuotaRequest
+): Promise<LiveQuota> {
   const response = await request<LiveQuota>(`/api/v1/live-quotas/${encodeURIComponent(quotaId)}`, {
     method: 'PUT',
     auth: true,
@@ -372,7 +374,9 @@ export async function getManagerLiveKpi(params: {
 }): Promise<ManagerLiveKpi> {
   const search = new URLSearchParams({ from: params.from, to: params.to })
   if (params.courseId) search.set('courseId', params.courseId)
-  const response = await request<ManagerLiveKpi>(`/api/v1/live-kpi?${search.toString()}`, { auth: true })
+  const response = await request<ManagerLiveKpi>(`/api/v1/live-kpi?${search.toString()}`, {
+    auth: true,
+  })
   if (!response.data) throw new Error('Không tải được KPI giảng viên.')
   return response.data
 }

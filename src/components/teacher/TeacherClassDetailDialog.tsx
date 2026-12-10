@@ -87,13 +87,25 @@ export default function TeacherClassDetailDialog({
               >
                 Dời buổi
               </Button>
-              <Button type="button" variant="danger" appearance="outline" disabled={busy || !canCancel} onClick={onCancel}>
+              <Button
+                type="button"
+                variant="danger"
+                appearance="outline"
+                disabled={busy || !canCancel}
+                onClick={onCancel}
+              >
                 Hủy buổi
               </Button>
             </>
           )}
           {isLive && (
-            <Button type="button" variant="danger" appearance="outline" disabled={busy} onClick={onEnd}>
+            <Button
+              type="button"
+              variant="danger"
+              appearance="outline"
+              disabled={busy}
+              onClick={onEnd}
+            >
               Kết thúc buổi
             </Button>
           )}
@@ -107,7 +119,7 @@ export default function TeacherClassDetailDialog({
     >
       <div className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center gap-2">
-          <LiveClassStatus status={liveClass.status} />
+          <LiveClassStatus status={liveClass.status} published={liveClass.published} />
           {liveClass.refunded && <Status tone="warning">Đã hoàn Star</Status>}
           {liveClass.lateCancel && <Status tone="warning">Hủy sát giờ</Status>}
           {liveClass.makeupForId && <Status tone="info">Buổi bù</Status>}
@@ -117,7 +129,9 @@ export default function TeacherClassDetailDialog({
 
         {(absent || liveClass.lateCancel) && (
           <Notice tone="warning">
-            {absent ? 'Bạn không mở lớp nên buổi này tính là vắng mặt.' : 'Buổi này bị hủy sát giờ nên tính là vắng mặt.'}
+            {absent
+              ? 'Bạn không mở lớp nên buổi này tính là vắng mặt.'
+              : 'Buổi này bị hủy sát giờ nên tính là vắng mặt.'}
             {` Phải đặt buổi bù trong ${makeupDays} ngày.`}
             {liveClass.makeupDueAt && (
               <span className="block">
@@ -149,9 +163,23 @@ export default function TeacherClassDetailDialog({
               ),
             },
             { label: 'Khóa học', value: liveClass.courseTitle },
-            { label: 'Chỗ đã giữ', required: true, value: liveClass.bookedCount ?? liveClass.admittedCount ?? admissions.length },
-            { label: 'Mở lớp lúc', value: liveClass.actualStartAt ? formatClockFromInstant(liveClass.actualStartAt) : undefined },
-            { label: 'Kết thúc lúc', value: liveClass.actualEndAt ? formatClockFromInstant(liveClass.actualEndAt) : undefined },
+            {
+              label: 'Chỗ đã giữ',
+              required: true,
+              value: liveClass.bookedCount ?? liveClass.admittedCount ?? admissions.length,
+            },
+            {
+              label: 'Mở lớp lúc',
+              value: liveClass.actualStartAt
+                ? formatClockFromInstant(liveClass.actualStartAt)
+                : undefined,
+            },
+            {
+              label: 'Kết thúc lúc',
+              value: liveClass.actualEndAt
+                ? formatClockFromInstant(liveClass.actualEndAt)
+                : undefined,
+            },
           ]}
         />
 
@@ -160,11 +188,15 @@ export default function TeacherClassDetailDialog({
             <p className="text-sm whitespace-pre-wrap text-text-primary">{liveClass.description}</p>
           </DetailSection>
         )}
-        {liveClass.needsAttention && liveClass.attentionReason && <Notice tone="warning">{liveClass.attentionReason}</Notice>}
+        {liveClass.needsAttention && liveClass.attentionReason && (
+          <Notice tone="warning">{liveClass.attentionReason}</Notice>
+        )}
         <LiveClassAdmissionsSection
           admissions={admissions}
           loading={admissionsResource.status === 'loading'}
-          errorMessage={admissionsResource.status === 'error' ? admissionsResource.errorMessage : undefined}
+          errorMessage={
+            admissionsResource.status === 'error' ? admissionsResource.errorMessage : undefined
+          }
           onRetry={admissionsResource.reload}
         />
       </div>

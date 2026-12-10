@@ -12,6 +12,8 @@ export interface VideoLibraryItem {
   createdAt: string
   /** How many lesson videos use this file; above zero the file cannot be deleted. */
   usageCount: number
+  /** The lessons using this file. */
+  usages?: VideoUsage[]
 }
 
 export interface VideoLibraryPage {
@@ -61,10 +63,6 @@ export async function getVideoLibrary(query: VideoLibraryQuery = {}): Promise<Vi
   params.set('page', String(query.page ?? 0))
   params.set('size', String(query.size ?? 20))
   return data(await request<VideoLibraryPage>(`${BASE}?${params}`, { auth: true }))
-}
-
-export async function getVideoUsage(fileId: string): Promise<VideoUsage[]> {
-  return data(await request<VideoUsage[]>(`${path(fileId)}/usage`, { auth: true }))
 }
 
 /** A presigned link that lives 15 minutes; fetch it again when it expires. */

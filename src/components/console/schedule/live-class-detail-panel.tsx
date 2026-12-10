@@ -51,7 +51,8 @@ export default function LiveClassDetailPanel({
 }: Props) {
   const dateKey = dateKeyOfInstant(liveClass.startTime)
   // The backend only moves a class or gives it another teacher while it is still SCHEDULED.
-  const canReschedule = canManage && liveClass.status === 'SCHEDULED'
+  const canReschedule =
+    canManage && liveClass.published !== false && liveClass.status === 'SCHEDULED'
   const canCancel = canReschedule
   const isActiveOrPast = liveClass.status === 'LIVE' || liveClass.status === 'COMPLETED'
   const canRefund = canManage && isActiveOrPast && !liveClass.refunded
@@ -66,12 +67,16 @@ export default function LiveClassDetailPanel({
           title={liveClass.title}
           chips={
             <>
-              <LiveClassStatus status={liveClass.status} />
+              <LiveClassStatus status={liveClass.status} published={liveClass.published} />
               {liveClass.refunded && <Status tone="warning">Đã hoàn Star</Status>}
               {liveClass.lateCancel && <Status tone="warning">Hủy sát giờ</Status>}
               {liveClass.makeupForId && <Status tone="info">Buổi bù</Status>}
-              {liveClass.needsAttention && liveClass.status !== 'CANCELLED' && <Status tone="warning">Ngoài giờ rảnh</Status>}
-              {liveClass.hostZoomReconnectRequired && <Status tone="danger">Zoom GV cần kết nối lại</Status>}
+              {liveClass.needsAttention && liveClass.status !== 'CANCELLED' && (
+                <Status tone="warning">Ngoài giờ rảnh</Status>
+              )}
+              {liveClass.hostZoomReconnectRequired && (
+                <Status tone="danger">Zoom GV cần kết nối lại</Status>
+              )}
             </>
           }
         />
@@ -95,7 +100,11 @@ export default function LiveClassDetailPanel({
             {
               label: 'Phòng',
               value:
-                liveClass.status === 'CANCELLED' ? null : liveClass.teacherName ? `Zoom của ${liveClass.teacherName}` : 'Zoom',
+                liveClass.status === 'CANCELLED'
+                  ? null
+                  : liveClass.teacherName
+                    ? `Zoom của ${liveClass.teacherName}`
+                    : 'Zoom',
             },
             { label: 'Chỗ đã giữ', value: seatCount, required: true },
             { label: 'Chỗ còn lại', value: liveClass.seatsLeft ?? undefined },
@@ -113,7 +122,9 @@ export default function LiveClassDetailPanel({
 
         {(absent || liveClass.lateCancel) && (
           <Notice tone="warning">
-            {absent ? 'Giảng viên không mở lớp.' : 'Giảng viên hủy sát giờ, buổi này tính là vắng mặt.'}
+            {absent
+              ? 'Giảng viên không mở lớp.'
+              : 'Giảng viên hủy sát giờ, buổi này tính là vắng mặt.'}
             {liveClass.makeupDueAt && ` Buổi bù phải đặt trước ${at(liveClass.makeupDueAt)}.`}
           </Notice>
         )}

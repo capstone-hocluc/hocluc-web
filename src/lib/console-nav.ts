@@ -33,7 +33,15 @@ import { can, type Permission } from './permissions'
 // sidebar from here and the router refuses pages that are not listed for the role.
 // Like permissions.ts this is display logic only: the backend's @PreAuthorize rules decide.
 
-export type NavGroupId = 'overview' | 'operations' | 'classes' | 'learners' | 'training' | 'support' | 'system' | 'settings'
+export type NavGroupId =
+  | 'overview'
+  | 'operations'
+  | 'classes'
+  | 'learners'
+  | 'training'
+  | 'support'
+  | 'system'
+  | 'settings'
 
 export type NavBadgeKey = 'solutionQueue' | 'mentorAsk'
 
@@ -103,8 +111,31 @@ const CONSOLE_NAV: ConsoleNavItem[] = [
     roles: ['STAFF', 'MANAGER'],
   },
   {
+    page: 'live-weeks',
+    label: 'Lớp trực tuyến',
+    tabLabel: 'Tuần dạy',
+    icon: Video,
+    group: 'operations',
+    permission: 'SCHEDULE_READ',
+    writePermission: 'SCHEDULE_WRITE',
+    roles: ['STAFF', 'MANAGER', 'ADMINISTRATOR'],
+  },
+  {
+    page: 'live-slots',
+    tabOf: 'live-weeks',
+    label: 'Ca chuẩn',
+    tabLabel: 'Ca chuẩn',
+    icon: CalendarDays,
+    group: 'operations',
+    permission: 'SCHEDULE_READ',
+    writePermission: 'SCHEDULE_WRITE',
+    roles: ['STAFF', 'MANAGER', 'ADMINISTRATOR'],
+  },
+  {
     page: 'live-quotas',
+    tabOf: 'live-weeks',
     label: 'Chỉ tiêu lớp giải đáp',
+    tabLabel: 'Chỉ tiêu',
     icon: Target,
     group: 'operations',
     permission: 'SCHEDULE_READ',
@@ -113,7 +144,9 @@ const CONSOLE_NAV: ConsoleNavItem[] = [
   },
   {
     page: 'live-kpi',
+    tabOf: 'live-weeks',
     label: 'KPI giảng viên',
+    tabLabel: 'KPI',
     icon: BarChart3,
     group: 'operations',
     permission: 'SCHEDULE_READ',
@@ -147,7 +180,7 @@ const CONSOLE_NAV: ConsoleNavItem[] = [
   },
   {
     page: 'live-booking',
-    label: 'Đăng ký dạy',
+    label: 'Nhận ca',
     icon: CalendarPlus,
     group: 'classes',
     permission: 'COURSE_READ',
@@ -377,13 +410,55 @@ const CONSOLE_NAV: ConsoleNavItem[] = [
     permission: ['USER_MANAGE', 'USER_READ'],
     writePermission: 'USER_MANAGE',
   },
-  { page: 'confidence-settings', label: 'Ngưỡng AI', icon: Sliders, group: 'settings', roles: ['ADMINISTRATOR'] },
-  { page: 'credit-settings', label: 'Giá và Star', icon: Star, group: 'settings', roles: ['ADMINISTRATOR'] },
-  { page: 'live-class-settings', label: 'Lớp trực tuyến', icon: Video, group: 'settings', roles: ['ADMINISTRATOR'] },
-  { page: 'zoom-settings', label: 'Zoom', icon: CalendarDays, group: 'settings', roles: ['ADMINISTRATOR'] },
-  { page: 'email-settings', label: 'Email', icon: MailQuestion, group: 'settings', roles: ['ADMINISTRATOR'] },
-  { page: 'sepay-settings', label: 'SePay', icon: ShoppingCart, group: 'settings', roles: ['ADMINISTRATOR'] },
-  { page: 'ai-settings', label: 'Cấu hình AI', icon: Sparkles, group: 'settings', roles: ['ADMINISTRATOR'] },
+  {
+    page: 'confidence-settings',
+    label: 'Ngưỡng AI',
+    icon: Sliders,
+    group: 'settings',
+    roles: ['ADMINISTRATOR'],
+  },
+  {
+    page: 'credit-settings',
+    label: 'Giá và Star',
+    icon: Star,
+    group: 'settings',
+    roles: ['ADMINISTRATOR'],
+  },
+  {
+    page: 'live-class-settings',
+    label: 'Lớp trực tuyến',
+    icon: Video,
+    group: 'settings',
+    roles: ['ADMINISTRATOR'],
+  },
+  {
+    page: 'zoom-settings',
+    label: 'Zoom',
+    icon: CalendarDays,
+    group: 'settings',
+    roles: ['ADMINISTRATOR'],
+  },
+  {
+    page: 'email-settings',
+    label: 'Email',
+    icon: MailQuestion,
+    group: 'settings',
+    roles: ['ADMINISTRATOR'],
+  },
+  {
+    page: 'sepay-settings',
+    label: 'SePay',
+    icon: ShoppingCart,
+    group: 'settings',
+    roles: ['ADMINISTRATOR'],
+  },
+  {
+    page: 'ai-settings',
+    label: 'Cấu hình AI',
+    icon: Sparkles,
+    group: 'settings',
+    roles: ['ADMINISTRATOR'],
+  },
   {
     page: 'audit-log',
     label: 'Nhật ký hoạt động',
@@ -401,7 +476,10 @@ function allows(role: UserRole, item: ConsoleNavItem) {
 
 /** Feature flags and unfinished pages decide what is offered; a hidden page keeps its own gate. */
 function isOffered(item: ConsoleNavItem) {
-  return (!item.featureFlag || isFeatureEnabled(item.featureFlag)) && (!item.soon || isFeatureEnabled('unfinishedPages'))
+  return (
+    (!item.featureFlag || isFeatureEnabled(item.featureFlag)) &&
+    (!item.soon || isFeatureEnabled('unfinishedPages'))
+  )
 }
 
 /** The entry a role reaches a page through, ignoring feature flags (a hidden page keeps its own gate). */
@@ -446,7 +524,11 @@ export interface PageTab {
 export function pageTabs(role: UserRole, page: string): PageTab[] {
   const host = sidebarPage(role, page)
   const tabs = CONSOLE_NAV.filter(
-    (item) => (item.page === host || item.tabOf === host) && item.tabLabel && allows(role, item) && isOffered(item)
+    (item) =>
+      (item.page === host || item.tabOf === host) &&
+      item.tabLabel &&
+      allows(role, item) &&
+      isOffered(item)
   )
   return tabs.length > 1 ? tabs.map((item) => ({ page: item.page, label: item.tabLabel! })) : []
 }
@@ -454,7 +536,9 @@ export function pageTabs(role: UserRole, page: string): PageTab[] {
 /** A page as a shortcut elsewhere (the dashboard), also when the sidebar reaches it through a tab. */
 export function findNavEntry(role: UserRole, page: string): NavEntry | null {
   const item = findNavItem(role, page)
-  return item && isOffered(item) ? { key: item.page, title: navLabel(role, item), icon: item.icon } : null
+  return item && isOffered(item)
+    ? { key: item.page, title: navLabel(role, item), icon: item.icon }
+    : null
 }
 
 export interface ConsoleNavGroup {
@@ -465,13 +549,11 @@ export interface ConsoleNavGroup {
 
 export function buildNav(role: UserRole): ConsoleNavGroup[] {
   const visible = CONSOLE_NAV.filter((item) => !item.tabOf && allows(role, item) && isOffered(item))
-  return GROUP_ORDER
-    .map((id) => ({
-      id,
-      label: GROUP_LABELS[id],
-      items: visible.filter((item) => item.group === id),
-    }))
-    .filter((group) => group.items.length > 0)
+  return GROUP_ORDER.map((id) => ({
+    id,
+    label: GROUP_LABELS[id],
+    items: visible.filter((item) => item.group === id),
+  })).filter((group) => group.items.length > 0)
 }
 
 /** Pending counts shown next to menu entries. Only queues that have data behind them get a number. */

@@ -11,11 +11,12 @@ interface Props {
 
 export default function LiveClassSettingsGroup({ group, settings }: Props) {
   return (
-    <section className="flex flex-col gap-2">
-      <h2 className="text-base font-medium text-text-primary">{group.title}</h2>
-      <SettingsTableFrame>
-        <DataTable columns={liveClassColumns(settings)} data={group.fields} getRowKey={(f) => f.key} />
-      </SettingsTableFrame>
-    </section>
+    <SettingsTableFrame>
+      <DataTable
+        columns={liveClassColumns(settings)}
+        data={group.fields}
+        getRowKey={(f) => f.key}
+      />
+    </SettingsTableFrame>
   )
 }
