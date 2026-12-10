@@ -3,7 +3,6 @@ import type { ExamSessionSummary } from './examYearService'
 
 export type CourseType = 'MAIN' | 'SECTION'
 export type CourseStatus = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED'
-export type AccessMode = 'FIXED_END_DATE' | 'DAYS_FROM_PURCHASE'
 /** NONE: not sent. PENDING: waiting for a reviewer. REJECTED: sent back, `reviewNote` says why. */
 export type CourseReviewState = 'NONE' | 'PENDING' | 'REJECTED'
 export interface CourseAdmin {
@@ -17,20 +16,25 @@ export interface CourseAdmin {
   videoUrl: string | null
   categoryId: string | null
   categoryName: string | null
+  /** The administrator's course label (Thi thử, Luyện đề...); null for none. */
+  labelId: string | null
+  labelName: string | null
   status: CourseStatus
   paid: boolean
   price: number | null
   /** Study time the author states, in minutes. */
   estimatedDurationMinutes?: number | null
-  track: string | null
+  /** MAIN only: the roadmap track the administrator set up (Dài hạn, Nước rút đợt 2…). */
+  trackId: string | null
+  trackName: string | null
   startDate: string | null
   endDate: string | null
   targetExam: string | null
   examSessionDate: string | null
   /** The exam sitting a MAIN course prepares for (absent on older backends). */
   examSession?: ExamSessionSummary | null
-  accessMode: AccessMode | null
-  accessDays: number | null
+  /** Every sitting the course prepares for, earliest first. */
+  examSessions?: ExamSessionSummary[]
   publishedAt: string | null
   updatedAt: string
   reviewState: CourseReviewState
@@ -52,7 +56,7 @@ export interface CourseAdminPhase {
   sequence: number
   updatedAt: string
 }
-/** A course that comes with this one (a gift). */
+/** A course in this roadmap, with the cover, subject and label the public pages show for it. */
 export interface CourseAdminSection {
   phaseId: string | null
   id: string
@@ -60,6 +64,10 @@ export interface CourseAdminSection {
   title: string
   status: CourseStatus
   sequence: number
+  imageUrl?: string | null
+  categoryId?: string | null
+  categoryName?: string | null
+  labelName?: string | null
 }
 export interface CourseAdminInstructor {
   id: string
@@ -81,6 +89,7 @@ export interface CourseQuery {
   type?: CourseType
   status?: CourseStatus
   categoryId?: string
+  labelId?: string
   reviewState?: CourseReviewState
   page?: number
   size?: number
@@ -94,20 +103,19 @@ export type SaveCourseRequest = Pick<
   | 'imageUrl'
   | 'videoUrl'
   | 'categoryId'
+  | 'labelId'
   | 'paid'
   | 'price'
   | 'estimatedDurationMinutes'
-  | 'track'
+  | 'trackId'
   | 'startDate'
   | 'endDate'
   | 'targetExam'
   | 'examSessionDate'
-  | 'accessMode'
-  | 'accessDays'
 > & {
   slug?: string
   /** MAIN only: the sitting the course prepares for; the exam date then comes from it. */
-  examSessionId?: string | null
+  examSessionIds?: string[]
   expectedUpdatedAt?: string
 }
 
@@ -175,10 +183,50 @@ export async function mutateCourse(
   )
 }
 
-export function attachSection(courseId: string, sectionCourseId: string, phaseId: string | null = null): Promise<CourseAdmin> {
+export function attachSection(
+  courseId: string,
+  sectionCourseId: string,
+  phaseId: string | null = null
+): Promise<CourseAdmin> {
   return mutateCourse(courseId, 'sections', 'POST', { sectionCourseId, phaseId })
 }
 
-export function assignSectionPhase(courseId: string, linkId: string, phaseId: string | null): Promise<CourseAdmin> {
+export function assignSectionPhase(
+  courseId: string,
+  linkId: string,
+  phaseId: string | null
+): Promise<CourseAdmin> {
   return mutateCourse(courseId, `sections/${encodeURIComponent(linkId)}/phase`, 'PUT', { phaseId })
+}
+
+/** An active teacher a course can be given, with the subjects they may teach. */
+export interface CourseTeacherChoice {
+  id: string
+  name: string
+  email: string
+  avatarUrl: string | null
+  subjects: { id: string; name: string }[]
+}
+
+export async function getCourseTeacherChoices(): Promise<CourseTeacherChoice[]> {
+  return requireData(
+    await request<CourseTeacherChoice[]>(`${path()}/teacher-choices`, { auth: true })
+  )
+}
+
+/** Adds a teacher to the course, or changes whether they are its main teacher. */
+export function putCourseInstructor(
+  courseId: string,
+  teacherId: string,
+  primaryInstructor: boolean,
+  displayOrder: number
+): Promise<CourseAdmin> {
+  return mutateCourse(courseId, `instructors/${encodeURIComponent(teacherId)}`, 'PUT', {
+    primaryInstructor,
+    displayOrder,
+  })
+}
+
+export function removeCourseInstructor(courseId: string, teacherId: string): Promise<CourseAdmin> {
+  return mutateCourse(courseId, `instructors/${encodeURIComponent(teacherId)}`, 'DELETE')
 }

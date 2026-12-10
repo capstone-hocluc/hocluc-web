@@ -101,8 +101,10 @@ export default function CourseContentPanel({
     getAdminChapters(courseId)
   )
   const scopes = useScheduleResource(!readOnly ? 'course-label-scopes' : null, getBankScopes)
-  const canLabel = Boolean(scopes.data && (scopes.data.administrator ||
-    (categoryId && scopes.data.authorSubjectIds.includes(categoryId))))
+  const canLabel = Boolean(
+    scopes.data &&
+    (scopes.data.administrator || (categoryId && scopes.data.authorSubjectIds.includes(categoryId)))
+  )
   // Skill suggestions are authoring work: a teacher only teaches, so they are neither shown nor fetched for one,
   // nor before the role is known.
   const role = useCurrentUser().profile?.role
@@ -119,7 +121,9 @@ export default function CourseContentPanel({
     chapterId: string
     lesson: LessonAdmin | null
   } | null>(null)
-  const [labelEditor, setLabelEditor] = useState<{ lessonId: string; chapterId: string } | null>(null)
+  const [labelEditor, setLabelEditor] = useState<{ lessonId: string; chapterId: string } | null>(
+    null
+  )
   const [openChapter, setOpenChapter] = useState<string | null>(null)
   const [lessons, setLessons] = useState<Record<string, LessonAdmin[]>>({})
   const [lessonsBusy, setLessonsBusy] = useState(false)
@@ -190,7 +194,8 @@ export default function CourseContentPanel({
         ...item,
         labels: labels[index].status === 'fulfilled' ? labels[index].value : item.labels,
       }))
-      if (labels.some((item) => item.status === 'rejected')) setError('Không thể tải nhãn của một số bài học.')
+      if (labels.some((item) => item.status === 'rejected'))
+        setError('Không thể tải nhãn của một số bài học.')
       setLessons((prev) => ({ ...prev, [chapterId]: rows }))
     } catch (err) {
       setError(crudError(err))
@@ -228,9 +233,7 @@ export default function CourseContentPanel({
               published: true,
               preview: lesson.preview,
             })
-            currentLessons = currentLessons.map((item) =>
-              item.id === updated.id ? updated : item
-            )
+            currentLessons = currentLessons.map((item) => (item.id === updated.id ? updated : item))
             hasPublishedLesson = true
             publishedLessons += 1
             setLessons((previous) => ({ ...previous, [chapter.id]: currentLessons }))
@@ -273,7 +276,8 @@ export default function CourseContentPanel({
       )
       if (skipped.length) {
         const visible = skipped.slice(0, 5)
-        if (skipped.length > visible.length) visible.push(`Và ${skipped.length - visible.length} mục khác.`)
+        if (skipped.length > visible.length)
+          visible.push(`Và ${skipped.length - visible.length} mục khác.`)
         setError(`Một số mục chưa xuất bản được: ${visible.join(' ')}`)
       }
     } catch (reason) {
@@ -288,7 +292,9 @@ export default function CourseContentPanel({
       }
       await resource.reload()
       if (mutationStarted) {
-        setNotice('Đã tải lại trạng thái. Một số mục có thể đã được xuất bản trước khi thao tác dừng.')
+        setNotice(
+          'Đã tải lại trạng thái. Một số mục có thể đã được xuất bản trước khi thao tác dừng.'
+        )
       }
     } finally {
       setBusy(false)
@@ -482,7 +488,11 @@ export default function CourseContentPanel({
                               {chapter.title}
                             </h3>
                             <div className="flex flex-wrap gap-1">
-                              {(chapter.domainCodes ?? []).map((code) => <Status key={code} tone="neutral">{code}</Status>)}
+                              {(chapter.domainCodes ?? []).map((code) => (
+                                <Status key={code} tone="neutral">
+                                  {code}
+                                </Status>
+                              ))}
                             </div>
                           </div>
                         </div>
@@ -566,9 +576,13 @@ export default function CourseContentPanel({
                                     <p className="truncate text-sm font-medium text-text-primary">
                                       {lesson.title}
                                     </p>
-                                    {lesson.labels?.skills.filter((skill) => skill.primary).map((skill) => (
-                                      <Status key={skill.code} tone="neutral">{skill.code}</Status>
-                                    ))}
+                                    {lesson.labels?.skills
+                                      .filter((skill) => skill.primary)
+                                      .map((skill) => (
+                                        <Status key={skill.code} tone="neutral">
+                                          {skill.code}
+                                        </Status>
+                                      ))}
                                     <p className="text-xs text-text-tertiary">
                                       {lessonMeta(lesson)}
                                     </p>
@@ -588,7 +602,21 @@ export default function CourseContentPanel({
                                     )}
                                     {!readOnly && (
                                       <>
-                                        {canLabel && <Button size="sm" appearance="ghost" disabled={busy} onClick={() => setLabelEditor({ lessonId: lesson.id, chapterId: chapter.id })}>Nhãn</Button>}
+                                        {canLabel && (
+                                          <Button
+                                            size="sm"
+                                            appearance="ghost"
+                                            disabled={busy}
+                                            onClick={() =>
+                                              setLabelEditor({
+                                                lessonId: lesson.id,
+                                                chapterId: chapter.id,
+                                              })
+                                            }
+                                          >
+                                            Nhãn
+                                          </Button>
+                                        )}
                                         <IconAction
                                           hover="info"
                                           label={`Sửa bài học ${lesson.title}`}

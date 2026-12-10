@@ -7,7 +7,7 @@ import { useCurrentUser } from '../../../hooks/useCurrentUser'
 import { useLearningProfileDialog } from '../../../hooks/useLearningProfileDialog'
 import { usePageResource } from '../../../hooks/usePageResource'
 import { getSuggestedCourses, type Course } from '../../../services/courseService'
-import { formatCoursePrice, formatDate, formatExamLabel, formatCourseTrack } from '../../../lib/courseFormat'
+import { formatCoursePrice, formatDate, formatExamLabel } from '../../../lib/courseFormat'
 import { matchesSearch } from '../../../lib/search'
 import styles from './SuggestedCourses.module.css'
 
@@ -35,7 +35,7 @@ export default function SuggestedCourses({ onOpen, query = '', compact = false }
           <div className={styles.cover}>{course.imageUrl ? <img src={course.imageUrl} alt="" loading="lazy" /> : <BookOpen size={48} />}{course.recommended && <span className={styles.recommended}><Sparkles size={13} />Phù hợp nhất</span>}</div>
           <div className={styles.body}>
             <div className={styles.tags}>
-              <span>{formatCourseTrack(course.track) || formatExamLabel(course.targetExam) || 'Khóa học'}</span>
+              <span>{course.trackName || formatExamLabel(course.targetExam) || 'Khóa học'}</span>
               {course.purchased && <span>Đã đăng ký</span>}
               {course.matchedWeakSkillCount != null && course.matchedWeakSkillCount > 0 && (
                 <span className={styles.weakTag}>

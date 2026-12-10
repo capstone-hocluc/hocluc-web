@@ -15,7 +15,7 @@ export interface CourseStep {
 /** The course fields the sale check reads; the course form passes what is typed so far. */
 export type CourseSaleFields = Pick<
   CourseAdmin,
-  'courseType' | 'categoryId' | 'imageUrl' | 'shortIntroduction' | 'description' | 'startDate' | 'endDate'
+  'courseType' | 'imageUrl' | 'shortIntroduction' | 'description' | 'startDate' | 'endDate'
 > & { examSessionId: string | null }
 
 const blank = (value: string | null | undefined) => !value?.trim()
@@ -26,7 +26,6 @@ const blank = (value: string | null | undefined) => !value?.trim()
  */
 export function courseSaleGaps(course: CourseSaleFields): CourseSaleGap[] {
   const gaps: CourseSaleGap[] = []
-  if (!course.categoryId) gaps.push({ field: 'categoryId', label: 'môn học' })
   if (blank(course.imageUrl)) gaps.push({ field: 'imageUrl', label: 'ảnh khóa học' })
   if (blank(course.shortIntroduction)) gaps.push({ field: 'shortIntroduction', label: 'giới thiệu ngắn' })
   if (blank(course.description)) gaps.push({ field: 'description', label: 'mô tả' })
@@ -40,7 +39,7 @@ export function courseSaleGaps(course: CourseSaleFields): CourseSaleGap[] {
 
 export interface CourseSaleGap {
   /** The save request field, as the backend names it in its errors. */
-  field: 'categoryId' | 'imageUrl' | 'shortIntroduction' | 'description' | 'examSessionId' | 'startDate' | 'endDate'
+  field: 'imageUrl' | 'shortIntroduction' | 'description' | 'examSessionId' | 'startDate' | 'endDate'
   label: string
 }
 
@@ -95,7 +94,7 @@ export function courseSteps(
       note: publishDone
         ? undefined
         : unfinishedGifts > 0
-          ? `${unfinishedGifts} khóa tặng kèm chưa xuất bản. Xuất bản hoặc gỡ chúng.`
+          ? `${unfinishedGifts} khóa trong lộ trình chưa xuất bản. Xuất bản hoặc gỡ chúng.`
           : 'Xuất bản ít nhất một bài học, rồi xuất bản chương chứa nó.',
     },
     {

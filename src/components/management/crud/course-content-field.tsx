@@ -1,0 +1,195 @@
+import { useRef, useState } from 'react'
+import Button from '../../console/button'
+import Notice from '../../console/notice'
+import { FileText, Video, X } from '../../console/icons'
+import { getErrorMessage } from '../../../lib/errors'
+import {
+  CONTENT_TEMPLATE_FILE_NAME,
+  downloadContentTemplate,
+  previewCourseContent,
+  type CourseContentDraft,
+} from '../../../services/courseContentImportService'
+import { VIDEO_UPLOAD_TYPES, videoFileProblem } from '../../../services/fileService'
+import { downloadBlob } from '../exam-doc/export/file-name'
+import CourseContentPreview from './course-content-preview'
+import { draftCounts, videoKey, type VideoFiles } from './course-content-draft'
+
+/**
+ * The course's chapters and lessons from an Excel file: download the template, read a filled one
+ * into a preview to edit, and pick the videos it names. The page saves it with the course.
+ */
+export default function CourseContentField({
+  draft,
+  files,
+  onDraftChange,
+  onFilesChange,
+  disabled,
+  appending,
+}: {
+  draft: CourseContentDraft | null
+  files: VideoFiles
+  onDraftChange: (draft: CourseContentDraft | null) => void
+  onFilesChange: (files: VideoFiles) => void
+  disabled?: boolean
+  /** The course is saved already: imported chapters go after the ones it has. */
+  appending: boolean
+}) {
+  const workbookInput = useRef<HTMLInputElement>(null)
+  const videoInput = useRef<HTMLInputElement>(null)
+  const [reading, setReading] = useState(false)
+  const [message, setMessage] = useState('')
+
+  async function readWorkbook(file?: File) {
+    if (!file) return
+    setReading(true)
+    setMessage('')
+    try {
+      onDraftChange(await previewCourseContent(file))
+    } catch (error) {
+      setMessage(getErrorMessage(error) || 'Không đọc được file Excel.')
+    } finally {
+      setReading(false)
+    }
+  }
+
+  async function downloadTemplate() {
+    setMessage('')
+    try {
+      downloadBlob(await downloadContentTemplate(), CONTENT_TEMPLATE_FILE_NAME)
+    } catch (error) {
+      setMessage(getErrorMessage(error) || 'Không tải được file mẫu.')
+    }
+  }
+
+  function pickVideos(picked: FileList | null) {
+    if (!picked?.length) return
+    const next = new Map(files)
+    const refused: string[] = []
+    for (const file of Array.from(picked)) {
+      const problem = videoFileProblem(file)
+      if (problem) refused.push(`${file.name}: ${problem}`)
+      else next.set(videoKey(file.name), file)
+    }
+    onFilesChange(next)
+    setMessage(refused.join(' · '))
+  }
+
+  const counts = draft ? draftCounts(draft, files) : null
+  const busy = disabled || reading
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap gap-3">
+        <Button appearance="outline" disabled={busy} onClick={() => void downloadTemplate()}>
+          <FileText size={16} />
+          Tải file mẫu
+        </Button>
+        <Button appearance="outline" disabled={busy} onClick={() => workbookInput.current?.click()}>
+          <FileText size={16} />
+          {reading ? 'Đang đọc file...' : draft ? 'Chọn file khác' : 'Nhập từ Excel'}
+        </Button>
+        {draft && (
+          <>
+            <Button
+              appearance="outline"
+              disabled={busy}
+              onClick={() => videoInput.current?.click()}
+            >
+              <Video size={16} />
+              Chọn video
+            </Button>
+            <Button
+              appearance="ghost"
+              variant="danger"
+              disabled={busy}
+              onClick={() => {
+                onDraftChange(null)
+                onFilesChange(new Map())
+              }}
+            >
+              <X size={16} />
+              Bỏ nội dung đã nhập
+            </Button>
+          </>
+        )}
+        <input
+          ref={workbookInput}
+          type="file"
+          accept=".xlsx"
+          className="hidden"
+          onChange={(event) => {
+            const file = event.target.files?.[0]
+            event.target.value = ''
+            void readWorkbook(file)
+          }}
+        />
+        <input
+          ref={videoInput}
+          type="file"
+          multiple
+          accept={VIDEO_UPLOAD_TYPES.join(',')}
+          className="hidden"
+          onChange={(event) => {
+            pickVideos(event.target.files)
+            event.target.value = ''
+          }}
+        />
+      </div>
+
+      {message && (
+        <Notice tone="danger">
+          <span role="alert">{message}</span>
+        </Notice>
+      )}
+
+      {!draft && !appending && (
+        <p className="text-sm text-text-secondary">
+          Khóa chưa có chương nào thì chưa gửi duyệt và mở bán được.
+        </p>
+      )}
+
+      {draft && draft.errors.length > 0 && (
+        <Notice tone="danger">
+          <span role="alert" className="flex flex-col gap-1">
+            <span className="font-medium">
+              File có {draft.errors.length} lỗi. Sửa trong Excel rồi chọn lại file.
+            </span>
+            <ul className="list-disc pl-5">
+              {draft.errors.slice(0, 20).map((issue, index) => (
+                <li key={index}>
+                  {[
+                    issue.sheetName,
+                    issue.rowNumber ? `dòng ${issue.rowNumber}` : null,
+                    issue.columnName,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                  {': '}
+                  {issue.message}
+                </li>
+              ))}
+            </ul>
+          </span>
+        </Notice>
+      )}
+
+      {draft && draft.errors.length === 0 && counts && (
+        <>
+          <p className="text-sm text-text-secondary">
+            {counts.outcomes} CLO · {counts.chapters} chương · {counts.lessons} bài
+            {appending && ' · thêm sau các chương đang có'}
+            {counts.missingFiles > 0 && ` · ${counts.missingFiles} bài chưa chọn file video`}
+            {counts.drafts > 0 &&
+              ` · ${counts.drafts} bài thiếu video hoặc nội dung sẽ lưu ở dạng nháp`}
+          </p>
+          <CourseContentPreview
+            draft={draft}
+            files={files}
+            disabled={busy}
+            onChange={onDraftChange}
+          />
+        </>
+      )}
+    </div>
+  )
+}

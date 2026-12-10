@@ -43,7 +43,7 @@ import { courseSteps, firstBlocker, type CourseStep, type CourseStepTab } from '
 import {
   COURSE_STATUS_LABELS,
   COURSE_STATUS_TONES,
-  COURSE_TYPE_LABELS,
+  courseKindName,
   REVIEW_STATE_LABELS,
   REVIEW_STATE_TONES,
   type CourseMutation,
@@ -302,7 +302,7 @@ export default function CourseDetailScreen({
                   className="min-w-0 flex-1"
                   title={course.title}
                   subtitle={[
-                    COURSE_TYPE_LABELS[course.courseType],
+                    courseKindName(course),
                     course.categoryName ?? 'Chưa phân loại',
                     course.paid
                       ? `${new Intl.NumberFormat('vi-VN').format(course.price ?? 0)} đ`
@@ -362,9 +362,13 @@ export default function CourseDetailScreen({
               <ConsoleTabsList aria-label="Nội dung khóa học">
                 <ConsoleTabsTrigger value="overview">Tổng quan</ConsoleTabsTrigger>
                 <ConsoleTabsTrigger value="content">Nội dung</ConsoleTabsTrigger>
-                {isMain && <ConsoleTabsTrigger value="gifts">Khóa tặng kèm</ConsoleTabsTrigger>}
+                {isMain && (
+                  <ConsoleTabsTrigger value="gifts">Khóa trong lộ trình</ConsoleTabsTrigger>
+                )}
                 <ConsoleTabsTrigger value="instructors">Giảng viên</ConsoleTabsTrigger>
-                {canModerateReviews && <ConsoleTabsTrigger value="reviews">Đánh giá</ConsoleTabsTrigger>}
+                {canModerateReviews && (
+                  <ConsoleTabsTrigger value="reviews">Đánh giá</ConsoleTabsTrigger>
+                )}
               </ConsoleTabsList>
 
               <ConsoleTabsContent value="overview">
@@ -391,16 +395,15 @@ export default function CourseDetailScreen({
                             <dt className="text-text-tertiary">Đợt thi</dt>
                             <dd className="mt-1 font-medium text-text-primary">
                               {course.examSession
-                                ? examSessionLabel(course.examSession)
+                                ? (course.examSessions?.length
+                                    ? course.examSessions
+                                    : [course.examSession]
+                                  ).map((session) => (
+                                    <span key={session.id} className="block">
+                                      {examSessionLabel(session)}
+                                    </span>
+                                  ))
                                 : formatExamDate(course.examSessionDate)}
-                            </dd>
-                          </div>
-                        )}
-                        {course.accessMode === 'DAYS_FROM_PURCHASE' && (
-                          <div>
-                            <dt className="text-text-tertiary">Hạn dùng</dt>
-                            <dd className="mt-1 font-medium text-text-primary">
-                              {course.accessDays} ngày kể từ khi mua
                             </dd>
                           </div>
                         )}

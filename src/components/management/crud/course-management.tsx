@@ -9,11 +9,12 @@ import Status from '../../console/status'
 import Notice from '../../console/notice'
 import ConfirmDialog from '../../console/confirm-dialog'
 import ScheduleResourceState from '../../console/schedule/schedule-resource-state'
-import { FileText, Plus } from '../../console/icons'
+import { Plus } from '../../console/icons'
 import { Pagination } from '../../tailgrids/core/pagination'
 import { useCurrentUser } from '../../../hooks/useCurrentUser'
 import { useScheduleResource } from '../../../hooks/useScheduleResource'
 import { deleteCategory, getCategories, type Category } from '../../../services/categoryService'
+import { getCourseLabels } from '../../../services/courseLabelService'
 import {
   deleteAdminCourse,
   getAdminCourse,
@@ -27,7 +28,6 @@ import CourseEditorPage from './course-editor-page'
 import { leaveCourseView, pushCourseView, readCourseView, replaceCourseView, type CourseView } from './course-view-url'
 import CategoryEditorDialog from './category-editor-dialog'
 import CourseDetailScreen from './course-detail-screen'
-import CourseImportDialog from './course-import-dialog'
 import CourseCard from './course-card'
 import CourseRejectDialog from './course-reject-dialog'
 import CourseRowActions, { type CourseRowHandlers } from './course-row-actions'
@@ -39,7 +39,6 @@ import SubjectRail, {
 
 import {
   COURSE_STATUS_LABELS,
-  COURSE_TYPE_LABELS,
   REVIEW_STATE_LABELS,
 } from './course-labels'
 // Backend field when present (it knows per-subject reviewers); otherwise the roles that always review.
@@ -122,7 +121,6 @@ export default function CourseManagement({
     null
   )
   const [rejecting, setRejecting] = useState<CourseAdmin | null>(null)
-  const [importing, setImporting] = useState(false)
   const { profile } = useCurrentUser()
   const role = profile?.role
   const manageSubjects = !readOnly && canManageSubjects(role)
@@ -130,6 +128,7 @@ export default function CourseManagement({
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const categories = useScheduleResource('course-categories', getCategories)
+  const kinds = useScheduleResource('course-labels', getCourseLabels)
   const groups = useMemo(() => groupByRoot(categories.data ?? []), [categories.data])
   const subjectCounts = useScheduleResource<SubjectCounts>(
     categories.status === 'ready'
@@ -252,8 +251,8 @@ export default function CourseManagement({
             : undefined,
       page: 0,
     }))
-  const setTypeFilter = (value: string) =>
-    setQuery((old) => ({ ...old, type: value === 'ALL' ? undefined : (value as CourseQuery['type']), page: 0 }))
+  const setKindFilter = (value: string) =>
+    setQuery((old) => ({ ...old, labelId: value === 'ALL' ? undefined : value, page: 0 }))
   // Runs one change on a course and refreshes the list; false means the dialog should stay open.
   async function perform(work: () => Promise<unknown>, done: string): Promise<boolean> {
     if (busy) return false
@@ -308,13 +307,6 @@ export default function CourseManagement({
     subjectCounts.reload()
     resource.reload()
   }
-  // The dialog stays open on the courses it made; the list behind it is already the new one.
-  const coursesImported = () => {
-    setNotice('Đã nhập khóa học từ Excel.')
-    resource.reload()
-    pending.reload()
-    subjectCounts.reload()
-  }
   if (view.kind === 'detail')
     return (
       <CourseDetailScreen
@@ -339,7 +331,7 @@ export default function CourseManagement({
           subjectCounts.reload()
           // A new course goes on to its page, where its content is added next; an edit returns to where it began.
           if (view.id) leave({ kind: 'detail', id: saved.id, content: false })
-          else showInPlace({ kind: 'detail', id: saved.id, content: false })
+          else showInPlace({ kind: 'detail', id: saved.id, content: true })
         }}
       />
     )
@@ -366,12 +358,11 @@ export default function CourseManagement({
           <FilterSelect
             className="sm:w-40"
             ariaLabel="Loại khóa lọc"
-            value={query.type ?? 'ALL'}
-            onChange={setTypeFilter}
+            value={query.labelId ?? 'ALL'}
+            onChange={setKindFilter}
             options={[
               { id: 'ALL', label: 'Tất cả loại' },
-              { id: 'MAIN', label: COURSE_TYPE_LABELS.MAIN },
-              { id: 'SECTION', label: COURSE_TYPE_LABELS.SECTION },
+              ...(kinds.data ?? []).map((kind) => ({ id: kind.id, label: kind.name })),
             ]}
           />
           <FilterSelect
@@ -459,12 +450,6 @@ export default function CourseManagement({
               >
                 <Plus size={16} />
                 Tạo môn học
-              </Button>
-            )}
-            {manageSubjects && (
-              <Button appearance="outline" onClick={() => setImporting(true)} disabled={busy}>
-                <FileText size={16} />
-                Nhập Excel
               </Button>
             )}
             {!readOnly && (
@@ -576,16 +561,6 @@ export default function CourseManagement({
             categories.reload()
           }}
           onSaved={categorySaved}
-        />
-      )}
-      {importing && (
-        <CourseImportDialog
-          onClose={() => setImporting(false)}
-          onImported={coursesImported}
-          onOpenCourse={(id) => {
-            setImporting(false)
-            openDetail(id)
-          }}
         />
       )}
       {deleting && (
