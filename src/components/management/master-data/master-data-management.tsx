@@ -54,7 +54,7 @@ import MasterDataDeleteDialog, { type DeleteTarget } from './master-data-delete-
 import MasterDataCloneDialog from './master-data-clone-dialog'
 import MasterDataPatternBundleDialog from './master-data-pattern-bundle-dialog'
 import { codePrefix } from './master-data-rules'
-import ReportTable from './master-data-report-table'
+import ReportTable from '../../console/report-table'
 
 interface SubjectOption {
   id: string
@@ -94,6 +94,9 @@ function subjectTree(categories: Category[]): SubjectOption[] {
       .map((c) => ({ id: c.id, label: c.name, parentId: root.id })),
   ])
 }
+
+// Only a row of a sheet this screen shows can be clicked through to it.
+const selectableRow = (item: MasterDataIssue) => TABLE_TABS.some((tab) => tab.sheet === item.sheetName)
 
 function ValidationCard({
   status,
@@ -158,10 +161,11 @@ function ValidationCard({
             warnings={report.warnings}
             tone="danger"
             onSelect={onSelect}
+            selectable={selectableRow}
           />
         )}
         {!invalid && expanded && report.warnings.length > 0 && (
-          <ReportTable items={report.warnings} tone="warning" onSelect={onSelect} />
+          <ReportTable items={report.warnings} tone="warning" onSelect={onSelect} selectable={selectableRow} />
         )}
       </div>
     </Panel>

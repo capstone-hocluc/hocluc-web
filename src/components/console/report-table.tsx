@@ -1,17 +1,27 @@
-import type { ValidationItem } from '../../../services/masterDataService'
-import { AlertCircle, AlertTriangle } from '../../console/icons'
-import { TABLE_TABS } from './master-data-labels'
+import { AlertCircle, AlertTriangle } from './icons'
 
-export default function ReportTable({
+/** One problem of a file the server read: where it is and what the server says about it. */
+export interface ReportIssue {
+  sheetName: string | null
+  rowNumber: number | null
+  columnName: string | null
+  message: string
+}
+
+/** The sheet/row/column report of an uploaded file; `warnings` share the table under the errors. */
+export default function ReportTable<T extends ReportIssue>({
   items,
   tone,
   warnings = [],
   onSelect,
+  selectable,
 }: {
-  items: ValidationItem[]
+  items: T[]
   tone: 'danger' | 'warning'
-  warnings?: ValidationItem[]
-  onSelect?: (item: ValidationItem) => void
+  warnings?: T[]
+  onSelect?: (item: T) => void
+  /** Which rows a click may open; every row when it is not given. */
+  selectable?: (item: T) => boolean
 }) {
   const rows = [
     ...items.map((item) => ({ item, tone })),
@@ -30,20 +40,20 @@ export default function ReportTable({
         </thead>
         <tbody className="divide-y divide-card-border text-text-primary">
           {rows.map(({ item, tone: rowTone }, index) => {
-            const selectable = !!onSelect && TABLE_TABS.some((tab) => tab.sheet === item.sheetName)
+            const clickable = !!onSelect && (selectable ? selectable(item) : true)
             const Icon = rowTone === 'danger' ? AlertCircle : AlertTriangle
             return (
               <tr
                 key={index}
                 className={
-                  selectable
+                  clickable
                     ? 'cursor-pointer hover:bg-background-gray-secondary focus-visible:outline focus-visible:outline-2'
                     : undefined
                 }
-                tabIndex={selectable ? 0 : undefined}
-                onClick={selectable ? () => onSelect(item) : undefined}
+                tabIndex={clickable ? 0 : undefined}
+                onClick={clickable ? () => onSelect(item) : undefined}
                 onKeyDown={
-                  selectable
+                  clickable
                     ? (event) => {
                         if (event.key === 'Enter' || event.key === ' ') {
                           event.preventDefault()
@@ -64,10 +74,10 @@ export default function ReportTable({
                           : 'shrink-0 text-badge-warning-icon-color'
                       }
                     />
-                    {item.sheetName}
+                    {item.sheetName ?? '—'}
                   </span>
                 </td>
-                <td className="px-3 py-2">{item.rowNumber || '—'}</td>
+                <td className="px-3 py-2">{item.rowNumber ?? '—'}</td>
                 <td className="px-3 py-2 whitespace-nowrap">{item.columnName || '—'}</td>
                 <td className="px-3 py-2">{item.message}</td>
               </tr>
