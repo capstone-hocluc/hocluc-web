@@ -40,6 +40,7 @@ import { downloadExamOnlyDocx, keyParts, removeAnswerKey, replaceAnswerKey, type
 import { replaceCover } from '../exam-doc/exam-cover'
 import { restoreSoloPassages } from '../exam-doc/solo-passages'
 import { replaceQuestionBlocks, replaceSheetRange } from '../exam-doc/replace-question'
+import { useSheetWork } from './use-sheet-work'
 import { examSheet, sheetDocument, sheetQuestion, sheetQuestions, type DraftPlace } from '../exam-doc/doc-snapshot'
 import { applySheetEdit, renumber } from '../exam-doc/sheet-edits'
 import { createValueStore, useStoreValue } from '../../../lib/value-store'
@@ -295,6 +296,17 @@ export default function AiAssistantScreen({
     replaceAnswerKey(editor, ai.paper, solutionStyle)
   }, [ai.examRunsEnded, ai.paper, ai.running, ai.draftLoading, examDoc.loading, examDoc.mode, editor, solutionStyle])
 
+  const keepSheetWork = useSheetWork({
+    conversationId: ai.activeId ?? null,
+    examRunsEnded: ai.examRunsEnded,
+    running: ai.running,
+    ready: !ai.draftLoading && !examDoc.loading,
+    hasQuestions: ai.paper.questions.length > 0,
+    paper: ai.paper,
+    sheetSettled: () => keyWrittenFor.current === ai.examRunsEnded,
+    send: (text) => void sendMessage(text),
+  })
+
   // A question the AI rewrote ("Sửa câu 2") replaces its blocks where it stands, keeping its number; an exam that has
   // an answer key gets it written again for the new answer, and the sheet shows the question.
   const writtenRevisions = useRef(new Map<string, number>())
@@ -482,6 +494,7 @@ export default function AiAssistantScreen({
   const startNow = composeAsk && replaceTotal === 0 && composeAsk.content ? composeAsk : null
   const startExam = useEffectEvent((request: Extract<AiConfirmRequest, { action: 'compose' }>) => {
     ai.dismissConfirm()
+    keepSheetWork(request.after)
     void sendMessage(request.content, 'proposal')
   })
   useEffect(() => {
@@ -1263,6 +1276,7 @@ export default function AiAssistantScreen({
               const request = ai.confirmRequest
               ai.dismissConfirm()
               if (request?.action === 'mock') {
+                keepSheetWork(request.after)
                 void ai.send(request.content, {
                   mode: 'mock-exam',
                   compose: { confirmed: true, agreed: true, bankSourceId: request.sourceId },
@@ -1281,9 +1295,12 @@ export default function AiAssistantScreen({
             variant="danger"
             onCancel={ai.dismissConfirm}
             onConfirm={() => {
-              const content = ai.confirmRequest?.action === 'compose' ? ai.confirmRequest.content : ''
+              const request = ai.confirmRequest?.action === 'compose' ? ai.confirmRequest : null
               ai.dismissConfirm()
-              if (content) void sendMessage(content, 'proposal')
+              if (request?.content) {
+                keepSheetWork(request.after)
+                void sendMessage(request.content, 'proposal')
+              }
             }}
           />
         )}
