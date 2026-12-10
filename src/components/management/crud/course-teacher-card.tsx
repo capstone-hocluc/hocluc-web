@@ -1,7 +1,5 @@
 import type { ReactNode } from 'react'
 import { Avatar, AvatarFallback, AvatarImage } from '../../tailgrids/core/avatar'
-import type { CourseTeacherChoice } from '../../../services/courseAdminService'
-import { cn } from '../../../lib/cn'
 
 const initials = (name: string) =>
   name
@@ -11,41 +9,42 @@ const initials = (name: string) =>
     .map((word) => word[0]?.toUpperCase())
     .join('')
 
-/** A teacher by face: photo, name and the subjects they teach, with the buttons the caller gives. */
 export default function CourseTeacherCard({
   teacher,
+  detail,
   badge,
-  highlight,
   children,
 }: {
-  teacher: CourseTeacherChoice
+  teacher: { name: string; avatarUrl?: string | null; subjects?: { name: string }[] }
+  detail?: string
   badge?: ReactNode
-  highlight?: boolean
   children?: ReactNode
 }) {
+  const description =
+    detail ??
+    (teacher.subjects &&
+      (teacher.subjects.map((subject) => subject.name).join(', ') || 'Chưa gán môn dạy'))
+
   return (
-    <li
-      className={cn(
-        'flex items-center gap-3 rounded-xl border px-3 py-3',
-        highlight ? 'border-primary bg-primary/5' : 'border-card-border'
-      )}
-    >
-      <Avatar size="lg">
-        {teacher.avatarUrl && <AvatarImage src={teacher.avatarUrl} alt={teacher.name} />}
+    <li className="flex min-h-16 flex-wrap items-center gap-x-3 gap-y-1 py-2">
+      <Avatar size="md" className="text-sm" aria-hidden="true">
+        {teacher.avatarUrl && <AvatarImage src={teacher.avatarUrl} alt="" />}
         <AvatarFallback>{initials(teacher.name)}</AvatarFallback>
       </Avatar>
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
+      <div className="flex min-w-24 flex-1 flex-col gap-1">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="truncate font-medium text-text-primary">{teacher.name}</span>
+          <span className="truncate text-sm font-medium text-text-primary" title={teacher.name}>
+            {teacher.name}
+          </span>
           {badge}
         </div>
-        <span className="truncate text-sm text-text-secondary">
-          {teacher.subjects.length
-            ? teacher.subjects.map((subject) => subject.name).join(', ')
-            : 'Chưa gán môn dạy'}
-        </span>
+        {description && (
+          <span className="truncate text-sm text-text-secondary" title={description}>
+            {description}
+          </span>
+        )}
       </div>
-      {children && <div className="flex shrink-0 gap-2">{children}</div>}
+      {children && <div className="ml-auto flex shrink-0 gap-2">{children}</div>}
     </li>
   )
 }
