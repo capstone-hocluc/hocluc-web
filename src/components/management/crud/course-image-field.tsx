@@ -1,13 +1,12 @@
-import { useState } from 'react'
-import { cn } from '../../../lib/cn'
+import { useRef, useState } from 'react'
 import Button from '../../console/button'
-import FileField from '../../console/file-field'
 import Notice from '../../console/notice'
-import { fieldControlClass, RequiredMark } from '../../console/form-field'
+import { RequiredMark } from '../../console/form-field'
+import { Upload } from '../../console/icons'
 import { imageFileProblem, uploadPublicImage } from '../../../services/fileService'
 
 interface Props {
-  /** Form field the chosen address is submitted under. */
+  /** Form field the image address is submitted under. */
   name: string
   defaultValue: string
   disabled?: boolean
@@ -19,8 +18,10 @@ interface Props {
   required?: boolean
 }
 
-// Paste an image address or upload a file to set the same form value.
-// Either way the form submits one address through a hidden input.
+const ACCEPT = 'image/png,image/jpeg,image/webp'
+
+// One button uploads the picture; once set, a thumbnail shows with buttons to change or drop it.
+// The form submits the address through a hidden input.
 export default function CourseImageField({
   name,
   defaultValue,
@@ -32,6 +33,7 @@ export default function CourseImageField({
   const [value, setValue] = useState(defaultValue)
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState('')
+  const input = useRef<HTMLInputElement>(null)
 
   function change(next: string) {
     setValue(next)
@@ -39,7 +41,7 @@ export default function CourseImageField({
     setError('')
   }
 
-  async function pick(file: File | null) {
+  async function pick(file: File | undefined) {
     if (!file) return
     const problem = imageFileProblem(file)
     if (problem) {
@@ -59,41 +61,54 @@ export default function CourseImageField({
     }
   }
 
+  const busy = disabled || uploading
   return (
     <div
       role="group"
       aria-label="Ảnh khóa học"
-      className="flex flex-col gap-2 text-sm font-medium text-text-primary"
+      className="flex flex-col gap-1.5 text-sm font-medium text-text-primary"
     >
       <span>
         Ảnh khóa học
         {required && <RequiredMark />}
       </span>
       <input type="hidden" name={name} value={value} />
-      <div className="flex items-center gap-2">
-        <input
-          aria-label="Địa chỉ ảnh"
-          maxLength={2000}
-          value={value}
-          onChange={(event) => change(event.target.value)}
-          placeholder="https://…"
-          disabled={disabled || uploading}
-          className={cn(fieldControlClass, 'min-w-0 flex-1')}
-        />
+      <input
+        ref={input}
+        type="file"
+        accept={ACCEPT}
+        aria-label="Chọn ảnh khóa học"
+        className="sr-only"
+        tabIndex={-1}
+        onChange={(event) => {
+          const file = event.target.files?.[0]
+          event.target.value = ''
+          void pick(file)
+        }}
+      />
+      <div className="flex min-h-11 flex-wrap items-center gap-2">
+        {value && (
+          <img
+            src={value}
+            alt="Ảnh khóa học"
+            className="h-11 w-20 shrink-0 rounded-md border border-card-border object-cover"
+          />
+        )}
+        <Button
+          appearance="outline"
+          disabled={busy}
+          onClick={() => input.current?.click()}
+          title="PNG, JPG hoặc WebP, tối đa 5 MB"
+        >
+          <Upload size={16} aria-hidden="true" />
+          {uploading ? 'Đang tải ảnh…' : value ? 'Đổi ảnh' : 'Tải ảnh lên'}
+        </Button>
         {value && !uploading && (
           <Button appearance="ghost" disabled={disabled} onClick={() => change('')}>
             Bỏ ảnh
           </Button>
         )}
       </div>
-      <FileField
-        value={null}
-        accept="image/png,image/jpeg,image/webp"
-        ariaLabel="Tải ảnh lên"
-        placeholder={uploading ? 'Đang tải ảnh lên…' : 'Tải ảnh lên (PNG, JPG, WebP · tối đa 5 MB)'}
-        disabled={disabled || uploading}
-        onChange={(file) => void pick(file)}
-      />
       {error && (
         <Notice tone="danger">
           <span role="alert">{error}</span>

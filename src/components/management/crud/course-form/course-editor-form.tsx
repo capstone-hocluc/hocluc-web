@@ -28,7 +28,6 @@ import CourseImageField from '../course-image-field'
 import CourseTeachersField, { type PickedTeacher } from '../course-teachers-field'
 import CourseVideoField from '../course-video-field'
 import CourseExamSessionPicker from '../course-exam-session-picker'
-import CourseFormSteps from '../course-form-steps'
 import { formatExamDate } from '../exam-year-labels'
 
 import {
@@ -41,6 +40,13 @@ import {
   type StageId,
 } from './course-form-sections'
 import CourseContentSection from './course-content-section'
+import CourseStageBadge from './course-stage-badge'
+import {
+  ConsoleTabs,
+  ConsoleTabsContent,
+  ConsoleTabsList,
+  ConsoleTabsTrigger,
+} from '../../../console/tabs'
 import { ChevronDown } from '../../../console/icons'
 
 const FIELD_LABELS: Record<string, string> = {
@@ -143,7 +149,6 @@ export default function CourseEditorForm({
   const [uncertain, setUncertain] = useState(false)
   const busy = step !== null
   const [stage, setStage] = useState<StageId>('course')
-  const [seen, setSeen] = useState<Set<StageId>>(() => new Set(['course']))
   const additional = useRef<HTMLDetailsElement>(null)
 
   // A kind brings its selling way, which a saved course keeps.
@@ -183,7 +188,6 @@ export default function CourseEditorForm({
 
   function openStage(id: StageId) {
     setStage(id)
-    setSeen((old) => new Set(old).add(id))
   }
 
   function scrollTo(id: SectionId) {
@@ -348,299 +352,286 @@ export default function CourseEditorForm({
           </Notice>
         )}
 
-        <Card padding="none" className="overflow-hidden">
-          <CourseFormSteps
-            current={stage}
-            onOpen={(id) => openStage(id as StageId)}
-            steps={[
-              {
-                id: 'course',
-                label: 'Thông tin khóa',
-                missing: courseMissing,
-                seen: seen.has('course'),
-              },
-              {
-                id: 'people',
-                label: 'Giáo viên & nội dung',
-                missing: peopleMissing,
-                seen: seen.has('people'),
-              },
-            ]}
-          />
-        </Card>
-
-        <fieldset disabled={busy} className="flex min-w-0 flex-col gap-4 border-0 p-0">
-          <div hidden={stage !== 'course'}>
-            <Card className="@container flex flex-col gap-5">
-              <div
-                id={sectionAnchor('info')}
-                className="grid scroll-mt-4 items-start gap-4 @md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]"
-              >
-                <Field
-                  label="Loại khóa"
-                  required
-                  hint={
-                    course ? (
-                      <span className="text-sm">Chỉ đổi sang loại cùng cách bán.</span>
-                    ) : undefined
-                  }
-                >
-                  <SelectField
-                    ariaLabel="Loại khóa"
-                    value={labelId}
-                    onChange={pickKind}
-                    disabled={busy}
-                    invalid={!!fields.labelId || !!fields.courseType}
-                    placeholder="Chọn loại khóa"
-                    options={kinds.map((label) => ({
-                      id: label.id,
-                      label: `${label.name}${label.active ? '' : ' · Đã ẩn'}`,
-                    }))}
-                  />
-                </Field>
-                <Field label="Tên khóa học" required>
-                  <input
-                    name="title"
-                    required
-                    maxLength={500}
-                    value={title}
-                    onChange={(event) => setTitle(event.target.value)}
-                    className={fieldControlClass}
-                    aria-invalid={!!fields.title}
-                    placeholder="Nhập tên khóa học"
-                  />
-                </Field>
-                {!isMain && (
-                  <Field label="Môn học" required>
-                    <SelectField
-                      ariaLabel="Môn học khóa học"
-                      value={subject}
-                      onChange={(value) => {
-                        setSubject(value)
-                        setFields(({ categoryId: _gone, ...rest }) => rest)
-                      }}
-                      disabled={busy}
-                      invalid={!!fields.categoryId}
-                      placeholder="Chọn môn"
-                      options={[
-                        ...subjects.map((c) => ({
-                          id: c.id,
-                          label: `${c.name}${c.active ? '' : ' · Ngừng dùng'}`,
-                        })),
-                        { id: MIXED, label: 'Tổng hợp nhiều môn' },
-                      ]}
-                    />
-                  </Field>
-                )}
-                <div className="@md:col-span-2">
-                  <Field label="Giới thiệu ngắn" required>
-                    <textarea
-                      name="shortIntroduction"
-                      maxLength={10000}
-                      rows={2}
-                      value={shortIntroduction}
-                      onChange={(event) => setShortIntroduction(event.target.value)}
-                      className={cn(textareaControlClass, 'min-h-12')}
-                      aria-invalid={!!fields.shortIntroduction}
-                      placeholder="Nhập giới thiệu ngắn"
-                    />
-                  </Field>
-                </div>
-              </div>
-              {isMain && (
-                <div
-                  id={sectionAnchor('schedule')}
-                  className="grid scroll-mt-4 items-start gap-4 @lg:grid-cols-[minmax(0,1fr)_minmax(17rem,1.4fr)]"
-                >
-                  <Field label="Đợt thi" required>
-                    <CourseExamSessionPicker
-                      years={examYears.data}
-                      loading={examYears.status === 'loading' || examYears.status === 'idle'}
-                      value={sessionIds}
-                      onChange={(ids) => {
-                        setSessionIds(ids)
-                        setFields(({ examSessionId: _gone, ...rest }) => rest)
-                      }}
-                      roundNo={track?.roundNo ?? null}
-                      current={
-                        course?.examSessions ?? (course?.examSession ? [course.examSession] : [])
+        <ConsoleTabs value={stage} onValueChange={(id) => openStage(id as StageId)}>
+          <ConsoleTabsList>
+            <ConsoleTabsTrigger value="course">
+              Thông tin khóa
+              <CourseStageBadge missing={courseMissing} />
+            </ConsoleTabsTrigger>
+            <ConsoleTabsTrigger value="people">
+              Giáo viên &amp; nội dung
+              <CourseStageBadge missing={peopleMissing} />
+            </ConsoleTabsTrigger>
+          </ConsoleTabsList>
+          <Card padding="none" className="rounded-t-none border-t-0">
+            <fieldset disabled={busy} className="@container min-w-0 border-0 p-5">
+              <ConsoleTabsContent value="course" className="pt-0">
+                <div className="flex flex-col gap-5">
+                  <div
+                    id={sectionAnchor('info')}
+                    className="grid scroll-mt-4 items-start gap-4 @md:grid-cols-3"
+                  >
+                    <div className="@md:col-span-2">
+                      <Field label="Tên khóa học" required>
+                        <input
+                          name="title"
+                          required
+                          maxLength={500}
+                          value={title}
+                          onChange={(event) => setTitle(event.target.value)}
+                          className={fieldControlClass}
+                          aria-invalid={!!fields.title}
+                          placeholder="Nhập tên khóa học"
+                        />
+                      </Field>
+                    </div>
+                    <Field
+                      label="Loại khóa"
+                      required
+                      hint={
+                        course ? (
+                          <span className="text-sm">Chỉ đổi sang loại cùng cách bán.</span>
+                        ) : undefined
                       }
-                      legacyDate={legacyDate}
-                      disabled={busy}
-                      invalid={!!fields.examSessionId}
-                    />
-                  </Field>
-                  <DateRangeField
-                    label="Thời gian khóa học"
-                    names={['startDate', 'endDate']}
-                    value={dates}
-                    onChange={setDates}
-                    disabled={busy}
-                    invalid={!!fields.startDate || !!fields.endDate}
-                    max={chosenSession?.examStartDate}
-                    markRequired
-                    className="[&>span]:text-sm"
-                    hint={
-                      chosenSession
-                        ? `Kết thúc trước ngày thi ${formatExamDate(chosenSession.examStartDate)}.`
-                        : undefined
-                    }
-                  />
-                </div>
-              )}
-              <div
-                id={sectionAnchor('sale')}
-                className="grid scroll-mt-4 items-start gap-4 @md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]"
-              >
-                <CourseImageField
-                  name="imageUrl"
-                  defaultValue={course?.imageUrl ?? ''}
-                  disabled={busy}
-                  required
-                  onChange={setImageUrl}
-                  onUploadingChange={setUploading}
-                />
-                <Field label="Học phí (VND)">
-                  <input
-                    name="price"
-                    inputMode="numeric"
-                    autoComplete="off"
-                    maxLength={19}
-                    placeholder="Miễn phí"
-                    value={price ? Number(price).toLocaleString('vi-VN') : ''}
-                    onChange={(event) =>
-                      setPrice(event.target.value.replace(/\D/g, '').replace(/^0+/, ''))
-                    }
-                    className={fieldControlClass}
-                    aria-invalid={!!fields.price}
-                  />
-                </Field>
-              </div>
-              <details
-                ref={additional}
-                id={sectionAnchor('additional')}
-                className="group scroll-mt-4 border-t border-card-border pt-3"
-              >
-                <summary className="flex cursor-pointer list-none items-center justify-between rounded-lg py-1 text-sm font-semibold text-text-primary focus-visible:outline-2 focus-visible:outline-primary [&::-webkit-details-marker]:hidden">
-                  Thêm thông tin
-                  <ChevronDown aria-hidden="true" size={18} className="group-open:rotate-180" />
-                </summary>
-                <div className="mt-4 grid items-start gap-4 @md:grid-cols-2">
-                  <div className="@md:col-span-2">
-                    <Field label="Mô tả" required>
-                      <textarea
-                        name="description"
-                        maxLength={50000}
-                        value={description}
-                        onChange={(event) => setDescription(event.target.value)}
-                        rows={4}
-                        className={cn(textareaControlClass, 'min-h-24')}
-                        aria-invalid={!!fields.description}
-                        placeholder="Nhập mô tả khóa học"
+                    >
+                      <SelectField
+                        ariaLabel="Loại khóa"
+                        value={labelId}
+                        onChange={pickKind}
+                        disabled={busy}
+                        invalid={!!fields.labelId || !!fields.courseType}
+                        placeholder="Chọn loại khóa"
+                        options={kinds.map((label) => ({
+                          id: label.id,
+                          label: `${label.name}${label.active ? '' : ' · Đã ẩn'}`,
+                        }))}
                       />
                     </Field>
+                    {isMain ? (
+                      <Field label="Hướng lộ trình">
+                        <SelectField
+                          ariaLabel="Hướng lộ trình"
+                          value={trackId}
+                          onChange={pickTrack}
+                          disabled={busy}
+                          invalid={!!fields.trackId}
+                          options={[
+                            { id: NO_TRACK, label: 'Chưa đặt' },
+                            ...trackChoices.map((t) => ({
+                              id: t.id,
+                              label: `${t.name} · ${trackRoundLabel(t.roundNo)}${t.active ? '' : ' · Đã ẩn'}`,
+                            })),
+                          ]}
+                        />
+                      </Field>
+                    ) : (
+                      <Field label="Môn học" required>
+                        <SelectField
+                          ariaLabel="Môn học khóa học"
+                          value={subject}
+                          onChange={(value) => {
+                            setSubject(value)
+                            setFields(({ categoryId: _gone, ...rest }) => rest)
+                          }}
+                          disabled={busy}
+                          invalid={!!fields.categoryId}
+                          placeholder="Chọn môn"
+                          options={[
+                            ...subjects.map((c) => ({
+                              id: c.id,
+                              label: `${c.name}${c.active ? '' : ' · Ngừng dùng'}`,
+                            })),
+                            { id: MIXED, label: 'Tổng hợp nhiều môn' },
+                          ]}
+                        />
+                      </Field>
+                    )}
+                    <Field label="Thời lượng học (giờ)">
+                      <input
+                        name="estimatedDurationHours"
+                        type="number"
+                        inputMode="decimal"
+                        placeholder="Ví dụ: 40"
+                        min={0.5}
+                        max={1600}
+                        step={0.5}
+                        defaultValue={
+                          course?.estimatedDurationMinutes
+                            ? course.estimatedDurationMinutes / 60
+                            : ''
+                        }
+                        className={fieldControlClass}
+                        aria-invalid={!!fields.estimatedDurationMinutes}
+                      />
+                    </Field>
+                    <Field label="Học phí (VND)">
+                      <input
+                        name="price"
+                        inputMode="numeric"
+                        autoComplete="off"
+                        maxLength={19}
+                        placeholder="Để trống nếu miễn phí"
+                        value={price ? Number(price).toLocaleString('vi-VN') : ''}
+                        onChange={(event) =>
+                          setPrice(event.target.value.replace(/\D/g, '').replace(/^0+/, ''))
+                        }
+                        className={fieldControlClass}
+                        aria-invalid={!!fields.price}
+                      />
+                    </Field>
+                    <div className="@md:col-span-3">
+                      <Field label="Giới thiệu ngắn" required>
+                        <textarea
+                          name="shortIntroduction"
+                          maxLength={10000}
+                          rows={2}
+                          value={shortIntroduction}
+                          onChange={(event) => setShortIntroduction(event.target.value)}
+                          className={cn(textareaControlClass, 'min-h-12')}
+                          aria-invalid={!!fields.shortIntroduction}
+                          placeholder="Nhập giới thiệu ngắn"
+                        />
+                      </Field>
+                    </div>
                   </div>
-                  <div className="@md:col-span-2">
-                    <CourseVideoField
-                      name="videoUrl"
-                      defaultValue={course?.videoUrl ?? ''}
+                  {isMain && (
+                    <div
+                      id={sectionAnchor('schedule')}
+                      className="grid scroll-mt-4 items-start gap-4 @lg:grid-cols-[minmax(0,1fr)_minmax(17rem,1.4fr)]"
+                    >
+                      <Field label="Đợt thi" required>
+                        <CourseExamSessionPicker
+                          years={examYears.data}
+                          loading={examYears.status === 'loading' || examYears.status === 'idle'}
+                          value={sessionIds}
+                          onChange={(ids) => {
+                            setSessionIds(ids)
+                            setFields(({ examSessionId: _gone, ...rest }) => rest)
+                          }}
+                          roundNo={track?.roundNo ?? null}
+                          current={
+                            course?.examSessions ??
+                            (course?.examSession ? [course.examSession] : [])
+                          }
+                          legacyDate={legacyDate}
+                          disabled={busy}
+                          invalid={!!fields.examSessionId}
+                        />
+                      </Field>
+                      <DateRangeField
+                        label="Thời gian khóa học"
+                        names={['startDate', 'endDate']}
+                        value={dates}
+                        onChange={setDates}
+                        disabled={busy}
+                        invalid={!!fields.startDate || !!fields.endDate}
+                        max={chosenSession?.examStartDate}
+                        markRequired
+                        className="[&>span]:text-sm"
+                        hint={
+                          chosenSession
+                            ? `Kết thúc trước ngày thi ${formatExamDate(chosenSession.examStartDate)}.`
+                            : undefined
+                        }
+                      />
+                    </div>
+                  )}
+                  <div id={sectionAnchor('sale')} className="scroll-mt-4">
+                    <CourseImageField
+                      name="imageUrl"
+                      defaultValue={course?.imageUrl ?? ''}
                       disabled={busy}
+                      required
+                      onChange={setImageUrl}
                       onUploadingChange={setUploading}
                     />
                   </div>
-                  {isMain && (
-                    <Field label="Hướng lộ trình">
-                      <SelectField
-                        ariaLabel="Hướng lộ trình"
-                        value={trackId}
-                        onChange={pickTrack}
+                  <details
+                    ref={additional}
+                    id={sectionAnchor('additional')}
+                    className="group scroll-mt-4 border-t border-card-border pt-3"
+                  >
+                    <summary className="flex cursor-pointer list-none items-center justify-between rounded-lg py-1 text-sm font-semibold text-text-primary focus-visible:outline-2 focus-visible:outline-primary [&::-webkit-details-marker]:hidden">
+                      Mô tả và video giới thiệu
+                      <ChevronDown aria-hidden="true" size={18} className="group-open:rotate-180" />
+                    </summary>
+                    <div className="mt-4 flex flex-col gap-4">
+                      <Field label="Mô tả" required>
+                        <textarea
+                          name="description"
+                          maxLength={50000}
+                          value={description}
+                          onChange={(event) => setDescription(event.target.value)}
+                          rows={4}
+                          className={cn(textareaControlClass, 'min-h-24')}
+                          aria-invalid={!!fields.description}
+                          placeholder="Nhập mô tả khóa học"
+                        />
+                      </Field>
+                      <CourseVideoField
+                        name="videoUrl"
+                        defaultValue={course?.videoUrl ?? ''}
                         disabled={busy}
-                        invalid={!!fields.trackId}
-                        options={[
-                          { id: NO_TRACK, label: 'Chưa đặt' },
-                          ...trackChoices.map((t) => ({
-                            id: t.id,
-                            label: `${t.name} · ${trackRoundLabel(t.roundNo)}${t.active ? '' : ' · Đã ẩn'}`,
-                          })),
-                        ]}
+                        onUploadingChange={setUploading}
                       />
-                    </Field>
-                  )}
-                  <Field label="Thời lượng học (giờ)">
-                    <input
-                      name="estimatedDurationHours"
-                      type="number"
-                      inputMode="decimal"
-                      placeholder="Số giờ ước tính"
-                      min={0.5}
-                      max={1600}
-                      step={0.5}
-                      defaultValue={
-                        course?.estimatedDurationMinutes ? course.estimatedDurationMinutes / 60 : ''
-                      }
-                      className={fieldControlClass}
-                      aria-invalid={!!fields.estimatedDurationMinutes}
-                    />
-                  </Field>
+                    </div>
+                  </details>
                 </div>
-              </details>
-            </Card>
-          </div>
+              </ConsoleTabsContent>
 
-          <div
-            hidden={stage !== 'people'}
-            className={cn(stage === 'people' && 'flex', 'min-w-0 flex-col gap-4')}
-          >
-            <CourseContentSection id="teachers" title="Giáo viên">
-              <CourseTeachersField
-                subjectId={categoryId}
-                subjectName={categories.find((c) => c.id === categoryId)?.name ?? null}
-                value={teachers}
-                onChange={setTeachers}
-                disabled={busy}
-              />
-            </CourseContentSection>
+              <ConsoleTabsContent value="people" className="gap-6 pt-0">
+                <CourseContentSection id="teachers" title="Giáo viên">
+                  <CourseTeachersField
+                    subjectId={categoryId}
+                    subjectName={categories.find((c) => c.id === categoryId)?.name ?? null}
+                    value={teachers}
+                    onChange={setTeachers}
+                    disabled={busy}
+                  />
+                </CourseContentSection>
 
-            <CourseContentSection id="content" title="Nội dung">
-              <CourseContentField
-                draft={draft}
-                files={videoFiles}
-                onDraftChange={setDraft}
-                onFilesChange={setVideoFiles}
-                disabled={busy}
-                appending={!!course}
-                uploading={
-                  step?.step === 'videos' && step.video
-                    ? { fileName: step.detail ?? '', progress: step.video }
-                    : null
-                }
-              />
-            </CourseContentSection>
-          </div>
-        </fieldset>
+                <CourseContentSection id="content" title="Nội dung">
+                  <CourseContentField
+                    draft={draft}
+                    files={videoFiles}
+                    onDraftChange={setDraft}
+                    onFilesChange={setVideoFiles}
+                    disabled={busy}
+                    appending={!!course}
+                    uploading={
+                      step?.step === 'videos' && step.video
+                        ? { fileName: step.detail ?? '', progress: step.video }
+                        : null
+                    }
+                  />
+                </CourseContentSection>
+              </ConsoleTabsContent>
+            </fieldset>
 
-        <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-end gap-3 rounded-xl border border-card-border bg-card-background px-5 py-3 shadow-sm">
-          <Button appearance="ghost" onClick={onClose} disabled={busy}>
-            {uncertain ? 'Quay lại và kiểm tra' : 'Hủy'}
-          </Button>
-          {stage === 'people' && (
-            <Button appearance="outline" onClick={() => openStage('course')} disabled={busy}>
-              Quay lại
-            </Button>
-          )}
-          <Button
-            type="submit"
-            appearance={stage === 'people' ? 'fill' : 'outline'}
-            disabled={busy || uncertain || uploading}
-          >
-            {saveLabel}
-          </Button>
-          {stage === 'course' && (
-            <Button onClick={() => openStage('people')} disabled={busy}>
-              Tiếp tục
-            </Button>
-          )}
-        </div>
+            <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-end gap-3 rounded-b-xl border-t border-card-border bg-card-background px-5 py-3">
+              <Button appearance="ghost" onClick={onClose} disabled={busy}>
+                {uncertain ? 'Quay lại và kiểm tra' : 'Hủy'}
+              </Button>
+              {stage === 'people' && (
+                <Button appearance="outline" onClick={() => openStage('course')} disabled={busy}>
+                  Quay lại
+                </Button>
+              )}
+              <Button
+                type="submit"
+                appearance={stage === 'people' ? 'fill' : 'outline'}
+                disabled={busy || uncertain || uploading}
+              >
+                {saveLabel}
+              </Button>
+              {stage === 'course' && (
+                <Button onClick={() => openStage('people')} disabled={busy}>
+                  Tiếp tục
+                </Button>
+              )}
+            </div>
+          </Card>
+        </ConsoleTabs>
       </div>
 
       <aside className="lg:sticky lg:top-4">

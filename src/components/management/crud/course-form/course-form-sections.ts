@@ -1,7 +1,7 @@
 export type SectionId = 'info' | 'schedule' | 'sale' | 'additional' | 'teachers' | 'content'
 export type StageId = 'course' | 'people'
 
-// Two steps by priority: what the course needs to exist first, then who teaches it and what it holds.
+// Two tabs by priority: what the course needs to exist first, then who teaches it and what it holds.
 export const SECTION_STAGE: Record<SectionId, StageId> = {
   info: 'course',
   schedule: 'course',
@@ -23,7 +23,7 @@ export const FIELD_SECTION: Record<string, SectionId> = {
   shortIntroduction: 'info',
   categoryId: 'info',
   labelId: 'info',
-  trackId: 'additional',
+  trackId: 'info',
   startDate: 'schedule',
   endDate: 'schedule',
   examSessionDate: 'schedule',
@@ -32,7 +32,7 @@ export const FIELD_SECTION: Record<string, SectionId> = {
   videoUrl: 'additional',
   paid: 'sale',
   price: 'sale',
-  estimatedDurationMinutes: 'additional',
+  estimatedDurationMinutes: 'info',
 }
 
 export const sectionAnchor = (id: SectionId) => `course-section-${id}`
