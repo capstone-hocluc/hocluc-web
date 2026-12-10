@@ -5,6 +5,7 @@ import Notice from '../../console/notice'
 import ExamKindFields from './ExamKindFields'
 import ExamRuleFields from './ExamRuleFields'
 import ExamScheduleFields from './ExamScheduleFields'
+import ExamFreeForAllField from './ExamFreeForAllField'
 import type { AssessmentType, ExamSettings } from './exam-settings'
 
 /**
@@ -66,6 +67,9 @@ export default function ExamSettingsDialog({
         {mockExam && (
           <ExamScheduleFields settings={settings} onChange={onChange} disabled={rulesDisabled}
             fromRequired={fromRequired} untilRequired={untilRequired} />
+        )}
+        {mockExam && (
+          <ExamFreeForAllField checked={settings.freeForAll} onChange={(checked) => onChange('freeForAll', checked)} disabled={rulesDisabled} />
         )}
         {locked && <Notice tone="warning">Đề đã có lượt thi. Các quy định và câu hỏi được khóa; bạn vẫn có thể đổi tên đề.</Notice>}
         {published && <Notice tone="info">Đề đã xuất bản hoặc lưu trữ được mở chỉ xem. Hãy tạo bản nháp để chỉnh sửa nhằm giữ nguyên đề gốc.</Notice>}

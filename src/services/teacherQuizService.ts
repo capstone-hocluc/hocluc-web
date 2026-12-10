@@ -27,6 +27,7 @@ export interface TeacherQuizRecord {
   availableFrom: string | null
   availableUntil: string | null
   practiceAllowed: boolean
+  freeForAll?: boolean
   totalMarks: number | null
   marksSum: number | null
   questionCount: number
@@ -120,6 +121,7 @@ export interface CreateTeacherQuizRequest {
   availableFrom?: string
   availableUntil?: string
   practiceAllowed?: boolean
+  freeForAll?: boolean
   examFileUrl?: string
 }
 
@@ -136,6 +138,7 @@ export interface UpdateTeacherQuizRequest {
   availableFrom?: string
   availableUntil?: string
   practiceAllowed?: boolean
+  freeForAll?: boolean
   examFileUrl?: string
 }
 
