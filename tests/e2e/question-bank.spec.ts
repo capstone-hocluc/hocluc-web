@@ -335,14 +335,15 @@ test('a teacher has no bank page and reaches the assistant from the menu', async
   expect(state.pageErrors).toEqual([])
 })
 
-test('staff load papers in the AI workspace, which the loaded-papers tab links to', async ({ page }) => {
+test('staff load papers in the AI workspace from the bank heading', async ({ page }) => {
   const fixture = await install(page, 'STAFF')
   await page.goto('/console/staff/question-bank')
   await page.getByRole('tab', { name: 'Đề đã nạp' }).click()
   await expect(page.getByText('Chưa nạp đề nào.')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Nhập đề' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Nạp đề trong Trợ lý AI' })).toHaveCount(0)
 
-  await page.getByRole('button', { name: 'Nạp đề trong Trợ lý AI' }).click()
+  await page.getByRole('button', { name: 'Soạn đề với AI', exact: true }).click()
   await expect(page).toHaveURL(/\/console\/staff\/ai-assistant$/)
   // A paper is loaded by attaching it in the chat beside the exam.
   await expect(page.getByRole('button', { name: 'Đính kèm tệp' })).toBeVisible()
