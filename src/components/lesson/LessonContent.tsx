@@ -9,7 +9,7 @@ import Skeleton from '../ui/Skeleton'
 import { bySequence } from '../../lib/sequence'
 import { safeExternalUrl } from '../../lib/scheduling'
 import { MAX_STREAM_RETRIES, useVideoSession } from './use-video-session'
-import VideoSpeedControl from './VideoSpeedControl'
+import LessonVideoPlayer from './video-player/lesson-video-player'
 
 interface LessonContentProps {
   lesson: LessonDetail
@@ -122,58 +122,54 @@ function LessonContent({
           </div>
         )}
 
-        <div className="grid min-h-[220px] place-items-center overflow-hidden rounded-2xl border border-line-card bg-[#0d1326] shadow-card">
-          {session.status === 'ready' && session.streamUrl ? (
-            <video
-              key={selectedVideo.id}
-              ref={videoRef}
-              src={session.streamUrl}
-              controls
-              onLoadedMetadata={session.handleLoadedMetadata}
-              onError={session.handlePlayerError}
-              onTimeUpdate={onTimeUpdate}
-              onPause={onPause}
-              onEnded={onProgressCheckpoint}
-              className="block max-h-[480px] w-full bg-black max-[640px]:max-h-[260px]"
-            />
-          ) : session.status === 'forbidden' ? (
-            <div className="flex w-full flex-col items-center gap-3 p-5">
-              <Notice tone="warning" className="max-w-[680px] justify-center text-center">
-                {session.message}
-              </Notice>
-            </div>
-          ) : session.status === 'error' ? (
-            <div className="flex w-full flex-col items-center gap-3 p-5">
-              <Notice tone="warning" className="max-w-[680px] justify-center text-center">
-                {session.message}
-              </Notice>
-              {session.retryCount < MAX_STREAM_RETRIES ? (
-                <Button size="sm" variant="primary" appearance="outline" onClick={session.retry}>
-                  <RefreshCw aria-hidden="true" />
-                  Thử lấy liên kết mới ({session.retryCount + 1}/{MAX_STREAM_RETRIES})
-                </Button>
-              ) : (
-                <p
-                  className="m-0 text-center text-sm font-semibold text-text-secondary"
-                  role="status"
-                >
-                  Đã hết số lần thử lại cho video này. Hãy quay lại sau hoặc chọn video khác.
+        {session.status === 'ready' && session.streamUrl ? (
+          <LessonVideoPlayer
+            key={selectedVideo.id}
+            src={session.streamUrl}
+            title={selectedVideo.title || lesson.title}
+            videoRef={videoRef}
+            onRateChange={session.setRate}
+            onLoadedMetadata={session.handleLoadedMetadata}
+            onError={session.handlePlayerError}
+            onTimeUpdate={onTimeUpdate}
+            onPause={onPause}
+            onEnded={onProgressCheckpoint}
+          />
+        ) : (
+          <div className="grid aspect-video max-h-[66dvh] w-full place-items-center overflow-hidden rounded-2xl bg-[#0b1020] shadow-card">
+            {session.status === 'forbidden' ? (
+              <div className="flex w-full flex-col items-center gap-3 p-5">
+                <Notice tone="warning" className="max-w-[680px] justify-center text-center">
+                  {session.message}
+                </Notice>
+              </div>
+            ) : session.status === 'error' ? (
+              <div className="flex w-full flex-col items-center gap-3 p-5">
+                <Notice tone="warning" className="max-w-[680px] justify-center text-center">
+                  {session.message}
+                </Notice>
+                {session.retryCount < MAX_STREAM_RETRIES ? (
+                  <Button size="sm" variant="primary" appearance="outline" onClick={session.retry}>
+                    <RefreshCw aria-hidden="true" />
+                    Thử lấy liên kết mới ({session.retryCount + 1}/{MAX_STREAM_RETRIES})
+                  </Button>
+                ) : (
+                  <p
+                    className="m-0 text-center text-sm font-semibold text-text-secondary"
+                    role="status"
+                  >
+                    Đã hết số lần thử lại cho video này. Hãy quay lại sau hoặc chọn video khác.
+                  </p>
+                )}
+              </div>
+            ) : (
+              <div className="relative w-full max-w-[854px]">
+                <Skeleton className="aspect-video w-full rounded-none" />
+                <p className="absolute inset-x-3 bottom-3 text-center text-sm font-medium text-white">
+                  Đang lấy liên kết phát video…
                 </p>
-              )}
-            </div>
-          ) : (
-            <div className="relative w-full max-w-[854px]">
-              <Skeleton className="aspect-video w-full rounded-none" />
-              <p className="absolute inset-x-3 bottom-3 text-center text-sm font-medium text-white">
-                Đang lấy liên kết phát video…
-              </p>
-            </div>
-          )}
-        </div>
-
-        {session.status === 'ready' && (
-          <div className="flex justify-end">
-            <VideoSpeedControl rate={session.rate} onChange={session.setRate} />
+              </div>
+            )}
           </div>
         )}
       </section>

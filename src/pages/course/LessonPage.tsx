@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import LessonContent from '../../components/lesson/LessonContent'
 import LessonInfoCard from '../../components/lesson/LessonInfoCard'
 import LessonNavFooter from '../../components/lesson/LessonNavFooter'
-import LessonWorkspaceNav from '../../components/lesson/LessonWorkspaceNav'
+import LessonOutline from '../../components/lesson/lesson-outline/lesson-outline'
+import LessonVideoDetails from '../../components/lesson/lesson-video-details'
 import CourseTutorMascot from '../../components/student/course/CourseTutorMascot'
 import LessonQuizzes from '../../components/lesson/LessonQuizzes'
 import ResourceState from '../../components/student/common/ResourceState'
@@ -315,17 +316,13 @@ function LessonPage({
         <>
           <div className={styles.toolbar}>
             <div className={styles.toolbarActions}>
-              <Button
-                size="sm"
-                appearance="outline"
-                onClick={() => void leaveLesson(onBackToStudy)}
-              >
+              <Button size="sm" appearance="ghost" onClick={() => void leaveLesson(onBackToStudy)}>
                 <ArrowLeft size={16} />
                 Khóa học
               </Button>
               <Button
                 size="sm"
-                appearance="outline"
+                appearance="ghost"
                 aria-expanded={navigationOpen}
                 aria-controls="lesson-workspace-menu"
                 onClick={() => setNavigationOpen((open) => !open)}
@@ -344,7 +341,7 @@ function LessonPage({
           <div className={styles.workspace} data-collapsed={!navigationOpen || undefined}>
             {navigationOpen && (
               <aside id="lesson-workspace-menu" className={styles.sidebar}>
-                <LessonWorkspaceNav
+                <LessonOutline
                   courseId={lesson.sectionCourseId ?? courseId ?? ''}
                   lesson={lesson}
                   activeVideoId={selectedVideoId}
@@ -364,9 +361,6 @@ function LessonPage({
               aria-label="Nội dung bài học"
               tabIndex={0}
             >
-              {!isTextLesson && (
-                <h1 className="text-xl font-bold text-text-heading">{lesson.title}</h1>
-              )}
               {switchingVideo && (
                 <p role="status" className="text-sm text-text-secondary">
                   Đang lưu và chuyển video…
@@ -389,17 +383,16 @@ function LessonPage({
                       lesson={lesson}
                       completing={completing}
                       onMarkComplete={handleMarkComplete}
-                      embedded
                     />
                   ) : undefined
                 }
               />
               {!isTextLesson && (
-                <LessonInfoCard
-                  compact
+                <LessonVideoDetails
                   lesson={lesson}
                   completing={completing}
                   onMarkComplete={handleMarkComplete}
+                  onNext={navigateLesson}
                 />
               )}
               <LessonQuizzes
