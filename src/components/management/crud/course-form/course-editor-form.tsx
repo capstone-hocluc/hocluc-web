@@ -329,7 +329,7 @@ export default function CourseEditorForm({
     <form
       noValidate
       onSubmit={(event) => void submit(event)}
-      className="grid w-full items-start gap-5 lg:grid-cols-[minmax(0,1fr)_17rem]"
+      className="flex w-full flex-col gap-5"
     >
       <div className="flex min-w-0 flex-col gap-5">
         {error && (
@@ -368,7 +368,7 @@ export default function CourseEditorForm({
               <ConsoleTabsContent value="course" className="pt-0">
                 <div
                   id={sectionAnchor('info')}
-                  className="grid scroll-mt-4 items-start gap-5 @2xl:grid-cols-[15rem_minmax(0,1fr)]"
+                  className="grid scroll-mt-4 items-start gap-5 @2xl:grid-cols-[17rem_minmax(0,1fr)]"
                 >
                   <div id={sectionAnchor('sale')} className="scroll-mt-4">
                     <CourseImageField
@@ -378,7 +378,21 @@ export default function CourseEditorForm({
                       required
                       onChange={setImageUrl}
                       onUploadingChange={setUploading}
-                    />
+                    >
+                      <CourseCardPreview
+                        course={{
+                          courseType,
+                          title,
+                          shortIntroduction,
+                          description,
+                          price: amount,
+                          categoryName: categories.find((c) => c.id === categoryId)?.name ?? null,
+                          labelName: labels.find((label) => label.id === labelId)?.name ?? null,
+                          startDate: dates.from,
+                          endDate: dates.to,
+                        }}
+                      />
+                    </CourseImageField>
                   </div>
                   <div className="grid items-start gap-4 @md:grid-cols-2">
                     <div className="@md:col-span-2">
@@ -633,23 +647,6 @@ export default function CourseEditorForm({
           </Card>
         </ConsoleTabs>
       </div>
-
-      <aside className="lg:sticky lg:top-4">
-        <CourseCardPreview
-          course={{
-            courseType,
-            title,
-            shortIntroduction,
-            description,
-            imageUrl,
-            price: amount,
-            categoryName: categories.find((c) => c.id === categoryId)?.name ?? null,
-            labelName: labels.find((label) => label.id === labelId)?.name ?? null,
-            startDate: dates.from,
-            endDate: dates.to,
-          }}
-        />
-      </aside>
     </form>
   )
 }

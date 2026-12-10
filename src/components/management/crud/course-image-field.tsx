@@ -1,10 +1,10 @@
-import { useRef, useState } from 'react'
-import { cn } from '../../../lib/cn'
-import Button from '../../console/button'
+import { useRef, useState, type ReactNode } from 'react'
+import { IconAction } from '../../console/icon-action'
 import Notice from '../../console/notice'
 import { RequiredMark } from '../../console/form-field'
-import { Upload } from '../../console/icons'
+import { Pencil, Trash2, Upload } from '../../console/icons'
 import { imageFileProblem, uploadPublicImage } from '../../../services/fileService'
+import { courseImageSrc } from './course-image-src'
 
 interface Props {
   /** Form field the image address is submitted under. */
@@ -17,11 +17,13 @@ interface Props {
   onChange?: (value: string) => void
   /** Shows the required star. */
   required?: boolean
+  /** Shown under the picture, as the rest of the course card. */
+  children?: ReactNode
 }
 
 const ACCEPT = 'image/png,image/jpeg,image/webp'
 
-// A cover tile: click it to upload the picture; once set it shows the picture, with buttons to change or drop it.
+// A cover tile: click it to upload the picture; once set it shows the picture, with edit and delete buttons on its corner.
 // The form submits the address through a hidden input.
 export default function CourseImageField({
   name,
@@ -30,6 +32,7 @@ export default function CourseImageField({
   onUploadingChange,
   onChange,
   required,
+  children,
 }: Props) {
   const [value, setValue] = useState(defaultValue)
   const [uploading, setUploading] = useState(false)
@@ -63,6 +66,7 @@ export default function CourseImageField({
   }
 
   const busy = disabled || uploading
+  const src = courseImageSrc(value)
   return (
     <div
       role="group"
@@ -87,46 +91,55 @@ export default function CourseImageField({
           void pick(file)
         }}
       />
-      <button
-        type="button"
-        disabled={busy}
-        onClick={() => input.current?.click()}
-        title="PNG, JPG hoặc WebP, tối đa 5 MB"
-        aria-label={value ? 'Đổi ảnh khóa học' : 'Tải ảnh khóa học lên'}
-        className={cn(
-          'relative grid aspect-video w-full cursor-pointer place-items-center overflow-hidden rounded-lg border border-card-border bg-background-gray-secondary text-text-secondary transition-colors hover:border-primary hover:text-primary disabled:cursor-not-allowed disabled:opacity-60',
-          !value && 'border-dashed'
-        )}
-      >
-        {value ? (
-          <img src={value} alt="" className="absolute inset-0 size-full object-cover" />
-        ) : (
-          <span className="flex flex-col items-center gap-1.5 text-sm font-medium">
-            <Upload size={20} aria-hidden="true" />
-            {uploading ? 'Đang tải ảnh…' : 'Tải ảnh lên'}
-          </span>
-        )}
-        {value && uploading && (
-          <span className="absolute inset-0 grid place-items-center bg-black/40 text-sm text-white">
-            Đang tải ảnh…
-          </span>
-        )}
-      </button>
-      {value && !uploading && (
-        <div className="flex gap-2">
-          <Button
-            size="sm"
-            appearance="outline"
-            disabled={disabled}
+      <div className="overflow-hidden rounded-lg border border-card-border bg-card-background">
+        <div className="relative">
+          <button
+            type="button"
+            disabled={busy || !!value}
             onClick={() => input.current?.click()}
+            title="PNG, JPG hoặc WebP, tối đa 5 MB"
+            aria-label="Tải ảnh khóa học lên"
+            className="relative grid aspect-video w-full place-items-center bg-background-gray-secondary text-text-secondary transition-colors enabled:cursor-pointer enabled:hover:text-primary disabled:cursor-default"
           >
-            Đổi ảnh
-          </Button>
-          <Button size="sm" appearance="ghost" disabled={disabled} onClick={() => change('')}>
-            Bỏ ảnh
-          </Button>
+            {src ? (
+              <img
+                src={src}
+                alt="Ảnh khóa học"
+                className="absolute inset-0 size-full object-cover"
+              />
+            ) : (
+              <span className="flex flex-col items-center gap-1.5 text-sm font-medium">
+                <Upload size={20} aria-hidden="true" />
+                {uploading ? 'Đang tải ảnh…' : 'Tải ảnh lên'}
+              </span>
+            )}
+            {value && uploading && (
+              <span className="absolute inset-0 grid place-items-center bg-black/40 text-sm text-white">
+                Đang tải ảnh…
+              </span>
+            )}
+          </button>
+          {value && !uploading && (
+            <div className="absolute top-2 right-2 flex gap-1 rounded-lg bg-card-background/90 p-0.5 shadow-sm">
+              <IconAction
+                hover="info"
+                label="Đổi ảnh khóa học"
+                icon={Pencil}
+                disabled={disabled}
+                onClick={() => input.current?.click()}
+              />
+              <IconAction
+                label="Xóa ảnh khóa học"
+                icon={Trash2}
+                variant="danger"
+                disabled={disabled}
+                onClick={() => change('')}
+              />
+            </div>
+          )}
         </div>
-      )}
+        {children && <div className="border-t border-card-border p-3">{children}</div>}
+      </div>
       {error && (
         <Notice tone="danger">
           <span role="alert">{error}</span>
