@@ -65,6 +65,7 @@ function LessonPage({
     reload,
   } = usePageResource(() => getLesson(lessonId), [lessonId], {
     onLoaded: (data) => {
+      if (data.contentType === 'VIDEO') setNavigationOpen(false)
       const videos = bySequence(data.videos ?? [])
       const initialVideo =
         videos.find((video) => video.id === data.progress?.lastVideoId) ?? videos[0]
@@ -314,91 +315,97 @@ function LessonPage({
 
       {status === 'ready' && lesson && (
         <>
-          <div className={styles.toolbar}>
-            <div className={styles.toolbarActions}>
-              <Button size="sm" appearance="ghost" onClick={() => void leaveLesson(onBackToStudy)}>
-                <ArrowLeft size={16} />
-                Khóa học
-              </Button>
-              <Button
-                size="sm"
-                appearance="ghost"
-                aria-expanded={navigationOpen}
-                aria-controls="lesson-workspace-menu"
-                onClick={() => setNavigationOpen((open) => !open)}
-              >
-                {navigationOpen ? <X size={16} /> : <BookOpen size={16} />}
-                {navigationOpen ? 'Ẩn danh sách bài học' : 'Hiện danh sách bài học'}
-              </Button>
+          <div className={styles.lessonShell}>
+            <div className={styles.toolbar}>
+              <div className={styles.toolbarActions}>
+                <Button
+                  size="sm"
+                  appearance="ghost"
+                  onClick={() => void leaveLesson(onBackToStudy)}
+                >
+                  <ArrowLeft size={16} />
+                  Khóa học
+                </Button>
+                <Button
+                  size="sm"
+                  appearance="ghost"
+                  aria-expanded={navigationOpen}
+                  aria-controls="lesson-workspace-menu"
+                  onClick={() => setNavigationOpen((open) => !open)}
+                >
+                  {navigationOpen ? <X size={16} /> : <BookOpen size={16} />}
+                  {navigationOpen ? 'Ẩn danh sách bài học' : 'Hiện danh sách bài học'}
+                </Button>
+              </div>
+              <LessonNavFooter
+                previousLessonId={lesson.previousLessonId}
+                nextLessonId={lesson.nextLessonId}
+                onNavigate={navigateLesson}
+                compact
+              />
             </div>
-            <LessonNavFooter
-              previousLessonId={lesson.previousLessonId}
-              nextLessonId={lesson.nextLessonId}
-              onNavigate={navigateLesson}
-              compact
-            />
-          </div>
-          <div className={styles.workspace} data-collapsed={!navigationOpen || undefined}>
-            {navigationOpen && (
-              <aside id="lesson-workspace-menu" className={styles.sidebar}>
-                <LessonOutline
-                  courseId={lesson.sectionCourseId ?? courseId ?? ''}
+            <div className={styles.workspace} data-collapsed={!navigationOpen || undefined}>
+              {navigationOpen && (
+                <aside id="lesson-workspace-menu" className={styles.sidebar}>
+                  <LessonOutline
+                    courseId={lesson.sectionCourseId ?? courseId ?? ''}
+                    lesson={lesson}
+                    activeVideoId={selectedVideoId}
+                    onSelectVideo={(id) => {
+                      void selectVideo(id)
+                    }}
+                    onNavigateLesson={navigateLesson}
+                  />
+                </aside>
+              )}
+              <div
+                className={styles.viewer}
+                data-reading={isTextLesson || undefined}
+                data-video={lesson.contentType === 'VIDEO' || undefined}
+                data-tutor={lesson.owned || undefined}
+                aria-busy={switchingVideo}
+                role="region"
+                aria-label="Nội dung bài học"
+                tabIndex={0}
+              >
+                {switchingVideo && (
+                  <p role="status" className="text-sm text-text-secondary">
+                    Đang lưu và chuyển video…
+                  </p>
+                )}
+                <LessonContent
                   lesson={lesson}
+                  videoRef={videoRef}
+                  onTimeUpdate={handleTimeUpdate}
+                  onPause={handlePause}
+                  onProgressCheckpoint={saveIfAdvanced}
                   activeVideoId={selectedVideoId}
                   onSelectVideo={(id) => {
                     void selectVideo(id)
                   }}
-                  onNavigateLesson={navigateLesson}
+                  hideVideoChooser={navigationOpen}
+                  textFooter={
+                    isTextLesson ? (
+                      <LessonInfoCard
+                        lesson={lesson}
+                        completing={completing}
+                        onMarkComplete={handleMarkComplete}
+                      />
+                    ) : undefined
+                  }
                 />
-              </aside>
-            )}
-            <div
-              className={styles.viewer}
-              data-reading={isTextLesson || undefined}
-              data-tutor={lesson.owned || undefined}
-              aria-busy={switchingVideo}
-              role="region"
-              aria-label="Nội dung bài học"
-              tabIndex={0}
-            >
-              {switchingVideo && (
-                <p role="status" className="text-sm text-text-secondary">
-                  Đang lưu và chuyển video…
-                </p>
-              )}
-              <LessonContent
-                lesson={lesson}
-                videoRef={videoRef}
-                onTimeUpdate={handleTimeUpdate}
-                onPause={handlePause}
-                onProgressCheckpoint={saveIfAdvanced}
-                activeVideoId={selectedVideoId}
-                onSelectVideo={(id) => {
-                  void selectVideo(id)
-                }}
-                hideVideoChooser={navigationOpen}
-                textFooter={
-                  isTextLesson ? (
-                    <LessonInfoCard
-                      lesson={lesson}
-                      completing={completing}
-                      onMarkComplete={handleMarkComplete}
-                    />
-                  ) : undefined
-                }
-              />
-              {!isTextLesson && (
-                <LessonVideoDetails
-                  lesson={lesson}
-                  completing={completing}
-                  onMarkComplete={handleMarkComplete}
-                  onNext={navigateLesson}
+                {!isTextLesson && (
+                  <LessonVideoDetails
+                    lesson={lesson}
+                    completing={completing}
+                    onMarkComplete={handleMarkComplete}
+                  />
+                )}
+                <LessonQuizzes
+                  quizzes={lesson.quizzes}
+                  onOpenQuiz={(id) => void leaveLesson(() => onOpenQuiz(id))}
                 />
-              )}
-              <LessonQuizzes
-                quizzes={lesson.quizzes}
-                onOpenQuiz={(id) => void leaveLesson(() => onOpenQuiz(id))}
-              />
+              </div>
             </div>
           </div>
           {lesson.owned && <CourseTutorMascot onOpenTutor={() => void leaveLesson(onOpenTutor)} />}

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { CheckCircle2, FileText, Play } from '../../console/icons'
+import { Check, FileText, Play } from '../../console/icons'
 
 interface Props {
   title: string
@@ -39,7 +39,9 @@ export default function LessonOutlineItem({
         )}
         <span className="mt-0.5 shrink-0">
           {done ? (
-            <CheckCircle2 size={18} className="text-badge-success-text" />
+            <span className="grid size-5 place-items-center rounded-full bg-emerald-500 text-white shadow-[0_0_0_3px_rgb(16_185_129/0.12)]">
+              <Check size={13} strokeWidth={3} aria-hidden="true" />
+            </span>
           ) : (
             <Icon size={18} className={current ? 'text-primary-bright' : 'text-text-secondary'} />
           )}

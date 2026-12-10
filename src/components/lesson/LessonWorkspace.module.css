@@ -6,25 +6,36 @@
   overflow: hidden;
 }
 
+.lessonShell {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
 .workspace {
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: 340px minmax(0, 1fr);
+  grid-template-columns: 336px minmax(0, 1fr);
   align-items: stretch;
-  gap: 28px;
+  gap: 0;
 }
 
 .workspace[data-collapsed] {
   grid-template-columns: minmax(0, 1fr);
 }
 
+.workspace[data-collapsed] .viewer {
+  padding-left: 0;
+}
+
 .sidebar {
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  border: 1px solid var(--color-line-card);
-  border-radius: 16px;
+  border-right: 1px solid var(--color-line-card);
   background: var(--color-surface);
 }
 
@@ -32,7 +43,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 4px;
 }
 
 .viewer {
@@ -44,8 +55,14 @@
   display: grid;
   grid-auto-rows: max-content;
   align-content: start;
-  gap: 24px;
-  padding: 0 4px 16px 0;
+  gap: 16px;
+  padding: 16px 0 0 20px;
+}
+
+.viewer[data-video] > * {
+  width: 100%;
+  max-width: 1040px;
+  margin-inline: auto;
 }
 
 .toolbar {
@@ -54,15 +71,13 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  margin-bottom: 16px;
+  gap: 8px;
+  padding: 0 0 10px;
+  border-bottom: 1px solid var(--color-line-card);
 }
 
 /* Keep the reading frame fixed while the lesson inside it scrolls. */
 .viewer[data-reading] {
-  border: 1px solid var(--color-line-card);
-  border-radius: 20px;
-  background: var(--color-surface);
   padding: 0;
 }
 
@@ -74,7 +89,7 @@
 
 .toolbar button {
   color: var(--color-primary-text);
-  border-radius: 12px;
+  border-radius: 8px;
 }
 
 .toolbar button:hover:not(:disabled) {
@@ -90,8 +105,7 @@
 
 @media (max-width: 1050px) {
   .workspace {
-    grid-template-columns: 280px minmax(0, 1fr);
-    gap: 18px;
+    grid-template-columns: 320px minmax(0, 1fr);
   }
 }
 
@@ -103,5 +117,18 @@
 
   .workspace[data-collapsed] {
     grid-template-rows: minmax(0, 1fr);
+  }
+
+  .sidebar {
+    border-right: 0;
+    border-bottom: 1px solid var(--color-line-card);
+  }
+
+  .viewer {
+    padding: 12px 0 0;
+  }
+
+  .viewer[data-reading] {
+    padding: 0;
   }
 }
