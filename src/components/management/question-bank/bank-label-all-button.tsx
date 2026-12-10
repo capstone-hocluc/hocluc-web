@@ -22,7 +22,7 @@ export default function BankLabelAllButton({ labelAll, subject, subjectName, dis
         onClick={labelAll.ask}
       >
         <ListTree size={16} />
-        {labelAll.running ? 'Jev đang gán nhãn...' : 'Gán nhãn câu chưa có nhãn'}
+        {labelAll.running ? 'Jev đang gán nhãn...' : 'Gán nhãn'}
       </Button>
       {labelAll.asking && (
         <ConfirmDialog
