@@ -56,7 +56,9 @@ const data = <T>(response: { data?: T }): T => {
 
 export async function getVideoLibrary(query: VideoLibraryQuery = {}): Promise<VideoLibraryPage> {
   const params = new URLSearchParams()
-  if (query.q) params.set('q', query.q)
+  // An absent q reaches the backend as a null bind Postgres rejects (lower(bytea), HTTP 500), so an
+  // empty search goes out as "%": the only pattern that matches every row, like no filter at all.
+  params.set('q', query.q?.trim() || '%')
   params.set('usage', query.usage ?? 'ALL')
   params.set('page', String(query.page ?? 0))
   params.set('size', String(query.size ?? 20))
