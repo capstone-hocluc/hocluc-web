@@ -6,15 +6,11 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react'
-import { ComposerPrimitive, useAuiEvent, useAuiState } from '@assistant-ui/react'
+import { ComposerPrimitive, useAuiState } from '@assistant-ui/react'
 import { Gallery, Paperclip2 } from '@tailgrids/icons'
 import { cn } from '../../../lib/cn'
 import type { AiAssistantMode } from '../../../services/aiAssistantService'
-import {
-  Check,
-  ChevronDown,
-  Filter,
-} from '../../console/icons'
+import { Check, ChevronDown } from '../../console/icons'
 import { ComposerSend } from '../../assistant-ui/elements/composer'
 import { ComposerQuote } from '../../assistant-ui/elements/composer-quote'
 import { composerChip, composerTool, floating, paper } from '../../assistant-ui/elements/console-surfaces'
@@ -22,11 +18,7 @@ import Button from '../../console/button'
 import Notice from '../../console/notice'
 import type { SelectOption } from '../../console/select-field'
 import type { AiComposeSettings } from '../../../hooks/useAiAssistant'
-import QuizConfigBar from './QuizConfigBar'
-import { EXAM_FORMATS } from './exam-format'
-import { requestedCount } from './revise-request'
 import { COMPOSER_MODES, modeOf } from './composer-modes'
-import { COMPOSE_COUNTS, MOCK_COUNTS, SOLUTION_STYLES } from './quiz-config-options'
 
 /**
  * Closes a floating menu on a click outside `root` or on Escape. Spread the returned handler on `root`: inside
@@ -78,7 +70,6 @@ interface ComposerProps {
   notice: string | null
   onDismissNotice: () => void
   settings: AiComposeSettings
-  onSettingsChange: (patch: Partial<AiComposeSettings>) => void
   papers: SelectOption[]
   papersLoading: boolean
   papersError: string | null
@@ -86,8 +77,7 @@ interface ComposerProps {
   /** Lets the panel focus the message box, e.g. after a starter card filled it. */
   inputRef?: RefObject<HTMLTextAreaElement | null>
   /**
-   * `bar`: one line, as the assistant's bar at the bottom of the paper is; the mode and settings show as icons before
-   * the words.
+   * `bar`: one line, as the assistant's bar at the bottom of the paper is; the mode shows as an icon before the words.
    */
   variant?: 'panel' | 'bar'
   /** Shown between the words and the send button of the bar (its menu). */
@@ -107,7 +97,6 @@ export default function Composer({
   notice,
   onDismissNotice,
   settings,
-  onSettingsChange,
   papers,
   papersLoading,
   papersError,
@@ -120,9 +109,6 @@ export default function Composer({
   const active = modeOf(mode)
   const missingConfig = mode === 'mock-exam' && !settings.bankSourceId
   const text = useAuiState(({ composer }) => composer.text)
-  // Counts the sends; the settings menu is keyed by it, so it closes and does not cover the progress.
-  const [sends, setSends] = useState(0)
-  useAuiEvent('composer.send', () => setSends((count) => count + 1))
 
   const textarea = (
     <ComposerPrimitive.Input
@@ -140,21 +126,6 @@ export default function Composer({
       maxRows={bar ? 6 : 8}
       className="block w-full resize-none overflow-y-auto bg-transparent text-sm leading-6 text-text-primary outline-none placeholder:text-text-tertiary"
     />
-  )
-  const settingsMenu = mode !== 'ask' && (
-    <SettingsMenu
-      key={sends}
-      summary={settingsSummary(mode, settings, requestedCount(text))}
-      missing={missingConfig}
-      hasError={Boolean(mode === 'mock-exam' && papersError)}
-      compact={bar}
-    >
-      <QuizConfigBar
-        mode={mode === 'revise' ? 'compose' : mode}
-        settings={settings}
-        onChange={onSettingsChange}
-      />
-    </SettingsMenu>
   )
   // Ink once there are words to send; the send primitive turns it off while there are none (or no paper is chosen).
   const sendButton = busy ? (
@@ -204,7 +175,6 @@ export default function Composer({
             <div className="flex min-w-0 items-end gap-0.5 py-1.5 pr-1.5 pl-2">
               <div className="flex shrink-0 items-center gap-0.5">
                 {onModeChange && <ModeMenu mode={mode} onModeChange={onModeChange} compact />}
-                {settingsMenu}
               </div>
               <div className="min-w-0 flex-1 px-2 py-1">{textarea}</div>
               {trailing}
@@ -237,7 +207,6 @@ export default function Composer({
                 </div>
                 <div className="flex min-w-0 flex-1 items-center justify-end gap-0.5">
                   {onModeChange && <ModeMenu mode={mode} onModeChange={onModeChange} />}
-                  {settingsMenu}
                 </div>
                 {sendButton}
               </div>
@@ -250,33 +219,13 @@ export default function Composer({
 }
 
 /**
- * The mode menu and the settings chip alone, for a composer that brings its own box and send button (assistant-ui's
- * Thread takes them as its composer's extra).
+ * The mode menu alone, for a composer that brings its own box and send button (assistant-ui's Thread takes it as its
+ * composer's extra). Count, format, reuse share and solution style come from the request's words and the bank.
  */
-export function ComposerChips({
-  mode,
-  onModeChange,
-  settings,
-  onSettingsChange,
-  papersError,
-  countFromPrompt,
-}: Pick<ComposerProps, 'mode' | 'onModeChange' | 'settings' | 'onSettingsChange' | 'papersError'> & { countFromPrompt?: boolean }) {
-  const text = useAuiState(({ composer }) => composer.text)
-  const [sends, setSends] = useState(0)
-  useAuiEvent('composer.send', () => setSends((count) => count + 1))
+export function ComposerChips({ mode, onModeChange }: Pick<ComposerProps, 'mode' | 'onModeChange'>) {
   return (
     <div className="flex min-w-0 items-center gap-0.5">
       {onModeChange && <ModeMenu mode={mode} onModeChange={onModeChange} />}
-      {mode !== 'ask' && (
-        <SettingsMenu
-          key={sends}
-          summary={settingsSummary(mode, settings, requestedCount(text), countFromPrompt)}
-          missing={mode === 'mock-exam' && !settings.bankSourceId}
-          hasError={Boolean(mode === 'mock-exam' && papersError)}
-        >
-          <QuizConfigBar mode={mode === 'revise' ? 'compose' : mode} settings={settings} onChange={onSettingsChange} />
-        </SettingsMenu>
-      )}
     </div>
   )
 }
@@ -313,7 +262,6 @@ function ModeMenu({
           aria-hidden
           className={cn('shrink-0', mode !== 'ask' && 'text-primary-text')}
         />
-        {/* Ask has no settings chip beside it, so its label always fits. */}
         <span
           className={cn(
             'min-w-0 truncate',
@@ -375,97 +323,6 @@ function ModeMenu({
               </button>
             )
           })}
-        </div>
-      )}
-    </div>
-  )
-}
-
-const labelOf = (options: readonly SelectOption[], id: string) =>
-  options.find((option) => option.id === id)?.label
-
-/**
- * One line telling the current compose settings, e.g. "10 câu · VACT 2025 · Dùng lại 20% · Lời giải gọn". The count is
- * the one the typed words ask for when they name one: that is what the run will write. The bank paper of "Mô phỏng
- * đề" is left out: the sources block above the composer already shows it.
- */
-function settingsSummary(
-  mode: Exclude<AiAssistantMode, 'ask'>,
-  settings: AiComposeSettings,
-  typedCount: number | null,
-  countFromPrompt = false,
-) {
-  const count = typedCount
-    ? `${typedCount} câu`
-    : countFromPrompt ? undefined : (labelOf(mode === 'compose' ? COMPOSE_COUNTS : MOCK_COUNTS, String(settings.questionCount)) ??
-      (typeof settings.questionCount === 'number' ? `${settings.questionCount} câu` : undefined))
-  const format = mode === 'compose' ? labelOf(EXAM_FORMATS, settings.examFormat) : undefined
-  const reuse =
-    settings.bankRatio > 0 ? `Dùng lại ${Math.round(settings.bankRatio * 100)}%` : 'Không dùng lại'
-  const solution = labelOf(SOLUTION_STYLES, settings.solutionStyle)
-  return [count, format, reuse, solution && `Lời giải ${solution.toLowerCase()}`]
-    .filter(Boolean)
-    .join(' · ')
-}
-
-/**
- * The settings a request rarely says in words, behind one small chip of the composer. The chip's title sums up what
- * the run will use, the count the words ask for included.
- */
-function SettingsMenu({
-  summary,
-  missing,
-  hasError,
-  compact = false,
-  children,
-}: {
-  summary: string
-  missing: boolean
-  hasError: boolean
-  /** Only the icon, as the bar shows it. */
-  compact?: boolean
-  children: ReactNode
-}) {
-  const [open, setOpen] = useState(false)
-  const root = useRef<HTMLDivElement>(null)
-  const onEscape = useDismiss(open, setOpen, root)
-  const attention = missing || hasError
-
-  return (
-    <div ref={root} onKeyDown={onEscape} className="flex min-w-0 shrink">
-      <button
-        type="button"
-        aria-expanded={open}
-        aria-label="Tùy chọn"
-        title={summary || 'Tùy chọn'}
-        onClick={() => setOpen((value) => !value)}
-        className={cn(composerChip, 'gap-1', attention && 'text-danger hover:text-danger')}
-      >
-        <Filter
-          size={14}
-          strokeWidth={1.7}
-          aria-hidden
-          className={cn('shrink-0', !compact && '@max-sm:hidden')}
-        />
-        <span className={cn('min-w-0 truncate', compact && 'sr-only')}>
-          {missing ? 'Chọn cấu hình đề' : 'Tùy chọn'}
-        </span>
-        <ChevronDown
-          size={12}
-          strokeWidth={1.8}
-          aria-hidden
-          className={cn('shrink-0 opacity-60 transition-transform', open && 'rotate-180')}
-        />
-      </button>
-      {open && (
-        // The selects inside portal their option lists into this box, so picking one is not a click outside.
-        <div
-          role="dialog"
-          aria-label="Tùy chọn"
-          data-select-portal=""
-          className={cn(menuAt(compact), 'max-w-[360px] p-2')}
-        >
-          {children}
         </div>
       )}
     </div>

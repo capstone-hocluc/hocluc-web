@@ -76,7 +76,7 @@ export default function EmbeddedAssistantDock({
   const request = chat.confirmRequest
   const canConfirm = request?.action === 'compose' || request?.action === 'mock'
   const panel = (
-    <ChatPanel messages={chat.messages} mode="compose" countFromPrompt pending={chat.running} loading={loading}
+    <ChatPanel messages={chat.messages} mode="compose" pending={chat.running} loading={loading}
       greeting={greeting} notice={chat.notice} onDismissNotice={() => chat.setNotice(null)}
       settings={chat.settings} onSettingsChange={(patch) => chat.setSettings((previous) => ({ ...previous, ...patch }))}
       papers={chat.papers} papersLoading={chat.papersLoading} papersError={chat.papersError} onReloadPapers={chat.reloadPapers}

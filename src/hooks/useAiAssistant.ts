@@ -623,11 +623,12 @@ export function useAiAssistant(
       const next = await getAiDraft(conversationId)
       if (generationRef.current !== generation || draftRefreshSequence.current !== sequence) return false
       updateDraft(next)
+      showSettings(settingsFromConfig(next.draft?.config, settingsRef.current))
       return true
     } catch {
       return false
     }
-  }, [updateDraft])
+  }, [showSettings, updateDraft])
 
   /**
    * Reads what the server wrote on the draft when it took a request: what the request asks for (the count read from
@@ -640,10 +641,12 @@ export function useAiAssistant(
       const current = draftRef.current
       if (generationRef.current !== generation || activeIdRef.current !== conversationId || !current) return
       updateDraft({ ...current, draft: next.draft })
+      // The format, reuse share and solution style the server read from the request.
+      showSettings(settingsFromConfig(next.draft?.config, settingsRef.current))
     } catch {
       // The draft is read whole when the run ends.
     }
-  }, [updateDraft])
+  }, [showSettings, updateDraft])
 
   /** An exam run the server took has ended and the exam's draft was read again: the answer key is due. */
   const examRunEnded = useCallback((conversationId: string, runMode: AiAssistantMode, agent = false) => {
@@ -1144,11 +1147,10 @@ export function useAiAssistant(
         return { examFormat: settings.examFormat, solutionStyle: settings.solutionStyle, instruction: text, items: revise }
       }
       if (runMode === 'ask') return document ? { document } : undefined
+      // The format, the share taken from the bank and the solution style come from the words and the bank: the server
+      // decides them and the draft's config tells them back.
       return {
-        examFormat: settings.examFormat,
         ...(!embedded ? { questionCount: settings.questionCount } : {}),
-        bankRatio: settings.bankRatio,
-        solutionStyle: settings.solutionStyle,
         instruction: text,
         ...(runMode === 'mock-exam' && (compose?.bankSourceId || settings.bankSourceId)
           ? { bankSourceId: compose?.bankSourceId || settings.bankSourceId }
