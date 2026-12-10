@@ -230,7 +230,6 @@ export default function ChatBar({
               notice={notice}
               onDismissNotice={onDismissNotice}
               settings={settings}
-              onSettingsChange={onSettingsChange}
               papers={papers}
               papersLoading={papersLoading}
               papersError={papersError}

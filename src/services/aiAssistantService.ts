@@ -365,10 +365,14 @@ export type AiTextEdit = { editId: string } & (
 export type AiSheetEdit = AiQuestionEdit | AiTextEdit
 
 /** What the assistant left for the teacher to agree to before it changes the exam. */
+/**
+ * `after` on a new exam: the work the teacher asked for on the sheet outside the questions (a header line, a centre's
+ * name, instructions), sent as the assistant's next turn once the exam is written.
+ */
 export type AiConfirmRequest =
-  | { action: 'compose'; total: number; kept: number; content: string }
+  | { action: 'compose'; total: number; kept: number; content: string; after?: string }
   /** A mock of a paper the bank has read: `sourceId` is that paper, `content` the teacher's request for it. */
-  | { action: 'mock'; sourceId: string; name: string; total: number; content: string }
+  | { action: 'mock'; sourceId: string; name: string; total: number; content: string; after?: string }
   | ({ action: 'remove' } & AiQuestionEdit)
   | ({ action: 'import' } & AiPaperImport)
 

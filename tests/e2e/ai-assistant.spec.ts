@@ -895,11 +895,8 @@ async function openAssistant(page: Page) {
   // Wait for the restored session and lazy editor before checking its controls.
   await expect(docEditor(page)).toHaveAttribute('contenteditable', 'true', { timeout: 15_000 })
   await expect(page.getByRole('complementary', { name: 'Trợ lý AI' })).toBeVisible()
-  // The compose settings sit behind the "Tùy chọn" chip; its title sums them up, with no subject in it.
-  await expect(page.getByRole('button', { name: 'Tùy chọn', exact: true })).toHaveAttribute(
-    'title',
-    '5 câu · VACT 2025 · Dùng lại 20% · Lời giải đầy đủ'
-  )
+  // The composer has no settings chip: the request's words and the bank decide the format, reuse and solutions.
+  await expect(page.getByRole('button', { name: 'Tùy chọn', exact: true })).toHaveCount(0)
 }
 
 async function sendCompose(page: Page, text = 'Soạn 2 câu đại số cơ bản') {
@@ -1005,9 +1002,9 @@ test('the question bank opens the assistant, whose compose settings ask for no s
 
   await expect(page).toHaveURL(/\/console\/manager\/ai-assistant$/)
   await expect(page.getByRole('complementary', { name: 'Trợ lý AI' })).toBeVisible()
-  await page.getByRole('button', { name: 'Tùy chọn', exact: true }).click()
-  // The request names the subject ("10 câu Toán"); the settings have no subject to pick.
-  await expect(page.getByText('Định dạng đề', { exact: true })).toBeVisible()
+  // The request names the subject ("10 câu Toán") and the settings: there is nothing to pick beside the composer.
+  await expect(page.getByRole('button', { name: 'Tùy chọn', exact: true })).toHaveCount(0)
+  await expect(page.getByText('Định dạng đề', { exact: true })).toHaveCount(0)
   await expect(page.getByText('Môn học', { exact: true })).toHaveCount(0)
   await expect(page.getByRole('textbox', { name: 'Tin nhắn cho trợ lý AI' })).toHaveAttribute('placeholder', /Soạn 10 câu Toán/)
   await expect(page.getByRole('textbox', { name: 'Tên đề thi' })).toBeDisabled()
@@ -1092,9 +1089,13 @@ test('a compose run streams its stages and items into the paper', async ({ page 
   expect(sent?.body).toMatchObject({
     content: 'Soạn 2 câu đại số cơ bản',
     mode: 'compose',
-    config: { examFormat: 'VACT_2025', questionCount: 5, bankRatio: 0.2, solutionStyle: 'full' },
+    config: { questionCount: 5, instruction: 'Soạn 2 câu đại số cơ bản' },
   })
+  // The server reads the subject, format, reuse share and solution style from the words and the bank.
   expect(sent?.body).not.toHaveProperty('config.subjectId')
+  expect(sent?.body).not.toHaveProperty('config.examFormat')
+  expect(sent?.body).not.toHaveProperty('config.bankRatio')
+  expect(sent?.body).not.toHaveProperty('config.solutionStyle')
 })
 
 test('an AI-written question shows its pattern by name', async ({ page }) => {
@@ -2231,22 +2232,17 @@ test('the key names the questions the check judged easier or harder than asked, 
   ])
 })
 
-test('a short solution style is asked for and shown, and the key is written again without doubling', async ({ page }) => {
-  const { state } = await installAiFixture(page)
+test('a short solution style the server read from the words is shown, and the key is written again without doubling', async ({ page }) => {
+  // The words ask for short solutions; the server keeps that in the draft's config, which the page reads back.
+  const { state } = await installAiFixture(page, 'MANAGER', {
+    draftConfig: () => ({ examFormat: 'VACT_2025', questionCount: 5, bankRatio: 0.2, solutionStyle: 'short' }),
+  })
   await openAssistant(page)
   const sheet = docEditor(page)
-  await page.getByRole('button', { name: 'Tùy chọn', exact: true }).click()
-  await page.getByRole('dialog', { name: 'Tùy chọn' }).getByRole('button', { name: /Lời giải/ }).click()
-  await page.getByRole('option', { name: 'Gọn', exact: true }).click()
-  await page.keyboard.press('Escape')
-  await expect(page.getByRole('button', { name: 'Tùy chọn', exact: true })).toHaveAttribute(
-    'title',
-    '5 câu · VACT 2025 · Dùng lại 20% · Lời giải gọn'
-  )
-  await sendCompose(page)
+  await sendCompose(page, 'Soạn 2 câu đại số cơ bản, lời giải gọn')
 
   const sent = state.requests.find((entry) => entry.method === 'POST' && entry.path === `${BASE}/conversations/conv-1/messages`)
-  expect(sent?.body).toMatchObject({ config: { solutionStyle: 'short' } })
+  expect(sent?.body).not.toHaveProperty('config.solutionStyle')
   const short = ['HƯỚNG DẪN GIẢI', 'Câu 1. Chọn A.', 'Vì vậy chọn A.', 'Câu 2. Chọn A.', 'Vì vậy chọn A.']
   await expect.poll(async () => (await afterEndLine(sheet)).slice(3)).toEqual(short)
 
@@ -2254,14 +2250,6 @@ test('a short solution style is asked for and shown, and the key is written agai
   await page.getByRole('button', { name: 'Cập nhật đáp án', exact: true }).click()
   await expect.poll(async () => (await afterEndLine(sheet)).slice(3)).toEqual(short)
   await expect(sheet.getByRole('heading', { name: 'BẢNG ĐÁP ÁN', exact: true })).toHaveCount(1)
-
-  // A teacher who wants the full guide after all picks it and asks again.
-  await page.getByRole('button', { name: 'Tùy chọn', exact: true }).click()
-  await page.getByRole('dialog', { name: 'Tùy chọn' }).getByRole('button', { name: /Lời giải/ }).click()
-  await page.getByRole('option', { name: 'Đầy đủ', exact: true }).click()
-  await page.keyboard.press('Escape')
-  await page.getByRole('button', { name: 'Cập nhật đáp án', exact: true }).click()
-  await expect.poll(async () => (await afterEndLine(sheet)).slice(3)).toEqual(['HƯỚNG DẪN GIẢI', ...FULL_GUIDE(1), ...FULL_GUIDE(2)])
   await expect(sheet.getByRole('heading', { name: 'HƯỚNG DẪN GIẢI', exact: true })).toHaveCount(1)
 })
 
@@ -3100,28 +3088,14 @@ test('a new conversation starts from the default settings, not from the exam it 
   })
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/console/manager/ai-assistant?c=conv-1')
-  const chip = page.getByRole('button', { name: 'Tùy chọn', exact: true })
-  await expect(chip).toHaveAttribute('title', /^30 câu/)
+  await expect(page.getByRole('textbox', { name: 'Tên đề thi' })).toHaveValue('Đề cũ')
 
   await page.getByRole('complementary', { name: 'Trợ lý AI', exact: true }).getByRole('button', { name: 'Cuộc trò chuyện mới', exact: true }).click()
-  await expect(chip).toHaveAttribute('title', /^5 câu/)
 
   await page.getByRole('textbox', { name: 'Tin nhắn cho trợ lý AI' }).fill('Soạn đề đại số')
   await page.getByRole('button', { name: 'Gửi tin nhắn' }).click()
   await expect.poll(() => messagePosts(state).length).toBeGreaterThan(0)
   expect(messagePosts(state).at(-1)?.body).toMatchObject({ config: { questionCount: 5 } })
-})
-
-test('the settings menu closes when a message is sent', async ({ page }) => {
-  await installAiFixture(page, 'MANAGER', { endless: true })
-  await openAssistant(page)
-
-  await page.getByRole('button', { name: 'Tùy chọn', exact: true }).click()
-  await expect(page.getByRole('dialog', { name: 'Tùy chọn' })).toBeVisible()
-  await page.getByRole('textbox', { name: 'Tin nhắn cho trợ lý AI' }).fill('Soạn đề kiểm tra')
-  await page.getByRole('textbox', { name: 'Tin nhắn cho trợ lý AI' }).press('Enter')
-
-  await expect(page.getByRole('dialog', { name: 'Tùy chọn' })).toHaveCount(0)
 })
 
 test('a failed send leaves no empty exam behind and can be tried again', async ({ page }) => {
@@ -3249,16 +3223,10 @@ test('stopping a revise of the new exam keeps the new exam, not the one replaced
   await expect(page.getByText(CONFLICT_NOTICE)).toHaveCount(0)
 })
 
-test('the plan step tells what it changed, and the config chip follows the count the words ask for', async ({ page }) => {
+test('the plan step tells what it changed', async ({ page }) => {
   await installAiFixture(page, 'MANAGER', { planNotes: ['Đề tối đa 120 câu; yêu cầu 500 câu được rút về 120.'] })
   await openAssistant(page)
-  const chip = page.getByRole('button', { name: 'Tùy chọn', exact: true })
   const input = page.getByRole('textbox', { name: 'Tin nhắn cho trợ lý AI' })
-
-  await input.fill('Soạn 10 câu Toán')
-  await expect(chip).toHaveAttribute('title', '10 câu · VACT 2025 · Dùng lại 20% · Lời giải đầy đủ')
-  await input.fill('Sửa câu 2 cho khó hơn')
-  await expect(chip).toHaveAttribute('title', '5 câu · VACT 2025 · Dùng lại 20% · Lời giải đầy đủ')
 
   await input.fill('Soạn 2 câu đại số cơ bản')
   await page.getByRole('button', { name: 'Gửi tin nhắn' }).click()
@@ -3270,7 +3238,7 @@ test('the plan step tells what it changed, and the config chip follows the count
   await expect(page.getByText(/\d+ ô|· mô phỏng|P2 ·/)).toHaveCount(0)
 })
 
-test('a reload opens the exam named in the address, with the config it was last asked with', async ({ page }) => {
+test('a reload opens the exam named in the address', async ({ page }) => {
   const older: Conversation = { id: 'conv-1', title: 'Đề cũ', subjectId: null, mode: 'compose', createdAt: stamp, updatedAt: stamp }
   const newest: Conversation = { id: 'conv-2', title: 'Đề mới nhất', subjectId: null, mode: 'compose', createdAt: stamp, updatedAt: stamp }
   await installAiFixture(page, 'MANAGER', {
@@ -3289,10 +3257,6 @@ test('a reload opens the exam named in the address, with the config it was last 
   await page.goto('/console/manager/ai-assistant?c=conv-1')
 
   await expect(page.getByRole('textbox', { name: 'Tên đề thi' })).toHaveValue('Đề cũ')
-  await expect(page.getByRole('button', { name: 'Tùy chọn', exact: true })).toHaveAttribute(
-    'title',
-    '10 câu · VACT 2018 · Dùng lại 40% · Lời giải gọn'
-  )
   expect(new URL(page.url()).searchParams.get('c')).toBe('conv-1')
 
   await page.getByRole('list', { name: 'Đề của tôi', exact: true }).getByRole('button', { name: 'Đề mới nhất' }).click()
