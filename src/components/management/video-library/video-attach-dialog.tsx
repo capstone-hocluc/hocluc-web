@@ -1,15 +1,19 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import Button from '../../console/button'
 import ConsoleDialog from '../../console/dialog'
 import Field from '../../console/form-field'
 import Notice from '../../console/notice'
-import SelectField from '../../console/select-field'
+import SearchSelectField from '../../console/search-select-field'
 import { addLessonVideo } from '../../../services/lessonAdminService'
 import type { VideoLibraryItem } from '../../../services/videoLibraryService'
 import { crudError } from '../crud/crud-errors'
-import { useLessonTarget } from './use-lesson-target'
+import {
+  loadChapterOptions,
+  loadCourseOptions,
+  loadVideoLessonOptions,
+} from './lesson-target-options'
 
-/** Attaches one library video to a video lesson picked as course, chapter, lesson. */
+/** Attaches one library video to a video lesson picked as course, chapter, lesson, each searchable. */
 export default function VideoAttachDialog({
   video,
   onClose,
@@ -24,21 +28,16 @@ export default function VideoAttachDialog({
   const [lessonId, setLessonId] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const target = useLessonTarget(courseId, chapterId)
   const used = new Set((video.usages ?? []).map((usage) => usage.lessonId))
-  const lessonOptions = target.lessons.map((lesson) => ({
-    id: lesson.id,
-    label: used.has(lesson.id) ? `${lesson.title} (đã gắn)` : lesson.title,
-  }))
-  const lesson = target.lessons.find((item) => item.id === lessonId)
+  const lessonTitles = useRef(new Map<string, string>())
 
   async function attach() {
-    if (!lesson || busy) return
+    if (!lessonId || busy) return
     setBusy(true)
     setError('')
     try {
-      await addLessonVideo(lesson.id, { fileId: video.fileId })
-      onAttached(lesson.title)
+      await addLessonVideo(lessonId, { fileId: video.fileId })
+      onAttached(lessonTitles.current.get(lessonId) ?? '')
     } catch (err) {
       setError(crudError(err))
       setBusy(false)
@@ -57,7 +56,7 @@ export default function VideoAttachDialog({
           <Button appearance="outline" onClick={onClose} disabled={busy}>
             Hủy
           </Button>
-          <Button onClick={() => void attach()} disabled={busy || !lesson || used.has(lessonId)}>
+          <Button onClick={() => void attach()} disabled={busy || !lessonId || used.has(lessonId)}>
             {busy ? 'Đang gắn...' : 'Gắn vào bài'}
           </Button>
         </>
@@ -67,20 +66,19 @@ export default function VideoAttachDialog({
         <p className="m-0 text-sm font-medium break-words text-text-primary">
           {video.title || video.fileName}
         </p>
-        {(error || target.error) && (
+        {error && (
           <Notice tone="danger">
-            <span role="alert">{error || target.error}</span>
+            <span role="alert">{error}</span>
           </Notice>
         )}
         <Field label="Khóa học">
-          <SelectField
+          <SearchSelectField
             ariaLabel="Khóa học"
-            placeholder={
-              target.loading && target.courses.length === 0 ? 'Đang tải...' : 'Chọn khóa học'
-            }
-            options={target.courses}
+            placeholder="Chọn khóa học"
+            searchPlaceholder="Tìm khóa học"
             value={courseId}
             disabled={busy}
+            loadPage={loadCourseOptions}
             onChange={(value) => {
               setCourseId(value)
               setChapterId('')
@@ -89,12 +87,14 @@ export default function VideoAttachDialog({
           />
         </Field>
         <Field label="Chương">
-          <SelectField
+          <SearchSelectField
+            key={courseId}
             ariaLabel="Chương"
             placeholder="Chọn chương"
-            options={target.chapters}
+            searchPlaceholder="Tìm chương"
             value={chapterId}
             disabled={busy || !courseId}
+            loadPage={(term) => loadChapterOptions(courseId, term)}
             onChange={(value) => {
               setChapterId(value)
               setLessonId('')
@@ -102,16 +102,20 @@ export default function VideoAttachDialog({
           />
         </Field>
         <Field label="Bài học video">
-          <SelectField
+          <SearchSelectField
+            key={chapterId}
             ariaLabel="Bài học video"
-            placeholder={
-              chapterId && !target.loading && lessonOptions.length === 0
-                ? 'Chương này chưa có bài video'
-                : 'Chọn bài'
-            }
-            options={lessonOptions}
+            placeholder="Chọn bài"
+            searchPlaceholder="Tìm bài"
             value={lessonId}
-            disabled={busy || !chapterId || lessonOptions.length === 0}
+            disabled={busy || !chapterId}
+            loadPage={async (term) => {
+              const page = await loadVideoLessonOptions(chapterId, term, used)
+              page.options.forEach((option) =>
+                lessonTitles.current.set(option.id, option.selectedLabel ?? option.label)
+              )
+              return page
+            }}
             onChange={setLessonId}
           />
         </Field>

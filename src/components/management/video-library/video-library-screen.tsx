@@ -158,7 +158,6 @@ export default function VideoLibraryScreen({
             columns={videoLibraryColumns({
               readOnly,
               busy,
-              onPreview: setPreview,
               onAttach: (item) => {
                 setNotice('')
                 setAttaching(item)
@@ -169,6 +168,7 @@ export default function VideoLibraryScreen({
               },
             })}
             data={resource.data?.content ?? []}
+            onRowClick={(video) => setPreview(video)}
             getRowKey={(video) => video.fileId}
           />
           <div className="flex flex-col gap-3 border-t border-card-border px-5 py-4">

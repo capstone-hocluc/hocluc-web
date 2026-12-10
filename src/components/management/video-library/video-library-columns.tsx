@@ -9,16 +9,14 @@ import VideoUsageList from './video-usage-list'
 interface Options {
   readOnly: boolean
   busy: boolean
-  onPreview: (video: VideoLibraryItem) => void
   onAttach: (video: VideoLibraryItem) => void
   onDelete: (video: VideoLibraryItem) => void
 }
 
-/** The library table: the video, the lessons using it, who uploaded it, when, and its actions. */
+/** The library table: the video, the lessons using it, who uploaded it, when, and its actions. A row click previews it. */
 export function videoLibraryColumns({
   readOnly,
   busy,
-  onPreview,
   onAttach,
   onDelete,
 }: Options): ColumnDef<VideoLibraryItem>[] {
@@ -76,10 +74,8 @@ export function videoLibraryColumns({
         const video = row.original
         const used = video.usageCount > 0
         return (
-          <div className="flex justify-end gap-2">
-            <Button size="sm" appearance="outline" disabled={busy} onClick={() => onPreview(video)}>
-              Xem trước
-            </Button>
+          // the row opens the preview; its buttons do their own thing only
+          <div className="flex justify-end gap-2" onClick={(event) => event.stopPropagation()}>
             {!readOnly && (
               <Button
                 size="sm"
