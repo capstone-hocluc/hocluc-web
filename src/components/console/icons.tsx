@@ -107,6 +107,7 @@ export {
   TrendUp2 as TrendingUp,
   Crown1 as Trophy,
   Volume1 as Volume2,
+  Upload1 as Upload,
   Video,
   XmarkCircle as XCircle,
 } from '@tailgrids/icons'
