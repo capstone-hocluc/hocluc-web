@@ -1,9 +1,10 @@
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { cn } from '../../../lib/cn'
 import Button from '../../console/button'
+import FileField from '../../console/file-field'
+import Notice from '../../console/notice'
 import { fieldControlClass, RequiredMark } from '../../console/form-field'
 import { imageFileProblem, uploadPublicImage } from '../../../services/fileService'
-import { courseImageSrc } from './course-image-src'
 
 interface Props {
   /** Form field the chosen address is submitted under. */
@@ -18,7 +19,7 @@ interface Props {
   required?: boolean
 }
 
-// Image picker with two ways in on one row: paste an address, or upload a file from the computer.
+// Paste an image address or upload a file to set the same form value.
 // Either way the form submits one address through a hidden input.
 export default function CourseImageField({
   name,
@@ -31,17 +32,14 @@ export default function CourseImageField({
   const [value, setValue] = useState(defaultValue)
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState('')
-  const [previewFailed, setPreviewFailed] = useState(false)
-  const picker = useRef<HTMLInputElement>(null)
 
   function change(next: string) {
     setValue(next)
     onChange?.(next)
-    setPreviewFailed(false)
     setError('')
   }
 
-  async function pick(file?: File) {
+  async function pick(file: File | null) {
     if (!file) return
     const problem = imageFileProblem(file)
     if (problem) {
@@ -58,11 +56,8 @@ export default function CourseImageField({
     } finally {
       setUploading(false)
       onUploadingChange?.(false)
-      if (picker.current) picker.current.value = ''
     }
   }
-
-  const previewSrc = courseImageSrc(value)
 
   return (
     <div
@@ -81,52 +76,29 @@ export default function CourseImageField({
           maxLength={2000}
           value={value}
           onChange={(event) => change(event.target.value)}
-          placeholder="Dán link ảnh https://… hoặc tải ảnh lên"
+          placeholder="https://…"
           disabled={disabled || uploading}
           className={cn(fieldControlClass, 'min-w-0 flex-1')}
         />
-        <Button
-          appearance="outline"
-          disabled={disabled || uploading}
-          onClick={() => picker.current?.click()}
-        >
-          {uploading ? 'Đang tải lên...' : 'Tải ảnh lên'}
-        </Button>
         {value && !uploading && (
           <Button appearance="ghost" disabled={disabled} onClick={() => change('')}>
             Bỏ ảnh
           </Button>
         )}
-        <input
-          ref={picker}
-          type="file"
-          accept="image/png,image/jpeg,image/webp"
-          className="hidden"
-          tabIndex={-1}
-          onChange={(event) => void pick(event.target.files?.[0])}
-        />
       </div>
-      <p className="text-xs font-normal text-text-tertiary">
-        Tải ảnh PNG, JPG hoặc WebP, tối đa 5MB.
-      </p>
+      <FileField
+        value={null}
+        accept="image/png,image/jpeg,image/webp"
+        ariaLabel="Tải ảnh lên"
+        placeholder={uploading ? 'Đang tải ảnh lên…' : 'Tải ảnh lên (PNG, JPG, WebP · tối đa 5 MB)'}
+        disabled={disabled || uploading}
+        onChange={(file) => void pick(file)}
+      />
       {error && (
-        <p role="alert" className="text-xs font-normal text-badge-error-text">
-          {error}
-        </p>
+        <Notice tone="danger">
+          <span role="alert">{error}</span>
+        </Notice>
       )}
-      {previewSrc &&
-        (previewFailed ? (
-          <p className="text-xs font-normal text-text-tertiary">
-            Chưa xem trước được ảnh này. Kiểm tra lại địa chỉ.
-          </p>
-        ) : (
-          <img
-            src={previewSrc}
-            alt="Ảnh khóa học đã chọn"
-            onError={() => setPreviewFailed(true)}
-            className="aspect-video w-full max-w-64 rounded-lg border border-card-border object-cover"
-          />
-        ))}
     </div>
   )
 }

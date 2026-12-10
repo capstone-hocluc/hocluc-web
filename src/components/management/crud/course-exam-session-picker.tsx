@@ -135,7 +135,7 @@ export default function CourseExamSessionPicker({
         >
           {groups.map(({ year, sessions }) => (
             <SelectSection key={year.id}>
-              <SelectHeader className="px-2 py-1.5 text-xs font-semibold text-text-tertiary uppercase">
+              <SelectHeader className="px-2 py-1.5 text-sm font-semibold text-text-secondary">
                 {year.name}
               </SelectHeader>
               {sessions.map((session) => (
@@ -163,7 +163,7 @@ export default function CourseExamSessionPicker({
         </SelectContent>
       </Select>
       {nothing && (
-        <p className="text-xs text-text-tertiary">
+        <p className="text-sm text-text-tertiary">
           Chưa có đợt thi nào sắp tới{roundNo != null ? ` cho đợt ${roundNo}` : ''}. Thêm ở tab “Đợt
           thi” của trang Khóa học.
         </p>

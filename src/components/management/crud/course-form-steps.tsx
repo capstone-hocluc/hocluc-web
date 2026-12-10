@@ -21,12 +21,18 @@ export default function CourseFormSteps({
   onOpen: (id: string) => void
 }) {
   return (
-    <ol aria-label="Các bước" className="flex items-center gap-3 overflow-x-auto border-b border-card-border px-5 py-4">
+    <ol aria-label="Các bước" className="flex items-center gap-3 flex-wrap px-5 py-4">
       {steps.map((step, position) => {
         const active = step.id === current
         const done = !active && step.seen && step.missing === 0
         return (
-          <li key={step.id} className={cn('flex min-w-0 items-center gap-3', position < steps.length - 1 && 'flex-1')}>
+          <li
+            key={step.id}
+            className={cn(
+              'flex min-w-0 items-center gap-3',
+              position < steps.length - 1 && 'sm:flex-1'
+            )}
+          >
             <button
               type="button"
               aria-current={active ? 'step' : undefined}
@@ -46,20 +52,25 @@ export default function CourseFormSteps({
                 {done ? <Check size={16} aria-hidden="true" /> : position + 1}
               </span>
               <span className="flex flex-col">
-                <span className={cn('text-sm font-medium whitespace-nowrap', active ? 'text-text-primary' : 'text-text-secondary')}>
-                  {step.label}
-                </span>
                 <span
                   className={cn(
-                    'text-xs whitespace-nowrap',
-                    step.missing > 0 ? 'text-badge-warning-text' : done ? 'text-badge-success-text' : 'text-text-tertiary'
+                    'text-sm font-medium whitespace-nowrap',
+                    active ? 'text-text-primary' : 'text-text-secondary'
                   )}
                 >
+                  {step.label}
+                </span>
+                <span className="sr-only">
                   {step.missing > 0 ? `Thiếu ${step.missing}` : step.seen ? 'Đã đủ' : 'Chưa mở'}
                 </span>
               </span>
             </button>
-            {position < steps.length - 1 && <span aria-hidden="true" className="h-px min-w-6 flex-1 bg-card-border" />}
+            {position < steps.length - 1 && (
+              <span
+                aria-hidden="true"
+                className="hidden h-px min-w-6 flex-1 bg-card-border sm:block"
+              />
+            )}
           </li>
         )
       })}
