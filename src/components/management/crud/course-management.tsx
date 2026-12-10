@@ -9,7 +9,7 @@ import Status from '../../console/status'
 import Notice from '../../console/notice'
 import ConfirmDialog from '../../console/confirm-dialog'
 import ScheduleResourceState from '../../console/schedule/schedule-resource-state'
-import { Plus } from '../../console/icons'
+import { FileText, Plus } from '../../console/icons'
 import { Pagination } from '../../tailgrids/core/pagination'
 import { useCurrentUser } from '../../../hooks/useCurrentUser'
 import { useScheduleResource } from '../../../hooks/useScheduleResource'
@@ -27,6 +27,7 @@ import CourseEditorPage from './course-editor-page'
 import { leaveCourseView, pushCourseView, readCourseView, replaceCourseView, type CourseView } from './course-view-url'
 import CategoryEditorDialog from './category-editor-dialog'
 import CourseDetailScreen from './course-detail-screen'
+import CourseImportDialog from './course-import-dialog'
 import CourseCard from './course-card'
 import CourseRejectDialog from './course-reject-dialog'
 import CourseRowActions, { type CourseRowHandlers } from './course-row-actions'
@@ -121,6 +122,7 @@ export default function CourseManagement({
     null
   )
   const [rejecting, setRejecting] = useState<CourseAdmin | null>(null)
+  const [importing, setImporting] = useState(false)
   const { profile } = useCurrentUser()
   const role = profile?.role
   const manageSubjects = !readOnly && canManageSubjects(role)
@@ -306,6 +308,13 @@ export default function CourseManagement({
     subjectCounts.reload()
     resource.reload()
   }
+  // The dialog stays open on the courses it made; the list behind it is already the new one.
+  const coursesImported = () => {
+    setNotice('Đã nhập khóa học từ Excel.')
+    resource.reload()
+    pending.reload()
+    subjectCounts.reload()
+  }
   if (view.kind === 'detail')
     return (
       <CourseDetailScreen
@@ -452,6 +461,12 @@ export default function CourseManagement({
                 Tạo môn học
               </Button>
             )}
+            {manageSubjects && (
+              <Button appearance="outline" onClick={() => setImporting(true)} disabled={busy}>
+                <FileText size={16} />
+                Nhập Excel
+              </Button>
+            )}
             {!readOnly && (
               <Button
                 onClick={() => go({ kind: 'edit', id: null })}
@@ -561,6 +576,16 @@ export default function CourseManagement({
             categories.reload()
           }}
           onSaved={categorySaved}
+        />
+      )}
+      {importing && (
+        <CourseImportDialog
+          onClose={() => setImporting(false)}
+          onImported={coursesImported}
+          onOpenCourse={(id) => {
+            setImporting(false)
+            openDetail(id)
+          }}
         />
       )}
       {deleting && (
