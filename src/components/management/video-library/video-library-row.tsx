@@ -3,25 +3,18 @@ import { formatDate } from '../crud/crud-format'
 import type { VideoLibraryItem } from '../../../services/videoLibraryService'
 import { formatFileSize, formatVideoDuration } from './video-library-format'
 import VideoThumb from './video-thumb'
+import VideoUsageList from './video-usage-list'
 
 interface Props {
   video: VideoLibraryItem
   readOnly: boolean
   busy: boolean
   onPreview: (video: VideoLibraryItem) => void
-  onUsage: (video: VideoLibraryItem) => void
   onDelete: (video: VideoLibraryItem) => void
 }
 
-/** One library video: picture, name, one line of facts and its actions. */
-export default function VideoLibraryRow({
-  video,
-  readOnly,
-  busy,
-  onPreview,
-  onUsage,
-  onDelete,
-}: Props) {
+/** One library video: picture, name, one line of facts, where it is used and its actions. */
+export default function VideoLibraryRow({ video, readOnly, busy, onPreview, onDelete }: Props) {
   const used = video.usageCount > 0
   return (
     <li className="grid grid-cols-[5rem_minmax(0,1fr)] items-center gap-x-4 gap-y-3 border-b border-card-border px-5 py-3 last:border-b-0 sm:grid-cols-[7rem_minmax(0,1fr)_auto]">
@@ -37,20 +30,13 @@ export default function VideoLibraryRow({
           {video.uploadedByName && ` · ${video.uploadedByName}`}
           {' · '}
           {formatDate(video.createdAt)}
-          {' · '}
-          {used ? (
-            <b className="font-semibold text-text-primary">dùng ở {video.usageCount} bài</b>
-          ) : (
-            'chưa dùng'
-          )}
+          {!used && ' · chưa dùng'}
         </span>
+        {used && <VideoUsageList usages={video.usages ?? []} total={video.usageCount} />}
       </div>
       <div className="col-span-2 flex flex-wrap gap-2 sm:col-span-1 sm:justify-end">
         <Button size="sm" appearance="outline" disabled={busy} onClick={() => onPreview(video)}>
           Xem trước
-        </Button>
-        <Button size="sm" appearance="outline" disabled={busy} onClick={() => onUsage(video)}>
-          Nơi dùng
         </Button>
         {!readOnly && (
           <Button

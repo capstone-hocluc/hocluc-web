@@ -23,7 +23,6 @@ import VideoLibrarySkeleton from './video-library-skeleton'
 import { useVideoUploads } from './use-video-uploads'
 import VideoUploadList from './video-upload-list'
 import VideoPreviewDialog from './video-preview-dialog'
-import VideoUsageDialog from './video-usage-dialog'
 
 const USAGE_TABS: { id: VideoUsageFilter; label: string }[] = [
   { id: 'ALL', label: 'Tất cả' },
@@ -51,7 +50,6 @@ export default function VideoLibraryScreen({
   )
   const uploads = useVideoUploads(resource.reload)
   const [preview, setPreview] = useState<VideoLibraryItem | null>(null)
-  const [usage, setUsage] = useState<VideoLibraryItem | null>(null)
   const [deleting, setDeleting] = useState<VideoLibraryItem | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -162,7 +160,6 @@ export default function VideoLibraryScreen({
                   readOnly={readOnly}
                   busy={busy}
                   onPreview={setPreview}
-                  onUsage={setUsage}
                   onDelete={(item) => {
                     setError('')
                     setDeleting(item)
@@ -188,7 +185,6 @@ export default function VideoLibraryScreen({
       </Card>
 
       {preview && <VideoPreviewDialog video={preview} onClose={() => setPreview(null)} />}
-      {usage && <VideoUsageDialog video={usage} onClose={() => setUsage(null)} />}
       {deleting && (
         <ConfirmDialog
           title="Xóa video?"
