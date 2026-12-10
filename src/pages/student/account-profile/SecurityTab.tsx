@@ -30,6 +30,7 @@ interface PasswordInputProps {
   /** Show / hide state; omit to render a plain (always masked-by-parent) field. */
   visible: boolean
   onToggleVisible?: () => void
+  placeholder: string
 }
 
 // Password control with a leading lock icon and an optional show/hide button.
@@ -40,6 +41,7 @@ function PasswordInput({
   invalid,
   visible,
   onToggleVisible,
+  placeholder,
 }: PasswordInputProps) {
   return (
     <span className="relative block">
@@ -50,6 +52,7 @@ function PasswordInput({
         autoComplete={autoComplete}
         onChange={(event) => onChange(event.target.value)}
         className={cn('pl-9', onToggleVisible && 'pr-10', invalid && 'border-danger')}
+        placeholder={placeholder}
       />
       {onToggleVisible && (
         <button
@@ -128,6 +131,7 @@ function SecurityTab() {
               invalid={Boolean(errors.oldPassword)}
               visible={showOld}
               onToggleVisible={() => setShowOld((value) => !value)}
+              placeholder="Nhập mật khẩu hiện tại"
             />
           </Field>
           <Field full label="Mật khẩu mới" error={errors.newPassword}>
@@ -138,6 +142,7 @@ function SecurityTab() {
               invalid={Boolean(errors.newPassword)}
               visible={showNew}
               onToggleVisible={() => setShowNew((value) => !value)}
+              placeholder="Nhập mật khẩu mới"
             />
           </Field>
           <Field
@@ -159,6 +164,7 @@ function SecurityTab() {
               autoComplete="new-password"
               invalid={Boolean(errors.confirmPassword)}
               visible={showNew}
+              placeholder="Nhập lại mật khẩu mới"
             />
           </Field>
 

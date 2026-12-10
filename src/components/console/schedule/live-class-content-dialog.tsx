@@ -81,6 +81,7 @@ export default function LiveClassContentDialog({ liveClass, onClose, onSaved }: 
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             className={textareaControlClass}
+            placeholder="Nhập mô tả ngắn"
           />
         </Field>
       </div>

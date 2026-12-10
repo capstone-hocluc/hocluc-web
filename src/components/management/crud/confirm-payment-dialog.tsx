@@ -86,6 +86,7 @@ export default function ConfirmPaymentDialog({
             value={reason}
             onChange={(event) => setReason(event.target.value)}
             disabled={busy}
+            placeholder="Nhập lý do"
           />
         </Field>
         <Field
@@ -98,6 +99,7 @@ export default function ConfirmPaymentDialog({
             value={amount}
             onChange={(event) => setAmount(event.target.value.replace(/[^\d]/g, ''))}
             disabled={busy}
+            placeholder="Ví dụ: 500000"
           />
         </Field>
         {error && (

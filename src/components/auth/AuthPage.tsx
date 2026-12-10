@@ -597,6 +597,7 @@ function AuthPage({
                     value={recoveryForm.email}
                     onChange={(event) => updateRecovery('email', event.target.value)}
                     autoComplete="email"
+                    placeholder="ban@example.com"
                   />
                 </span>
                 {recoveryErrors.email && <small className="hl-auth-error">{recoveryErrors.email}</small>}
@@ -731,6 +732,7 @@ function AuthPage({
                   setPendingAuthEmail('verification', event.target.value)
                 }}
                 autoComplete="email"
+                placeholder="ban@example.com"
               />
             </span>
           </label>

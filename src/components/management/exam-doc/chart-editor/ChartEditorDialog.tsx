@@ -304,6 +304,7 @@ export default function ChartEditorDialog({ initial, onCancel, onSave }: ChartEd
                   spellCheck={false}
                   onChange={(event) => update({ title: event.currentTarget.value })}
                   className={fieldControlClass}
+                  placeholder="Nhập tiêu đề"
                 />
               </Field>
               {!round && (
@@ -315,6 +316,7 @@ export default function ChartEditorDialog({ initial, onCancel, onSave }: ChartEd
                       spellCheck={false}
                       onChange={(event) => update({ xLabel: event.currentTarget.value })}
                       className={fieldControlClass}
+                      placeholder="Nhập tên trục"
                     />
                   </Field>
                   <Field label={horizontal ? 'Trục ngang' : 'Trục dọc'}>
@@ -323,6 +325,7 @@ export default function ChartEditorDialog({ initial, onCancel, onSave }: ChartEd
                       spellCheck={false}
                       onChange={(event) => update({ yLabel: event.currentTarget.value })}
                       className={fieldControlClass}
+                      placeholder="Nhập tên trục"
                     />
                   </Field>
                   {axisInput(AXIS_KEYS.min, 'Giá trị nhỏ nhất', draft.yMin, 'yMin')}

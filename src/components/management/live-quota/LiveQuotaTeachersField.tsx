@@ -72,6 +72,7 @@ export default function LiveQuotaTeachersField({
                         disabled={disabled}
                         onChange={(event) => setCount(teacher.teacherId, Number(event.target.value))}
                         className="h-9 w-20 rounded-lg border border-card-border bg-input-background px-2 text-center text-sm tabular-nums text-text-primary outline-none focus:border-input-primary-focus-border disabled:cursor-not-allowed disabled:bg-input-disabled-background"
+                        placeholder="Ví dụ: 1"
                       />
                       buổi/tuần
                     </span>

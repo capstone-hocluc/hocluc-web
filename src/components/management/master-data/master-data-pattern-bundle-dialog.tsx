@@ -168,6 +168,7 @@ export default function MasterDataPatternBundleDialog({
               maxLength={10}
               spellCheck={false}
               className={`${fieldControlClass} font-mono`}
+              placeholder="Ví dụ: MA"
             />
           </Field>
         )}
@@ -192,6 +193,7 @@ export default function MasterDataPatternBundleDialog({
               required
               maxLength={255}
               className={fieldControlClass}
+              placeholder="Nhập tên domain"
             />
           </Field>
         )}
@@ -202,6 +204,7 @@ export default function MasterDataPatternBundleDialog({
             required
             maxLength={255}
             className={fieldControlClass}
+            placeholder="Nhập tên dạng câu"
           />
         </Field>
         <Field label="Câu hỏi mẫu">
@@ -210,6 +213,7 @@ export default function MasterDataPatternBundleDialog({
             onChange={(event) => setPrompt(event.target.value)}
             maxLength={10000}
             className={textareaControlClass}
+            placeholder="Nhập câu hỏi mẫu"
           />
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
@@ -268,6 +272,7 @@ export default function MasterDataPatternBundleDialog({
                       onChange={(event) => patchRow(row.key, { name: event.target.value })}
                       maxLength={255}
                       className={fieldControlClass}
+                      placeholder="Nhập tên kỹ năng"
                     />
                   </Field>
                   <Field label="Kỹ năng nhỏ" hint="Mỗi dòng một kỹ năng nhỏ, có thể để trống.">
@@ -275,6 +280,7 @@ export default function MasterDataPatternBundleDialog({
                       value={row.micros}
                       onChange={(event) => patchRow(row.key, { micros: event.target.value })}
                       className={textareaControlClass}
+                      placeholder="Nhập kỹ năng nhỏ"
                     />
                   </Field>
                 </>
@@ -307,6 +313,7 @@ export default function MasterDataPatternBundleDialog({
             value={errors}
             onChange={(event) => setErrors(event.target.value)}
             className={textareaControlClass}
+            placeholder="Nhập lỗi sai thường gặp"
           />
         </Field>
       </fieldset>

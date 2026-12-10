@@ -407,6 +407,7 @@ export default function CourseEditorForm({
                     onChange={(event) => setTitle(event.target.value)}
                     className={fieldControlClass}
                     aria-invalid={!!fields.title}
+                    placeholder="Nhập tên khóa học"
                   />
                 </Field>
                 {!isMain && (
@@ -441,6 +442,7 @@ export default function CourseEditorForm({
                       onChange={(event) => setShortIntroduction(event.target.value)}
                       className={cn(textareaControlClass, 'min-h-12')}
                       aria-invalid={!!fields.shortIntroduction}
+                      placeholder="Nhập giới thiệu ngắn"
                     />
                   </Field>
                 </div>
@@ -534,6 +536,7 @@ export default function CourseEditorForm({
                         rows={4}
                         className={cn(textareaControlClass, 'min-h-24')}
                         aria-invalid={!!fields.description}
+                        placeholder="Nhập mô tả khóa học"
                       />
                     </Field>
                   </div>

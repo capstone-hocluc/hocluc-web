@@ -33,6 +33,7 @@ export function liveClassColumns(s: ReturnType<typeof useLiveClassSettings>): Co
             value={s.form[f.key]}
             disabled={s.busy}
             onChange={(e) => s.update(f.key, Number(e.target.value))}
+            placeholder="Nhập số"
           />
         )
       },

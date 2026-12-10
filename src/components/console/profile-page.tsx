@@ -108,31 +108,31 @@ function AccountTab() {
         <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
           <TextField {...field('lastName', profile.lastName)}>
             <Label>Họ</Label>
-            <Input className="w-full" />
+            <Input className="w-full" placeholder="Nhập họ" />
           </TextField>
           <TextField {...field('firstName', profile.firstName)}>
             <Label>Tên</Label>
-            <Input className="w-full" />
+            <Input className="w-full" placeholder="Nhập tên" />
           </TextField>
           <TextField {...field('displayName', profile.displayName)}>
             <Label>Tên hiển thị</Label>
-            <Input className="w-full" />
+            <Input className="w-full" placeholder="Nhập tên hiển thị" />
           </TextField>
           <TextField {...field('phone', profile.phone)} type="tel">
             <Label>Số điện thoại</Label>
-            <Input className="w-full" />
+            <Input className="w-full" placeholder="Ví dụ: 0912345678" />
           </TextField>
           <TextField className="w-full gap-2.5" readOnly>
             <Label>Email</Label>
-            <Input value={profile.email} readOnly className="w-full" />
+            <Input value={profile.email} readOnly className="w-full" placeholder="ten@email.com" />
           </TextField>
           <TextField className="w-full gap-2.5" readOnly>
             <Label>Vai trò hiện tại</Label>
-            <Input value={ROLE_LABELS[profile.role]} readOnly className="w-full" />
+            <Input value={ROLE_LABELS[profile.role]} readOnly className="w-full" placeholder="Chưa có vai trò" />
           </TextField>
           <TextField {...field('bio', profile.bio)} className="col-span-1 w-full gap-2.5 md:col-span-2">
             <Label>Giới thiệu</Label>
-            <TextArea rows={4} className="w-full" />
+            <TextArea rows={4} className="w-full" placeholder="Nhập giới thiệu ngắn" />
           </TextField>
         </div>
 
@@ -186,15 +186,15 @@ function SecurityTab() {
       <form className="max-w-md space-y-5" onSubmit={onSubmit}>
         <TextField className="w-full gap-2.5">
           <Label>Mật khẩu hiện tại</Label>
-          <Input name="oldPassword" type="password" autoComplete="current-password" className="w-full" required />
+          <Input name="oldPassword" type="password" autoComplete="current-password" className="w-full" required placeholder="Nhập mật khẩu hiện tại" />
         </TextField>
         <TextField className="w-full gap-2.5">
           <Label>Mật khẩu mới</Label>
-          <Input name="newPassword" type="password" autoComplete="new-password" className="w-full" required />
+          <Input name="newPassword" type="password" autoComplete="new-password" className="w-full" required placeholder="Nhập mật khẩu mới" />
         </TextField>
         <TextField className="w-full gap-2.5">
           <Label>Nhập lại mật khẩu mới</Label>
-          <Input name="confirmPassword" type="password" autoComplete="new-password" className="w-full" required />
+          <Input name="confirmPassword" type="password" autoComplete="new-password" className="w-full" required placeholder="Nhập lại mật khẩu mới" />
         </TextField>
         <div className="flex items-center justify-between gap-3">
           <Feedback message={message} error={failed} />

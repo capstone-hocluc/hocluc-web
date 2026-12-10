@@ -129,7 +129,7 @@ export default function QuizCreateDialog({ onClose, onCreated }: {
         <label className="flex flex-col gap-1.5 text-sm font-medium text-text-primary">
           Tên bài kiểm tra
           <input className={`${fieldControlClass} aria-invalid:border-input-error-focus-border`} value={title} maxLength={500} disabled={locked}
-            aria-invalid={fieldErrors.title ? true : undefined} onChange={(event) => { setTitle(event.target.value); clear('title') }} />
+            aria-invalid={fieldErrors.title ? true : undefined} onChange={(event) => { setTitle(event.target.value); clear('title') }} placeholder="Nhập tên bài kiểm tra" />
           {fieldError('title')}
         </label>
         <MoreSettings label="Thêm thiết lập (thời gian, lượt làm, đáp án)">
@@ -137,13 +137,13 @@ export default function QuizCreateDialog({ onClose, onCreated }: {
             <label className="flex flex-col gap-1.5 text-sm font-medium text-text-primary">
               Thời gian (phút)
               <input className={fieldControlClass} type="number" min="1" max="600" value={duration} disabled={locked}
-                aria-invalid={fieldErrors.duration ? true : undefined} onChange={(event) => { setDuration(event.target.value); clear('duration') }} />
+                aria-invalid={fieldErrors.duration ? true : undefined} onChange={(event) => { setDuration(event.target.value); clear('duration') }} placeholder="Ví dụ: 45" />
               {fieldError('duration')}
             </label>
             <label className="flex flex-col gap-1.5 text-sm font-medium text-text-primary">
               Số lần làm tối đa
               <input className={fieldControlClass} type="number" min="1" max="999" value={attempts} disabled={locked}
-                aria-invalid={fieldErrors.attempts ? true : undefined} onChange={(event) => { setAttempts(event.target.value); clear('attempts') }} />
+                aria-invalid={fieldErrors.attempts ? true : undefined} onChange={(event) => { setAttempts(event.target.value); clear('attempts') }} placeholder="Ví dụ: 3" />
               {fieldError('attempts')}
             </label>
           </div>

@@ -68,6 +68,7 @@ function ReviewForm({ courseId, mine, onClose, onChanged, busy, setBusy }: FormP
           disabled={busy !== null}
           onChange={(event) => setComment(event.target.value)}
           className="resize-y rounded-[9px] border border-border-primary bg-surface-input px-[11px] py-2.5 text-sm font-normal text-text-strong outline-0 focus:border-focus-ring focus:ring-[3px] focus:ring-primary/10"
+          placeholder="Nhập nhận xét"
         />
       </label>
       <div className="flex flex-wrap items-center justify-end gap-2">

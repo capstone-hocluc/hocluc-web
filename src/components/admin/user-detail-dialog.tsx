@@ -229,6 +229,7 @@ function UserDetail({
                     required
                     className={fieldControlClass}
                     onChange={(event) => setDraft((current) => ({ ...current, firstName: event.target.value }))}
+                    placeholder="Nhập họ"
                   />
                 </FormField>
                 <FormField label="Tên">
@@ -238,6 +239,7 @@ function UserDetail({
                     required
                     className={fieldControlClass}
                     onChange={(event) => setDraft((current) => ({ ...current, lastName: event.target.value }))}
+                    placeholder="Nhập tên"
                   />
                 </FormField>
                 <FormField label="Email">
@@ -248,6 +250,7 @@ function UserDetail({
                     required
                     className={fieldControlClass}
                     onChange={(event) => setDraft((current) => ({ ...current, email: event.target.value }))}
+                    placeholder="ten@email.com"
                   />
                 </FormField>
               </div>
@@ -258,6 +261,7 @@ function UserDetail({
                     maxLength={20}
                     className={fieldControlClass}
                     onChange={(event) => setDraft((current) => ({ ...current, phone: event.target.value }))}
+                    placeholder="Ví dụ: 0912345678"
                   />
                 </FormField>
               </DetailSection>

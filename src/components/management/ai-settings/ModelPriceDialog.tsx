@@ -49,6 +49,7 @@ export default function ModelPriceDialog({
             step="any"
             defaultValue={model.inputUsdPerMillion ?? ''}
             className={fieldControlClass}
+            placeholder="Ví dụ: 0.5"
           />
         </Field>
         <Field label="Giá token ra (USD / triệu token)">
@@ -59,6 +60,7 @@ export default function ModelPriceDialog({
             step="any"
             defaultValue={model.outputUsdPerMillion ?? ''}
             className={fieldControlClass}
+            placeholder="Ví dụ: 1.5"
           />
         </Field>
         {error && <Notice tone="danger" role="alert">{error}</Notice>}

@@ -115,6 +115,7 @@ export default function ChapterEditorDialog({
             defaultValue={chapter?.title}
             className={fieldControlClass}
             aria-invalid={!!fieldErrors.title}
+            placeholder="Nhập tên chương"
           />
         </Field>
         {sections.length > 0 && (
@@ -140,6 +141,7 @@ export default function ChapterEditorDialog({
             maxLength={10000}
             defaultValue={chapter?.description ?? ''}
             className={textareaControlClass}
+            placeholder="Nhập mô tả ngắn"
           />
         </Field>
         {canLabel && (

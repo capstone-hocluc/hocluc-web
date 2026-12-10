@@ -33,6 +33,7 @@ export function confidenceColumns(s: ReturnType<typeof useConfidenceSettings>): 
             value={s.form[f.key]}
             disabled={s.busy}
             onChange={(e) => s.update(f.key, Number(e.target.value))}
+            placeholder="Ví dụ: 0.8"
           />
         )
       },

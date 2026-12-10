@@ -204,6 +204,7 @@ export default function FunctionFigureForm({ draft, check, onChange, shows }: Fu
                     value={draft.window[field]}
                     onChange={(event) => setWindow(field, event.currentTarget.value)}
                     className={`${FIGURE_INPUT} tabular-nums`}
+                    placeholder="Nhập số"
                   />
                 </label>
                 <FieldError fieldKey={key} message={problem} />
@@ -237,6 +238,7 @@ export default function FunctionFigureForm({ draft, check, onChange, shows }: Fu
                   value={point.x}
                   onChange={(event) => setPoint(index, { x: event.currentTarget.value }, [xKey])}
                   className={`${FIGURE_INPUT} tabular-nums`}
+                  placeholder="Số"
                 />
                 <span className="w-5 shrink-0 text-center text-sm text-text-secondary">y</span>
                 <input
@@ -248,6 +250,7 @@ export default function FunctionFigureForm({ draft, check, onChange, shows }: Fu
                   value={point.y}
                   onChange={(event) => setPoint(index, { y: event.currentTarget.value }, [yKey])}
                   className={`${FIGURE_INPUT} tabular-nums`}
+                  placeholder="Số"
                 />
                 <input
                   aria-label={`Nhãn điểm ${index + 1}`}
@@ -317,6 +320,7 @@ export default function FunctionFigureForm({ draft, check, onChange, shows }: Fu
                   value={asymptote.at}
                   onChange={(event) => setAsymptote(index, { at: event.currentTarget.value }, [key])}
                   className={`${FIGURE_INPUT} tabular-nums`}
+                  placeholder="Số"
                 />
                 <button
                   type="button"

@@ -102,6 +102,7 @@ export default function LessonEditorDialog({ chapterId, lesson, onClose, onSaved
             defaultValue={lesson?.title}
             className={fieldControlClass}
             aria-invalid={!!fieldErrors.title}
+            placeholder="Nhập tên bài học"
           />
         </Field>
         <Field label="Loại nội dung">
@@ -128,6 +129,7 @@ export default function LessonEditorDialog({ chapterId, lesson, onClose, onSaved
             defaultValue={lesson?.content ?? ''}
             className={`${textareaControlClass} min-h-40`}
             aria-invalid={!!fieldErrors.content}
+            placeholder="Nhập nội dung bài học"
           />
         </Field>
         <DetailSection title="Tùy chọn thêm" collapsible defaultOpen={hasOptional}>
@@ -137,6 +139,7 @@ export default function LessonEditorDialog({ chapterId, lesson, onClose, onSaved
               maxLength={10000}
               defaultValue={lesson?.description ?? ''}
               className={textareaControlClass}
+              placeholder="Nhập mô tả ngắn"
             />
           </Field>
           {contentType === 'VIDEO' && (
@@ -148,6 +151,7 @@ export default function LessonEditorDialog({ chapterId, lesson, onClose, onSaved
                 step={1}
                 defaultValue={lesson?.durationSeconds ?? ''}
                 className={fieldControlClass}
+                placeholder="Ví dụ: 600"
               />
             </Field>
           )}
@@ -160,6 +164,7 @@ export default function LessonEditorDialog({ chapterId, lesson, onClose, onSaved
               maxLength={200000}
               defaultValue={lesson?.instructorContent ?? ''}
               className={textareaControlClass}
+              placeholder="Nhập nội dung cho giảng viên"
             />
           </Field>
           <Field label="Ghi chú giảng viên">
@@ -168,6 +173,7 @@ export default function LessonEditorDialog({ chapterId, lesson, onClose, onSaved
               maxLength={100000}
               defaultValue={lesson?.instructorNotes ?? ''}
               className={textareaControlClass}
+              placeholder="Nhập ghi chú"
             />
           </Field>
         </DetailSection>

@@ -112,6 +112,7 @@ export default function ExamSessionEditorDialog({ year, session, onClose, onSave
               onChange={(event) => setRoundNo(event.target.value)}
               className={fieldControlClass}
               aria-invalid={!!fields.roundNo}
+              placeholder="Ví dụ: 1"
             />
           </Field>
           <Field label="Tên đợt" hint="Để trống để dùng tên mặc định.">

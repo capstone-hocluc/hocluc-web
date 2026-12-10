@@ -34,6 +34,7 @@ export default function JevPanel({ state, usage }: { state: JevState; usage: Jev
             value={state.form.baseUrl}
             disabled={state.busy}
             onChange={(e) => state.update('baseUrl', e.target.value)}
+            placeholder="https://..."
           />
         </Field>
         <Field label="Model Jev">
@@ -42,6 +43,7 @@ export default function JevPanel({ state, usage }: { state: JevState; usage: Jev
             value={state.form.model}
             disabled={state.busy}
             onChange={(e) => state.update('model', e.target.value)}
+            placeholder="Nhập tên model"
           />
         </Field>
         <Field label="Khóa API Jev">

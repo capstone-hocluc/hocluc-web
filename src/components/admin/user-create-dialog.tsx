@@ -113,27 +113,27 @@ function UserCreateDialog({ open, accountType, onClose, onCreated }: UserCreateD
         <div className="grid gap-4 sm:grid-cols-2">
           <TextField className="gap-2" required autoComplete="family-name" value={form.lastName} onChange={(v) => set('lastName', v)}>
             <Label>Họ</Label>
-            <Input className="w-full" />
+            <Input className="w-full" placeholder="Nhập họ" />
           </TextField>
           <TextField className="gap-2" required autoComplete="given-name" value={form.firstName} onChange={(v) => set('firstName', v)}>
             <Label>Tên</Label>
-            <Input className="w-full" />
+            <Input className="w-full" placeholder="Nhập tên" />
           </TextField>
           <TextField className="gap-2" required type="email" autoComplete="username" value={form.email} onChange={(v) => set('email', v)}>
             <Label>Email</Label>
-            <Input className="w-full" />
+            <Input className="w-full" placeholder="ten@email.com" />
           </TextField>
           <TextField className="gap-2" required type="password" autoComplete="new-password" value={form.password} onChange={(v) => set('password', v)}>
             <Label>Mật khẩu</Label>
-            <Input className="w-full" />
+            <Input className="w-full" placeholder="Nhập mật khẩu" />
           </TextField>
           <TextField className="gap-2" autoComplete="nickname" value={form.displayName} onChange={(v) => set('displayName', v)}>
             <Label>Tên hiển thị</Label>
-            <Input className="w-full" />
+            <Input className="w-full" placeholder="Nhập tên hiển thị" />
           </TextField>
           <TextField className="gap-2" type="tel" autoComplete="tel" value={form.phone} onChange={(v) => set('phone', v)}>
             <Label>Số điện thoại</Label>
-            <Input className="w-full" />
+            <Input className="w-full" placeholder="Ví dụ: 0912345678" />
           </TextField>
         </div>
 

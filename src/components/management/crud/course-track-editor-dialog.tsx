@@ -94,6 +94,7 @@ export default function CourseTrackEditorDialog({ track, onClose, onSaved }: Pro
             value={name}
             onChange={(event) => setName(event.target.value)}
             className={fieldControlClass}
+            placeholder="Ví dụ: Tiêu chuẩn"
           />
         </Field>
         <Field

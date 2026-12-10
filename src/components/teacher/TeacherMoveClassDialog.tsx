@@ -104,6 +104,7 @@ export default function TeacherMoveClassDialog({
             disabled={busy}
             onChange={(event) => setDuration(Number(event.target.value))}
             className={fieldControlClass}
+            placeholder="Nhập số phút"
           />
         </Field>
 

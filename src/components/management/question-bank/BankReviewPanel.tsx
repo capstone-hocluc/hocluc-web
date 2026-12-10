@@ -137,6 +137,7 @@ export default function BankReviewPanel({ id, onSaved }: { id: string; onSaved: 
           onChange={(event) => setComment(event.target.value)}
           rows={3}
           className="w-full rounded-lg border border-card-border bg-card-background p-3 text-text-primary"
+          placeholder="Nhập nhận xét"
         />
       </label>
       <div className="flex flex-wrap gap-2">

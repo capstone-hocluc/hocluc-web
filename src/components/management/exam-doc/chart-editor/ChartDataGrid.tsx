@@ -158,6 +158,7 @@ export default function ChartDataGrid({ draft, onChange, showsInvalid, onLeaveCe
                     onChange={(event) => setLabel(index, event.currentTarget.value)}
                     onKeyDown={(event) => onCellKeyDown(event, { row: index, column: 0 })}
                     className={INPUT}
+                    placeholder="Nhãn"
                   />
                 </td>
                 {series.map((item, column) => {
@@ -178,6 +179,7 @@ export default function ChartDataGrid({ draft, onChange, showsInvalid, onLeaveCe
                         onBlur={() => onLeaveCell(key)}
                         onKeyDown={(event) => onCellKeyDown(event, { row: index, column: column + 1 })}
                         className={cn(INPUT, 'text-right tabular-nums')}
+                        placeholder="Số"
                       />
                     </td>
                   )

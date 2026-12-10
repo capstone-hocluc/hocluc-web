@@ -29,11 +29,11 @@ function buildDraft(profile: UserProfile | null) {
 
 type Draft = ReturnType<typeof buildDraft>
 
-const textFields: { key: keyof Draft; label: string; placeholder?: string }[] = [
-  { key: 'lastName', label: 'Họ' },
-  { key: 'firstName', label: 'Tên' },
-  { key: 'displayName', label: 'Tên hiển thị' },
-  { key: 'phone', label: 'Số điện thoại' },
+const textFields: { key: keyof Draft; label: string; placeholder: string }[] = [
+  { key: 'lastName', label: 'Họ', placeholder: 'Nhập họ' },
+  { key: 'firstName', label: 'Tên', placeholder: 'Nhập tên' },
+  { key: 'displayName', label: 'Tên hiển thị', placeholder: 'Nhập tên hiển thị' },
+  { key: 'phone', label: 'Số điện thoại', placeholder: 'Ví dụ: 0912345678' },
 ]
 
 const localeFields: { key: keyof Draft; label: string; placeholder: string }[] = [
@@ -165,14 +165,14 @@ function PersonalInfoTab() {
       </div>
 
       <AccountForm>
-        {textFields.map(({ key, label }) => (
+        {textFields.map(({ key, label, placeholder }) => (
           <Field key={key} label={label} error={errors[key]}>
-            <Input value={draft[key]} onChange={(event) => updateField(key, event.target.value)} />
+            <Input value={draft[key]} placeholder={placeholder} onChange={(event) => updateField(key, event.target.value)} />
           </Field>
         ))}
         <Field full label="Email" helper="Email dùng để đăng nhập và không thể thay đổi.">
           <span className="relative block">
-            <Input value={profile?.email || ''} readOnly disabled className="pr-24" />
+            <Input value={profile?.email || ''} readOnly disabled className="pr-24" placeholder="ten@email.com" />
             <span className="absolute top-1/2 right-2.5 inline-flex -translate-y-1/2 items-center gap-1 rounded-full bg-badge-neutral-bg px-2 py-0.5 text-xs font-semibold text-badge-neutral-text">
               <Lock size={11} />
               Cố định
@@ -183,6 +183,7 @@ function PersonalInfoTab() {
           <Textarea
             value={draft.bio}
             onChange={(event) => updateField('bio', event.target.value)}
+            placeholder="Nhập giới thiệu ngắn"
           />
         </Field>
         {localeFields.map(({ key, label, placeholder }) => (

@@ -253,7 +253,7 @@ export default function ChatAssignmentScreen({ role, conversationId, onSelectCon
           {mentorLoading && <p role="status" className="text-sm text-text-tertiary">Đang tải Mentor…</p>}
           {!mentorLoading && mentors.length === 0 && <p className="text-sm text-text-tertiary">Chưa tìm thấy Mentor.</p>}
           {mentorCursor && <Button size="sm" appearance="outline" disabled={mentorLoading || assigning} onClick={() => void loadMoreMentors()}>Tải thêm Mentor</Button>}
-          <Field label="Lý do phân công"><textarea className={textareaControlClass} required maxLength={1000} value={reason} disabled={assigning} onChange={(event) => setReason(event.target.value)} /></Field>
+          <Field label="Lý do phân công"><textarea className={textareaControlClass} required maxLength={1000} value={reason} disabled={assigning} onChange={(event) => setReason(event.target.value)} placeholder="Nhập lý do" /></Field>
         </div>
       </Dialog>
       {guard.hasPendingAction && <ConfirmDialog title="Bỏ thay đổi phân công?" description="Thông tin phân công chưa được lưu." cancelLabel="Tiếp tục chỉnh sửa" confirmLabel="Bỏ thay đổi" onCancel={guard.cancelDiscard} onConfirm={() => { setReason(''); setMentorId(''); setAssignOpen(false); guard.confirmDiscard() }} />}

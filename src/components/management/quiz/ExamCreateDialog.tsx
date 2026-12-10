@@ -100,7 +100,7 @@ export default function ExamCreateDialog({ onClose, onCreated }: {
         <label className="flex flex-col gap-1.5 text-sm font-medium text-text-primary">
           Mô tả
           <textarea className={textareaControlClass} value={settings.description} disabled={busy || ambiguous}
-            onChange={(event) => update('description', event.target.value)} />
+            onChange={(event) => update('description', event.target.value)} placeholder="Nhập mô tả ngắn" />
         </label>
         {type && <ExamRuleFields settings={settings} onChange={update} placement={type === 'PLACEMENT'} disabled={busy || ambiguous} />}
         {type === 'EXAM' && (

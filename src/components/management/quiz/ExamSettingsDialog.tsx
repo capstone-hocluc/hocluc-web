@@ -47,12 +47,12 @@ export default function ExamSettingsDialog({
         <label className="flex flex-col gap-1.5 text-sm font-medium text-text-primary">
           Tên đề
           <input className={fieldControlClass} value={settings.title} maxLength={500} disabled={nameDisabled}
-            onChange={(event) => onChange('title', event.target.value)} />
+            onChange={(event) => onChange('title', event.target.value)} placeholder="Nhập tên đề" />
         </label>
         <label className="flex flex-col gap-1.5 text-sm font-medium text-text-primary">
           Mô tả
           <textarea className={textareaControlClass} value={settings.description} disabled={nameDisabled}
-            onChange={(event) => onChange('description', event.target.value)} />
+            onChange={(event) => onChange('description', event.target.value)} placeholder="Nhập mô tả ngắn" />
         </label>
         {!rulesDisabled ? (
           <ExamKindFields type={kind} courseId={settings.courseId} disabled={false}

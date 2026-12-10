@@ -81,6 +81,7 @@ export default function CourseLabelEditorDialog({ label, onClose, onSaved }: Pro
             value={name}
             onChange={(event) => setName(event.target.value)}
             className={fieldControlClass}
+            placeholder="Ví dụ: Thi thử"
           />
         </Field>
         <Field

@@ -80,6 +80,7 @@ function EditableText({
         }
       }}
       className={cn(fieldControlClass, 'h-9 w-full')}
+      placeholder="Nhập tên"
     />
   )
 }

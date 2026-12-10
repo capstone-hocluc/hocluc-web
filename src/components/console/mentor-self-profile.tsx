@@ -66,11 +66,11 @@ export default function MentorSelfProfile() {
             {/* The value sits on the TextField: it hands its own value to the text area, so one set there is ignored. */}
             <TextField name="achievements" maxLength={3000} defaultValue={card.achievements ?? ''} className="w-full gap-2.5">
               <Label>Thành tích</Label>
-              <TextArea rows={5} className="w-full" />
+              <TextArea rows={5} className="w-full" placeholder="Nhập thành tích nổi bật" />
             </TextField>
             <TextField name="experience" maxLength={3000} defaultValue={card.experience ?? ''} className="w-full gap-2.5">
               <Label>Kinh nghiệm</Label>
-              <TextArea rows={5} className="w-full" />
+              <TextArea rows={5} className="w-full" placeholder="Nhập kinh nghiệm" />
             </TextField>
             <div className="flex items-center justify-end gap-3">
               {message && (
