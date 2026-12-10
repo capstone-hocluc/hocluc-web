@@ -353,7 +353,7 @@ export default function CourseEditorForm({
         )}
 
         <ConsoleTabs value={stage} onValueChange={(id) => openStage(id as StageId)}>
-          <ConsoleTabsList>
+          <ConsoleTabsList className="px-0">
             <ConsoleTabsTrigger value="course">
               Thông tin khóa
               <CourseStageBadge missing={courseMissing} />
