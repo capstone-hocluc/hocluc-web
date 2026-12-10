@@ -84,7 +84,12 @@ export default function CourseContentField({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap gap-3">
+      <div className="flex flex-wrap items-center gap-3">
+        {!draft && !appending && (
+          <p className="mr-auto text-sm text-text-secondary">
+            Khóa chưa có chương nào thì chưa gửi duyệt và mở bán được.
+          </p>
+        )}
         <Button appearance="outline" disabled={busy} onClick={() => void downloadTemplate()}>
           <FileText size={16} />
           Tải file mẫu
@@ -149,12 +154,6 @@ export default function CourseContentField({
 
       {uploading && (
         <CourseVideoUploadProgress fileName={uploading.fileName} progress={uploading.progress} />
-      )}
-
-      {!draft && !appending && (
-        <p className="text-sm text-text-secondary">
-          Khóa chưa có chương nào thì chưa gửi duyệt và mở bán được.
-        </p>
       )}
 
       {draft && draft.errors.length > 0 && (

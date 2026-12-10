@@ -35,6 +35,7 @@ import {
   MIXED,
   NO_TRACK,
   SECTION_STAGE,
+  STAGES,
   sectionAnchor,
   type SectionId,
   type StageId,
@@ -210,7 +211,11 @@ export default function CourseEditorForm({
     isMain && sessionIds.length === 0,
     isMain && (!dates.from || !dates.to),
   ].filter(Boolean).length
-  const peopleMissing = teachers.length === 0 ? 1 : 0
+  const teachersMissing = teachers.length === 0 ? 1 : 0
+  // A saved course may have chapters already; a new one has only what is imported here.
+  const contentMissing = !course && (!draft || draft.chapters.length === 0) ? 1 : 0
+  const stageIndex = STAGES.indexOf(stage)
+  const lastStage = stageIndex === STAGES.length - 1
 
   function pickTrack(id: string) {
     setTrackId(id)
@@ -358,9 +363,13 @@ export default function CourseEditorForm({
               Thông tin khóa
               <CourseStageBadge missing={courseMissing} />
             </ConsoleTabsTrigger>
-            <ConsoleTabsTrigger value="people">
-              Giáo viên &amp; nội dung
-              <CourseStageBadge missing={peopleMissing} />
+            <ConsoleTabsTrigger value="teachers">
+              Giáo viên
+              <CourseStageBadge missing={teachersMissing} />
+            </ConsoleTabsTrigger>
+            <ConsoleTabsTrigger value="content">
+              Nội dung
+              <CourseStageBadge missing={contentMissing} />
             </ConsoleTabsTrigger>
           </ConsoleTabsList>
           <Card padding="none" className="rounded-t-none border-t-0">
@@ -593,8 +602,8 @@ export default function CourseEditorForm({
                 </details>
               </ConsoleTabsContent>
 
-              <ConsoleTabsContent value="people" className="gap-6 pt-0">
-                <CourseContentSection id="teachers" title="Giáo viên">
+              <ConsoleTabsContent value="teachers" className="pt-0">
+                <CourseContentSection id="teachers">
                   <CourseTeachersField
                     subjectId={categoryId}
                     subjectName={categories.find((c) => c.id === categoryId)?.name ?? null}
@@ -603,8 +612,10 @@ export default function CourseEditorForm({
                     disabled={busy}
                   />
                 </CourseContentSection>
+              </ConsoleTabsContent>
 
-                <CourseContentSection id="content" title="Nội dung">
+              <ConsoleTabsContent value="content" className="pt-0">
+                <CourseContentSection id="content">
                   <CourseContentField
                     draft={draft}
                     files={videoFiles}
@@ -626,20 +637,24 @@ export default function CourseEditorForm({
               <Button appearance="ghost" onClick={onClose} disabled={busy}>
                 {uncertain ? 'Quay lại và kiểm tra' : 'Hủy'}
               </Button>
-              {stage === 'people' && (
-                <Button appearance="outline" onClick={() => openStage('course')} disabled={busy}>
+              {stageIndex > 0 && (
+                <Button
+                  appearance="outline"
+                  onClick={() => openStage(STAGES[stageIndex - 1])}
+                  disabled={busy}
+                >
                   Quay lại
                 </Button>
               )}
               <Button
                 type="submit"
-                appearance={stage === 'people' ? 'fill' : 'outline'}
+                appearance={lastStage ? 'fill' : 'outline'}
                 disabled={busy || uncertain || uploading}
               >
                 {saveLabel}
               </Button>
-              {stage === 'course' && (
-                <Button onClick={() => openStage('people')} disabled={busy}>
+              {!lastStage && (
+                <Button onClick={() => openStage(STAGES[stageIndex + 1])} disabled={busy}>
                   Tiếp tục
                 </Button>
               )}

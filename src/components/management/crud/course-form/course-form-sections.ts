@@ -1,14 +1,15 @@
 export type SectionId = 'info' | 'schedule' | 'sale' | 'additional' | 'teachers' | 'content'
-export type StageId = 'course' | 'people'
+export type StageId = 'course' | 'teachers' | 'content'
+export const STAGES: StageId[] = ['course', 'teachers', 'content']
 
-// Two tabs by priority: what the course needs to exist first, then who teaches it and what it holds.
+// Three steps by priority: what the course needs to exist first, then who teaches it, then what it holds.
 export const SECTION_STAGE: Record<SectionId, StageId> = {
   info: 'course',
   schedule: 'course',
   sale: 'course',
   additional: 'course',
-  teachers: 'people',
-  content: 'people',
+  teachers: 'teachers',
+  content: 'content',
 }
 
 // A section course on several subjects (mock exams, strategy) has no subject of its own.
