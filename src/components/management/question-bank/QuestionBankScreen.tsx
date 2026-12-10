@@ -28,6 +28,8 @@ import DataTable from '../../console/data-table'
 import Notice from '../../console/notice'
 import PageHeading from '../../console/page-heading'
 import { FilterGroup, FilterSelect, FilterToolbar, SearchInput } from '../../console/filter-toolbar'
+import BankLabelAllButton from './bank-label-all-button'
+import { useBankLabelAll } from './use-bank-label-all'
 import { AlertTriangle, Eye, FileQuestion, ListTree, Plus, Sparkles } from '../../console/icons'
 import { IconAction, RowActions } from '../../console/icon-action'
 import ScheduleResourceState from '../../console/schedule/schedule-resource-state'
@@ -183,6 +185,10 @@ export default function QuestionBankScreen({ readOnly = false, title, onNavigate
     [patternList, query.subject]
   )
   const subjectOptions = useMemo(() => buildSubjectOptions(stats.data, false), [stats.data])
+  const labelAll = useBankLabelAll(() => {
+    refreshLists()
+    patterns.reload()
+  })
   const reviewSubjectOptions = useMemo(() => buildSubjectOptions(reviewStats.data, true), [reviewStats.data])
 
   const columns = useMemo<ColumnDef<BankQuestionRow>[]>(
@@ -472,6 +478,8 @@ export default function QuestionBankScreen({ readOnly = false, title, onNavigate
             </div>
           ) : null}
 
+          {labelAll.message && <Notice tone="info"><span role="status">{labelAll.message}</span></Notice>}
+          {labelAll.error && <Notice tone="danger"><span role="alert">{labelAll.error}</span></Notice>}
           <section className="overflow-hidden rounded-xl border border-card-border bg-card-background">
             <SubjectFilter
               options={subjectOptions}
@@ -523,6 +531,14 @@ export default function QuestionBankScreen({ readOnly = false, title, onNavigate
                   Bộ lọc khác{moreFilterCount > 0 && <span className="rounded-full bg-background-gray-secondary px-1.5 text-xs">{moreFilterCount}</span>}
                 </Button>
                 {hasFilters && <Button appearance="ghost" size="sm" onClick={() => { setSearch(''); setQuery({ page: 0, size: 20 }) }}>Xóa bộ lọc</Button>}
+                {!legacyReadOnly && (
+                  <BankLabelAllButton
+                    labelAll={labelAll}
+                    subject={query.subject}
+                    subjectName={stats.data?.bySubject.find((subject) => subject.id === query.subject)?.name ?? undefined}
+                    disabled={query.subject === NO_SUBJECT || !stats.data?.unlabelled}
+                  />
+                )}
               </FilterGroup>
             </FilterToolbar>
             {moreFiltersOpen && <div id="bank-more-filters" className="flex flex-wrap gap-2 border-b border-card-border px-4 py-3">
