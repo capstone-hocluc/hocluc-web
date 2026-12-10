@@ -13,6 +13,9 @@ import {
 } from '../../../services/examYearService'
 import { getFieldErrors } from '../../../lib/errors'
 import { crudError, unknownMutation } from './crud-errors'
+import { checkExamSessionDates } from './exam-session-dates'
+
+const DATE_FIELDS = ['examStartDate', 'examEndDate', 'registrationOpenDate', 'registrationCloseDate']
 
 interface Props {
   year: ExamYear
@@ -34,13 +37,28 @@ export default function ExamSessionEditorDialog({ year, session, onClose, onSave
   const [fields, setFields] = useState<Record<string, string>>({})
   const [uncertain, setUncertain] = useState(false)
 
+  // a field's error goes once that field is changed
+  function change(field: string, set: (value: string) => void) {
+    return (value: string) => {
+      set(value)
+      setFields((current) => {
+        if (!(field in current)) return current
+        const next = { ...current }
+        delete next[field]
+        return next
+      })
+    }
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     if (busy || uncertain) return
     const data = new FormData(event.currentTarget)
     const text = (name: string) => String(data.get(name) ?? '').trim() || null
-    setBusy(true)
+    const wrong = checkExamSessionDates({ examStartDate, examEndDate, registrationOpenDate, registrationCloseDate })
     setError('')
-    setFields({})
+    setFields(wrong)
+    if (Object.keys(wrong).length) return
+    setBusy(true)
     try {
       const payload = {
         roundNo: Number(roundNo),
@@ -56,8 +74,13 @@ export default function ExamSessionEditorDialog({ year, session, onClose, onSave
       else await addExamSession(year.id, payload)
       onSaved()
     } catch (err) {
-      setError(crudError(err))
-      setFields(getFieldErrors(err))
+      const byField = getFieldErrors(err)
+      // date messages sit under their field; the rest, or the general message when there is none, go on top
+      const others = Object.entries(byField)
+        .filter(([field]) => !DATE_FIELDS.includes(field))
+        .map(([, message]) => message)
+      setError(others.length ? others.join(' ') : Object.keys(byField).length ? '' : crudError(err))
+      setFields(byField)
       setUncertain(unknownMutation(err))
     } finally {
       setBusy(false)
@@ -124,10 +147,10 @@ export default function ExamSessionEditorDialog({ year, session, onClose, onSave
               className={fieldControlClass}
             />
           </Field>
-          <DateField label="Ngày thi (từ ngày)" name="examStartDate" value={examStartDate} onChange={setExamStartDate} required disabled={busy} invalid={!!fields.examStartDate} />
-          <DateField label="Đến ngày" hint="Để trống nếu chỉ thi một ngày." name="examEndDate" value={examEndDate} onChange={setExamEndDate} disabled={busy} invalid={!!fields.examEndDate} />
-          <DateField label="Mở đăng ký dự thi" name="registrationOpenDate" value={registrationOpenDate} onChange={setRegistrationOpenDate} disabled={busy} invalid={!!fields.registrationOpenDate} />
-          <DateField label="Hạn đăng ký dự thi" name="registrationCloseDate" value={registrationCloseDate} onChange={setRegistrationCloseDate} disabled={busy} invalid={!!fields.registrationCloseDate} />
+          <DateField label="Ngày thi (từ ngày)" name="examStartDate" value={examStartDate} onChange={change('examStartDate', setExamStartDate)} required disabled={busy} error={fields.examStartDate} />
+          <DateField label="Đến ngày" hint="Để trống nếu chỉ thi một ngày." name="examEndDate" value={examEndDate} onChange={change('examEndDate', setExamEndDate)} disabled={busy} error={fields.examEndDate} />
+          <DateField label="Mở đăng ký dự thi" name="registrationOpenDate" value={registrationOpenDate} onChange={change('registrationOpenDate', setRegistrationOpenDate)} disabled={busy} error={fields.registrationOpenDate} />
+          <DateField label="Hạn đăng ký dự thi" name="registrationCloseDate" value={registrationCloseDate} onChange={change('registrationCloseDate', setRegistrationCloseDate)} disabled={busy} error={fields.registrationCloseDate} />
         </div>
         <Checkbox isSelected={dateConfirmed} onChange={setDateConfirmed} isDisabled={busy}>
           Ngày thi đã được công bố chính thức
@@ -135,11 +158,6 @@ export default function ExamSessionEditorDialog({ year, session, onClose, onSave
         <p className="-mt-3 text-xs text-text-tertiary">
           Bỏ chọn khi ngày mới là dự kiến: học viên sẽ thấy chữ “dự kiến”.
         </p>
-        {Object.entries(fields).map(([field, message]) => (
-          <p key={field} role="alert" className="text-sm text-danger">
-            {field}: {message}
-          </p>
-        ))}
       </fieldset>
     </ConsoleDialog>
   )

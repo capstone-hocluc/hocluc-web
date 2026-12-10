@@ -36,6 +36,8 @@ interface DateFieldProps {
   className?: string
   hint?: string
   invalid?: boolean
+  /** Shown in red in place of the hint, and marks the field invalid. */
+  error?: string
   min?: string
   max?: string
   isDateUnavailable?: (date: string) => boolean
@@ -55,6 +57,7 @@ function DateField({
   className,
   hint,
   invalid,
+  error,
   min,
   max,
   isDateUnavailable,
@@ -71,7 +74,7 @@ function DateField({
         granularity="day"
         isDisabled={disabled}
         isRequired={required}
-        isInvalid={invalid || undefined}
+        isInvalid={invalid || !!error || undefined}
         validationBehavior="native"
         minValue={parseValue(min) ?? undefined}
         maxValue={parseValue(max) ?? undefined}
@@ -149,7 +152,13 @@ function DateField({
             )}
           </Dialog>
         </Popover>
-        {hint && <span className="text-xs font-normal text-text-tertiary">{hint}</span>}
+        {error ? (
+          <span role="alert" className="text-sm font-normal text-danger">
+            {error}
+          </span>
+        ) : (
+          hint && <span className="text-xs font-normal text-text-tertiary">{hint}</span>
+        )}
         {name && <input type="hidden" name={name} value={value} />}
       </DatePicker>
     </I18nProvider>
