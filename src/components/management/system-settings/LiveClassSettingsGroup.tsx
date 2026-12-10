@@ -12,7 +12,11 @@ interface Props {
 export default function LiveClassSettingsGroup({ group, settings }: Props) {
   return (
     <SettingsTableFrame>
-      <DataTable columns={liveClassColumns(settings)} data={group.fields} getRowKey={(f) => f.key} />
+      <DataTable
+        columns={liveClassColumns(settings)}
+        data={group.fields}
+        getRowKey={(f) => f.key}
+      />
     </SettingsTableFrame>
   )
 }

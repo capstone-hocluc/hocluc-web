@@ -1,7 +1,12 @@
 import Button from '../../console/button'
 import Notice from '../../console/notice'
 import PageHeading from '../../console/page-heading'
-import { ConsoleTabs, ConsoleTabsContent, ConsoleTabsList, ConsoleTabsTrigger } from '../../console/tabs'
+import {
+  ConsoleTabs,
+  ConsoleTabsContent,
+  ConsoleTabsList,
+  ConsoleTabsTrigger,
+} from '../../console/tabs'
 import { useLiveClassSettings } from '../../../hooks/useLiveClassSettings'
 import { liveClassFieldGroups } from './liveClassFields'
 import LiveClassSettingsGroup from './LiveClassSettingsGroup'
