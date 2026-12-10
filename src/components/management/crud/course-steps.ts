@@ -15,7 +15,13 @@ export interface CourseStep {
 /** The course fields the sale check reads; the course form passes what is typed so far. */
 export type CourseSaleFields = Pick<
   CourseAdmin,
-  'courseType' | 'imageUrl' | 'shortIntroduction' | 'description' | 'startDate' | 'endDate'
+  | 'courseType'
+  | 'imageUrl'
+  | 'shortIntroduction'
+  | 'description'
+  | 'startDate'
+  | 'endDate'
+  | 'trackId'
 > & { examSessionId: string | null }
 
 const blank = (value: string | null | undefined) => !value?.trim()
@@ -27,9 +33,11 @@ const blank = (value: string | null | undefined) => !value?.trim()
 export function courseSaleGaps(course: CourseSaleFields): CourseSaleGap[] {
   const gaps: CourseSaleGap[] = []
   if (blank(course.imageUrl)) gaps.push({ field: 'imageUrl', label: 'ảnh khóa học' })
-  if (blank(course.shortIntroduction)) gaps.push({ field: 'shortIntroduction', label: 'giới thiệu ngắn' })
+  if (blank(course.shortIntroduction))
+    gaps.push({ field: 'shortIntroduction', label: 'giới thiệu ngắn' })
   if (blank(course.description)) gaps.push({ field: 'description', label: 'mô tả' })
   if (course.courseType === 'MAIN') {
+    if (!course.trackId) gaps.push({ field: 'trackId', label: 'hướng lộ trình' })
     if (!course.examSessionId) gaps.push({ field: 'examSessionId', label: 'đợt thi' })
     if (!course.startDate) gaps.push({ field: 'startDate', label: 'ngày bắt đầu' })
     if (!course.endDate) gaps.push({ field: 'endDate', label: 'ngày kết thúc' })
@@ -39,7 +47,14 @@ export function courseSaleGaps(course: CourseSaleFields): CourseSaleGap[] {
 
 export interface CourseSaleGap {
   /** The save request field, as the backend names it in its errors. */
-  field: 'imageUrl' | 'shortIntroduction' | 'description' | 'examSessionId' | 'startDate' | 'endDate'
+  field:
+    | 'imageUrl'
+    | 'shortIntroduction'
+    | 'description'
+    | 'trackId'
+    | 'examSessionId'
+    | 'startDate'
+    | 'endDate'
   label: string
 }
 
@@ -84,7 +99,9 @@ export function courseSteps(
       tab: 'content',
       note: contentDone
         ? undefined
-        : 'Thêm phần học, chương và bài học ở tab Nội dung (hoặc tặng kèm một khóa).',
+        : course.courseType === 'MAIN'
+          ? 'Thêm chương và bài học ở tab Nội dung, hoặc thêm khóa ở tab Khóa trong lộ trình.'
+          : 'Thêm chương và bài học ở tab Nội dung.',
     },
     {
       id: 'publish',
