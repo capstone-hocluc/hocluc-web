@@ -366,11 +366,21 @@ export default function CourseEditorForm({
           <Card padding="none" className="rounded-t-none border-t-0">
             <fieldset disabled={busy} className="@container min-w-0 border-0 p-5">
               <ConsoleTabsContent value="course" className="pt-0">
-                <div className="flex flex-col gap-5">
-                  <div
-                    id={sectionAnchor('info')}
-                    className="grid scroll-mt-4 items-start gap-4 @md:grid-cols-3"
-                  >
+                <div
+                  id={sectionAnchor('info')}
+                  className="grid scroll-mt-4 items-start gap-5 @2xl:grid-cols-[15rem_minmax(0,1fr)]"
+                >
+                  <div id={sectionAnchor('sale')} className="scroll-mt-4">
+                    <CourseImageField
+                      name="imageUrl"
+                      defaultValue={course?.imageUrl ?? ''}
+                      disabled={busy}
+                      required
+                      onChange={setImageUrl}
+                      onUploadingChange={setUploading}
+                    />
+                  </div>
+                  <div className="grid items-start gap-4 @md:grid-cols-2">
                     <div className="@md:col-span-2">
                       <Field label="Tên khóa học" required>
                         <input
@@ -407,7 +417,44 @@ export default function CourseEditorForm({
                         }))}
                       />
                     </Field>
-                    {isMain ? (
+                    <Field label="Học phí (VND)">
+                      <input
+                        name="price"
+                        inputMode="numeric"
+                        autoComplete="off"
+                        maxLength={19}
+                        placeholder="Để trống nếu miễn phí"
+                        value={price ? Number(price).toLocaleString('vi-VN') : ''}
+                        onChange={(event) =>
+                          setPrice(event.target.value.replace(/\D/g, '').replace(/^0+/, ''))
+                        }
+                        className={fieldControlClass}
+                        aria-invalid={!!fields.price}
+                      />
+                    </Field>
+                    <div className="@md:col-span-2">
+                      <Field label="Giới thiệu ngắn" required>
+                        <textarea
+                          name="shortIntroduction"
+                          maxLength={10000}
+                          rows={2}
+                          value={shortIntroduction}
+                          onChange={(event) => setShortIntroduction(event.target.value)}
+                          className={cn(textareaControlClass, 'min-h-12')}
+                          aria-invalid={!!fields.shortIntroduction}
+                          placeholder="Nhập giới thiệu ngắn"
+                        />
+                      </Field>
+                    </div>
+                  </div>
+                </div>
+
+                <div
+                  id={sectionAnchor('schedule')}
+                  className="grid scroll-mt-4 items-start gap-4 border-t border-card-border pt-5 @md:grid-cols-2"
+                >
+                  {isMain ? (
+                    <>
                       <Field label="Hướng lộ trình">
                         <SelectField
                           ariaLabel="Hướng lộ trình"
@@ -424,81 +471,6 @@ export default function CourseEditorForm({
                           ]}
                         />
                       </Field>
-                    ) : (
-                      <Field label="Môn học" required>
-                        <SelectField
-                          ariaLabel="Môn học khóa học"
-                          value={subject}
-                          onChange={(value) => {
-                            setSubject(value)
-                            setFields(({ categoryId: _gone, ...rest }) => rest)
-                          }}
-                          disabled={busy}
-                          invalid={!!fields.categoryId}
-                          placeholder="Chọn môn"
-                          options={[
-                            ...subjects.map((c) => ({
-                              id: c.id,
-                              label: `${c.name}${c.active ? '' : ' · Ngừng dùng'}`,
-                            })),
-                            { id: MIXED, label: 'Tổng hợp nhiều môn' },
-                          ]}
-                        />
-                      </Field>
-                    )}
-                    <Field label="Thời lượng học (giờ)">
-                      <input
-                        name="estimatedDurationHours"
-                        type="number"
-                        inputMode="decimal"
-                        placeholder="Ví dụ: 40"
-                        min={0.5}
-                        max={1600}
-                        step={0.5}
-                        defaultValue={
-                          course?.estimatedDurationMinutes
-                            ? course.estimatedDurationMinutes / 60
-                            : ''
-                        }
-                        className={fieldControlClass}
-                        aria-invalid={!!fields.estimatedDurationMinutes}
-                      />
-                    </Field>
-                    <Field label="Học phí (VND)">
-                      <input
-                        name="price"
-                        inputMode="numeric"
-                        autoComplete="off"
-                        maxLength={19}
-                        placeholder="Để trống nếu miễn phí"
-                        value={price ? Number(price).toLocaleString('vi-VN') : ''}
-                        onChange={(event) =>
-                          setPrice(event.target.value.replace(/\D/g, '').replace(/^0+/, ''))
-                        }
-                        className={fieldControlClass}
-                        aria-invalid={!!fields.price}
-                      />
-                    </Field>
-                    <div className="@md:col-span-3">
-                      <Field label="Giới thiệu ngắn" required>
-                        <textarea
-                          name="shortIntroduction"
-                          maxLength={10000}
-                          rows={2}
-                          value={shortIntroduction}
-                          onChange={(event) => setShortIntroduction(event.target.value)}
-                          className={cn(textareaControlClass, 'min-h-12')}
-                          aria-invalid={!!fields.shortIntroduction}
-                          placeholder="Nhập giới thiệu ngắn"
-                        />
-                      </Field>
-                    </div>
-                  </div>
-                  {isMain && (
-                    <div
-                      id={sectionAnchor('schedule')}
-                      className="grid scroll-mt-4 items-start gap-4 @lg:grid-cols-[minmax(0,1fr)_minmax(17rem,1.4fr)]"
-                    >
                       <Field label="Đợt thi" required>
                         <CourseExamSessionPicker
                           years={examYears.data}
@@ -534,49 +506,77 @@ export default function CourseEditorForm({
                             : undefined
                         }
                       />
-                    </div>
+                    </>
+                  ) : (
+                    <Field label="Môn học" required>
+                      <SelectField
+                        ariaLabel="Môn học khóa học"
+                        value={subject}
+                        onChange={(value) => {
+                          setSubject(value)
+                          setFields(({ categoryId: _gone, ...rest }) => rest)
+                        }}
+                        disabled={busy}
+                        invalid={!!fields.categoryId}
+                        placeholder="Chọn môn"
+                        options={[
+                          ...subjects.map((c) => ({
+                            id: c.id,
+                            label: `${c.name}${c.active ? '' : ' · Ngừng dùng'}`,
+                          })),
+                          { id: MIXED, label: 'Tổng hợp nhiều môn' },
+                        ]}
+                      />
+                    </Field>
                   )}
-                  <div id={sectionAnchor('sale')} className="scroll-mt-4">
-                    <CourseImageField
-                      name="imageUrl"
-                      defaultValue={course?.imageUrl ?? ''}
+                  <Field label="Thời lượng học (giờ)">
+                    <input
+                      name="estimatedDurationHours"
+                      type="number"
+                      inputMode="decimal"
+                      placeholder="Ví dụ: 40"
+                      min={0.5}
+                      max={1600}
+                      step={0.5}
+                      defaultValue={
+                        course?.estimatedDurationMinutes ? course.estimatedDurationMinutes / 60 : ''
+                      }
+                      className={fieldControlClass}
+                      aria-invalid={!!fields.estimatedDurationMinutes}
+                    />
+                  </Field>
+                </div>
+
+                <details
+                  ref={additional}
+                  id={sectionAnchor('additional')}
+                  className="group scroll-mt-4 border-t border-card-border pt-3"
+                >
+                  <summary className="flex cursor-pointer list-none items-center justify-between rounded-lg py-1 text-sm font-semibold text-text-primary focus-visible:outline-2 focus-visible:outline-primary [&::-webkit-details-marker]:hidden">
+                    Mô tả và video giới thiệu
+                    <ChevronDown aria-hidden="true" size={18} className="group-open:rotate-180" />
+                  </summary>
+                  <div className="mt-4 flex flex-col gap-4">
+                    <Field label="Mô tả" required>
+                      <textarea
+                        name="description"
+                        maxLength={50000}
+                        value={description}
+                        onChange={(event) => setDescription(event.target.value)}
+                        rows={4}
+                        className={cn(textareaControlClass, 'min-h-24')}
+                        aria-invalid={!!fields.description}
+                        placeholder="Nhập mô tả khóa học"
+                      />
+                    </Field>
+                    <CourseVideoField
+                      name="videoUrl"
+                      defaultValue={course?.videoUrl ?? ''}
                       disabled={busy}
-                      required
-                      onChange={setImageUrl}
                       onUploadingChange={setUploading}
                     />
                   </div>
-                  <details
-                    ref={additional}
-                    id={sectionAnchor('additional')}
-                    className="group scroll-mt-4 border-t border-card-border pt-3"
-                  >
-                    <summary className="flex cursor-pointer list-none items-center justify-between rounded-lg py-1 text-sm font-semibold text-text-primary focus-visible:outline-2 focus-visible:outline-primary [&::-webkit-details-marker]:hidden">
-                      Mô tả và video giới thiệu
-                      <ChevronDown aria-hidden="true" size={18} className="group-open:rotate-180" />
-                    </summary>
-                    <div className="mt-4 flex flex-col gap-4">
-                      <Field label="Mô tả" required>
-                        <textarea
-                          name="description"
-                          maxLength={50000}
-                          value={description}
-                          onChange={(event) => setDescription(event.target.value)}
-                          rows={4}
-                          className={cn(textareaControlClass, 'min-h-24')}
-                          aria-invalid={!!fields.description}
-                          placeholder="Nhập mô tả khóa học"
-                        />
-                      </Field>
-                      <CourseVideoField
-                        name="videoUrl"
-                        defaultValue={course?.videoUrl ?? ''}
-                        disabled={busy}
-                        onUploadingChange={setUploading}
-                      />
-                    </div>
-                  </details>
-                </div>
+                </details>
               </ConsoleTabsContent>
 
               <ConsoleTabsContent value="people" className="gap-6 pt-0">

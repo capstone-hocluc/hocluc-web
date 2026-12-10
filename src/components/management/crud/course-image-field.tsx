@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { cn } from '../../../lib/cn'
 import Button from '../../console/button'
 import Notice from '../../console/notice'
 import { RequiredMark } from '../../console/form-field'
@@ -20,7 +21,7 @@ interface Props {
 
 const ACCEPT = 'image/png,image/jpeg,image/webp'
 
-// One button uploads the picture; once set, a thumbnail shows with buttons to change or drop it.
+// A cover tile: click it to upload the picture; once set it shows the picture, with buttons to change or drop it.
 // The form submits the address through a hidden input.
 export default function CourseImageField({
   name,
@@ -86,29 +87,46 @@ export default function CourseImageField({
           void pick(file)
         }}
       />
-      <div className="flex min-h-11 flex-wrap items-center gap-2">
-        {value && (
-          <img
-            src={value}
-            alt="Ảnh khóa học"
-            className="h-11 w-20 shrink-0 rounded-md border border-card-border object-cover"
-          />
+      <button
+        type="button"
+        disabled={busy}
+        onClick={() => input.current?.click()}
+        title="PNG, JPG hoặc WebP, tối đa 5 MB"
+        aria-label={value ? 'Đổi ảnh khóa học' : 'Tải ảnh khóa học lên'}
+        className={cn(
+          'relative grid aspect-video w-full cursor-pointer place-items-center overflow-hidden rounded-lg border border-card-border bg-background-gray-secondary text-text-secondary transition-colors hover:border-primary hover:text-primary disabled:cursor-not-allowed disabled:opacity-60',
+          !value && 'border-dashed'
         )}
-        <Button
-          appearance="outline"
-          disabled={busy}
-          onClick={() => input.current?.click()}
-          title="PNG, JPG hoặc WebP, tối đa 5 MB"
-        >
-          <Upload size={16} aria-hidden="true" />
-          {uploading ? 'Đang tải ảnh…' : value ? 'Đổi ảnh' : 'Tải ảnh lên'}
-        </Button>
-        {value && !uploading && (
-          <Button appearance="ghost" disabled={disabled} onClick={() => change('')}>
+      >
+        {value ? (
+          <img src={value} alt="" className="absolute inset-0 size-full object-cover" />
+        ) : (
+          <span className="flex flex-col items-center gap-1.5 text-sm font-medium">
+            <Upload size={20} aria-hidden="true" />
+            {uploading ? 'Đang tải ảnh…' : 'Tải ảnh lên'}
+          </span>
+        )}
+        {value && uploading && (
+          <span className="absolute inset-0 grid place-items-center bg-black/40 text-sm text-white">
+            Đang tải ảnh…
+          </span>
+        )}
+      </button>
+      {value && !uploading && (
+        <div className="flex gap-2">
+          <Button
+            size="sm"
+            appearance="outline"
+            disabled={disabled}
+            onClick={() => input.current?.click()}
+          >
+            Đổi ảnh
+          </Button>
+          <Button size="sm" appearance="ghost" disabled={disabled} onClick={() => change('')}>
             Bỏ ảnh
           </Button>
-        )}
-      </div>
+        </div>
+      )}
       {error && (
         <Notice tone="danger">
           <span role="alert">{error}</span>

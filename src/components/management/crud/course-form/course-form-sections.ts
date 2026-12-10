@@ -21,9 +21,9 @@ export const FIELD_SECTION: Record<string, SectionId> = {
   title: 'info',
   description: 'additional',
   shortIntroduction: 'info',
-  categoryId: 'info',
+  categoryId: 'schedule',
   labelId: 'info',
-  trackId: 'info',
+  trackId: 'schedule',
   startDate: 'schedule',
   endDate: 'schedule',
   examSessionDate: 'schedule',
@@ -32,7 +32,7 @@ export const FIELD_SECTION: Record<string, SectionId> = {
   videoUrl: 'additional',
   paid: 'sale',
   price: 'sale',
-  estimatedDurationMinutes: 'info',
+  estimatedDurationMinutes: 'schedule',
 }
 
 export const sectionAnchor = (id: SectionId) => `course-section-${id}`
