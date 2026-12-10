@@ -9,6 +9,10 @@ import {
   SelectValue,
 } from '../tailgrids/core/select'
 import { cn } from '../../lib/cn'
+import SelectSearchContent from './select-search-content'
+
+/** Past this many options the menu gets a search box. */
+const SEARCH_FROM = 8
 
 export interface SelectOption {
   id: string
@@ -60,6 +64,17 @@ export default function SelectField({
     }
   }, [])
 
+  const items = options.map((option) => (
+    <SelectItem
+      key={option.id}
+      id={option.id}
+      textValue={option.label}
+      className="min-h-9 py-2 pr-8 pl-2"
+    >
+      {option.label}
+    </SelectItem>
+  ))
+
   return (
     <Select
       aria-label={ariaLabel}
@@ -90,22 +105,17 @@ export default function SelectField({
         <SelectValue />
         <SelectIndicator />
       </SelectTrigger>
-      <SelectContent
-        data-hocluc-select-menu=""
-        UNSTABLE_portalContainer={portalContainer}
-        className="z-[100] max-h-72 shadow-lg"
-      >
-        {options.map((option) => (
-          <SelectItem
-            key={option.id}
-            id={option.id}
-            textValue={option.label}
-            className="min-h-9 py-2 pr-8 pl-2"
-          >
-            {option.label}
-          </SelectItem>
-        ))}
-      </SelectContent>
+      {options.length > SEARCH_FROM ? (
+        <SelectSearchContent portalContainer={portalContainer}>{items}</SelectSearchContent>
+      ) : (
+        <SelectContent
+          data-hocluc-select-menu=""
+          UNSTABLE_portalContainer={portalContainer}
+          className="z-[100] max-h-72 shadow-lg"
+        >
+          {items}
+        </SelectContent>
+      )}
       {required && <SelectErrorMessage>Vui lòng chọn một giá trị.</SelectErrorMessage>}
     </Select>
   )
