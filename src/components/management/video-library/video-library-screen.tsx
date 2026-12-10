@@ -1,8 +1,7 @@
-import { useMemo, useRef, useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import Button from '../../console/button'
 import Card from '../../console/card'
 import ConfirmDialog from '../../console/confirm-dialog'
-import DataTable from '../../console/data-table'
 import Notice from '../../console/notice'
 import PageHeading from '../../console/page-heading'
 import ChatFilterTabs from '../../console/chat/chat-filter-tabs'
@@ -19,7 +18,8 @@ import {
   type VideoUsageFilter,
 } from '../../../services/videoLibraryService'
 import { crudError } from '../crud/crud-errors'
-import { videoLibraryColumns } from './video-library-columns'
+import VideoLibraryRow from './video-library-row'
+import VideoLibrarySkeleton from './video-library-skeleton'
 import { useVideoUploads } from './use-video-uploads'
 import VideoUploadList from './video-upload-list'
 import VideoPreviewDialog from './video-preview-dialog'
@@ -57,21 +57,6 @@ export default function VideoLibraryScreen({
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const fileInput = useRef<HTMLInputElement>(null)
-
-  const columns = useMemo(
-    () =>
-      videoLibraryColumns({
-        readOnly,
-        busy,
-        onPreview: setPreview,
-        onUsage: setUsage,
-        onDelete: (video) => {
-          setError('')
-          setDeleting(video)
-        },
-      }),
-    [readOnly, busy]
-  )
 
   async function confirmDelete() {
     if (!deleting || busy) return
@@ -156,31 +141,50 @@ export default function VideoLibraryScreen({
           </FilterGroup>
         </FilterToolbar>
         <VideoUploadList uploads={uploads.uploads} onDismiss={uploads.dismiss} />
-        <ScheduleResourceState
-          skeleton="table"
-          inset
-          status={resource.status}
-          errorMessage={resource.errorMessage}
-          onRetry={resource.reload}
-        >
-          <DataTable
-            columns={columns}
-            data={resource.data?.content ?? []}
-            getRowKey={(video) => video.fileId}
-            emptyMessage="Không có video nào khớp."
-          />
-          <div className="flex flex-col gap-3 border-t border-card-border px-5 py-4">
-            <p className="text-sm text-text-tertiary">{resource.data?.totalElements ?? 0} video</p>
-            {(resource.data?.totalPages ?? 0) > 1 && (
-              <Pagination
-                currentPage={query.page + 1}
-                totalPages={resource.data?.totalPages ?? 1}
-                onPageChange={(page) => setQuery((old) => ({ ...old, page: page - 1 }))}
-                sideLayout="icon"
-              />
-            )}
-          </div>
-        </ScheduleResourceState>
+        {resource.status === 'loading' ? (
+          <VideoLibrarySkeleton />
+        ) : (
+          <ScheduleResourceState
+            inset
+            status={resource.status}
+            errorMessage={resource.errorMessage}
+            onRetry={resource.reload}
+            empty={(resource.data?.content.length ?? 0) === 0 && uploads.uploads.length === 0}
+            emptyMessage={
+              query.q || query.usage !== 'ALL' ? 'Không có video nào khớp.' : 'Chưa có video nào.'
+            }
+          >
+            <ul className="flex list-none flex-col">
+              {resource.data?.content.map((video) => (
+                <VideoLibraryRow
+                  key={video.fileId}
+                  video={video}
+                  readOnly={readOnly}
+                  busy={busy}
+                  onPreview={setPreview}
+                  onUsage={setUsage}
+                  onDelete={(item) => {
+                    setError('')
+                    setDeleting(item)
+                  }}
+                />
+              ))}
+            </ul>
+            <div className="flex flex-col gap-3 border-t border-card-border px-5 py-4">
+              <p className="text-sm text-text-tertiary">
+                {resource.data?.totalElements ?? 0} video
+              </p>
+              {(resource.data?.totalPages ?? 0) > 1 && (
+                <Pagination
+                  currentPage={query.page + 1}
+                  totalPages={resource.data?.totalPages ?? 1}
+                  onPageChange={(page) => setQuery((old) => ({ ...old, page: page - 1 }))}
+                  sideLayout="icon"
+                />
+              )}
+            </div>
+          </ScheduleResourceState>
+        )}
       </Card>
 
       {preview && <VideoPreviewDialog video={preview} onClose={() => setPreview(null)} />}

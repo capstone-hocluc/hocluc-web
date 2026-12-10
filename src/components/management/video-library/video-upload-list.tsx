@@ -1,6 +1,7 @@
 import { X } from '../../console/icons'
 import { Progress } from '../../tailgrids/core/progress'
 import type { VideoUpload } from './use-video-uploads'
+import VideoThumb from './video-thumb'
 
 /** One row per video being uploaded, above the library table. */
 export default function VideoUploadList({
@@ -18,8 +19,12 @@ export default function VideoUploadList({
           key={upload.id}
           className="flex items-center gap-4 border-b border-card-border px-5 py-3 last:border-b-0"
         >
+          <VideoThumb
+            percent={upload.error ? undefined : upload.percent}
+            className="w-20 sm:w-28"
+          />
           <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-            <span className="truncate text-sm font-medium text-text-primary">{upload.name}</span>
+            <span className="truncate font-semibold text-text-primary">{upload.name}</span>
             {upload.error ? (
               <span role="alert" className="text-sm text-danger">
                 {upload.error}
