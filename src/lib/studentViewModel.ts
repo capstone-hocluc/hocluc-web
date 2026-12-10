@@ -9,7 +9,7 @@ import type { CourseCompetency } from '../services/freeExamService'
 import type { StudentApiSnapshot } from '../services/studentService'
 import type { UserProfile } from '../services/userService'
 import { findFirstLesson } from '../components/student/course/studyUtils'
-import { formatExamLabel, formatCourseTrack } from './courseFormat'
+import { formatExamLabel } from './courseFormat'
 import { bySequence } from './sequence'
 
 // Field-level merge of real API data over the prototype data in data/*.ts.
@@ -86,7 +86,7 @@ export function buildDashboardViewModel(api: StudentApiSnapshot) {
       id: item.course.id,
       title: item.course.title,
       category:
-        formatExamLabel(item.course.targetExam) || formatCourseTrack(item.course.track) || 'Khóa học',
+        formatExamLabel(item.course.targetExam) || item.course.trackName || 'Khóa học',
       progress: study
         ? learned > 0
           ? `Đã học ${learned}/${study.totalLessons} bài học`

@@ -9,10 +9,9 @@ import {
   type BankSource,
 } from '../../../services/questionBankService'
 import { examRoundLabel } from './exam-rounds'
-import Button from '../../console/button'
 import ConfirmDialog from '../../console/confirm-dialog'
 import DataTable from '../../console/data-table'
-import { Eye, ListTree, Pencil, RefreshCw, Sparkles, Trash2 } from '../../console/icons'
+import { Eye, ListTree, Pencil, RefreshCw, Trash2 } from '../../console/icons'
 import { IconAction, RowActions } from '../../console/icon-action'
 import Notice from '../../console/notice'
 import ScheduleResourceState from '../../console/schedule/schedule-resource-state'
@@ -42,13 +41,10 @@ const busy = (source: BankSource) => source.status === 'PENDING' || source.statu
 export default function BankSourcesPanel({
   readOnly,
   onFinished,
-  onOpenAssistant,
   onOpenPaper,
 }: {
   readOnly: boolean
   onFinished: () => void
-  /** Papers are loaded in the AI workspace; given when the viewer can open it. */
-  onOpenAssistant?: () => void
   /** Opens a paper in the AI workspace, where it is shown as it is read. */
   onOpenPaper?: (id: string) => void
 }) {
@@ -221,14 +217,6 @@ export default function BankSourcesPanel({
       )}
       {actionError && <Notice tone="danger">{actionError}</Notice>}
       {unlabelled && labelling && !labelling.ready && <Notice tone="warning">{labelling.reason}</Notice>}
-      {!readOnly && onOpenAssistant && (
-        <div className="flex justify-end">
-          <Button onClick={onOpenAssistant}>
-            <Sparkles size={17} />
-            Nạp đề trong Trợ lý AI
-          </Button>
-        </div>
-      )}
       <section className="overflow-hidden rounded-xl border border-card-border bg-card-background">
         <ScheduleResourceState
           skeleton="table"

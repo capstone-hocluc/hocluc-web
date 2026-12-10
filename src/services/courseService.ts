@@ -6,14 +6,17 @@ export interface Course {
   id: string
   title: string
   description?: string
-  track?: string
+  trackName?: string | null
   /** MAIN for a whole roadmap, SECTION for one part of it bought on its own. */
   courseType?: string
+  /** The administrator's course label (Thi thử, Luyện đề...), shown on the card. */
+  labelName?: string | null
   startDate?: string
   endDate?: string
   examSessionDate?: string
   /** The exam sitting (Đợt 1/2 of an exam year) it prepares for; absent on SECTION courses. */
   examSession?: ExamSessionSummary | null
+  examSessions?: ExamSessionSummary[]
   imageUrl?: string
   price?: number
   targetExam?: string
@@ -107,6 +110,7 @@ export interface GiftCourse {
   description?: string
   categoryId?: string
   categoryName?: string
+  labelName?: string | null
   chapterCount: number
   lessonCount: number
   completedLessonCount: number
@@ -129,21 +133,20 @@ export interface CourseDetail {
   description?: string
   shortIntroduction?: string
   imageUrl?: string
+  labelName?: string | null
   videoUrl?: string
-  track?: string
+  trackName?: string | null
   startDate?: string
   endDate?: string
   examSessionDate?: string
   /** The exam sitting (Đợt 1/2 of an exam year) it prepares for; absent on SECTION courses. */
   examSession?: ExamSessionSummary | null
+  examSessions?: ExamSessionSummary[]
   targetExam?: string
   paid?: boolean
   price?: number
   /** Study time the author states, in minutes. */
   estimatedDurationMinutes?: number | null
-  /** FIXED_END_DATE: study until endDate (open-ended without one); DAYS_FROM_PURCHASE: accessDays from paying. */
-  accessMode?: 'FIXED_END_DATE' | 'DAYS_FROM_PURCHASE' | null
-  accessDays?: number | null
   purchased?: boolean
   inCart?: boolean
   phaseCount?: number
@@ -272,7 +275,12 @@ export interface CourseStudyLiveClass extends ConsoleLiveClass {
   dayNumber?: number | null
   lessonId?: string | null
   lessonTitle?: string | null
-  recordings?: { id: string; recordingUrl: string; recordingType?: string | null; fileType?: string | null }[]
+  recordings?: {
+    id: string
+    recordingUrl: string
+    recordingType?: string | null
+    fileType?: string | null
+  }[]
   joinable: boolean
 }
 
@@ -281,7 +289,7 @@ export interface CourseStudy {
   title: string
   /** MAIN for a roadmap study page, SECTION for one part bought on its own. */
   courseType?: string | null
-  track?: string | null
+  trackName?: string | null
   startDate?: string | null
   endDate?: string | null
   totalLessons: number

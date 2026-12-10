@@ -291,6 +291,14 @@ export function getBankPaperPage(sourceId: string, page: number): Promise<Blob> 
 export interface BankLabelling {
   ready: boolean
   reason: string | null
+  /** Jev is labelling the questions written or imported by hand. */
+  running: boolean
+}
+
+/** What one ask to label everything queued: questions written by hand, and papers labelled again. */
+export interface BankLabelRun {
+  questions: number
+  papers: number
 }
 
 export async function getBankLabelling(): Promise<BankLabelling> {
@@ -298,6 +306,14 @@ export async function getBankLabelling(): Promise<BankLabelling> {
 }
 
 /** Has Jev label a finished paper's unlabelled questions (its own tokens only, the paper is not read again). */
+/** Has Jev label every question without a label, of one subject or of all. STAFF and above; costs tokens. */
+export async function labelUnlabelledBankQuestions(subject?: string): Promise<BankLabelRun> {
+  const query = subject ? `?subject=${encodeURIComponent(subject)}` : ''
+  return requireData(
+    await request<BankLabelRun>(`${BASE}/questions/label${query}`, { auth: true, method: 'POST' })
+  )
+}
+
 export async function labelBankSource(sourceId: string): Promise<BankSource> {
   return requireData(
     await request<BankSource>(`${BASE}/sources/${encodeURIComponent(sourceId)}/label`, { auth: true, method: 'POST' })

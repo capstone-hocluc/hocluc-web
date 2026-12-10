@@ -2,14 +2,7 @@ import { request } from '../lib/api'
 import type { LessonLabelsResponse } from '../types/lessonLabels'
 
 export type LessonContentType =
-  | 'TEXT'
-  | 'VIDEO'
-  | 'ARTICLE'
-  | 'QUIZ'
-  | 'ASSIGNMENT'
-  | 'SCORM'
-  | 'LIVE'
-  | 'PROGRAMMING'
+  'TEXT' | 'VIDEO' | 'ARTICLE' | 'QUIZ' | 'ASSIGNMENT' | 'SCORM' | 'LIVE' | 'PROGRAMMING'
 
 export const LESSON_CONTENT_TYPES: { id: LessonContentType; label: string }[] = [
   { id: 'TEXT', label: 'Văn bản' },
@@ -110,4 +103,59 @@ export async function orderAdminLessons(chapterId: string, ids: string[]): Promi
 
 export async function deleteAdminLesson(chapterId: string, lessonId: string): Promise<void> {
   await request<void>(path(chapterId, lessonId), { auth: true, method: 'DELETE' })
+}
+
+export interface LessonVideoAdmin {
+  id: string
+  lessonId: string
+  title: string
+  videoUrl: string | null
+  /** The library file behind the video, or null for an outside link. */
+  fileId: string | null
+  fileName: string | null
+  durationSeconds: number | null
+  sequence: number
+  createdAt: string | null
+}
+
+export interface AddLessonVideoRequest {
+  title?: string
+  fileId?: string
+  videoUrl?: string
+  durationSeconds?: number | null
+  sequence?: number
+}
+
+const videoPath = (lessonId: string, videoId?: string) =>
+  `/api/v1/lessons/${encodeURIComponent(lessonId)}/videos${videoId ? `/${encodeURIComponent(videoId)}` : ''}`
+
+export async function getLessonVideos(lessonId: string): Promise<LessonVideoAdmin[]> {
+  return data(await request<LessonVideoAdmin[]>(videoPath(lessonId), { auth: true }))
+}
+
+/** Attaches a library video by fileId, or an outside http(s) link by videoUrl. */
+export async function addLessonVideo(
+  lessonId: string,
+  body: AddLessonVideoRequest
+): Promise<LessonVideoAdmin> {
+  return data(
+    await request<LessonVideoAdmin>(videoPath(lessonId), { auth: true, method: 'POST', body })
+  )
+}
+
+export async function orderLessonVideos(
+  lessonId: string,
+  ids: string[]
+): Promise<LessonVideoAdmin[]> {
+  return data(
+    await request<LessonVideoAdmin[]>(`${videoPath(lessonId)}/order`, {
+      auth: true,
+      method: 'PUT',
+      body: { ids },
+    })
+  )
+}
+
+export async function deleteLessonVideo(lessonId: string, videoId: string): Promise<void> {
+  await request<void>(videoPath(lessonId, videoId), { auth: true, method: 'DELETE' })
 }

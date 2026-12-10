@@ -7,8 +7,7 @@
 .lessonMain {
   min-height: 0;
   overflow: hidden;
-  padding-top: 20px;
-  padding-bottom: 20px;
+  padding: 12px 20px 16px;
 }
 
 .accountMain {
@@ -40,8 +39,7 @@
 
   .lessonMain {
     grid-column: 1;
-    padding-top: 12px;
-    padding-bottom: 12px;
+    padding: 8px 12px 12px;
   }
 
   .accountMain {

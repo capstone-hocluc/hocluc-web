@@ -1,14 +1,13 @@
-import { useState } from 'react'
+import { useState, type DragEvent } from 'react'
 import Panel from '../../console/panel'
 import Button from '../../console/button'
-import Status from '../../console/status'
-import SelectField from '../../console/select-field'
-import Field from '../../console/form-field'
-import ScheduleResourceState from '../../console/schedule/schedule-resource-state'
-import { ArrowDown, ArrowUp } from '../../console/icons'
-import { useScheduleResource } from '../../../hooks/useScheduleResource'
-import { getAdminCourses, type CourseAdmin } from '../../../services/courseAdminService'
-import { COURSE_STATUS_LABELS, movedIds, type CourseMutation, type CourseRemoval } from './course-labels'
+import { Plus } from '../../console/icons'
+import type { CourseAdmin } from '../../../services/courseAdminService'
+import type { CourseMutation, CourseRemoval } from './course-labels'
+import RoadmapCoverage from './roadmap-coverage'
+import RoadmapCourseCard from './roadmap-course-card'
+import RoadmapAddCourseDialog from './roadmap-add-course-dialog'
+import { phaseGroups, phaseNeighbour, reorderedIds } from './roadmap-courses'
 
 interface Props {
   course: CourseAdmin
@@ -19,183 +18,145 @@ interface Props {
   assignPhase: (linkId: string, phaseId: string | null) => Promise<boolean>
 }
 
-// Gifts: other courses the student also gets when buying this one. Any course may come with any
-// other, never with itself. The backend keeps the table name `course_sections`, hence the file name.
-export default function CourseSectionsPanel({ course, readOnly, busy, mutate, remove, assignPhase }: Props) {
-  const [page, setPage] = useState(0)
-  const [selected, setSelected] = useState('NONE')
-  const candidates = useScheduleResource(
-    readOnly ? null : `gift-picker:${course.id}:${course.status}:${page}`,
-    () =>
-      getAdminCourses({
-        status: course.status === 'PUBLISHED' ? 'PUBLISHED' : undefined,
-        page,
-        size: 20,
-      })
-  )
-  const options = (candidates.data?.content ?? []).filter(
-    (c) => c.id !== course.id && !course.sections.some((s) => s.sectionCourseId === c.id)
-  )
+/**
+ * The courses a roadmap is made of, by phase, as cards with the cover buyers see. A card is dragged
+ * onto another card to sit before it, or onto a phase to move there. The backend keeps the table name
+ * `course_sections`, hence the file name.
+ */
+export default function CourseSectionsPanel({
+  course,
+  readOnly,
+  busy,
+  mutate,
+  remove,
+  assignPhase,
+}: Props) {
+  const [adding, setAdding] = useState(false)
+  const [dragId, setDragId] = useState<string | null>(null)
+  const [overKey, setOverKey] = useState<string | null>(null)
+  const groups = phaseGroups(course)
+  const phased = course.phases.length > 0
+
+  const order = (ids: string[]) => mutate('sections/order', 'PUT', { ids })
+  const moveToPhase = async (id: string, phaseId: string | null) => {
+    const section = course.sections.find((item) => item.id === id)
+    if (section && section.phaseId !== phaseId) await assignPhase(id, phaseId)
+  }
+  const shift = (id: string, step: -1 | 1) => {
+    const neighbour = phaseNeighbour(course.sections, id, step)
+    if (neighbour) void order(reorderedIds(course.sections, id, neighbour))
+  }
+  const dropOnCard = async (event: DragEvent, targetId: string, phaseId: string | null) => {
+    event.preventDefault()
+    event.stopPropagation()
+    const id = dragId
+    setDragId(null)
+    setOverKey(null)
+    if (!id || id === targetId) return
+    await moveToPhase(id, phaseId)
+    await order(reorderedIds(course.sections, id, targetId))
+  }
+  const dropOnPhase = async (event: DragEvent, phaseId: string | null) => {
+    event.preventDefault()
+    const id = dragId
+    setDragId(null)
+    setOverKey(null)
+    if (id) await moveToPhase(id, phaseId)
+  }
+  const allowDrop = (event: DragEvent, key: string) => {
+    if (!dragId) return
+    event.preventDefault()
+    event.stopPropagation()
+    setOverKey(key)
+  }
+
   return (
-    <Panel title="Khóa tặng kèm">
-      {!readOnly && (
-        <ScheduleResourceState
-          status={candidates.status}
-          errorMessage={candidates.errorMessage}
-          onRetry={candidates.reload}
-        >
-          <div className="flex flex-col gap-3 border-b border-card-border pb-5">
-            <div className="grid items-end gap-3 sm:grid-cols-[1fr_auto]">
-              <Field label="Khóa tặng kèm">
-                <SelectField
-                  ariaLabel="Khóa để tặng kèm"
-                  value={selected}
-                  onChange={setSelected}
-                  disabled={busy}
-                  options={[
-                    { id: 'NONE', label: 'Chọn khóa' },
-                    ...options.map((c) => ({
-                      id: c.id,
-                      label: `${c.title} · ${COURSE_STATUS_LABELS[c.status]}`,
-                    })),
-                  ]}
-                />
-              </Field>
-              <Button
-                disabled={busy || selected === 'NONE'}
-                onClick={async () => {
-                  if (await mutate('sections', 'POST', { sectionCourseId: selected })) setSelected('NONE')
-                }}
-              >
-                Tặng kèm khóa
-              </Button>
-            </div>
-            {candidates.data && candidates.data.totalPages > 1 && (
-              <div className="flex items-center gap-2 text-sm text-text-tertiary">
-                <Button
-                  size="sm"
-                  appearance="outline"
-                  disabled={busy || page === 0}
-                  onClick={() => {
-                    setPage(page - 1)
-                    setSelected('NONE')
-                  }}
-                >
-                  Trước
-                </Button>
-                Trang {page + 1}/{candidates.data.totalPages}
-                <Button
-                  size="sm"
-                  appearance="outline"
-                  disabled={busy || candidates.data.last}
-                  onClick={() => {
-                    setPage(page + 1)
-                    setSelected('NONE')
-                  }}
-                >
-                  Sau
-                </Button>
-              </div>
-            )}
-            {!options.length && (
-              <p className="text-sm text-text-tertiary">Chưa có khóa phù hợp trong trang này.</p>
-            )}
-          </div>
-        </ScheduleResourceState>
-      )}
-      {!course.sections.length ? (
-        <p className="mt-4 text-sm text-text-tertiary">
-          Chưa tặng kèm khóa nào. Phần này là tùy chọn: khóa vẫn bán được nếu có chương đã xuất bản.
+    <Panel
+      title="Khóa trong lộ trình"
+      action={
+        !readOnly && (
+          <Button size="sm" disabled={busy} onClick={() => setAdding(true)}>
+            <Plus size={16} />
+            Thêm khóa
+          </Button>
+        )
+      }
+    >
+      <div className="flex flex-col gap-6">
+        <p className="text-sm text-text-secondary">
+          {course.sections.length} khóa
+          {phased && ` · ${course.phases.length} giai đoạn`}
         </p>
-      ) : (
-        <div>
-          {[
-            ...course.phases.map((phase) => ({ id: phase.id, name: phase.name })),
-            { id: null, name: 'Xuyên suốt lộ trình' },
-          ].map((group) => {
-            const items = course.sections.filter((section) => section.phaseId === group.id)
-            if (!items.length) return null
-            return (
-              <section key={group.id ?? 'unphased'} className="mt-4">
-                {course.phases.length > 0 && (
-                  <h3 className="font-semibold text-text-primary">{group.name}</h3>
+        {course.sections.length > 0 && phased && <RoadmapCoverage course={course} />}
+        {course.sections.length === 0 ? (
+          <p className="text-sm text-text-tertiary">
+            Lộ trình chưa có khóa nào. Phần này là tùy chọn: lộ trình vẫn bán được nếu có chương đã
+            xuất bản.
+          </p>
+        ) : (
+          groups
+            .filter((group) => phased || group.sections.length)
+            .map((group) => (
+              <section
+                key={group.key}
+                aria-label={group.name}
+                onDragOver={(event) => allowDrop(event, group.key)}
+                onDragLeave={() => setOverKey((key) => (key === group.key ? null : key))}
+                onDrop={(event) => void dropOnPhase(event, group.phaseId)}
+                className={`flex flex-col gap-3 rounded-xl p-2 transition-colors ${overKey === group.key ? 'bg-badge-blue-background/60' : ''}`}
+              >
+                {phased && (
+                  <h3 className="flex items-baseline gap-2 font-semibold text-text-primary">
+                    {group.name}
+                    <span className="text-sm font-normal text-text-tertiary">
+                      {group.sections.length} khóa
+                    </span>
+                  </h3>
                 )}
-                <ol className="divide-y divide-card-border">
-                  {items.map((section) => {
-                    const index = course.sections.findIndex((item) => item.id === section.id)
-                    return (
-                      <li
+                {group.sections.length === 0 ? (
+                  <p className="rounded-lg border border-dashed border-card-border px-3 py-6 text-center text-sm text-text-tertiary">
+                    Chưa có khóa. Kéo thẻ vào đây hoặc thêm khóa.
+                  </p>
+                ) : (
+                  <ol className="grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-3">
+                    {group.sections.map((section, index) => (
+                      <RoadmapCourseCard
                         key={section.id}
-                        className="flex flex-wrap items-center justify-between gap-3 py-4 first:pt-0 last:pb-0"
-                      >
-                        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-                          <h3 className="font-medium text-text-primary">{section.title}</h3>
-                          <Status tone={section.status === 'PUBLISHED' ? 'success' : 'neutral'}>
-                            {COURSE_STATUS_LABELS[section.status]}
-                          </Status>
-                        </div>
-                        {!readOnly && (
-                          <div className="flex flex-wrap items-center gap-1">
-                            <SelectField
-                              ariaLabel={`Giai đoạn của ${section.title}`}
-                              value={section.phaseId ?? 'NONE'}
-                              onChange={(value) =>
-                                void assignPhase(section.id, value === 'NONE' ? null : value)
-                              }
-                              disabled={busy}
-                              options={[
-                                { id: 'NONE', label: 'Xuyên suốt lộ trình' },
-                                ...course.phases.map((phase) => ({
-                                  id: phase.id,
-                                  label: phase.name,
-                                })),
-                              ]}
-                            />
-                            <Button
-                              size="icon"
-                              appearance="ghost"
-                              aria-label={`Đưa ${section.title} lên`}
-                              disabled={busy || index === 0}
-                              onClick={() =>
-                                void mutate('sections/order', 'PUT', {
-                                  ids: movedIds(course.sections.map((s) => s.id), index, -1),
-                                })
-                              }
-                            >
-                              <ArrowUp size={16} />
-                            </Button>
-                            <Button
-                              size="icon"
-                              appearance="ghost"
-                              aria-label={`Đưa ${section.title} xuống`}
-                              disabled={busy || index === course.sections.length - 1}
-                              onClick={() =>
-                                void mutate('sections/order', 'PUT', {
-                                  ids: movedIds(course.sections.map((s) => s.id), index, 1),
-                                })
-                              }
-                            >
-                              <ArrowDown size={16} />
-                            </Button>
-                            <Button
-                              size="sm"
-                              appearance="ghost"
-                              variant="danger"
-                              disabled={busy}
-                              onClick={() => remove(`sections/${section.id}`, section.title)}
-                            >
-                              Gỡ
-                            </Button>
-                          </div>
-                        )}
-                      </li>
-                    )
-                  })}
-                </ol>
+                        course={course}
+                        section={section}
+                        readOnly={readOnly}
+                        busy={busy}
+                        first={index === 0}
+                        last={index === group.sections.length - 1}
+                        dragging={dragId === section.id}
+                        over={overKey === section.id}
+                        onDragStart={() => setDragId(section.id)}
+                        onDragEnd={() => {
+                          setDragId(null)
+                          setOverKey(null)
+                        }}
+                        onDragOver={(event) => allowDrop(event, section.id)}
+                        onDrop={(event) => void dropOnCard(event, section.id, group.phaseId)}
+                        onMovePhase={(phaseId) => void moveToPhase(section.id, phaseId)}
+                        onShift={(step) => shift(section.id, step)}
+                        onRemove={() => remove(`sections/${section.id}`, section.title)}
+                      />
+                    ))}
+                  </ol>
+                )}
               </section>
-            )
-          })}
-        </div>
+            ))
+        )}
+      </div>
+      {adding && (
+        <RoadmapAddCourseDialog
+          course={course}
+          busy={busy}
+          onAdd={(sectionCourseId, phaseId) =>
+            mutate('sections', 'POST', { sectionCourseId, phaseId })
+          }
+          onClose={() => setAdding(false)}
+        />
       )}
     </Panel>
   )

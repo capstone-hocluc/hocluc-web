@@ -1,0 +1,30 @@
+/* Brand the player's controls; layout and icons come from Vidstack's default video layout. */
+.lesson-video-player {
+  --video-brand: var(--hocluc-blue, #2563eb);
+  --video-border-radius: 16px;
+  --video-border: 0;
+  --video-font-family: inherit;
+  --video-slider-track-height: 5px;
+  --video-slider-thumb-size: 14px;
+  --media-tooltip-font-size: 14px;
+  --media-menu-font-size: 15px;
+  overflow: hidden;
+  border-radius: 16px;
+  background: #0b1020;
+  box-shadow: 0 10px 30px rgb(15 23 42 / 0.18);
+}
+
+.lesson-video-player video {
+  max-height: min(66dvh, 720px);
+  object-fit: contain;
+}
+
+@media (max-width: 760px) {
+  .lesson-video-player {
+    border-radius: 12px;
+  }
+
+  .lesson-video-player video {
+    max-height: 50dvh;
+  }
+}

@@ -19,7 +19,13 @@ interface Props {
   onSaved: () => void
 }
 
-export default function CategoryEditorDialog({ category, initialParentId, categories, onClose, onSaved }: Props) {
+export default function CategoryEditorDialog({
+  category,
+  initialParentId,
+  categories,
+  onClose,
+  onSaved,
+}: Props) {
   const [parentId, setParentId] = useState(category?.parentId ?? initialParentId ?? 'NONE')
   const [active, setActive] = useState(category?.active ?? true)
   const [busy, setBusy] = useState(false)
@@ -27,7 +33,9 @@ export default function CategoryEditorDialog({ category, initialParentId, catego
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [uncertain, setUncertain] = useState(false)
   // Optional blocks stay folded unless the category already uses them.
-  const hasOptional = Boolean(initialParentId || (category && (category.parentId || category.imageUrl || category.description)))
+  const hasOptional = Boolean(
+    initialParentId || (category && (category.parentId || category.description))
+  )
   const excluded = new Set(category ? [category.id] : [])
   // Exclude descendants, not just the current category. BE still owns cycle enforcement.
   for (let i = 0; i < categories.length; i++) {
@@ -44,7 +52,8 @@ export default function CategoryEditorDialog({ category, initialParentId, catego
       await saveCategory(category?.id ?? null, {
         name: String(data.get('name') ?? '').trim(),
         description: String(data.get('description') ?? '').trim() || null,
-        imageUrl: String(data.get('imageUrl') ?? '').trim() || null,
+        // no field for it any more: a subject keeps the picture it had
+        imageUrl: category?.imageUrl ?? null,
         parentId: parentId === 'NONE' ? null : parentId,
         active,
         sortOrder: Number(data.get('sortOrder')),
@@ -125,15 +134,6 @@ export default function CategoryEditorDialog({ category, initialParentId, catego
                   .filter((c) => !excluded.has(c.id))
                   .map((c) => ({ id: c.id, label: c.name })),
               ]}
-            />
-          </Field>
-          <Field label="Ảnh môn học">
-            <input
-              name="imageUrl"
-              maxLength={2000}
-              defaultValue={category?.imageUrl ?? ''}
-              placeholder="https://…"
-              className={fieldControlClass}
             />
           </Field>
           <Field label="Mô tả">

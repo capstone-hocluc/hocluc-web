@@ -10,7 +10,7 @@ import CourseContentPanel from '../management/crud/course-content-panel'
 
 const formatDate = (value?: string) => (value ? new Intl.DateTimeFormat('vi-VN').format(new Date(value)) : '')
 
-const courseSubtitle = (course: CourseAdmin) => [course.track, course.targetExam].filter(Boolean).join(' · ')
+const courseSubtitle = (course: CourseAdmin) => [course.trackName, course.targetExam].filter(Boolean).join(' · ')
 
 function CourseCard({ course, onOpen }: { course: CourseAdmin; onOpen: (course: CourseAdmin) => void }) {
   return (

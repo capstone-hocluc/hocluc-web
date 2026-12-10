@@ -28,7 +28,9 @@ import DataTable from '../../console/data-table'
 import Notice from '../../console/notice'
 import PageHeading from '../../console/page-heading'
 import { FilterGroup, FilterSelect, FilterToolbar, SearchInput } from '../../console/filter-toolbar'
-import { AlertTriangle, Eye, FileQuestion, ListTree, Plus, Sparkles } from '../../console/icons'
+import BankLabelAllButton from './bank-label-all-button'
+import { useBankLabelAll } from './use-bank-label-all'
+import { AlertTriangle, Eye, FileQuestion, ListTree, Plus } from '../../console/icons'
 import { IconAction, RowActions } from '../../console/icon-action'
 import ScheduleResourceState from '../../console/schedule/schedule-resource-state'
 import Status from '../../console/status'
@@ -45,6 +47,7 @@ import {
 import StatCard from '../../ui/StatCard'
 import BankSourcesPanel from './BankSourcesPanel'
 import BankQuestionEditorScreen from './BankQuestionEditorScreen'
+import { HocLucAiMark } from '../exam-doc/hocluc-ai-mark'
 import QuestionBankDetail from './QuestionBankDetail'
 import {
   BANK_STATUS_LABELS,
@@ -83,20 +86,22 @@ function StatsSkeleton() {
 }
 
 function SubjectFilter({
-  options, value, loading, onChange,
+  options, value, loading, onChange, compact = false,
 }: {
   options: { id: string; label: string }[]
   value: string
   loading: boolean
   onChange: (value: string) => void
+  compact?: boolean
 }) {
+  const layout = compact ? 'mb-2 flex flex-wrap justify-start gap-1.5' : 'mb-3 flex flex-wrap justify-end gap-2'
   if (loading) return (
-    <div className="flex flex-wrap gap-2 border-b border-card-border px-4 py-3" role="status" aria-label="Đang tải môn">
+    <div className={layout} role="status" aria-label="Đang tải môn">
       {[0, 1, 2, 3].map((item) => <Skeleton key={item} className="h-9 w-32 rounded-lg" />)}
     </div>
   )
   return (
-    <div role="group" aria-label="Lọc theo môn" className="flex flex-wrap gap-2 border-b border-card-border px-4 py-3">
+    <div role="group" aria-label="Lọc theo môn" className={layout}>
       {options.map((option) => (
         <Button key={option.id} size="sm" appearance={value === option.id ? 'fill' : 'outline'}
           aria-pressed={value === option.id} onClick={() => onChange(option.id)}>
@@ -183,6 +188,10 @@ export default function QuestionBankScreen({ readOnly = false, title, onNavigate
     [patternList, query.subject]
   )
   const subjectOptions = useMemo(() => buildSubjectOptions(stats.data, false), [stats.data])
+  const labelAll = useBankLabelAll(() => {
+    refreshLists()
+    patterns.reload()
+  })
   const reviewSubjectOptions = useMemo(() => buildSubjectOptions(reviewStats.data, true), [reviewStats.data])
 
   const columns = useMemo<ColumnDef<BankQuestionRow>[]>(
@@ -354,7 +363,7 @@ export default function QuestionBankScreen({ readOnly = false, title, onNavigate
           )}
           {openAssistant && (
             <Button appearance="outline" onClick={openAssistant}>
-              <Sparkles size={16} />
+              <HocLucAiMark className="size-4 shrink-0" />
               Soạn đề với AI
             </Button>
           )}
@@ -379,16 +388,16 @@ export default function QuestionBankScreen({ readOnly = false, title, onNavigate
                 ))}
               </div>
             )}
+            <SubjectFilter
+              options={reviewSubjectOptions}
+              value={reviewQuery.subject ?? 'ALL'}
+              loading={reviewStats.status === 'loading' || reviewStats.status === 'idle'}
+              onChange={(value) => {
+                setSelected([])
+                setReviewQuery((old) => ({ ...old, subject: value === 'ALL' ? undefined : value, page: 0 }))
+              }}
+            />
             <section className="overflow-hidden rounded-xl border border-card-border bg-card-background">
-              <SubjectFilter
-                options={reviewSubjectOptions}
-                value={reviewQuery.subject ?? 'ALL'}
-                loading={reviewStats.status === 'loading' || reviewStats.status === 'idle'}
-                onChange={(value) => {
-                  setSelected([])
-                  setReviewQuery((old) => ({ ...old, subject: value === 'ALL' ? undefined : value, page: 0 }))
-                }}
-              />
               <div className="flex flex-wrap gap-2 border-b border-card-border px-4 py-3">
                 <Button size="sm" appearance={reviewQuery.readyToApprove ? 'fill' : 'outline'}
                   aria-pressed={Boolean(reviewQuery.readyToApprove)}
@@ -429,7 +438,6 @@ export default function QuestionBankScreen({ readOnly = false, title, onNavigate
         <ConsoleTabsContent value="sources">
           <BankSourcesPanel
             readOnly={legacyReadOnly}
-            onOpenAssistant={openAssistant}
             onOpenPaper={
               openAssistant
                 ? (id) => {
@@ -472,15 +480,18 @@ export default function QuestionBankScreen({ readOnly = false, title, onNavigate
             </div>
           ) : null}
 
+          {labelAll.message && <Notice tone="info"><span role="status">{labelAll.message}</span></Notice>}
+          {labelAll.error && <Notice tone="danger"><span role="alert">{labelAll.error}</span></Notice>}
+          <SubjectFilter
+            compact
+            options={subjectOptions}
+            value={query.subject ?? 'ALL'}
+            loading={stats.status === 'loading' || stats.status === 'idle'}
+            onChange={(value) => setQuery((old) => ({
+              ...old, subject: value === 'ALL' ? undefined : value, patternCode: undefined, unlabelled: undefined, page: 0,
+            }))}
+          />
           <section className="overflow-hidden rounded-xl border border-card-border bg-card-background">
-            <SubjectFilter
-              options={subjectOptions}
-              value={query.subject ?? 'ALL'}
-              loading={stats.status === 'loading' || stats.status === 'idle'}
-              onChange={(value) => setQuery((old) => ({
-                ...old, subject: value === 'ALL' ? undefined : value, patternCode: undefined, unlabelled: undefined, page: 0,
-              }))}
-            />
             <FilterToolbar className="justify-start">
               {query.primarySkillCode && <span className="text-sm text-text-primary">Kỹ năng chính: {query.primarySkillCode}</span>}
               <form
@@ -523,6 +534,14 @@ export default function QuestionBankScreen({ readOnly = false, title, onNavigate
                   Bộ lọc khác{moreFilterCount > 0 && <span className="rounded-full bg-background-gray-secondary px-1.5 text-xs">{moreFilterCount}</span>}
                 </Button>
                 {hasFilters && <Button appearance="ghost" size="sm" onClick={() => { setSearch(''); setQuery({ page: 0, size: 20 }) }}>Xóa bộ lọc</Button>}
+                {!legacyReadOnly && (
+                  <BankLabelAllButton
+                    labelAll={labelAll}
+                    subject={query.subject}
+                    subjectName={stats.data?.bySubject.find((subject) => subject.id === query.subject)?.name ?? undefined}
+                    disabled={query.subject === NO_SUBJECT || !stats.data?.unlabelled}
+                  />
+                )}
               </FilterGroup>
             </FilterToolbar>
             {moreFiltersOpen && <div id="bank-more-filters" className="flex flex-wrap gap-2 border-b border-card-border px-4 py-3">

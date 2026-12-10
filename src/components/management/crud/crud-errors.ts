@@ -12,7 +12,7 @@ const messages: Record<string, string> = {
   'Only an unreferenced draft course can be deleted. Archive it instead.':
     'Khóa còn dữ liệu liên quan. Không thể xóa hoặc đổi thành phần đã cấp quyền.',
   'Course is not ready for publication.':
-    'Khóa chưa đủ điều kiện để bán. Kiểm tra tên, học phí, chương đã xuất bản và các khóa tặng kèm.',
+    'Khóa chưa đủ điều kiện để bán. Kiểm tra tên, học phí, chương đã xuất bản và các khóa trong lộ trình.',
   'Move sections out of this phase before deleting it.':
     'Chuyển các phần học ra khỏi giai đoạn trước khi xóa.',
   'Send the course for review: a manager or the leader of its subject puts it on sale.':
@@ -29,7 +29,9 @@ const messages: Record<string, string> = {
   'Classes or recordings of the schedule are for this section.':
     'Lịch học hoặc bản ghi buổi học đang gắn với phần học này.',
   'Section does not belong to this course.': 'Phần học không thuộc khóa này.',
-  'A course cannot come with itself.': 'Một khóa không thể tặng kèm chính nó.',
+  'A course cannot come with itself.': 'Lộ trình không thể chứa chính nó.',
+  'Only a roadmap holds other courses, and only single courses.':
+    'Chỉ lộ trình mới chứa được khóa khác, và chỉ chứa khóa lẻ.',
   'This operation conflicts with referenced or concurrently changed data.':
     'Dữ liệu bị xung đột. Tải lại và kiểm tra các tham chiếu.',
   'Chapter has lessons, quizzes or student progress. Unpublish it or remove unreferenced children first.':
@@ -65,7 +67,23 @@ const messages: Record<string, string> = {
   'Choose an account whose active role is MENTOR.': 'Chọn tài khoản có vai trò Mentor.',
   'Choose an account whose active role is STUDENT.': 'Chọn tài khoản có vai trò Học viên.',
   'Category not found.': 'Không tìm thấy môn học.',
-  'Course type cannot be changed.': 'Không thể đổi loại khóa (Trọn bộ / Khóa nhỏ).',
+  'Course type cannot be changed.': 'Không thể đổi sang loại khóa có cách bán khác sau khi tạo.',
+  'Choose how courses of this kind are sold.': 'Chọn cách bán cho loại khóa.',
+  'This course kind is sold another way than the course.':
+    'Loại khóa này có cách bán khác với khóa học.',
+  'Course label not found.': 'Không tìm thấy loại khóa.',
+  'A course label with this name already exists.': 'Đã có loại khóa trùng tên.',
+  'Courses still use this label. Hide it instead.':
+    'Loại khóa đang có khóa dùng. Hãy ẩn thay vì xóa.',
+  'Choose a course label that is in use.': 'Loại khóa này đã ẩn. Chọn loại khóa đang dùng.',
+  'Roadmap track not found.': 'Không tìm thấy hướng lộ trình.',
+  'A roadmap track with this name already exists.': 'Đã có hướng lộ trình trùng tên.',
+  'Roadmaps still use this track. Hide it instead.':
+    'Hướng lộ trình đang có lộ trình dùng. Hãy ẩn thay vì xóa, và không đổi được đợt thi.',
+  'Choose a roadmap track that is in use.': 'Hướng lộ trình này đã ẩn. Chọn hướng đang dùng.',
+  'This roadmap track prepares for another exam round.':
+    'Đợt thi không khớp với hướng lộ trình. Chọn lại đợt thi.',
+  'Only a roadmap has a track.': 'Chỉ lộ trình mới có hướng lộ trình.',
   'Notification not found.': 'Không tìm thấy thông báo.',
   'Phase does not belong to this course.': 'Giai đoạn không thuộc khóa này.',
   'Choose an active teacher.': 'Chọn giáo viên đang hoạt động.',
@@ -82,8 +100,9 @@ const messages: Record<string, string> = {
 }
 // Why the backend says a course is not ready, keyed by the field it reports.
 const readinessReasons: Record<string, string> = {
-  content: 'Cần xuất bản ít nhất một chương, hoặc tặng kèm một khóa đã xuất bản.',
-  sections: 'Mọi khóa tặng kèm phải đã xuất bản hoặc lưu trữ.',
+  content: 'Cần xuất bản ít nhất một chương, hoặc thêm một khóa đã xuất bản vào lộ trình.',
+  trackId: 'Lộ trình cần chọn hướng lộ trình.',
+  sections: 'Mọi khóa trong lộ trình phải đã xuất bản hoặc lưu trữ.',
 }
 export function crudError(error: unknown): string {
   const message = getErrorMessage(error)
