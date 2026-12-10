@@ -5,6 +5,7 @@ const STATUS: Record<string, { label: string; tone: StatusTone }> = {
   LIVE: { label: 'Đang dạy', tone: 'success' },
   COMPLETED: { label: 'Đã dạy', tone: 'neutral' },
   CANCELLED: { label: 'Đã hủy', tone: 'danger' },
+  TEACHER_ABSENT: { label: 'Giảng viên vắng', tone: 'warning' },
 }
 
 export default function LiveClassStatus({ status }: { status: string }) {

@@ -1,23 +1,27 @@
-import { FilterToolbar } from '../../components/console/filter-toolbar'
 import Notice from '../../components/console/notice'
 import TeacherPageHeader from '../../components/teacher/TeacherPageHeader'
 import TeacherNextClassCard from '../../components/teacher/TeacherNextClassCard'
 import TeacherTodoPanel from '../../components/teacher/TeacherTodoPanel'
 import TeacherZoomCard from '../../components/teacher/TeacherZoomCard'
 import TeacherClassDetailDialog from '../../components/teacher/TeacherClassDetailDialog'
+import TeacherMoveClassDialog from '../../components/teacher/TeacherMoveClassDialog'
+import TeacherCancelClassDialog from '../../components/teacher/TeacherCancelClassDialog'
 import ScheduleResourceState from '../../components/console/schedule/schedule-resource-state'
 import WeekNavigator from '../../components/console/schedule/week-navigator'
 import LiveScheduleSkeleton from '../../components/console/schedule/live-schedule-skeleton'
 import LiveWeekGrid from '../../components/console/schedule/live-week-grid'
 import LiveClassContentDialog from '../../components/console/schedule/live-class-content-dialog'
+import { FilterToolbar } from '../../components/console/filter-toolbar'
 import { useTeacherSchedule } from '../../hooks/useTeacherSchedule'
 import { formatWeekRangeLabel } from '../../lib/liveScheduleFormat'
-import { teacherNeedsZoom } from '../../services/liveClassService'
+import { teacherNeedsZoom, type ConsoleLiveClass } from '../../services/liveClassService'
 
 export default function TeacherSchedulePage() {
   const t = useTeacherSchedule()
   const weekLabel = formatWeekRangeLabel(t.weekStart)
   const zoomMissing = teacherNeedsZoom(t.zoomAccount)
+  const startLabelOf = (liveClass: ConsoleLiveClass) =>
+    t.canOpenClass(liveClass) ? 'Vào dạy' : t.openFromText(liveClass)
 
   return (
     <div className="space-y-5">
@@ -36,6 +40,8 @@ export default function TeacherSchedulePage() {
               liveClass={t.nextClass}
               nowMs={t.nowMs}
               busy={t.busy}
+              canStart={t.canOpenClass(t.nextClass)}
+              startLabel={startLabelOf(t.nextClass)}
               zoomMissing={zoomMissing}
               onOpenContent={() => t.setContentTarget(t.nextClass)}
               onStart={() => void t.handleStart(t.nextClass!)}
@@ -84,8 +90,13 @@ export default function TeacherSchedulePage() {
       {t.selectedClass && (
         <TeacherClassDetailDialog
           liveClass={t.selectedClass}
-          nowMs={t.nowMs}
           busy={t.busy}
+          canStart={t.canOpenClass(t.selectedClass)}
+          startLabel={startLabelOf(t.selectedClass)}
+          canMove={t.canMoveClass(t.selectedClass)}
+          canCancel={t.canCancelClass(t.selectedClass)}
+          moveDeadlineText={t.moveDeadlineText(t.selectedClass)}
+          makeupDays={t.makeupDays}
           onClose={() => t.setSelectedClass(null)}
           onStart={() => void t.handleStart(t.selectedClass!)}
           onEnd={() => void t.handleEnd(t.selectedClass!)}
@@ -94,6 +105,39 @@ export default function TeacherSchedulePage() {
             t.setSelectedClass(null)
             t.setContentTarget(target)
           }}
+          onMove={() => {
+            const target = t.selectedClass
+            t.setSelectedClass(null)
+            if (target) t.openMove(target)
+          }}
+          onCancel={() => {
+            const target = t.selectedClass
+            t.setSelectedClass(null)
+            if (target) t.openCancel(target)
+          }}
+        />
+      )}
+
+      {t.moveTarget && t.rules && (
+        <TeacherMoveClassDialog
+          liveClass={t.moveTarget}
+          rules={t.rules}
+          busy={t.busy}
+          errorMessage={t.moveError}
+          onClose={t.closeMove}
+          onSubmit={t.runMove}
+        />
+      )}
+
+      {t.cancelTarget && (
+        <TeacherCancelClassDialog
+          liveClass={t.cancelTarget}
+          late={t.isLateCancel(t.cancelTarget)}
+          makeupDays={t.makeupDays}
+          busy={t.busy}
+          errorMessage={t.cancelError}
+          onClose={t.closeCancel}
+          onSubmit={t.runCancel}
         />
       )}
 

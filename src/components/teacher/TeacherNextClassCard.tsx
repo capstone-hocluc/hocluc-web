@@ -4,7 +4,6 @@ import Card from '../console/card'
 import Status from '../console/status'
 import type { ConsoleLiveClass } from '../../services/liveClassService'
 import {
-  canTeacherStartOrJoin,
   dateKeyOfInstant,
   formatDdMm,
   formatStartsIn,
@@ -17,6 +16,9 @@ interface Props {
   liveClass: ConsoleLiveClass
   nowMs: number
   busy: boolean
+  canStart: boolean
+  /** "Vào dạy", or "Mở lớp từ HH:mm" while the class cannot be opened yet. */
+  startLabel: string
   zoomMissing?: boolean
   onOpenContent: () => void
   onStart: () => void
@@ -27,6 +29,8 @@ export default function TeacherNextClassCard({
   liveClass,
   nowMs,
   busy,
+  canStart,
+  startLabel,
   zoomMissing = false,
   onOpenContent,
   onStart,
@@ -35,8 +39,7 @@ export default function TeacherNextClassCard({
   const dateKey = dateKeyOfInstant(liveClass.startTime)
   const dayText = `${relativeDayLabel(dateKey, localToday())}, ${formatDdMm(dateKey)}`
   const timeText = formatTimeRangeFromInstants(liveClass.startTime, liveClass.endTime)
-  const admittedText = `${liveClass.admittedCount ?? 0} học viên đã vào lớp`
-  const canStart = canTeacherStartOrJoin(liveClass.startTime, liveClass.endTime, liveClass.status, nowMs)
+  const admittedText = `${liveClass.bookedCount ?? liveClass.admittedCount ?? 0} học viên đã giữ chỗ`
   const isLive = liveClass.status === 'LIVE'
 
   return (
@@ -77,13 +80,9 @@ export default function TeacherNextClassCard({
             Kết thúc buổi
           </Button>
         )}
-        <Button
-          disabled={busy || !canStart}
-          onClick={onStart}
-          title={!canStart ? 'Mở trước giờ bắt đầu 15 phút' : undefined}
-        >
+        <Button disabled={busy || !canStart} onClick={onStart}>
           <Video size={18} aria-hidden="true" />
-          Vào dạy
+          {startLabel}
         </Button>
       </div>
     </Card>

@@ -1,7 +1,7 @@
 import type { CourseStudyLiveClass } from '../../../services/courseService'
 import StatusBadge from '../../ui/StatusBadge'
 import CourseListRow from './CourseListRow'
-import LiveClassActions from './LiveClassActions'
+import LiveClassActions from '../live/LiveClassActions'
 import LiveClassMeta from './LiveClassMeta'
 
 interface LiveClassRowProps {

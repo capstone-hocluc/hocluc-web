@@ -5,11 +5,12 @@ import Status from '../console/status'
 import DetailSection from '../console/detail/detail-section'
 import KeyFacts from '../console/detail/key-facts'
 import LiveClassAdmissionsSection from '../console/schedule/live-class-admissions-section'
+import LiveClassStatus from '../console/schedule/live-class-status'
 import { useScheduleResource } from '../../hooks/useScheduleResource'
 import { getLiveClassAdmissions, type ConsoleLiveClass } from '../../services/liveClassService'
 import {
-  canTeacherStartOrJoin,
   dateKeyOfInstant,
+  formatClockFromInstant,
   formatDdMmYyyy,
   formatTimeRangeFromInstants,
   fullDayLabel,
@@ -17,27 +18,44 @@ import {
 
 interface Props {
   liveClass: ConsoleLiveClass
-  nowMs: number
   busy: boolean
+  canStart: boolean
+  /** "Vào dạy", or "Mở lớp từ HH:mm" while the class cannot be opened yet. */
+  startLabel: string
+  canMove: boolean
+  /** False once the class has started: the backend refuses a cancel then. */
+  canCancel: boolean
+  moveDeadlineText: string
+  makeupDays: number
   onClose: () => void
   onStart: () => void
   onEnd: () => void
   onOpenContent: () => void
+  onMove: () => void
+  onCancel: () => void
 }
 
 export default function TeacherClassDetailDialog({
   liveClass,
-  nowMs,
   busy,
+  canStart,
+  startLabel,
+  canMove,
+  canCancel,
+  moveDeadlineText,
+  makeupDays,
   onClose,
   onStart,
   onEnd,
   onOpenContent,
+  onMove,
+  onCancel,
 }: Props) {
   const dateKey = dateKeyOfInstant(liveClass.startTime)
-  const canStart = canTeacherStartOrJoin(liveClass.startTime, liveClass.endTime, liveClass.status, nowMs)
   const isLive = liveClass.status === 'LIVE'
-  const isOver = liveClass.status === 'COMPLETED'
+  const isOver = liveClass.status === 'COMPLETED' || liveClass.status === 'TEACHER_ABSENT'
+  const isScheduled = liveClass.status === 'SCHEDULED'
+  const absent = liveClass.status === 'TEACHER_ABSENT'
   const admissionsResource = useScheduleResource(
     `teacher-live-class-admissions:${liveClass.id}`,
     () => getLiveClassAdmissions(liveClass.id)
@@ -58,6 +76,22 @@ export default function TeacherClassDetailDialog({
               Nội dung buổi
             </Button>
           )}
+          {isScheduled && (
+            <>
+              <Button
+                type="button"
+                appearance="outline"
+                disabled={busy || !canMove}
+                title={canMove ? undefined : moveDeadlineText}
+                onClick={onMove}
+              >
+                Dời buổi
+              </Button>
+              <Button type="button" variant="danger" appearance="outline" disabled={busy || !canCancel} onClick={onCancel}>
+                Hủy buổi
+              </Button>
+            </>
+          )}
           {isLive && (
             <Button type="button" variant="danger" appearance="outline" disabled={busy} onClick={onEnd}>
               Kết thúc buổi
@@ -65,18 +99,41 @@ export default function TeacherClassDetailDialog({
           )}
           {!isOver && liveClass.status !== 'CANCELLED' && (
             <Button type="button" disabled={busy || !canStart} onClick={onStart}>
-              Vào dạy
+              {startLabel}
             </Button>
           )}
         </div>
       }
     >
       <div className="flex flex-col gap-4">
-        {liveClass.refunded && (
-          <div>
-            <Status tone="warning">Đã hoàn Star</Status>
-          </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <LiveClassStatus status={liveClass.status} />
+          {liveClass.refunded && <Status tone="warning">Đã hoàn Star</Status>}
+          {liveClass.lateCancel && <Status tone="warning">Hủy sát giờ</Status>}
+          {liveClass.makeupForId && <Status tone="info">Buổi bù</Status>}
+        </div>
+
+        {!canMove && isScheduled && <Notice tone="info">{moveDeadlineText}</Notice>}
+
+        {(absent || liveClass.lateCancel) && (
+          <Notice tone="warning">
+            {absent ? 'Bạn không mở lớp nên buổi này tính là vắng mặt.' : 'Buổi này bị hủy sát giờ nên tính là vắng mặt.'}
+            {` Phải đặt buổi bù trong ${makeupDays} ngày.`}
+            {liveClass.makeupDueAt && (
+              <span className="block">
+                Hạn đặt buổi bù: {formatClockFromInstant(liveClass.makeupDueAt)}{' '}
+                {formatDdMmYyyy(dateKeyOfInstant(liveClass.makeupDueAt))}
+              </span>
+            )}
+          </Notice>
         )}
+        {liveClass.makeupDueAt && !absent && !liveClass.lateCancel && (
+          <Notice tone="info">
+            Hạn đặt buổi bù: {formatClockFromInstant(liveClass.makeupDueAt)}{' '}
+            {formatDdMmYyyy(dateKeyOfInstant(liveClass.makeupDueAt))}
+          </Notice>
+        )}
+
         <KeyFacts
           facts={[
             {
@@ -85,20 +142,19 @@ export default function TeacherClassDetailDialog({
               value: (
                 <>
                   {fullDayLabel(dateKey)}, {formatDdMmYyyy(dateKey)}
-                  <span className="mt-1 block text-xs font-normal text-text-tertiary">
+                  <span className="mt-1 block text-sm font-normal text-text-tertiary">
                     {formatTimeRangeFromInstants(liveClass.startTime, liveClass.endTime)}
                   </span>
                 </>
               ),
             },
             { label: 'Khóa học', value: liveClass.courseTitle },
-            {
-              label: 'Đã vào lớp',
-              required: true,
-              value: liveClass.admittedCount ?? admissions.length,
-            },
+            { label: 'Chỗ đã giữ', required: true, value: liveClass.bookedCount ?? liveClass.admittedCount ?? admissions.length },
+            { label: 'Mở lớp lúc', value: liveClass.actualStartAt ? formatClockFromInstant(liveClass.actualStartAt) : undefined },
+            { label: 'Kết thúc lúc', value: liveClass.actualEndAt ? formatClockFromInstant(liveClass.actualEndAt) : undefined },
           ]}
         />
+
         {liveClass.description && (
           <DetailSection title="Nội dung">
             <p className="text-sm whitespace-pre-wrap text-text-primary">{liveClass.description}</p>

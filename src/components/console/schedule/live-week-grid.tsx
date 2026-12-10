@@ -31,6 +31,7 @@ const ROW_HEIGHT_PX = 24
 
 function toneOf(item: ConsoleLiveClass): LiveClassTone {
   if (item.status === 'CANCELLED') return 'cancelled'
+  if (item.status === 'TEACHER_ABSENT') return 'absent'
   if (item.status === 'LIVE') return 'live'
   if (item.status !== 'COMPLETED' && item.needsAttention) return 'attention'
   if (item.status === 'COMPLETED') return 'completed'
@@ -152,6 +153,7 @@ export default function LiveWeekGrid({
 
             const secondaryLine = (() => {
               if (tone === 'cancelled') return 'Đã hủy'
+              if (tone === 'absent') return 'Giảng viên vắng'
               if (tone === 'attention') return 'Ngoài giờ rảnh'
               if (tone === 'live') return 'Đang dạy'
               if (mode === 'teacher') {

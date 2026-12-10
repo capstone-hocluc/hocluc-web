@@ -1,5 +1,5 @@
 import { request } from '../lib/api'
-import type { AttendanceResponse, BatchAttendanceRequest, DayOfWeek } from '../types/scheduling'
+import type { DayOfWeek } from '../types/scheduling'
 
 /** Live class returned by GET /api/v1/live-classes and detail/mutation endpoints. */
 export interface ConsoleLiveClass {
@@ -32,6 +32,37 @@ export interface ConsoleLiveClass {
   needsAttention?: boolean
   hostZoomReconnectRequired?: boolean
   attentionReason?: string | null
+  /** Star held for a seat booked ahead / charged for a walk-in. */
+  bookPrice?: number
+  walkInPrice?: number
+  /** The requesting student's own seat, null when they hold none. */
+  seat?: LiveSeat | null
+  bookingOpen?: boolean
+  bookingClosesAt?: string | null
+  cancelBookingUntil?: string | null
+  /** Null when the class has no seat limit. */
+  seatsLeft?: number | null
+  bookedCount?: number
+  recordingCount?: number
+  canGiveFeedback?: boolean
+  myFeedbackHelpful?: boolean | null
+  actualStartAt?: string | null
+  actualEndAt?: string | null
+  /** Cancelled by the teacher inside the lead time: counts as an absence and owes a make-up. */
+  lateCancel?: boolean
+  makeupForId?: string | null
+  makeupDueAt?: string | null
+}
+
+/** BOOKED: booked ahead at bookPrice. WALK_IN: entered a live class without a booking, at walkInPrice. Null on old rows. */
+export type LiveSeatKind = 'BOOKED' | 'WALK_IN'
+/** HELD until the class is settled, then CAPTURED (charged) or RELEASED (given back). Null on old rows (charged). */
+export type LiveSeatState = 'HELD' | 'CAPTURED' | 'RELEASED'
+
+export interface LiveSeat {
+  kind: LiveSeatKind | null
+  state: LiveSeatState | null
+  cancelledAt: string | null
 }
 
 export interface LiveTimetableSlot {
@@ -124,26 +155,18 @@ export interface LiveClassJoinResponse {
 
 export interface LiveClassAdmissionItem {
   studentId: string
-  studentName: string
-  paidAmount: number
+  name: string
+  kind: LiveSeatKind | null
+  state: LiveSeatState | null
+  amount: number
   paidAt: string
+  cancelledAt: string | null
   refundedAt: string | null
-  joinedAt: string | null
-  attendanceMinutes: number
 }
 
 export interface LiveClassRefundResponse {
   refundedCount: number
   refundedAmount: number
-}
-
-export interface StudentLiveAttendanceSummary {
-  totalClasses: number
-  presentCount: number
-  lateCount: number
-  absentCount: number
-  excusedCount: number
-  attendanceRate: number
 }
 
 export async function previewLiveTimetable(
@@ -316,41 +339,6 @@ export async function refundLiveClass(
   )
   if (!response.data) throw new Error('Không thể hoàn Star cho buổi học.')
   return response.data
-}
-
-export async function getLiveClassAttendances(liveClassId: string): Promise<AttendanceResponse[]> {
-  const response = await request<AttendanceResponse[]>(
-    `/api/v1/live-classes/${encodeURIComponent(liveClassId)}/attendances`,
-    { auth: true }
-  )
-  return response.data ?? []
-}
-
-export async function saveLiveClassAttendances(
-  liveClassId: string,
-  body: BatchAttendanceRequest
-): Promise<AttendanceResponse[]> {
-  const response = await request<AttendanceResponse[]>(
-    `/api/v1/live-classes/${encodeURIComponent(liveClassId)}/attendances`,
-    { method: 'PUT', auth: true, body }
-  )
-  if (!response.data) throw new Error('Không lưu được điểm danh.')
-  return response.data
-}
-
-export async function getMyLiveAttendanceSummary(): Promise<StudentLiveAttendanceSummary> {
-  const response = await request<StudentLiveAttendanceSummary>(
-    '/api/v1/live-classes/my-attendance-summary',
-    { auth: true }
-  )
-  return response.data ?? {
-    totalClasses: 0,
-    presentCount: 0,
-    lateCount: 0,
-    absentCount: 0,
-    excusedCount: 0,
-    attendanceRate: 0,
-  }
 }
 
 /** A teacher's personal Zoom OAuth account or mock Zoom status. */

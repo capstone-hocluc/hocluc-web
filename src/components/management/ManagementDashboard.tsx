@@ -32,6 +32,9 @@ import SePaySettingsScreen from './system-settings/SePaySettingsScreen'
 import EmailSettingsScreen from './system-settings/EmailSettingsScreen'
 import ZoomSettingsScreen from './system-settings/ZoomSettingsScreen'
 import CreditSettingsScreen from './system-settings/CreditSettingsScreen'
+import LiveClassSettingsScreen from './system-settings/LiveClassSettingsScreen'
+import LiveQuotaScreen from './live-quota/LiveQuotaScreen'
+import LiveKpiScreen from './live-kpi/LiveKpiScreen'
 import ConfidenceSettingsScreen from './system-settings/ConfidenceSettingsScreen'
 import { isQuizPage, quizMenuPage } from '../../lib/console-routes'
 import {
@@ -94,6 +97,8 @@ export function ManagementScreen({
         return <ConfidenceSettingsScreen />
       case 'credit-settings':
         return <CreditSettingsScreen />
+      case 'live-class-settings':
+        return <LiveClassSettingsScreen />
       case 'zoom-settings':
         return <ZoomSettingsScreen />
       case 'email-settings':
@@ -150,6 +155,10 @@ export function ManagementScreen({
             <SchedulingPage role={role === 'MANAGER' ? 'MANAGER' : 'STAFF'} navigation={navigation} />
           </Suspense>
         )
+      case 'live-quotas':
+        return <LiveQuotaScreen title={title} navigation={navigation} readOnly={readOnly} />
+      case 'live-kpi':
+        return <LiveKpiScreen />
       case 'students':
         return <MentorAssignedStudentsScreen />
       case 'enrollments':

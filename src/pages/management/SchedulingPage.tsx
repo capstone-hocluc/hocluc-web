@@ -10,7 +10,6 @@ import LiveWeekGrid from '../../components/console/schedule/live-week-grid'
 import LiveClassListView from '../../components/console/schedule/live-class-list-view'
 import LiveClassDetailPanel from '../../components/console/schedule/live-class-detail-panel'
 import LiveTimetableWizardDialog from '../../components/console/schedule/live-timetable-wizard-dialog'
-import LiveClassAttendanceDialog from '../../components/console/schedule/live-class-attendance-dialog'
 import LiveClassRefundDialog from '../../components/console/schedule/live-class-refund-dialog'
 import RescheduleLiveClassDialog from '../../components/console/schedule/reschedule-live-class-dialog'
 import ChangeTeacherDialog from '../../components/console/schedule/change-teacher-dialog'
@@ -20,7 +19,6 @@ import ScheduleViewToggle from '../../components/console/schedule/schedule-view-
 import WeekNavigator from '../../components/console/schedule/week-navigator'
 import { useManagementSchedule } from '../../hooks/useManagementSchedule'
 import { formatWeekRangeLabel } from '../../lib/liveScheduleFormat'
-import { can } from '../../lib/permissions'
 import type { ManagementRole } from '../../components/management/ManagementRouteGuard'
 
 interface Props {
@@ -36,7 +34,6 @@ export default function SchedulingPage({ role, navigation }: Props) {
   const s = useManagementSchedule()
   const [creationWarning, setCreationWarning] = useState<string[]>([])
   const canSchedule = role === 'STAFF' || role === 'MANAGER'
-  const canEditAttendance = can(role, 'ATTENDANCE_WRITE')
 
   return (
     <section className="flex flex-col gap-5">
@@ -144,7 +141,6 @@ export default function SchedulingPage({ role, navigation }: Props) {
           admissionsError={s.admissionsError}
           onRetryAdmissions={s.reloadAdmissions}
           canManage={canSchedule}
-          canEditAttendance={canEditAttendance}
           onClose={() => s.setSelectedId(null)}
           onReschedule={() => {
             s.setMutationError('')
@@ -159,11 +155,6 @@ export default function SchedulingPage({ role, navigation }: Props) {
           onCancel={() => {
             s.setMutationError('')
             s.setCancelTarget(s.selectedClass)
-            s.setSelectedId(null)
-          }}
-          onOpenAttendance={() => {
-            s.setMutationError('')
-            s.setAttendanceTarget(s.selectedClass)
             s.setSelectedId(null)
           }}
           onRefund={() => {
@@ -214,19 +205,6 @@ export default function SchedulingPage({ role, navigation }: Props) {
             s.setMutationError('')
           }}
           onSubmit={(teacherId) => void s.runChangeTeacher(teacherId)}
-        />
-      )}
-
-      {s.attendanceTarget && (
-        <LiveClassAttendanceDialog
-          liveClass={s.attendanceTarget}
-          onClose={() => s.setAttendanceTarget(null)}
-          onSaved={() => {
-            s.setAttendanceTarget(null)
-            s.setNotice('Đã lưu điểm danh.')
-            s.reloadClasses()
-            s.reloadAdmissions()
-          }}
         />
       )}
 
