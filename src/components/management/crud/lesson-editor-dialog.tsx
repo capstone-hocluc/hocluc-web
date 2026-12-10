@@ -13,6 +13,7 @@ import {
 } from '../../../services/lessonAdminService'
 import { getFieldErrors } from '../../../lib/errors'
 import { crudError, unknownMutation } from './crud-errors'
+import LessonVideosField from './lesson-videos-field'
 
 interface Props {
   chapterId: string
@@ -29,7 +30,11 @@ export default function LessonEditorDialog({ chapterId, lesson, onClose, onSaved
   const [uncertain, setUncertain] = useState(false)
   // Optional blocks stay folded unless the lesson already uses them.
   const hasOptional = Boolean(
-    lesson && (lesson.description || lesson.instructorContent || lesson.instructorNotes || lesson.durationSeconds)
+    lesson &&
+    (lesson.description ||
+      lesson.instructorContent ||
+      lesson.instructorNotes ||
+      lesson.durationSeconds)
   )
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -45,7 +50,7 @@ export default function LessonEditorDialog({ chapterId, lesson, onClose, onSaved
         description: String(data.get('description') ?? '').trim() || null,
         contentType,
         content: String(data.get('content') ?? '').trim() || null,
-        videoUrl: String(data.get('videoUrl') ?? '').trim() || null,
+        videoUrl: lesson?.videoUrl ?? null,
         durationSeconds: duration ? Number(duration) : null,
         instructorContent: String(data.get('instructorContent') ?? '').trim() || null,
         instructorNotes: String(data.get('instructorNotes') ?? '').trim() || null,
@@ -108,18 +113,14 @@ export default function LessonEditorDialog({ chapterId, lesson, onClose, onSaved
             disabled={busy}
           />
         </Field>
-        {contentType === 'VIDEO' && (
-          <Field label="Đường dẫn video">
-            <input
-              name="videoUrl"
-              maxLength={255}
-              defaultValue={lesson?.videoUrl ?? ''}
-              placeholder="https://…"
-              className={fieldControlClass}
-              aria-invalid={!!fieldErrors.videoUrl}
-            />
-          </Field>
-        )}
+        {contentType === 'VIDEO' &&
+          (lesson ? (
+            <Field label="Video của bài">
+              <LessonVideosField lessonId={lesson.id} />
+            </Field>
+          ) : (
+            <Notice tone="info">Lưu bài học trước, rồi mở lại để thêm video cho bài.</Notice>
+          ))}
         <Field label="Nội dung bài học" hint="Hỗ trợ văn bản/markdown tùy loại nội dung.">
           <textarea
             name="content"
@@ -150,7 +151,10 @@ export default function LessonEditorDialog({ chapterId, lesson, onClose, onSaved
               />
             </Field>
           )}
-          <Field label="Nội dung dành cho giảng viên" hint="Chỉ hiển thị cho người dạy, không cho học sinh.">
+          <Field
+            label="Nội dung dành cho giảng viên"
+            hint="Chỉ hiển thị cho người dạy, không cho học sinh."
+          >
             <textarea
               name="instructorContent"
               maxLength={200000}

@@ -2,14 +2,7 @@ import { request } from '../lib/api'
 import type { LessonLabelsResponse } from '../types/lessonLabels'
 
 export type LessonContentType =
-  | 'TEXT'
-  | 'VIDEO'
-  | 'ARTICLE'
-  | 'QUIZ'
-  | 'ASSIGNMENT'
-  | 'SCORM'
-  | 'LIVE'
-  | 'PROGRAMMING'
+  'TEXT' | 'VIDEO' | 'ARTICLE' | 'QUIZ' | 'ASSIGNMENT' | 'SCORM' | 'LIVE' | 'PROGRAMMING'
 
 export const LESSON_CONTENT_TYPES: { id: LessonContentType; label: string }[] = [
   { id: 'TEXT', label: 'Văn bản' },
@@ -150,7 +143,10 @@ export async function addLessonVideo(
   )
 }
 
-export async function orderLessonVideos(lessonId: string, ids: string[]): Promise<LessonVideoAdmin[]> {
+export async function orderLessonVideos(
+  lessonId: string,
+  ids: string[]
+): Promise<LessonVideoAdmin[]> {
   return data(
     await request<LessonVideoAdmin[]>(`${videoPath(lessonId)}/order`, {
       auth: true,

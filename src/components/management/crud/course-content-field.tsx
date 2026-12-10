@@ -12,7 +12,9 @@ import {
 import { VIDEO_UPLOAD_TYPES, videoFileProblem } from '../../../services/fileService'
 import { downloadBlob } from '../exam-doc/export/file-name'
 import CourseContentPreview from './course-content-preview'
+import CourseVideoUploadProgress from './course-video-upload-progress'
 import { draftCounts, videoKey, type VideoFiles } from './course-content-draft'
+import type { VideoUploadProgress } from './course-save-steps'
 
 /**
  * The course's chapters and lessons from an Excel file: download the template, read a filled one
@@ -25,6 +27,7 @@ export default function CourseContentField({
   onFilesChange,
   disabled,
   appending,
+  uploading,
 }: {
   draft: CourseContentDraft | null
   files: VideoFiles
@@ -33,6 +36,8 @@ export default function CourseContentField({
   disabled?: boolean
   /** The course is saved already: imported chapters go after the ones it has. */
   appending: boolean
+  /** The video being uploaded into the library right now, while the course is saved. */
+  uploading?: { fileName: string; progress: VideoUploadProgress } | null
 }) {
   const workbookInput = useRef<HTMLInputElement>(null)
   const videoInput = useRef<HTMLInputElement>(null)
@@ -140,6 +145,10 @@ export default function CourseContentField({
         <Notice tone="danger">
           <span role="alert">{message}</span>
         </Notice>
+      )}
+
+      {uploading && (
+        <CourseVideoUploadProgress fileName={uploading.fileName} progress={uploading.progress} />
       )}
 
       {!draft && !appending && (

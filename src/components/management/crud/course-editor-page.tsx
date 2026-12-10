@@ -27,10 +27,15 @@ import { getAdminExamYears } from '../../../services/examYearService'
 import { crudError, unknownMutation } from './crud-errors'
 import CourseCardPreview from './course-card-preview'
 import CourseContentField from './course-content-field'
+import {
+  saveCourseAndExtras,
+  videoUploadLabel,
+  type SaveStep,
+  type VideoUploadProgress,
+} from './course-save-steps'
 import type { VideoFiles } from './course-content-draft'
 import CourseImageField from './course-image-field'
 import CourseKindPicker from './course-kind-picker'
-import { saveCourseAndExtras, type SaveStep } from './course-save-steps'
 import CourseTeachersField, { type PickedTeacher } from './course-teachers-field'
 import CourseVideoField from './course-video-field'
 import CourseExamSessionPicker from './course-exam-session-picker'
@@ -237,7 +242,11 @@ function CourseEditorForm({
     courseType === 'MAIN' ? 'course-editor-exam-years' : null,
     getAdminExamYears
   )
-  const [step, setStep] = useState<{ step: SaveStep; detail?: string } | null>(null)
+  const [step, setStep] = useState<{
+    step: SaveStep
+    detail?: string
+    video?: VideoUploadProgress
+  } | null>(null)
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState('')
   const [fields, setFields] = useState<Record<string, string>>({})
@@ -385,9 +394,9 @@ function CourseEditorForm({
         files: videoFiles,
         uploaded: uploaded.current,
         onCourse: setCourse,
-        onStep: (next, detail) => {
+        onStep: (next, detail, video) => {
           reached = next
-          setStep({ step: next, detail })
+          setStep({ step: next, detail, video })
         },
       })
       onSaved(saved)
@@ -416,7 +425,9 @@ function CourseEditorForm({
   }
 
   const saveLabel = step
-    ? `${STEP_TEXT[step.step]}${step.detail ? ` ${step.detail}...` : ''}`
+    ? step.video
+      ? videoUploadLabel(step.video)
+      : `${STEP_TEXT[step.step]}${step.detail ? ` ${step.detail}...` : ''}`
     : course
       ? 'Lưu khóa học'
       : 'Tạo khóa học'
@@ -694,6 +705,11 @@ function CourseEditorForm({
                 onFilesChange={setVideoFiles}
                 disabled={busy}
                 appending={!!course}
+                uploading={
+                  step?.step === 'videos' && step.video
+                    ? { fileName: step.detail ?? '', progress: step.video }
+                    : null
+                }
               />
             </Section>
           </Stage>

@@ -43,7 +43,9 @@ export function videoLibraryColumns(o: Options): ColumnDef<VideoLibraryItem>[] {
       header: 'Dung lượng',
       enableSorting: false,
       meta: { className: 'w-28' },
-      cell: ({ row }) => <span className="whitespace-nowrap">{formatFileSize(row.original.fileSize)}</span>,
+      cell: ({ row }) => (
+        <span className="whitespace-nowrap">{formatFileSize(row.original.fileSize)}</span>
+      ),
     },
     {
       id: 'uploader',
@@ -57,7 +59,9 @@ export function videoLibraryColumns(o: Options): ColumnDef<VideoLibraryItem>[] {
       header: 'Ngày tải',
       enableSorting: false,
       meta: { className: 'w-28' },
-      cell: ({ row }) => <span className="whitespace-nowrap">{formatDate(row.original.createdAt)}</span>,
+      cell: ({ row }) => (
+        <span className="whitespace-nowrap">{formatDate(row.original.createdAt)}</span>
+      ),
     },
     {
       id: 'usage',

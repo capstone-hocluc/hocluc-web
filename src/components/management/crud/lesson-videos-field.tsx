@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import Button from '../../console/button'
 import Notice from '../../console/notice'
 import ScheduleResourceState from '../../console/schedule/schedule-resource-state'
@@ -25,9 +25,13 @@ import LessonVideoLinkDialog from './lesson-video-link-dialog'
 export default function LessonVideosField({ lessonId }: { lessonId: string }) {
   const resource = useScheduleResource(`lesson-videos:${lessonId}`, () => getLessonVideos(lessonId))
   const [videos, setVideos] = useState<LessonVideoAdmin[]>([])
-  useEffect(() => {
-    if (resource.data) setVideos([...resource.data].sort((a, b) => a.sequence - b.sequence))
-  }, [resource.data])
+  // The list follows the server copy; a local edit stays until the server answers with a new one.
+  const [synced, setSynced] = useState('')
+  const signature = (resource.data ?? []).map((video) => `${video.id}:${video.sequence}`).join('|')
+  if (resource.data && signature !== synced) {
+    setSynced(signature)
+    setVideos([...resource.data].sort((a, b) => a.sequence - b.sequence))
+  }
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [picker, setPicker] = useState(false)
@@ -42,9 +46,15 @@ export default function LessonVideosField({ lessonId }: { lessonId: string }) {
     setBusy(true)
     setError('')
     try {
-      setVideos(await orderLessonVideos(lessonId, next.map((video) => video.id)))
+      setVideos(
+        await orderLessonVideos(
+          lessonId,
+          next.map((video) => video.id)
+        )
+      )
     } catch (err) {
       setError(crudError(err))
+      setSynced('')
       resource.reload()
     } finally {
       setBusy(false)
@@ -53,7 +63,11 @@ export default function LessonVideosField({ lessonId }: { lessonId: string }) {
 
   const drag = useDragReorder(
     (from, to) => {
-      const ids = arrayMove(videos.map((video) => video.id), from, to)
+      const ids = arrayMove(
+        videos.map((video) => video.id),
+        from,
+        to
+      )
       void persistOrder(ids.map((id) => videos.find((video) => video.id === id)!))
     },
     (id, direction) => {
@@ -71,6 +85,7 @@ export default function LessonVideosField({ lessonId }: { lessonId: string }) {
       setVideos((old) => old.filter((item) => item.id !== video.id))
     } catch (err) {
       setError(crudError(err))
+      setSynced('')
       resource.reload()
     } finally {
       setBusy(false)
@@ -119,9 +134,7 @@ export default function LessonVideosField({ lessonId }: { lessonId: string }) {
                   'flex items-center gap-3 py-2 first:pt-0 last:pb-0'
                 )}
               >
-                <DragHandle
-                  {...drag.handleProps(video.id, `video ${video.title}`, occupied)}
-                />
+                <DragHandle {...drag.handleProps(video.id, `video ${video.title}`, occupied)} />
                 <div className="flex min-w-0 flex-1 flex-col">
                   <span className="truncate text-sm font-medium text-text-primary">
                     {index + 1}. {video.title || video.fileName || `Video ${index + 1}`}
@@ -146,9 +159,7 @@ export default function LessonVideosField({ lessonId }: { lessonId: string }) {
         )}
         {uploading && (
           <div className="flex flex-col gap-1.5 py-2" role="status">
-            <span className="truncate text-sm font-medium text-text-primary">
-              {uploading.name}
-            </span>
+            <span className="truncate text-sm font-medium text-text-primary">{uploading.name}</span>
             <span className="text-sm text-text-tertiary">Đang tải lên · {uploading.percent}%</span>
             <Progress progress={uploading.percent} className="max-w-none" />
           </div>

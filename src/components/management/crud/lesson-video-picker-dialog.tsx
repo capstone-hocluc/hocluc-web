@@ -67,7 +67,9 @@ export default function LessonVideoPickerDialog({
             Hủy
           </Button>
           <Button onClick={() => void add()} disabled={busy || selected.size === 0}>
-            {busy ? 'Đang thêm...' : `Thêm vào bài${selected.size > 0 ? ` (${selected.size})` : ''}`}
+            {busy
+              ? 'Đang thêm...'
+              : `Thêm vào bài${selected.size > 0 ? ` (${selected.size})` : ''}`}
           </Button>
         </>
       }

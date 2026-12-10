@@ -37,7 +37,11 @@ export function videoFileProblem(file: File): string | null {
 }
 
 // PUT straight to storage. XHR rather than fetch because only XHR reports upload progress.
-function putToStorage(url: string, file: File, onProgress?: (fraction: number) => void): Promise<boolean> {
+function putToStorage(
+  url: string,
+  file: File,
+  onProgress?: (fraction: number) => void
+): Promise<boolean> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest()
     xhr.open('PUT', url)
@@ -81,7 +85,13 @@ async function uploadFile(
   const done = await request<StoredFile>('/api/v1/files/complete-upload', {
     method: 'POST',
     auth: true,
-    body: { storageKey: slot.data.storageKey, fileName: file.name, category, entityType, ...details },
+    body: {
+      storageKey: slot.data.storageKey,
+      fileName: file.name,
+      category,
+      entityType,
+      ...details,
+    },
   })
   if (!done.data?.storageKey) throw new Error(`Không xác nhận được ${noun} đã tải lên.`)
   return done.data
@@ -116,16 +126,6 @@ export async function uploadCoursePreviewVideo(
   return uploadPublicFile(file, 'COURSE_PREVIEW_VIDEO', 'COURSE', 'video', onProgress)
 }
 
-/**
- * Uploads a lesson video to private storage and returns its storage key; students get a short-lived
- * link to it when they open the lesson.
- */
-export async function uploadLessonVideo(file: File, onProgress?: (fraction: number) => void): Promise<string> {
-  const problem = videoFileProblem(file)
-  if (problem) throw new Error(problem)
-  return (await uploadFile(file, 'VIDEO', 'LESSON', 'video', onProgress)).storageKey
-}
-
 /** Reads a video's length in whole seconds from its metadata, or null when the browser cannot read it. */
 export function readVideoDuration(file: File): Promise<number | null> {
   return new Promise((resolve) => {
@@ -138,7 +138,9 @@ export function readVideoDuration(file: File): Promise<number | null> {
       resolve(value)
     }
     video.onloadedmetadata = () =>
-      finish(Number.isFinite(video.duration) && video.duration > 0 ? Math.round(video.duration) : null)
+      finish(
+        Number.isFinite(video.duration) && video.duration > 0 ? Math.round(video.duration) : null
+      )
     video.onerror = () => finish(null)
     video.src = url
   })
@@ -158,7 +160,9 @@ export async function uploadLibraryVideo(
   const problem = videoFileProblem(file)
   if (problem) throw new Error(problem)
   const durationSeconds = await readVideoDuration(file)
-  const stored = await uploadFile(file, 'VIDEO', 'VIDEO_LIBRARY', 'video', onProgress, { durationSeconds })
+  const stored = await uploadFile(file, 'VIDEO', 'VIDEO_LIBRARY', 'video', onProgress, {
+    durationSeconds,
+  })
   if (!stored.id) throw new Error('Không xác nhận được video đã tải lên.')
   return {
     fileId: stored.id,
