@@ -1,15 +1,9 @@
 import type { ReactNode } from 'react'
 import { cn } from '../../../lib/cn'
 import type { RecordKind, Selection } from './master-data-tables'
+import { RECORD_KIND } from './record-kind-colors'
 
 export type Open = (selection: Selection) => void
-
-const KIND: Record<Exclude<RecordKind, 'domains'>, { label: string; dot: string }> = {
-  patterns: { label: 'Dạng câu', dot: 'bg-badge-blue-text' },
-  skills: { label: 'Kỹ năng', dot: 'bg-badge-cyan-text' },
-  microSkills: { label: 'Micro-skill', dot: 'bg-badge-orange-text' },
-  errorCodes: { label: 'Lỗi sai thường gặp', dot: 'bg-badge-rose-text' },
-}
 
 /** One kind of record under a domain: its heading, then its records set apart by rules, not boxes. */
 export function Section({
@@ -29,8 +23,8 @@ export function Section({
   return (
     <section className={cn('min-w-0', className)}>
       <h3 className="flex items-center gap-2 text-sm font-semibold text-text-primary">
-        <span aria-hidden className={cn('size-2 shrink-0 rounded-[3px]', KIND[kind].dot)} />
-        {KIND[kind].label}
+        <span aria-hidden className={cn('size-2 shrink-0 rounded-[3px]', RECORD_KIND[kind].dot)} />
+        {RECORD_KIND[kind].label}
         <span className="text-xs font-medium text-text-tertiary tabular-nums">{count}</span>
       </h3>
       {count ? (

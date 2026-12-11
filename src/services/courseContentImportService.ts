@@ -2,11 +2,19 @@ import { request, requestBlob } from '../lib/api'
 
 export type ImportedLessonType = 'TEXT' | 'VIDEO'
 
+/** A skill the AI suggested for an outcome or a lesson; only kept in the form, never sent back. */
+export interface SuggestedSkill {
+  code: string
+  name: string | null
+  confidence: number
+}
+
 export interface ImportedOutcome {
   /** Left empty: CLO1, CLO2… by its place. */
   code: string | null
   description: string
   skillCodes: string[]
+  suggestedSkills?: SuggestedSkill[]
 }
 
 export interface ImportedLesson {
@@ -16,6 +24,9 @@ export interface ImportedLesson {
   /** A video file name (matched with an uploaded file), a link, or, once uploaded, its storage key. */
   video: string | null
   preview: boolean
+  /** The skills the lesson teaches, picked from the suggestions; the first is its main one. */
+  skillCodes?: string[]
+  suggestedSkills?: SuggestedSkill[]
 }
 
 export interface ImportedChapter {
@@ -77,7 +88,13 @@ export async function saveCourseContent(
     `${BASE}/${encodeURIComponent(courseId)}/content-import`,
     {
       method: 'POST',
-      body: { outcomes: draft.outcomes, chapters: draft.chapters },
+      body: {
+        outcomes: draft.outcomes.map(({ suggestedSkills: _shown, ...outcome }) => outcome),
+        chapters: draft.chapters.map((chapter) => ({
+          ...chapter,
+          lessons: chapter.lessons.map(({ suggestedSkills: _shown, ...lesson }) => lesson),
+        })),
+      },
       auth: true,
       timeoutMs: 120_000,
     }
@@ -88,3 +105,49 @@ export async function saveCourseContent(
 
 /** A link to a video somewhere else, as opposed to a file name from the workbook. */
 export const isVideoLink = (value: string) => /^https?:\/\//i.test(value.trim())
+
+/** What the AI reads about the course around each outcome and lesson. `categoryId` null: several subjects. */
+export interface DraftCourseContext {
+  categoryId: string | null
+  title: string
+  shortIntroduction: string
+  description: string
+}
+
+export interface DraftSkillSuggestions {
+  /** One list per outcome, in the draft's order. */
+  outcomes: SuggestedSkill[][]
+  /** Per chapter, one list per lesson. */
+  lessons: SuggestedSkill[][][]
+  /** Items the AI could not answer for. */
+  failed: number
+}
+
+/** Skills for the draft's outcomes and lessons, read with the course around them; nothing is saved. */
+export async function suggestDraftSkills(
+  context: DraftCourseContext,
+  draft: CourseContentDraft
+): Promise<DraftSkillSuggestions> {
+  const response = await request<DraftSkillSuggestions>('/api/v1/authoring/course-drafts/skill-suggestions', {
+    method: 'POST',
+    auth: true,
+    timeoutMs: 240_000,
+    body: {
+      categoryId: context.categoryId,
+      title: context.title.trim() || null,
+      shortIntroduction: context.shortIntroduction.trim() || null,
+      description: context.description.trim() || null,
+      outcomes: draft.outcomes.map((outcome) => ({ description: outcome.description })),
+      chapters: draft.chapters.map((chapter) => ({
+        title: chapter.title,
+        description: chapter.description,
+        lessons: chapter.lessons.map((lesson) => ({
+          title: lesson.title,
+          content: lesson.type === 'TEXT' ? lesson.content : null,
+        })),
+      })),
+    },
+  })
+  if (!response.data) throw new Error('Không gợi ý được nhãn.')
+  return response.data
+}

@@ -1,7 +1,9 @@
 import {
   isVideoLink,
   type CourseContentDraft,
+  type DraftSkillSuggestions,
   type ImportedLesson,
+  type SuggestedSkill,
 } from '../../../services/courseContentImportService'
 
 /** Video files picked in the preview, by file name as the workbook writes it. */
@@ -46,4 +48,46 @@ export function draftCounts(draft: CourseContentDraft, files: VideoFiles) {
       (lesson) => lesson.type === 'VIDEO' && videoState(lesson, files) === 'missing-file'
     ).length,
   }
+}
+
+/** Picked at once: the most likely suggestion when it is at least this likely, and every other one past `PICK_AT`. */
+const PICK_FIRST_AT = 0.3
+const PICK_AT = 0.5
+
+/** The picks an item starts with: what it has already, else its likely suggestions. */
+function picked(current: string[] | undefined, suggested: SuggestedSkill[]): string[] {
+  if (current?.length) return current
+  return suggested
+    .filter((skill, i) => skill.confidence >= (i === 0 ? PICK_FIRST_AT : PICK_AT))
+    .map((skill) => skill.code)
+}
+
+/** Puts the AI's suggestions on the draft's outcomes and lessons, in the order the draft was sent. */
+export function withSuggestions(draft: CourseContentDraft, result: DraftSkillSuggestions): CourseContentDraft {
+  return {
+    ...draft,
+    outcomes: draft.outcomes.map((outcome, i) => {
+      const suggested = result.outcomes[i] ?? []
+      return { ...outcome, suggestedSkills: suggested, skillCodes: picked(outcome.skillCodes, suggested) }
+    }),
+    chapters: draft.chapters.map((chapter, c) => ({
+      ...chapter,
+      lessons: chapter.lessons.map((lesson, l) => {
+        const suggested = result.lessons[c]?.[l] ?? []
+        return { ...lesson, suggestedSkills: suggested, skillCodes: picked(lesson.skillCodes, suggested) }
+      }),
+    })),
+  }
+}
+
+/**
+ * Turns one skill on or off. Picks keep the suggestions' order, the most likely first, so the first stays the main
+ * one; picks that were never suggested (typed in the workbook) stay after them.
+ */
+export function toggledSkill(current: string[], suggested: SuggestedSkill[], code: string): string[] {
+  const next = new Set(current)
+  if (next.has(code)) next.delete(code)
+  else next.add(code)
+  const order = suggested.map((skill) => skill.code)
+  return [...order.filter((c) => next.has(c)), ...current.filter((c) => next.has(c) && !order.includes(c))]
 }
