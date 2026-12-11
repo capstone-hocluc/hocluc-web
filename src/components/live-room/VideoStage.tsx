@@ -38,6 +38,9 @@ export default function VideoStage({ stream, people, currentUserId, speaking, vi
 
   if (!sharing && !featured) {
     const shown = people.slice(0, MAX_TILES)
+    if (shown.length === 1) {
+      return <video-player-container className="hocluc-video-stage block size-full">{tile(shown[0], 'size-full')}</video-player-container>
+    }
     return (
       <video-player-container className="hocluc-video-stage grid size-full content-center gap-2 overflow-y-auto" style={{ gridTemplateColumns: `repeat(${columnsFor(shown.length)}, minmax(0, 1fr))` }}>
         {shown.map((person) => tile(person, 'aspect-video w-full'))}
