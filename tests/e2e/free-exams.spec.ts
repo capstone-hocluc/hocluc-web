@@ -327,13 +327,12 @@ test('free-exams: list errors retry and backend locks are displayed', async ({ p
   await expect(page.getByText('Chưa có đề thi phù hợp', { exact: true })).toBeVisible()
 })
 
-test('free-exams: registration and email confirmation preserve the selected paper', async ({ page }) => {
+test('free-exams: registration and email confirmation sign in and keep the selected paper', async ({ page }) => {
   await setup(page, false)
   const target = `/student/assessments/quizzes/${QUIZ_IDS.quiz}?from=free-exams`
   const suffix = `?returnTo=${encodeURIComponent(target)}`
   await page.route('**/api/v1/auth/student-register', route => route.fulfill({ json: { success: true, message: 'Đã gửi mã xác nhận.' } }))
-  await page.route('**/api/v1/auth/confirm', route => route.fulfill({ json: { success: true } }))
-  await page.route('**/api/v1/auth/login', route => route.fulfill({ json: { success: true, data: { accessToken: quizToken('STUDENT') } } }))
+  await page.route('**/api/v1/auth/confirm', route => route.fulfill({ json: { success: true, data: { accessToken: quizToken('STUDENT') } } }))
   await page.goto(`/signup${suffix}`)
   const dialog = page.getByRole('dialog')
   await dialog.getByRole('textbox', { name: 'Họ', exact: true }).fill('Nguyễn')
@@ -347,10 +346,7 @@ test('free-exams: registration and email confirmation preserve the selected pape
   await page.reload()
   await page.getByRole('textbox', { name: 'Mã xác nhận tài khoản', exact: true }).fill('123456')
   await page.getByRole('button', { name: 'Xác nhận tài khoản', exact: true }).click()
-  await expect(page).toHaveURL(`/login${suffix}`)
-  await dialog.getByRole('textbox', { name: 'Email', exact: true }).fill('student@example.invalid')
-  await dialog.getByPlaceholder('Nhập mật khẩu', { exact: true }).fill('FixturePass123!')
-  await dialog.getByRole('button', { name: 'Đăng nhập', exact: true }).click()
+  // A confirmed code signs the student in and goes straight on to the paper.
   await expect(page).toHaveURL(target)
   await expect(page.getByRole('button', { name: 'Bắt đầu làm bài', exact: true })).toBeVisible()
 })

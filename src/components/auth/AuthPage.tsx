@@ -372,7 +372,6 @@ function AuthPage({
       setVerificationCode('')
       clearVerificationTimers()
       resetRecovery()
-      switchMode('login')
     } catch (error) {
       const fieldErrors = error?.errors && typeof error.errors === 'object' ? error.errors : {}
       setVerificationError(
@@ -382,6 +381,20 @@ function AuthPage({
           getErrorMessage(error) ||
           'Xác nhận tài khoản không thành công. Vui lòng kiểm tra mã và thử lại.'
       )
+      setVerificationLoading(false)
+      return
+    }
+    // The account is confirmed and signed in; should the profile fail to load, the student signs in by hand.
+    try {
+      const profile = await loadCurrentUser()
+      if (!allowedRoles.includes(profile.role)) {
+        try { await logout() } finally { clearCurrentUser() }
+        switchMode('login')
+        return
+      }
+      onContinue?.(profile)
+    } catch {
+      switchMode('login')
     } finally {
       setVerificationLoading(false)
     }
