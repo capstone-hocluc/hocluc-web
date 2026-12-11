@@ -270,6 +270,10 @@ test('teacher schedule shows admissions without attendance controls and edits se
     )
   )
 
+  // The make-up card on this page asks for the booking rules, the shares and the KPI week.
+  await page.route('**/api/v1/teacher/live-quotas', (route) => route.fulfill(answer([QUOTA_MATH])))
+  await page.route('**/api/v1/teacher/live-kpi**', (route) => route.fulfill(answer(EMPTY_KPI)))
+
   const today = localToday()
   const weekStart = startOfLocalWeek(today)
   const nextStart = localDateTimeToInstant(addLocalDays(today, 1), 19, 0)
@@ -376,8 +380,6 @@ const QUOTA_MATH = {
   thisWeek: { mine: 0, all: 1, qualifiedMine: 0 },
 }
 
-const QUOTA_ALGEBRA = { ...QUOTA_MATH, quotaId: 'quota-algebra', subjectName: 'Đại số' }
-
 const EMPTY_KPI = {
   weekStart: '2026-12-07',
   weekEnd: '2026-12-14',
@@ -390,6 +392,14 @@ const EMPTY_KPI = {
   feedbackCount: 0,
   quotas: [],
   pendingMakeups: [],
+}
+
+const PENDING_MAKEUP = {
+  liveClassId: 'lc-make-up',
+  title: 'Toán tư duy · Buổi 3',
+  startTime: '2026-12-04T12:00:00Z',
+  makeupDueAt: '2026-12-20T16:59:00Z',
+  overdue: false,
 }
 
 function errorAnswer(message: string, code: string, status = 400) {
@@ -407,7 +417,11 @@ test('teacher booking suggests the first bookable quarter hour of the scheduling
 
   await page.route('**/api/v1/live-classes/rules', (route) => route.fulfill(answer(LIVE_CLASS_RULES)))
   await page.route('**/api/v1/teacher/live-quotas', (route) => route.fulfill(answer([QUOTA_MATH])))
-  await page.route('**/api/v1/teacher/live-kpi**', (route) => route.fulfill(answer(EMPTY_KPI)))
+  await page.route('**/api/v1/teacher/live-kpi**', (route) =>
+    route.fulfill(answer({ ...EMPTY_KPI, pendingMakeups: [PENDING_MAKEUP] }))
+  )
+  // The page also asks which weeks it may claim in; the suggestion needs none of them.
+  await page.route('**/api/v1/teacher/live-weeks**', (route) => route.fulfill(answer([])))
   await page.route('**/api/v1/teacher/live-sessions**', async (route) => {
     const request = route.request()
     if (new URL(request.url()).pathname.endsWith('/busy')) return route.fulfill(answer([]))
@@ -416,12 +430,12 @@ test('teacher booking suggests the first bookable quarter hour of the scheduling
   })
 
   await page.goto('/console/teacher/live-booking')
-  await expect(page.getByText('Chỉ tiêu của bạn')).toBeVisible()
+  await expect(page.getByText('Buổi bù chờ đặt')).toBeVisible()
 
   const beforeDialog = Date.now()
-  await page.getByRole('button', { name: 'Đăng ký buổi', exact: true }).click()
+  await page.getByRole('button', { name: 'Đặt buổi bù', exact: true }).click()
 
-  const dialog = page.getByRole('dialog', { name: 'Đăng ký buổi giải đáp', exact: true })
+  const dialog = page.getByRole('dialog', { name: 'Đặt buổi bù', exact: true })
   const suggestedClock = await dialog.getByLabel('Giờ bắt đầu').inputValue()
   // The suggestion must be a value the clock select really offers, not the truncated earliest minute.
   expect(['00', '15', '30', '45']).toContain(suggestedClock.slice(3))
@@ -459,34 +473,6 @@ test('teacher booking suggests the first bookable quarter hour of the scheduling
 
   expect(state.unmatched).toEqual([])
   expect(state.pageErrors).toEqual([])
-})
-
-test('the busy week is loaded for the quota the teacher is looking at', async ({ page }) => {
-  test.setTimeout(120_000)
-  await installQuizFixture(page, 'TEACHER')
-  const busyQuotaIds: Array<string | null> = []
-
-  await page.route('**/api/v1/live-classes/rules', (route) => route.fulfill(answer(LIVE_CLASS_RULES)))
-  await page.route('**/api/v1/teacher/live-quotas', (route) =>
-    route.fulfill(answer([QUOTA_MATH, QUOTA_ALGEBRA]))
-  )
-  await page.route('**/api/v1/teacher/live-kpi**', (route) => route.fulfill(answer(EMPTY_KPI)))
-  await page.route('**/api/v1/teacher/live-sessions/busy**', (route) => {
-    busyQuotaIds.push(new URL(route.request().url()).searchParams.get('quotaId'))
-    return route.fulfill(answer([]))
-  })
-
-  await page.goto('/console/teacher/live-booking')
-  await expect(page.getByText('Chỉ tiêu của bạn')).toBeVisible()
-  // The busy week is asked for with a quota, so the course's other classes come back too.
-  // StrictMode mounts twice, so the same request may be seen more than once.
-  await expect.poll(() => busyQuotaIds.includes('quota-math')).toBe(true)
-  expect(busyQuotaIds).not.toContain(null)
-
-  // The trigger's accessible name is the picked value followed by the select's own label.
-  await page.getByRole('button', { name: 'MAIN Toán · Toán tư duy Chỉ tiêu', exact: true }).click()
-  await page.locator('[data-hocluc-select-menu]').getByText('MAIN Toán · Đại số', { exact: true }).click()
-  await expect.poll(() => busyQuotaIds.includes('quota-algebra')).toBe(true)
 })
 
 test('a move that changes nothing sends no request, and only the changed fields', async ({ page }) => {
