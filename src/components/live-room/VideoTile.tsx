@@ -48,9 +48,10 @@ export default function VideoTile({ stream, person, self, speaking, large = fals
   }, [large, person.userId, stream, videoOn])
   const name = person.displayName || 'Học viên'
   return (
-    <div className={cn('hocluc-video-tile relative overflow-hidden rounded-xl bg-neutral-800 ring-2 ring-transparent transition-shadow', speaking && !person.muted && 'ring-badge-success-icon-color', className)}>
+    // Zoom paints every camera on one canvas beneath the tiles, so a tile showing a camera must stay see-through.
+    <div className={cn('hocluc-video-tile relative overflow-hidden rounded-xl ring-2 ring-transparent transition-shadow', speaking && !person.muted && 'ring-badge-success-icon-color', className)}>
       <div ref={slotRef} className="absolute inset-0" />
-      {!videoOn && <div className="absolute inset-0 grid place-items-center"><ChatAvatar name={name} /></div>}
+      {!videoOn && <div className="absolute inset-0 grid place-items-center bg-neutral-800"><ChatAvatar name={name} /></div>}
       <span className="absolute bottom-2 left-2 flex max-w-[calc(100%-1rem)] items-center gap-1 rounded-md bg-neutral-900/70 px-2 py-0.5 text-sm text-white">
         {person.audio && person.muted && <MicOff size={14} className="shrink-0" aria-label="Đã tắt mic" />}
         <span className="truncate">{self ? `${name} (Bạn)` : name}</span>
