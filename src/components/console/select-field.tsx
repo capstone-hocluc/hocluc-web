@@ -35,6 +35,7 @@ interface SelectFieldProps {
   placeholder?: string
   className?: string
   triggerClassName?: string
+  valueClassName?: string
 }
 
 // NextAdmin single select over a plain option list.
@@ -54,6 +55,7 @@ export default function SelectField({
   placeholder,
   className,
   triggerClassName,
+  valueClassName,
 }: SelectFieldProps) {
   const [portalContainer, setPortalContainer] = useState<Element>()
   const captureTrigger = useCallback((trigger: HTMLButtonElement | null) => {
@@ -102,7 +104,7 @@ export default function SelectField({
           triggerClassName
         )}
       >
-        <SelectValue />
+        <SelectValue className={valueClassName} />
         <SelectIndicator />
       </SelectTrigger>
       {options.length > SEARCH_FROM ? (
