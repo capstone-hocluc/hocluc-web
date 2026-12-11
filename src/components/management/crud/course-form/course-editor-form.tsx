@@ -133,8 +133,9 @@ export default function CourseEditorForm({
       .map((teacher) => ({ id: teacher.instructorId, primary: teacher.primaryInstructor }))
   )
   const [draft, setDraft] = useState<CourseContentDraft | null>(null)
+  const [readingWorkbook, setReadingWorkbook] = useState(false)
   const [videoFiles, setVideoFiles] = useState<VideoFiles>(() => new Map())
-  const uploaded = useRef(new Map<string, string>())
+  const uploaded = useRef(new Map<File, string>())
   const examYears = useScheduleResource(
     courseType === 'MAIN' ? 'course-editor-exam-years' : null,
     getAdminExamYears
@@ -230,7 +231,7 @@ export default function CourseEditorForm({
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (busy || uncertain || uploading || !courseType) return
+    if (busy || uncertain || uploading || readingWorkbook || !courseType) return
     const form = event.currentTarget
     if (!isMain && subject === '') {
       setFields({ categoryId: 'Chọn một môn, hoặc “Tổng hợp nhiều môn”.' })
@@ -621,6 +622,8 @@ export default function CourseEditorForm({
                     files={videoFiles}
                     onDraftChange={setDraft}
                     onFilesChange={setVideoFiles}
+                    reading={readingWorkbook}
+                    onReadingChange={setReadingWorkbook}
                     disabled={busy}
                     appending={!!course}
                     uploading={
@@ -649,7 +652,7 @@ export default function CourseEditorForm({
               <Button
                 type="submit"
                 appearance={lastStage ? 'fill' : 'outline'}
-                disabled={busy || uncertain || uploading}
+                disabled={busy || uncertain || uploading || readingWorkbook}
               >
                 {saveLabel}
               </Button>

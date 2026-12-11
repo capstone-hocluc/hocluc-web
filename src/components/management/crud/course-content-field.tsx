@@ -12,6 +12,7 @@ import {
 import { VIDEO_UPLOAD_TYPES, videoFileProblem } from '../../../services/fileService'
 import { downloadBlob } from '../exam-doc/export/file-name'
 import CourseContentPreview from './course-content-preview'
+import CourseContentPreviewSkeleton from './course-content-preview-skeleton'
 import CourseVideoUploadProgress from './course-video-upload-progress'
 import { draftCounts, videoKey, type VideoFiles } from './course-content-draft'
 import type { VideoUploadProgress } from './course-save-steps'
@@ -25,35 +26,40 @@ export default function CourseContentField({
   files,
   onDraftChange,
   onFilesChange,
+  reading,
+  onReadingChange,
   disabled,
   appending,
+  previewTab,
   uploading,
 }: {
   draft: CourseContentDraft | null
   files: VideoFiles
   onDraftChange: (draft: CourseContentDraft | null) => void
   onFilesChange: (files: VideoFiles) => void
+  reading: boolean
+  onReadingChange: (reading: boolean) => void
   disabled?: boolean
   /** The course is saved already: imported chapters go after the ones it has. */
   appending: boolean
+  previewTab?: 'chapters' | 'outcomes'
   /** The video being uploaded into the library right now, while the course is saved. */
   uploading?: { fileName: string; progress: VideoUploadProgress } | null
 }) {
   const workbookInput = useRef<HTMLInputElement>(null)
   const videoInput = useRef<HTMLInputElement>(null)
-  const [reading, setReading] = useState(false)
   const [message, setMessage] = useState('')
 
   async function readWorkbook(file?: File) {
     if (!file) return
-    setReading(true)
+    onReadingChange(true)
     setMessage('')
     try {
       onDraftChange(await previewCourseContent(file))
     } catch (error) {
       setMessage(getErrorMessage(error) || 'Không đọc được file Excel.')
     } finally {
-      setReading(false)
+      onReadingChange(false)
     }
   }
 
@@ -156,7 +162,9 @@ export default function CourseContentField({
         <CourseVideoUploadProgress fileName={uploading.fileName} progress={uploading.progress} />
       )}
 
-      {draft && draft.errors.length > 0 && (
+      {reading && <CourseContentPreviewSkeleton />}
+
+      {!reading && draft && draft.errors.length > 0 && (
         <Notice tone="danger">
           <span role="alert" className="flex flex-col gap-1">
             <span className="font-medium">
@@ -181,7 +189,7 @@ export default function CourseContentField({
         </Notice>
       )}
 
-      {draft && draft.errors.length === 0 && counts && (
+      {!reading && draft && draft.errors.length === 0 && counts && (
         <>
           <p className="text-sm text-text-secondary">
             {counts.outcomes} CLO · {counts.chapters} chương · {counts.lessons} bài
@@ -195,6 +203,8 @@ export default function CourseContentField({
             files={files}
             disabled={busy}
             onChange={onDraftChange}
+            defaultTab={previewTab}
+            appending={appending}
           />
         </>
       )}

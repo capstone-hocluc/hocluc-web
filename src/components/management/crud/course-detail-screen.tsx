@@ -132,6 +132,7 @@ export default function CourseDetailScreen({
     getContentSections(id)
   )
   const [tab, setTab] = useState<CourseStepTab | 'instructors' | 'reviews'>(initialTab)
+  const [overviewTab, setOverviewTab] = useState('info')
   // Teachers teach; moderating what students wrote is for staff, managers and administrators.
   const canModerateReviews = profile?.role !== undefined && profile.role !== 'TEACHER'
   const [chapters, setChapters] = useState<ChapterAdmin[] | null>(null)
@@ -145,6 +146,11 @@ export default function CourseDetailScreen({
   const course = resource.data
   const onChapters = useCallback((items: ChapterAdmin[]) => setChapters(items), [])
   const reloadContent = useCallback(() => sectionsResource.reload(), [sectionsResource])
+  function refreshImportedContent() {
+    setChapters(null)
+    reloadContent()
+    resource.reload()
+  }
   // Backend field when present (it knows per-subject reviewers); otherwise the roles that always review.
   const canReview =
     course?.canReview ?? (profile?.role === 'ADMINISTRATOR' || profile?.role === 'MANAGER')
@@ -372,7 +378,7 @@ export default function CourseDetailScreen({
               </ConsoleTabsList>
 
               <ConsoleTabsContent value="overview">
-                <ConsoleTabs defaultValue="info" className="flex flex-col">
+                <ConsoleTabs value={overviewTab} onValueChange={setOverviewTab} className="flex flex-col">
                   <ConsoleSubTabsList aria-label="Tổng quan khóa học">
                     <ConsoleSubTabsTrigger value="info">Thông tin khóa</ConsoleSubTabsTrigger>
                     <ConsoleSubTabsTrigger value="outcomes">
@@ -421,7 +427,11 @@ export default function CourseDetailScreen({
                     </Panel>
                   </ConsoleTabsContent>
                   <ConsoleTabsContent value="outcomes">
-                    <CourseOutcomesPanel courseId={course.id} readOnly={readOnly} />
+                    <CourseOutcomesPanel
+                      courseId={course.id}
+                      readOnly={readOnly}
+                      onImported={refreshImportedContent}
+                    />
                   </ConsoleTabsContent>
                 </ConsoleTabs>
               </ConsoleTabsContent>
@@ -464,6 +474,7 @@ export default function CourseDetailScreen({
                   sections={sectionsResource.data ?? []}
                   onChapters={onChapters}
                   onChange={reloadContent}
+                  onImported={refreshImportedContent}
                 />
               </ConsoleTabsContent>
 
