@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { openLiveRoom, roomEvent } from './live-room-media-fixture'
+import { openLiveRoom, roomDeviceCalls, roomEvent } from './live-room-media-fixture'
 
 test.setTimeout(75_000)
 
@@ -84,4 +84,84 @@ test('teacher sees recording availability, account errors and actual recording s
   await page.getByRole('button', { name: 'Dừng ghi hình' }).click()
   await expect(page.getByText('Đang ghi hình')).toBeHidden()
   await expect(record).toBeEnabled()
+})
+
+test('selects audio devices with the keyboard, refreshes the lists and restores preferences on rejoin', async ({ page }) => {
+  await openLiveRoom(page)
+  await expect(page.getByRole('button', { name: 'Bật mic' })).toBeVisible()
+  const toggle = page.getByRole('button', { name: 'Chọn micrô và loa' })
+  await toggle.focus()
+  await toggle.press('Enter')
+  const menu = page.getByRole('menu', { name: 'Chọn micrô và loa' })
+  await expect(menu.getByRole('menuitemradio', { name: 'Micrô mặc định', checked: true })).toBeFocused()
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('Enter')
+  await expect.poll(() => roomDeviceCalls(page)).toContainEqual(['switchMicrophone', 'mic-usb'])
+
+  if (!await menu.isVisible()) await toggle.click()
+  await expect(menu.getByRole('menuitemradio', { name: 'Micrô USB', checked: true })).toBeVisible()
+  await expect(menu.getByRole('menuitemradio', { name: 'Loa mặc định', checked: true })).toBeVisible()
+  await menu.getByRole('menuitemradio', { name: 'Loa USB' }).click()
+  await expect.poll(() => roomDeviceCalls(page)).toContainEqual(['switchSpeaker', 'speaker-usb'])
+
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  await expect(page.getByRole('button', { name: 'Bật mic' })).toBeVisible()
+  await expect.poll(() => roomDeviceCalls(page)).toEqual([['startAudio', 'mic-usb', 'speaker-usb']])
+  await toggle.click()
+  await expect(menu.getByRole('menuitemradio', { name: 'Loa USB', checked: true })).toBeVisible()
+  await roomEvent(page, 'device-change', [
+    { deviceId: 'default', label: 'Micrô mặc định' },
+    { deviceId: 'new-mic', label: 'Micrô mới' },
+  ])
+  await expect(menu.getByRole('menuitemradio', { name: 'Micrô USB' })).toHaveCount(0)
+  await expect(menu.getByRole('menuitemradio', { name: 'Micrô mới' })).toBeVisible()
+  await expect(menu.getByRole('menuitemradio', { name: 'Micrô mặc định', checked: true })).toBeVisible()
+
+  await page.evaluate(() => Object.assign(window, { rejectRoomSpeakerSwitch: true }))
+  await menu.getByRole('menuitemradio', { name: 'Loa mặc định' }).click()
+  if (await menu.isVisible()) await page.keyboard.press('Escape')
+  await expect(page.getByText('Không chọn được loa')).toBeVisible()
+  await toggle.click()
+  await expect(menu.getByRole('menuitemradio', { name: 'Loa USB', checked: true })).toBeVisible()
+})
+
+test('uses a camera picked while off when starting video and switches cameras while on', async ({ page }) => {
+  await openLiveRoom(page)
+  const toggle = page.getByRole('button', { name: 'Chọn camera' })
+  const menu = page.getByRole('menu', { name: 'Chọn camera' })
+  await toggle.click()
+  await menu.getByRole('menuitemradio', { name: 'Camera USB' }).click()
+  if (await menu.isVisible()) await page.keyboard.press('Escape')
+  expect(await roomDeviceCalls(page)).not.toContainEqual(['switchCamera', 'camera-usb'])
+
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  await page.getByRole('button', { name: 'Bật camera' }).click()
+  await expect(page.getByRole('button', { name: 'Tắt camera' })).toBeVisible()
+  await expect.poll(() => roomDeviceCalls(page)).toContainEqual(['startVideo', 'camera-usb'])
+
+  await toggle.click()
+  await expect(menu.getByRole('menuitemradio', { name: 'Camera USB', checked: true })).toBeVisible()
+  await menu.getByRole('menuitemradio', { name: 'Camera tích hợp' }).click()
+  await expect.poll(() => roomDeviceCalls(page)).toContainEqual(['switchCamera', 'camera-built-in'])
+})
+
+test('lights the local mic from SDK levels in a solo room and clears it on silence or mute', async ({ page }) => {
+  await openLiveRoom(page, { teacher: true })
+  const toolbar = page.locator('footer')
+  const mic = toolbar.getByRole('button', { name: 'Tắt mic', exact: true })
+  const mutedMic = toolbar.getByRole('button', { name: 'Bật mic', exact: true })
+  const indicator = mic.locator('span').first()
+  await expect(indicator).not.toHaveClass(/animate-pulse/)
+  await roomEvent(page, 'current-audio-level-change', { level: 6 })
+  await expect(indicator).toHaveClass(/animate-pulse/)
+  await roomEvent(page, 'current-audio-level-change', { level: 0 })
+  await expect(indicator).not.toHaveClass(/animate-pulse/)
+
+  await roomEvent(page, 'current-audio-level-change', { level: 6 })
+  await expect(indicator).toHaveClass(/animate-pulse/)
+  await mic.click()
+  await expect(mutedMic.locator('span').first()).not.toHaveClass(/animate-pulse/)
+  await roomEvent(page, 'current-audio-level-change', { level: 6 })
+  await mutedMic.click()
+  await expect(indicator).not.toHaveClass(/animate-pulse/)
 })

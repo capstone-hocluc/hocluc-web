@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { videoSdkErrorCode, type VideoSdkClient, type VideoSdkParticipant, type VideoSdkStream } from '../lib/video-sdk'
+import { useVideoDevices } from './useVideoDevices'
 import type { RoomView } from './useZoomMeeting'
 
 interface ShareTargets {
@@ -25,25 +26,26 @@ export function useVideoControls(
   const [notice, setNotice] = useState('')
   const [audioPrompt, setAudioPrompt] = useState('')
   const [sharePreview, setSharePreview] = useState<'video' | 'canvas' | null>(null)
+  const deviceControls = useVideoDevices(client, stream)
+  const { startAudio: startDeviceAudio, toggleCamera } = deviceControls
   const audioPending = useRef(false)
   const autoplayFailures = useRef(0)
   const sharePending = useRef(false)
   const shareStopped = useRef(false)
 
   const startAudio = useCallback(async () => {
-    if (!stream || audioPending.current) return
+    if (!client || client.getCurrentUserInfo()?.audio || audioPending.current) return
     audioPending.current = true
     const failuresBeforeStart = autoplayFailures.current
     try {
-      const result = await stream.startAudio({ mute: !teacher })
-      if (result instanceof Error || videoSdkErrorCode(result) !== undefined) throw result
+      await startDeviceAudio(!teacher)
       if (autoplayFailures.current === failuresBeforeStart) setAudioPrompt('')
     } catch (error) {
       setAudioPrompt(videoSdkErrorCode(error) === 6010 ? 'Không truy cập được micrô' : 'Không kết nối được âm thanh')
     } finally {
       audioPending.current = false
     }
-  }, [stream, teacher])
+  }, [client, startDeviceAudio, teacher])
 
   useEffect(() => {
     if (!client) return
@@ -106,7 +108,10 @@ export function useVideoControls(
   }
 
   const camera = () => {
-    if (stream && self) void run(() => self.bVideoOn ? stream.stopVideo() : stream.startVideo(), () => 'Không đổi được camera')
+    if (self) {
+      setNotice('')
+      void toggleCamera(Boolean(self.bVideoOn))
+    }
   }
 
   const toggleShare = async () => {
@@ -131,7 +136,7 @@ export function useVideoControls(
   }
 
   return {
-    self, custom: true, notice, audioBlocked: Boolean(audioPrompt), audioPrompt, connectAudio, sharePreview,
+    self, custom: true, notice, audioBlocked: Boolean(audioPrompt), audioPrompt, connectAudio, sharePreview, deviceControls,
     mic: () => void mic(), camera, share: () => void toggleShare(), view,
     toggleView: () => setView((current) => current === 'gallery' ? 'speaker' : 'gallery'),
   }

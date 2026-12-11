@@ -1,6 +1,8 @@
 import { Camera, CameraOff, CircleDot, Headphones, LayoutGrid, LogOut, Maximize, MessageCircle, Mic, MicOff, Minimize, MonitorUp, Users, View } from 'lucide-react'
 import Button from '../console/button'
 import ControlButton from './ControlButton'
+import RoomDeviceMenu from './RoomDeviceMenu'
+import type { VideoDevices } from '../../hooks/useVideoDevices'
 import type { RoomView } from '../../hooks/useZoomMeeting'
 
 /** What the bar needs from either kind of room: a Zoom meeting or a room inside HocLuc. */
@@ -19,6 +21,7 @@ export interface RoomControlState {
 
 interface RoomControlsProps {
   controls: RoomControlState
+  devices?: VideoDevices
   /** The teacher's cloud recording, where the room has it. */
   recording?: { on: boolean; busy: boolean; onToggle: () => void } | null
   teacher: boolean
@@ -34,7 +37,7 @@ interface RoomControlsProps {
   onEnd: () => void
 }
 
-export default function RoomControls({ controls, recording, teacher, panel, unread, speaking, fullscreen, onFullscreen, onChat, onParticipants, onLeave, onEnd }: RoomControlsProps) {
+export default function RoomControls({ controls, devices, recording, teacher, panel, unread, speaking, fullscreen, onFullscreen, onChat, onParticipants, onLeave, onEnd }: RoomControlsProps) {
   const { self } = controls
   const sharing = controls.sharePreview ?? self?.sharerOn
   return (
@@ -43,14 +46,20 @@ export default function RoomControls({ controls, recording, teacher, panel, unre
       <div className="flex flex-wrap items-center justify-center gap-1">
         {controls.custom && (
           <>
-            {controls.audioBlocked || !self?.audio
-              ? <ControlButton label={controls.audioBlocked ? 'Bật âm thanh' : 'Kết nối âm thanh'} icon={Headphones} onClick={controls.mic} />
-              : self.muted
-                ? <ControlButton label="Bật mic" icon={MicOff} tone="off" onClick={controls.mic} />
-                : <ControlButton label="Tắt mic" icon={Mic} tone={speaking ? 'speaking' : 'default'} onClick={controls.mic} />}
-            {self?.bVideoOn
-              ? <ControlButton label="Tắt camera" icon={Camera} onClick={controls.camera} />
-              : <ControlButton label="Bật camera" icon={CameraOff} tone="off" onClick={controls.camera} />}
+            <div className="flex items-start">
+              {controls.audioBlocked || !self?.audio
+                ? <ControlButton label={controls.audioBlocked ? 'Bật âm thanh' : 'Kết nối âm thanh'} icon={Headphones} onClick={controls.mic} />
+                : self.muted
+                  ? <ControlButton label="Bật mic" icon={MicOff} tone="off" onClick={controls.mic} />
+                  : <ControlButton label="Tắt mic" icon={Mic} tone={speaking ? 'speaking' : 'default'} onClick={controls.mic} />}
+              {devices && <RoomDeviceMenu controls={devices} group="audio" />}
+            </div>
+            <div className="flex items-start">
+              {self?.bVideoOn
+                ? <ControlButton label="Tắt camera" icon={Camera} onClick={controls.camera} />
+                : <ControlButton label="Bật camera" icon={CameraOff} tone="off" onClick={controls.camera} />}
+              {devices && <RoomDeviceMenu controls={devices} group="camera" />}
+            </div>
             <ControlButton label={sharing ? 'Dừng chia sẻ' : 'Chia sẻ'} icon={MonitorUp} tone={sharing ? 'active' : 'default'} onClick={controls.share} />
             {recording && <ControlButton label={recording.on ? 'Dừng ghi hình' : 'Ghi hình'} icon={CircleDot} tone={recording.on ? 'off' : 'default'} disabled={recording.busy} onClick={recording.onToggle} />}
             <span className="mx-2 h-9 w-px bg-card-border" aria-hidden="true" />
