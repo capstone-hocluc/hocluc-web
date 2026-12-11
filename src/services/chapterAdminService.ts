@@ -11,6 +11,7 @@ export interface ChapterAdmin {
   sectionId: string | null
   sectionTitle: string | null
   domainCodes: string[]
+  lessonCount?: number
 }
 export interface SaveChapterRequest {
   title: string

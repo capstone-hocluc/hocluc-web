@@ -45,6 +45,8 @@ export interface CourseAdmin {
   reviewedAt: string | null
   /** True when the signed-in user may approve and put the course on sale (absent on older backends). */
   canReview?: boolean
+  studentCount?: number | null
+  primaryInstructor?: boolean | null
   phases: CourseAdminPhase[]
   sections: CourseAdminSection[]
   instructors: CourseAdminInstructor[]

@@ -192,6 +192,10 @@ export default function CourseContentPanel({
     setError('')
     try {
       const items = await getAdminLessons(chapterId)
+      if (readOnly) {
+        setLessons((prev) => ({ ...prev, [chapterId]: items }))
+        return
+      }
       const labels = await Promise.allSettled(items.map((item) => getLessonLabels(item.id)))
       const rows = items.map((item, index) => ({
         ...item,
@@ -502,13 +506,15 @@ export default function CourseContentPanel({
                             <h3 className="truncate font-medium text-text-primary">
                               {chapter.title}
                             </h3>
-                            <div className="flex flex-wrap gap-1">
-                              {(chapter.domainCodes ?? []).map((code) => (
-                                <Status key={code} tone="neutral">
-                                  {code}
-                                </Status>
-                              ))}
-                            </div>
+                            {!readOnly && (
+                              <div className="flex flex-wrap gap-1">
+                                {(chapter.domainCodes ?? []).map((code) => (
+                                  <Status key={code} tone="neutral">
+                                    {code}
+                                  </Status>
+                                ))}
+                              </div>
+                            )}
                           </div>
                         </div>
                         {isOnSale && !chapter.published && (
@@ -591,7 +597,7 @@ export default function CourseContentPanel({
                                     <p className="truncate text-sm font-medium text-text-primary">
                                       {lesson.title}
                                     </p>
-                                    {lesson.labels?.skills
+                                    {!readOnly && lesson.labels?.skills
                                       .filter((skill) => skill.primary)
                                       .map((skill) => (
                                         <Status key={skill.code} tone="neutral">
@@ -766,7 +772,7 @@ export default function CourseContentPanel({
           }}
         />
       )}
-      {labelEditor && (
+      {!readOnly && labelEditor && (
         <LessonSkillsDialog
           lessonId={labelEditor.lessonId}
           categoryId={categoryId}

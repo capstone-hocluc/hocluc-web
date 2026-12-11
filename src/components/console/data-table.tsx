@@ -40,6 +40,8 @@ interface DataTableProps<T extends RowData> {
   /** Content shown in a full-width row right under a row, such as its details; nothing when it returns null. */
   renderExpanded?: (row: T) => ReactNode
   meta?: TableOptions<T>['meta']
+  /** Loading rows use the same column layout and cell padding as the loaded table. */
+  skeletonCells?: ReactNode[]
 }
 
 function DataTable<T extends RowData>({
@@ -51,6 +53,7 @@ function DataTable<T extends RowData>({
   getRowClassName,
   renderExpanded,
   meta,
+  skeletonCells,
 }: DataTableProps<T>) {
   const table = useReactTable({
     data,
@@ -102,7 +105,17 @@ function DataTable<T extends RowData>({
           </TableRow>
         ))}
       </TableHeader>
-      <TableBody>
+      <TableBody aria-busy={skeletonCells ? true : undefined}>
+        {skeletonCells &&
+          [0, 1, 2, 3].map((index) => (
+            <TableRow key={index} aria-hidden="true">
+              {table.getVisibleLeafColumns().map((column, cellIndex) => (
+                <TableCell key={column.id} className={cn('px-4 py-3.5', column.columnDef.meta?.className)}>
+                  {skeletonCells[cellIndex]}
+                </TableCell>
+              ))}
+            </TableRow>
+          ))}
         {table.getRowModel().rows.map((row) => {
           const expanded = renderExpanded?.(row.original)
           return (
@@ -141,7 +154,7 @@ function DataTable<T extends RowData>({
             </Fragment>
           )
         })}
-        {!data.length && (
+        {!data.length && !skeletonCells && (
           <TableRow>
             <TableCell colSpan={columnCount} className="py-7 text-center text-text-subtle">
               {emptyMessage}
