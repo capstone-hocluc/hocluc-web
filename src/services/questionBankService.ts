@@ -236,6 +236,7 @@ export interface BankSource {
   finishedAt: string | null
   /** Its files are kept: a failed paper can be read again without uploading them. */
   retryable: boolean
+  hasExamFile?: boolean
 }
 
 export interface BankPaperUpload {
@@ -345,6 +346,36 @@ export async function retryBankSource(sourceId: string): Promise<BankSource> {
   return requireData(
     await request<BankSource>(`${BASE}/sources/${encodeURIComponent(sourceId)}/retry`, { auth: true, method: 'POST' })
   )
+}
+
+export type BankKeySource = Extract<BankAnswerSource, 'PUBLISHED_KEY' | 'REFERENCE_KEY'>
+
+export interface BankKeyResult {
+  matchedCount: number
+  changedNumbers: number[]
+  skippedNumbers: number[]
+  unmatchedNumbers: number[]
+}
+
+function keyForm(key: File | null, answerSource: BankKeySource) {
+  const body = new FormData()
+  if (key) {
+    body.set('key', key)
+    body.set('answerSource', answerSource)
+  }
+  return body
+}
+
+export async function uploadBankAnswerKey(id: string, key: File, answerSource: BankKeySource): Promise<BankKeyResult> {
+  return requireData(await request<BankKeyResult>(BASE + '/sources/' + encodeURIComponent(id) + '/answer-key', {
+    auth: true, method: 'POST', body: keyForm(key, answerSource), timeoutMs: 120_000,
+  }))
+}
+
+export async function rereadBankPaper(id: string, key: File | null, answerSource: BankKeySource): Promise<BankSource> {
+  return requireData(await request<BankSource>(BASE + '/sources/' + encodeURIComponent(id) + '/reread', {
+    auth: true, method: 'POST', body: keyForm(key, answerSource), timeoutMs: 120_000,
+  }))
 }
 
 /** Queues one paper for the AI to read; it costs tokens. STAFF and above. Follow it through getBankSources. */
