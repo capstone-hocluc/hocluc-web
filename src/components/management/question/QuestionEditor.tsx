@@ -1,18 +1,12 @@
 import { useState, type ReactNode } from 'react'
 import { Plus, X } from '../../console/icons'
 import Button from '../../console/button'
-import DropdownField from '../../console/dropdown-field'
 import { Checkbox } from '../../tailgrids/core/checkbox'
 import { RadioGroup, RadioGroupMark } from '../../ui/RadioGroup'
 import { cn } from '../../../lib/cn'
 import QuestionTextEditor from './question-text-editor'
-import { CHOICE_TYPES, QUESTION_TYPE_OPTIONS, type QuestionDraft } from './question-draft'
-
-const DIFFICULTY_OPTIONS = [
-  { id: 'DE', label: 'Dễ' },
-  { id: 'TB', label: 'Trung bình' },
-  { id: 'KHO', label: 'Khó' },
-]
+import { CHOICE_TYPES, type QuestionDraft } from './question-draft'
+import QuestionClassificationFields from './QuestionClassificationFields'
 
 /** Shared content fields; callers can keep their own layout and append context-specific fields. */
 export default function QuestionEditor({
@@ -97,40 +91,21 @@ export default function QuestionEditor({
 
       {(showType || showCategory || showDifficulty) && (
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      {showType && (
-        <label className="flex flex-col gap-1.5 text-sm font-medium text-text-primary">
-          Loại câu hỏi
-          <DropdownField ariaLabel="Loại câu hỏi" options={QUESTION_TYPE_OPTIONS} value={value.questionType}
-            isDisabled={disabled || busy} onChange={(next) => {
-              const type = QUESTION_TYPE_OPTIONS.find((option) => option.id === next)?.id
-              if (type === 'SINGLE_CHOICE') {
-                const firstCorrect = value.options.findIndex((option) => option.correct)
-                onChange({ questionType: type, options: value.options.map((option, index) => ({ ...option, correct: index === firstCorrect })) })
-              } else if (type) onChange({ questionType: type })
-            }} />
-        </label>
-      )}
-
-      {showCategory && (
-        <label className="flex flex-col gap-1.5 text-sm font-medium text-text-primary">
-          {categoryLabel}
-          <DropdownField ariaLabel={categoryAriaLabel}
-            options={categoryOptions.some((option) => option.id === value.categoryId) || !value.categoryId ? categoryOptions : [...categoryOptions, { id: value.categoryId, label: 'Môn đã gắn' }]}
-            value={value.categoryId} placeholder={categoryPlaceholder}
-            isLoading={categoriesLoading} emptyMessage="Chưa có môn khả dụng."
-            isDisabled={disabled || busy || !categoriesReady}
-            onChange={(value) => onChange({ categoryId: value })} />
-        </label>
-      )}
-
-      {showDifficulty && (
-        <label className="flex flex-col gap-1.5 text-sm font-medium text-text-primary">
-          Độ khó
-          <DropdownField ariaLabel="Độ khó" options={DIFFICULTY_OPTIONS} value={value.difficulty}
-            placeholder="Chọn độ khó" isDisabled={disabled || busy}
-            onChange={(difficulty) => onChange({ difficulty })} />
-        </label>
-      )}
+      <QuestionClassificationFields
+        value={value}
+        onChange={onChange}
+        disabled={disabled}
+        busy={busy}
+        categoryOptions={categoryOptions}
+        categoriesReady={categoriesReady}
+        categoriesLoading={categoriesLoading}
+        showCategory={showCategory}
+        showType={showType}
+        showDifficulty={showDifficulty}
+        categoryAriaLabel={categoryAriaLabel}
+        categoryLabel={categoryLabel}
+        categoryPlaceholder={categoryPlaceholder}
+      />
       </div>
       )}
 

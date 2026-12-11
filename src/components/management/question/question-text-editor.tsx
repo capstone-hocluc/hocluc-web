@@ -40,6 +40,7 @@ interface Props {
   disabled?: boolean
   /** A one-line field (an option): Enter adds nothing. */
   multiline?: boolean
+  variant?: 'field' | 'paper'
   className?: string
 }
 
@@ -48,7 +49,7 @@ interface Props {
  * new one), bold and underline. It reads and writes the same text a question stores: `$…$`, `<b>…</b>`, `<u>…</u>`.
  */
 export default function QuestionTextEditor({
-  value, onValueChange, ariaLabel, placeholder, disabled = false, multiline = true, className,
+  value, onValueChange, ariaLabel, placeholder, disabled = false, multiline = true, variant = 'field', className,
 }: Props) {
   const [target, setTarget] = useState<Target | null>(null)
   // the text this editor last wrote: a value equal to it is the editor's own echo, not a change from outside
@@ -146,7 +147,7 @@ export default function QuestionTextEditor({
   )
 
   return (
-    <div className={cn('question-text-editor', multiline ? 'is-multiline' : 'is-single', disabled && 'is-disabled', className)}>
+    <div className={cn('question-text-editor', multiline ? 'is-multiline' : 'is-single', disabled && 'is-disabled', variant === 'paper' && 'is-paper', className)}>
       <EditorContent editor={editor} className="question-text-content" />
       <div className="question-text-tools" role="toolbar" aria-label="Công cụ định dạng">
         {tool('In đậm', 'In đậm (Ctrl+B)', marks?.bold ?? false, () => editor?.chain().focus().toggleBold().run(), <strong>B</strong>)}
