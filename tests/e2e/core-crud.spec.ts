@@ -337,6 +337,13 @@ test('SECTION content authoring uses lesson readiness and only publishes on sale
   await expect(page.getByRole('button', { name: /^(Xuất bản|Ẩn) (chương|bài học)|^Xuất bản nhanh/ })).toHaveCount(0)
   await expect(page.getByRole('tabpanel', { name: 'Nội dung', exact: true }).getByText('Nháp', { exact: true })).toHaveCount(0)
 
+  const lessonStatePath = `/api/v1/chapters/${chapterId}/lessons/${lessonId}/published`
+  await page.getByRole('button', { name: 'Bật xem trước Bài 1', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Tắt xem trước Bài 1', exact: true })).toBeVisible()
+  expect(
+    state.requests.find((r) => r.method === 'PATCH' && r.path === lessonStatePath)!.body
+  ).toMatchObject({ published: false, preview: true, expectedUpdatedAt: STAMP })
+
   // A lesson added to a course on sale can still be published manually.
   course.status = 'PUBLISHED'
   await page.reload({ waitUntil: 'domcontentloaded' })
@@ -346,12 +353,8 @@ test('SECTION content authoring uses lesson readiness and only publishes on sale
   await page.getByRole('button', { name: 'Xuất bản bài học Bài 1', exact: true }).click()
   await expect.poll(() => state.lessons[chapterId][0].published).toBe(true)
   expect(
-    state.requests.find(
-      (r) =>
-        r.method === 'PATCH' &&
-        r.path === `/api/v1/chapters/${chapterId}/lessons/${lessonId}/published`
-    )!.body
-  ).toMatchObject({ published: true, preview: false, expectedUpdatedAt: STAMP })
+    state.requests.filter((r) => r.method === 'PATCH' && r.path === lessonStatePath).at(-1)!.body
+  ).toMatchObject({ published: true, preview: true, expectedUpdatedAt: STAMP })
 })
 
 test('roadmap content points to linked courses when a linked course is still a draft', async ({ page }) => {

@@ -650,55 +650,53 @@ export default function CourseContentPanel({
                                           }
                                         />
                                         {isOnSale && (
-                                          <>
-                                            <IconAction
-                                              hover="success"
-                                              label={
+                                          <IconAction
+                                            hover="success"
+                                            label={
+                                              lesson.published
+                                                ? `Ẩn bài học ${lesson.title}`
+                                                : `Xuất bản bài học ${lesson.title}`
+                                            }
+                                            icon={lesson.published ? EyeOff : Send}
+                                            disabled={busy}
+                                            onClick={() =>
+                                              void act(
+                                                () =>
+                                                  setAdminLessonState(lesson, {
+                                                    published: !lesson.published,
+                                                    preview: lesson.preview,
+                                                  }),
                                                 lesson.published
-                                                  ? `Ẩn bài học ${lesson.title}`
-                                                  : `Xuất bản bài học ${lesson.title}`
-                                              }
-                                              icon={lesson.published ? EyeOff : Send}
-                                              disabled={busy}
-                                              onClick={() =>
-                                                void act(
-                                                  () =>
-                                                    setAdminLessonState(lesson, {
-                                                      published: !lesson.published,
-                                                      preview: lesson.preview,
-                                                    }),
-                                                  lesson.published
-                                                    ? 'Đã ẩn bài học.'
-                                                    : 'Đã xuất bản bài học.',
-                                                  reloadLessons(chapter.id)
-                                                )
-                                              }
-                                            />
-                                            <IconAction
-                                              hover="info"
-                                              label={
-                                                lesson.preview
-                                                  ? `Tắt xem trước ${lesson.title}`
-                                                  : `Bật xem trước ${lesson.title}`
-                                              }
-                                              icon={PlayCircle}
-                                              disabled={busy}
-                                              onClick={() =>
-                                                void act(
-                                                  () =>
-                                                    setAdminLessonState(lesson, {
-                                                      published: lesson.published,
-                                                      preview: !lesson.preview,
-                                                    }),
-                                                  lesson.preview
-                                                    ? 'Đã tắt xem trước.'
-                                                    : 'Đã bật xem trước.',
-                                                  reloadLessons(chapter.id)
-                                                )
-                                              }
-                                            />
-                                          </>
+                                                  ? 'Đã ẩn bài học.'
+                                                  : 'Đã xuất bản bài học.',
+                                                reloadLessons(chapter.id)
+                                              )
+                                            }
+                                          />
                                         )}
+                                        <IconAction
+                                          hover="info"
+                                          label={
+                                            lesson.preview
+                                              ? `Tắt xem trước ${lesson.title}`
+                                              : `Bật xem trước ${lesson.title}`
+                                          }
+                                          icon={PlayCircle}
+                                          disabled={busy}
+                                          onClick={() =>
+                                            void act(
+                                              () =>
+                                                setAdminLessonState(lesson, {
+                                                  published: lesson.published,
+                                                  preview: !lesson.preview,
+                                                }),
+                                              lesson.preview
+                                                ? 'Đã tắt xem trước.'
+                                                : 'Đã bật xem trước.',
+                                              reloadLessons(chapter.id)
+                                            )
+                                          }
+                                        />
                                         <IconAction
                                           label={`Xóa bài học ${lesson.title}`}
                                           icon={Trash2}
