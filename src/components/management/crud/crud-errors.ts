@@ -12,7 +12,7 @@ const messages: Record<string, string> = {
   'Only an unreferenced draft course can be deleted. Archive it instead.':
     'Khóa còn dữ liệu liên quan. Không thể xóa hoặc đổi thành phần đã cấp quyền.',
   'Course is not ready for publication.':
-    'Khóa chưa đủ điều kiện để bán. Kiểm tra tên, học phí, chương đã xuất bản và các khóa trong lộ trình.',
+    'Khóa chưa đủ điều kiện để bán. Kiểm tra tên, học phí, chương có bài học và các khóa trong lộ trình.',
   'Move sections out of this phase before deleting it.':
     'Chuyển các phần học ra khỏi giai đoạn trước khi xóa.',
   'Send the course for review: a manager or the leader of its subject puts it on sale.':
@@ -100,7 +100,7 @@ const messages: Record<string, string> = {
 }
 // Why the backend says a course is not ready, keyed by the field it reports.
 const readinessReasons: Record<string, string> = {
-  content: 'Cần xuất bản ít nhất một chương, hoặc thêm một khóa đã xuất bản vào lộ trình.',
+  content: 'Cần có ít nhất một chương chứa bài học, hoặc thêm một khóa vào lộ trình.',
   trackId: 'Lộ trình cần chọn hướng lộ trình.',
   sections: 'Mọi khóa trong lộ trình phải đã xuất bản hoặc lưu trữ.',
 }

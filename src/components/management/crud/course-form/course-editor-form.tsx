@@ -213,8 +213,8 @@ export default function CourseEditorForm({
     isMain && (!dates.from || !dates.to),
   ].filter(Boolean).length
   const teachersMissing = teachers.length === 0 ? 1 : 0
-  // A saved course may have chapters already; a new one has only what is imported here.
-  const contentMissing = !course && (!draft || draft.chapters.length === 0) ? 1 : 0
+  // A saved course may have lessons already; a new one has only what is imported here.
+  const contentMissing = !course && !draft?.chapters.some((chapter) => chapter.lessons.length > 0) ? 1 : 0
   const stageIndex = STAGES.indexOf(stage)
   const lastStage = stageIndex === STAGES.length - 1
 

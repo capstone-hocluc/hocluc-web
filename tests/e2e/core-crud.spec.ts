@@ -279,12 +279,27 @@ test('manager has read-only category/course detail on a narrow viewport', async 
   await page.screenshot({ path: testInfo.outputPath('manager-mobile.png'), fullPage: true })
 })
 
-test('SECTION content authoring creates and publishes a lesson with edit tokens', async ({ page }) => {
+async function stubCourseLabels(page: Page) {
+  await page.route('**/api/v1/course-labels', (route) =>
+    route.fulfill({ json: { success: true, data: [] } })
+  )
+}
+
+test('SECTION content authoring uses lesson readiness and only publishes on sale', async ({ page }) => {
+  test.setTimeout(90_000)
   const state = await installCrudFixture(page)
-  await page.goto('/staff/courses')
-  await page.getByRole('button', { name: 'SECTION Đại số', exact: true }).click()
-  await page.getByRole('tab', { name: 'Nội dung', exact: true }).click()
+  await stubCourseLabels(page)
+  const course = state.courses[1]
+  Object.assign(course, {
+    imageUrl: '/hocluc-favicon.svg', shortIntroduction: 'Giới thiệu', description: 'Mô tả',
+    instructors: [{ id: 'teacher-link', instructorId: IDS.teacher, name: 'Giáo viên QA', primaryInstructor: true, displayOrder: 0, avatarUrl: null }],
+  })
+  await page.goto(`/console/staff/courses?courseId=${course.id}&tab=content`, { waitUntil: 'domcontentloaded' })
   await expect(page.getByRole('heading', { name: 'Chương và bài học', exact: true })).toBeVisible()
+  const stepper = page.getByRole('region', { name: 'Các bước đưa khóa lên bán' })
+  const submitReview = page.getByRole('button', { name: 'Gửi duyệt', exact: true })
+  await expect(stepper.getByRole('listitem')).toHaveCount(5)
+  await expect(stepper.getByText('Xuất bản nội dung', { exact: true })).toHaveCount(0)
 
   await page.getByRole('button', { name: 'Thêm chương', exact: true }).click()
   const chapterDialog = page.getByRole('dialog', { name: 'Thêm chương', exact: true })
@@ -292,6 +307,8 @@ test('SECTION content authoring creates and publishes a lesson with edit tokens'
   await chapterDialog.getByRole('button', { name: 'Lưu chương', exact: true }).click()
   await expect(chapterDialog).toBeHidden()
   await expect(page.getByRole('heading', { name: 'Chương 1', exact: true })).toBeVisible()
+  await expect(submitReview).toBeDisabled()
+  await expect(stepper.getByRole('button', { name: /Soạn nội dung.*bước hiện tại/ })).toBeVisible()
   expect(
     state.requests.find(
       (r) => r.method === 'POST' && r.path === `/api/v1/courses/${IDS.section}/chapters`
@@ -315,15 +332,57 @@ test('SECTION content authoring creates and publishes a lesson with edit tokens'
   ).toMatchObject({ title: 'Bài 1', contentType: 'TEXT', content: 'Nội dung bài 1' })
 
   const lessonId = state.lessons[chapterId][0].id
+  await expect(stepper.getByRole('button', { name: /Soạn nội dung.*đã xong/ })).toBeVisible()
+  await expect(submitReview).toBeEnabled()
+  await expect(page.getByRole('button', { name: /^(Xuất bản|Ẩn) (chương|bài học)|^Xuất bản nhanh/ })).toHaveCount(0)
+  await expect(page.getByRole('tabpanel', { name: 'Nội dung', exact: true }).getByText('Nháp', { exact: true })).toHaveCount(0)
+
+  const lessonStatePath = `/api/v1/chapters/${chapterId}/lessons/${lessonId}/published`
+  await page.getByRole('button', { name: 'Bật xem trước Bài 1', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Tắt xem trước Bài 1', exact: true })).toBeVisible()
+  expect(
+    state.requests.find((r) => r.method === 'PATCH' && r.path === lessonStatePath)!.body
+  ).toMatchObject({ published: false, preview: true, expectedUpdatedAt: STAMP })
+
+  // A lesson added to a course on sale can still be published manually.
+  course.status = 'PUBLISHED'
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  await expect(page.getByRole('button', { name: 'Xuất bản chương Chương 1', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Xuất bản nhanh các chương và bài học' })).toBeVisible()
+  await page.getByRole('button', { name: 'Mở Chương 1', exact: true }).click()
   await page.getByRole('button', { name: 'Xuất bản bài học Bài 1', exact: true }).click()
   await expect.poll(() => state.lessons[chapterId][0].published).toBe(true)
   expect(
-    state.requests.find(
-      (r) =>
-        r.method === 'PATCH' &&
-        r.path === `/api/v1/chapters/${chapterId}/lessons/${lessonId}/published`
-    )!.body
-  ).toMatchObject({ published: true, preview: false, expectedUpdatedAt: STAMP })
+    state.requests.filter((r) => r.method === 'PATCH' && r.path === lessonStatePath).at(-1)!.body
+  ).toMatchObject({ published: true, preview: true, expectedUpdatedAt: STAMP })
+})
+
+test('roadmap content points to linked courses when a linked course is still a draft', async ({ page }) => {
+  test.setTimeout(90_000)
+  const state = await installCrudFixture(page)
+  await stubCourseLabels(page)
+  const roadmap = state.courses[0]
+  Object.assign(roadmap, {
+    imageUrl: '/hocluc-favicon.svg', shortIntroduction: 'Giới thiệu', description: 'Mô tả',
+    trackId: 'track', startDate: '2026-10-10', endDate: '2026-12-12',
+    examSession: {
+      id: 'sitting', name: 'Đợt 1', roundNo: 1, examYearId: 'year', examYear: 2026,
+      examYearName: '2026', examStartDate: '2026-12-12', examEndDate: null, dateConfirmed: true,
+    },
+    instructors: [{ id: 'teacher-link', instructorId: IDS.teacher, name: 'Giáo viên QA', primaryInstructor: true, displayOrder: 0, avatarUrl: null }],
+    sections: [{ id: 'link', sectionCourseId: IDS.section, title: 'SECTION Đại số', status: 'DRAFT', sequence: 1, phaseId: null }],
+  })
+  await page.goto(`/console/staff/courses?courseId=${roadmap.id}`, { waitUntil: 'domcontentloaded' })
+  const contentStep = page.getByRole('button', { name: /Soạn nội dung/ })
+  await expect(page.getByText(/1 khóa trong lộ trình chưa xuất bản/)).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Gửi duyệt', exact: true })).toBeDisabled()
+  await contentStep.click()
+  await expect(page.getByRole('tab', { name: 'Khóa trong lộ trình', exact: true })).toHaveAttribute('aria-selected', 'true')
+
+  roadmap.sections[0].status = 'ARCHIVED'
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  await expect(page.getByRole('button', { name: 'Gửi duyệt', exact: true })).toBeEnabled()
+  await expect(contentStep).toHaveText(/đã xong/)
 })
 
 test('staff who label the course see its skill suggestions under the content', async ({ page }) => {

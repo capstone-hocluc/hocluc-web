@@ -91,11 +91,6 @@ export default function CourseContentField({
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-3">
-        {!draft && !appending && (
-          <p className="mr-auto text-sm text-text-secondary">
-            Khóa chưa có chương nào thì chưa gửi duyệt và mở bán được.
-          </p>
-        )}
         <Button appearance="outline" disabled={busy} onClick={() => void downloadTemplate()}>
           <FileText size={16} />
           Tải file mẫu
@@ -195,8 +190,8 @@ export default function CourseContentField({
             {counts.outcomes} CLO · {counts.chapters} chương · {counts.lessons} bài
             {appending && ' · thêm sau các chương đang có'}
             {counts.missingFiles > 0 && ` · ${counts.missingFiles} bài chưa chọn file video`}
-            {counts.drafts > 0 &&
-              ` · ${counts.drafts} bài thiếu video hoặc nội dung sẽ lưu ở dạng nháp`}
+            {counts.incompleteLessons > 0 &&
+              ` · ${counts.incompleteLessons} bài thiếu video hoặc nội dung`}
           </p>
           <CourseContentPreview
             draft={draft}

@@ -2,7 +2,7 @@ import type { CourseAdmin } from '../../../services/courseAdminService'
 
 export type CourseStepTab = 'overview' | 'instructors' | 'content' | 'gifts'
 export interface CourseStep {
-  id: 'info' | 'teachers' | 'content' | 'publish' | 'review' | 'live'
+  id: 'info' | 'teachers' | 'content' | 'review' | 'live'
   title: string
   /** done = finished; current = the next thing to do; todo = later; unknown = still loading, never blocks. */
   state: 'done' | 'current' | 'todo' | 'unknown'
@@ -58,25 +58,22 @@ export interface CourseSaleGap {
   label: string
 }
 
-// The route from an empty course to one on sale. The first four steps mirror what the backend
+// The route from an empty course to one on sale. The first three steps mirror what the backend
 // requires (CourseAdminServiceImpl.requireReady); the backend stays the judge, this only tells staff early.
 export function courseSteps(
   course: CourseAdmin,
-  chapters: { published: boolean }[] | null,
+  hasLessons: boolean | null,
   canReview: boolean
 ): CourseStep[] {
-  const gifts = course.sections
+  const gifts = course.courseType === 'MAIN' ? course.sections : []
   const unfinishedGifts = gifts.filter((gift) => gift.status === 'DRAFT').length
-  const published = chapters?.filter((chapter) => chapter.published).length ?? 0
   const titled = course.title.trim().length > 0
   const priced = !course.paid || (course.price ?? 0) > 0
   const gaps = courseSaleGaps({ ...course, examSessionId: course.examSession?.id ?? null })
-  const loading = chapters === null
 
   const infoDone = titled && priced && gaps.length === 0
   const taught = course.instructors.length > 0
-  const contentDone = (chapters?.length ?? 0) > 0 || gifts.length > 0
-  const publishDone = (published > 0 || gifts.length > 0) && unfinishedGifts === 0
+  const contentDone = unfinishedGifts === 0 && (gifts.length > 0 || hasLessons === true)
   const live = course.status === 'PUBLISHED'
 
   const steps: CourseStep[] = [
@@ -103,24 +100,15 @@ export function courseSteps(
     {
       id: 'content',
       title: 'Soạn nội dung',
-      state: contentDone ? 'done' : loading ? 'unknown' : 'todo',
-      tab: 'content',
-      note: contentDone
-        ? undefined
-        : course.courseType === 'MAIN'
-          ? 'Thêm chương và bài học ở tab Nội dung, hoặc thêm khóa ở tab Khóa trong lộ trình.'
-          : 'Thêm chương và bài học ở tab Nội dung.',
-    },
-    {
-      id: 'publish',
-      title: 'Xuất bản nội dung',
-      state: publishDone ? 'done' : loading && !gifts.length ? 'unknown' : 'todo',
+      state: contentDone ? 'done' : !gifts.length && hasLessons === null ? 'unknown' : 'todo',
       tab: unfinishedGifts > 0 ? 'gifts' : 'content',
-      note: publishDone
+      note: contentDone
         ? undefined
         : unfinishedGifts > 0
           ? `${unfinishedGifts} khóa trong lộ trình chưa xuất bản. Xuất bản hoặc gỡ chúng.`
-          : 'Xuất bản ít nhất một bài học, rồi xuất bản chương chứa nó.',
+          : course.courseType === 'MAIN'
+            ? 'Thêm một bài học vào chương ở tab Nội dung, hoặc thêm khóa ở tab Khóa trong lộ trình.'
+            : 'Thêm ít nhất một bài học vào một chương ở tab Nội dung.',
     },
     {
       id: 'review',
@@ -143,5 +131,5 @@ export function courseSteps(
 
 /** The first of the preparation steps that stops the course from being sent or sold. */
 export function firstBlocker(steps: CourseStep[]): CourseStep | undefined {
-  return steps.slice(0, 4).find((step) => step.state === 'todo' || step.state === 'current')
+  return steps.slice(0, 3).find((step) => step.state === 'todo' || step.state === 'current')
 }
