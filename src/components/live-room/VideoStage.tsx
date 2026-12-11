@@ -1,4 +1,3 @@
-import { MonitorUp } from 'lucide-react'
 import type { RoomView } from '../../hooks/useZoomMeeting'
 import type { VideoSdkParticipant, VideoSdkStream } from '../../lib/video-sdk'
 import ShareView from './ShareView'
@@ -53,9 +52,7 @@ export default function VideoStage({ stream, people, currentUserId, speaking, vi
       <div className="relative grid min-h-0 min-w-0 flex-1 place-items-center overflow-hidden rounded-xl bg-neutral-800">
         {featured ? (
           <video-player-container className="hocluc-video-stage block size-full">{tile(featured, 'size-full rounded-none', true)}</video-player-container>
-        ) : shareUserId === currentUserId ? (
-          <p className="flex items-center gap-2 text-white"><MonitorUp size={20} />Bạn đang chia sẻ màn hình</p>
-        ) : <ShareView stream={stream} userId={shareUserId} />}
+        ) : <ShareView key={shareUserId} stream={stream} userId={shareUserId} />}
       </div>
       {others.length > 0 && (
         <video-player-container className="hocluc-video-stage flex shrink-0 gap-2 overflow-x-auto lg:w-48 lg:flex-col lg:overflow-y-auto">

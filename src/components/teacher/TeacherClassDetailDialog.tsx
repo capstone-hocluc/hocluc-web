@@ -6,6 +6,7 @@ import DetailSection from '../console/detail/detail-section'
 import KeyFacts from '../console/detail/key-facts'
 import LiveClassAdmissionsSection from '../console/schedule/live-class-admissions-section'
 import LiveClassStatus from '../console/schedule/live-class-status'
+import LiveClassRecordingLink from '../live-room/LiveClassRecordingLink'
 import { useScheduleResource } from '../../hooks/useScheduleResource'
 import { getLiveClassAdmissions, type ConsoleLiveClass } from '../../services/liveClassService'
 import {
@@ -120,6 +121,7 @@ export default function TeacherClassDetailDialog({
       <div className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center gap-2">
           <LiveClassStatus status={liveClass.status} published={liveClass.published} />
+          <LiveClassRecordingLink liveClass={liveClass} teacher />
           {liveClass.refunded && <Status tone="warning">Đã hoàn Star</Status>}
           {liveClass.lateCancel && <Status tone="warning">Hủy sát giờ</Status>}
           {liveClass.makeupForId && <Status tone="info">Buổi bù</Status>}
