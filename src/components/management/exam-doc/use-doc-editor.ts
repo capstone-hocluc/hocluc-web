@@ -19,6 +19,10 @@ interface DocEditorOptions {
   onInsertFormula?: MathOptions['onInsert']
   /** Page count of the A4 print layout, reported when it changes. Must be stable, like `onEditFormula`. */
   onPages?: (pages: number) => void
+  /** A quiz written on the sheet: options are marked right by clicking their letter. */
+  markAnswers?: boolean
+  /** What the sheet is called to a screen reader. */
+  label?: string
 }
 
 /**
@@ -36,15 +40,17 @@ export function useDocEditor({
   onEditFormula,
   onInsertFormula,
   onPages = ignorePages,
+  markAnswers = false,
+  label = 'Nội dung đề',
 }: DocEditorOptions): Editor | null {
   const instance = useEditor(
     {
       immediatelyRender: false,
       editable: content !== null,
       content: content ?? undefined,
-      extensions: examDocExtensions({ onEditFormula, onInsertFormula, onPages }),
+      extensions: examDocExtensions({ onEditFormula, onInsertFormula, onPages, markAnswers }),
       editorProps: {
-        attributes: { class: 'exam-doc-content', 'aria-label': 'Nội dung đề', spellcheck: 'false' },
+        attributes: { class: 'exam-doc-content', 'aria-label': label, spellcheck: 'false' },
       },
       // Synchronous, inside the constructor: the instance is tagged before anything can use it.
       onBeforeCreate: ({ editor: created }) => {
