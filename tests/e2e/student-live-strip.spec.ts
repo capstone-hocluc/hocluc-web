@@ -136,7 +136,7 @@ test('the home strip puts the live class first, with its picture, badge and the 
 
   // An upcoming card shows its date, not a countdown.
   await expect(cards.nth(1)).toContainText('Hôm nay, ')
-  await expect(cards.nth(2)).toContainText(/Thứ \d|Chủ Nhật/)
+  await expect(cards.nth(2)).toContainText(/Thứ (Hai|Ba|Tư|Năm|Sáu|Bảy)|Chủ nhật/i)
   await expect(strip(page)).not.toContainText('bắt đầu sau')
 })
 
@@ -214,13 +214,15 @@ test('the course page shows only that course, above the tabs', async ({ page }) 
 test('a scheduled class turns live on the minute refresh', async ({ page }) => {
   const start = Date.now() + 20 * 1000
   let calls = 0
+  // The page may fetch more than once on load; the class turns live only once the test says so.
+  let onAir = false
   await page.clock.install()
   await installStrip(page, {
     home: () => {
       calls += 1
       return [
         stripClass('starting', {
-          status: calls === 1 ? 'SCHEDULED' : 'LIVE',
+          status: onAir ? 'LIVE' : 'SCHEDULED',
           startTime: new Date(start).toISOString(),
           endTime: new Date(start + 90 * MINUTE).toISOString(),
           teacherAvatarUrl: AVATAR,
@@ -235,9 +237,11 @@ test('a scheduled class turns live on the minute refresh', async ({ page }) => {
   await expect(strip(page).getByText('Sắp live')).toBeVisible()
   await expect(strip(page).getByText('Đang live')).toHaveCount(0)
 
+  const before = calls
+  onAir = true
   await page.clock.fastForward('01:00')
   await expect(strip(page).getByText('Đang live')).toBeVisible()
-  expect(calls).toBeGreaterThan(1)
+  expect(calls).toBeGreaterThan(before)
 })
 
 test('the strip actions answer: a live card opens the room, a scheduled card offers its seat', async ({ page }) => {
@@ -261,11 +265,12 @@ test('the strip actions answer: a live card opens the room, a scheduled card off
   const cards = strip(page).locator('article')
   await expect(cards).toHaveCount(2)
 
-  await cards.nth(1).getByRole('button', { name: /Vào lớp|Tham gia/ }).click()
-  await expect.poll(() => rooms).toContain('on-air')
-
-  await cards.nth(0).getByRole('button', { name: /Đặt chỗ/ }).click()
-  await expect(page.getByRole('dialog').getByText('Đặt chỗ buổi học?')).toBeVisible()
+  // Live first, then the scheduled one. Booking is checked first: joining leaves the page for the room.
+  await cards.nth(1).getByRole('button', { name: /Đặt chỗ/ }).click()
+  await expect(page.getByRole('alertdialog').getByText('Đặt chỗ buổi học?')).toBeVisible()
   await page.keyboard.press('Escape')
-  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.getByRole('alertdialog')).toHaveCount(0)
+
+  await cards.nth(0).getByRole('button', { name: /Vào lớp|Tham gia/ }).click()
+  await expect.poll(() => rooms).toContain('on-air')
 })

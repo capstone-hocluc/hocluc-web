@@ -22,7 +22,7 @@ interface LiveStripCardProps {
 export default function LiveStripCard({ liveClass, onChanged }: LiveStripCardProps) {
   const live = liveClass.status === 'LIVE'
   const teacher = liveClass.instructorName || liveClass.teacherName || ''
-  const subject = liveClass.subjectName || liveClass.courseTitle || liveClass.seriesName
+  const subject = liveClass.subjectName || liveClass.courseTitle
   const dateKey = dateKeyOfInstant(liveClass.startTime)
   const when = `${relativeDayLabel(dateKey, localToday())}, ${formatDdMm(dateKey)} · ${formatTimeRangeFromInstants(
     liveClass.startTime,

@@ -17,7 +17,6 @@ export default function LiveStrip({ classes, loading = false, onChanged, classNa
 
   return (
     <section aria-label="Đang live và sắp live" className={className}>
-
       <div className="flex snap-x gap-4 overflow-x-auto pb-1">
         {classes.map((liveClass) => (
           <LiveStripCard key={liveClass.id} liveClass={liveClass} onChanged={onChanged} />
