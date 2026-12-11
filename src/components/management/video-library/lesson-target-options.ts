@@ -32,7 +32,7 @@ export async function loadChapterOptions(
   }
 }
 
-/** A chapter's video lessons in their order, filtered by the term; lessons already using the video say so. */
+/** A chapter's lessons can receive videos regardless of their primary content type. */
 export async function loadVideoLessonOptions(
   chapterId: string,
   term: string,
@@ -41,7 +41,7 @@ export async function loadVideoLessonOptions(
   const lessons = await getAdminLessons(chapterId)
   return {
     options: [...lessons]
-      .filter((lesson) => lesson.contentType === 'VIDEO' && matches(lesson.title, term))
+      .filter((lesson) => matches(lesson.title, term))
       .sort((a, b) => a.sequence - b.sequence)
       .map((lesson) => ({
         id: lesson.id,

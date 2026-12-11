@@ -92,7 +92,7 @@ test('adding a video marks every existing lesson, closes the picker, and closes 
   } }))
   await page.route('**/api/v1/chapters/chapter-video/lessons', route => route.fulfill({ json: {
     success: true, data: ['lesson-a', 'lesson-b', 'lesson-c'].map((id, index) => ({
-      id, title: `Bài ${index + 1}`, contentType: 'VIDEO', sequence: index + 1,
+      id, title: `Bài ${index + 1}`, contentType: index === 2 ? 'TEXT' : 'VIDEO', sequence: index + 1,
     })),
   } }))
   let added = 0
@@ -111,13 +111,13 @@ test('adding a video marks every existing lesson, closes the picker, and closes 
   await dialog.getByRole('option', { name: 'Khóa video' }).click()
   await dialog.getByRole('button', { name: 'Chương', exact: true }).click()
   await dialog.getByRole('option', { name: 'Chương video' }).click()
-  await dialog.getByRole('button', { name: 'Bài học video', exact: true }).click()
+  await dialog.getByRole('button', { name: 'Bài học', exact: true }).click()
   await expect(dialog.getByRole('option', { name: 'Bài 1 (đã thêm)' })).toHaveAttribute('data-picked', 'true')
   await expect(dialog.getByRole('option', { name: 'Bài 2 (đã thêm)' })).toHaveAttribute('data-picked', 'true')
   await dialog.getByRole('option', { name: 'Bài 1 (đã thêm)' }).click()
   await expect(dialog.getByRole('listbox')).toHaveCount(0)
   await expect(dialog.getByRole('button', { name: 'Thêm vào bài', exact: true })).toBeDisabled()
-  await dialog.getByRole('button', { name: 'Bài học video', exact: true }).click()
+  await dialog.getByRole('button', { name: 'Bài học', exact: true }).click()
   await dialog.getByRole('option', { name: 'Bài 3', exact: true }).click()
   await expect(dialog.getByRole('listbox')).toHaveCount(0)
   await dialog.getByRole('button', { name: 'Thêm vào bài', exact: true }).click()

@@ -13,7 +13,7 @@ import {
   loadVideoLessonOptions,
 } from './lesson-target-options'
 
-/** Attaches one library video to a video lesson picked as course, chapter, lesson, each searchable. */
+/** Adds one library video to a lesson picked as course, chapter, lesson, each searchable. */
 export default function VideoAttachDialog({
   video,
   onClose,
@@ -101,10 +101,10 @@ export default function VideoAttachDialog({
             }}
           />
         </Field>
-        <Field label="Bài học video">
+        <Field label="Bài học">
           <SearchSelectField
             key={chapterId}
-            ariaLabel="Bài học video"
+            ariaLabel="Bài học"
             placeholder="Chọn bài"
             searchPlaceholder="Tìm bài"
             value={lessonId}
