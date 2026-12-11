@@ -57,7 +57,7 @@ const examYear: ExamYear = {
     },
   ],
 }
-const queuedPaper = {
+export const bankRoundPaper = {
   id: 'bank-source-round',
   code: 'de-2021',
   title: 'Đề 2021',
@@ -80,7 +80,7 @@ const queuedPaper = {
  * A paper whose reading failed before its files were kept, so loading it again asks for them, and one exam year that
  * has two sittings.
  */
-const failedPaper = { ...queuedPaper, round: 'DOT_1', status: 'FAILED', progress: null, error: 'Không đọc được file.' }
+const failedPaper = { ...bankRoundPaper, round: 'DOT_1', status: 'FAILED', progress: null, error: 'Không đọc được file.' }
 
 /** A question bank holding one paper to load again, and one exam year that has two sittings. */
 export async function installBankRoundFixture(page: Page) {
@@ -102,7 +102,7 @@ export async function installBankRoundFixture(page: Page) {
         upload = request.postData()
         return route.fulfill({
           status: 202,
-          json: { success: true, status: 202, message: 'OK', data: queuedPaper },
+          json: { success: true, status: 202, message: 'OK', data: bankRoundPaper },
         })
       }
       return ok([failedPaper])

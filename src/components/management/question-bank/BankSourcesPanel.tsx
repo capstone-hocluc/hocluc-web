@@ -17,6 +17,8 @@ import Notice from '../../console/notice'
 import ScheduleResourceState from '../../console/schedule/schedule-resource-state'
 import Status, { type StatusTone } from '../../console/status'
 import type { ScheduleResourceStatus } from '../../../hooks/useScheduleResource'
+import BankPaperKeyActions from './BankPaperKeyActions'
+import BankPaperKeyDialog from './BankPaperKeyDialog'
 import BankSourceEditDialog from './BankSourceEditDialog'
 import { failureText } from './question-bank-labels'
 import { useSourceActions } from './use-source-actions'
@@ -52,6 +54,7 @@ export default function BankSourcesPanel({
   const [status, setStatus] = useState<ScheduleResourceStatus>('loading')
   const [errorMessage, setErrorMessage] = useState('')
   const [queued, setQueued] = useState<BankSource | null>(null)
+  const [keyTarget, setKeyTarget] = useState<{ source: BankSource; reread: boolean } | null>(null)
   const [editing, setEditing] = useState<BankSource | null>(null)
   const [removing, setRemoving] = useState<BankSource | null>(null)
   const [removeBusy, setRemoveBusy] = useState(false)
@@ -184,6 +187,13 @@ export default function BankSourcesPanel({
             {!readOnly && row.original.status === 'DONE' && (row.original.unansweredCount ?? 0) > 0 && (
               <IconAction label="AI giải đề" icon={Sparkles} hover="info" onClick={() => askSolving(row.original)} />
             )}
+            {!readOnly && row.original.status === 'DONE' && (
+              <BankPaperKeyActions
+                source={row.original}
+                onKey={() => setKeyTarget({ source: row.original, reread: false })}
+                onReread={() => setKeyTarget({ source: row.original, reread: true })}
+              />
+            )}
             {!readOnly && (
               <IconAction label="Sửa thông tin" icon={Pencil} hover="info" onClick={() => setEditing(row.original)} />
             )}
@@ -246,6 +256,24 @@ export default function BankSourcesPanel({
           />
         </ScheduleResourceState>
       </section>
+
+      {keyTarget && (
+        <BankPaperKeyDialog
+          source={keyTarget.source}
+          reread={keyTarget.reread}
+          onClose={() => setKeyTarget(null)}
+          onApplied={() => {
+            refresh()
+            finished.current()
+          }}
+          onQueued={source => {
+            active.current.add(source.id)
+            setQueued(source)
+            setKeyTarget(null)
+            refresh()
+          }}
+        />
+      )}
 
       {editing && (
         <BankSourceEditDialog
