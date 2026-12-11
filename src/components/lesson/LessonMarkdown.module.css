@@ -1,0 +1,93 @@
+.body {
+  min-width: 0;
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+}
+
+.body > * + * {
+  margin-block-start: 1em;
+}
+
+.body :is(h1, h2, h3, h4, h5, h6) {
+  color: var(--color-text-heading);
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.body h1 { font-size: 1.5em; }
+.body h2 { font-size: 1.25em; }
+.body h3 { font-size: 1.125em; }
+
+.body :is(p, li) {
+  white-space: pre-line;
+}
+
+.body :is(ul, ol) {
+  padding-inline-start: 1.5em;
+}
+
+.body ul { list-style-type: disc; }
+.body ol { list-style-type: decimal; }
+
+.body li + li,
+.body li > * + * {
+  margin-block-start: 0.375em;
+}
+
+.body blockquote {
+  border-inline-start: 3px solid var(--color-line-card);
+  padding-inline-start: 1em;
+  color: var(--color-text-secondary);
+}
+
+.body blockquote > * + * {
+  margin-block-start: 0.5em;
+}
+
+.body a {
+  color: var(--color-primary-text);
+  text-decoration: underline;
+  text-underline-offset: 0.16em;
+}
+
+.body img {
+  max-width: 100%;
+  height: auto;
+}
+
+.tableScroll,
+.body pre,
+.body :global(.katex-display) {
+  overflow-x: auto;
+}
+
+.body table {
+  width: 100%;
+  overflow-wrap: normal;
+}
+
+.body :is(th, td) {
+  border: 1px solid var(--color-line-card);
+  padding: 0.4em 0.75em;
+}
+
+.body th,
+.body pre,
+.body :not(pre) > code {
+  background: var(--color-surface-brand);
+}
+
+.body pre {
+  border-radius: 0.5rem;
+  padding: 0.75em 1em;
+  overflow-wrap: normal;
+}
+
+.body code {
+  font-size: 0.875em;
+}
+
+.body :not(pre) > code {
+  border-radius: 0.25rem;
+  padding: 0.125em 0.35em;
+}

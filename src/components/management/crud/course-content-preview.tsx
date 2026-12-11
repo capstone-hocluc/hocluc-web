@@ -4,6 +4,7 @@ import Status from '../../console/status'
 import { ChevronDown, ChevronRight, Pencil, Trash2 } from '../../console/icons'
 import { IconAction } from '../../console/icon-action'
 import { fieldControlClass } from '../../console/form-field'
+import LessonMarkdown from '../../lesson/LessonMarkdown'
 import {
   ConsoleTabs,
   ConsoleSubTabsList,
@@ -106,6 +107,7 @@ export default function CourseContentPreview({
 }) {
   const [open, setOpen] = useState<ReadonlySet<number>>(() => new Set())
   const [editing, setEditing] = useState<string | null>(null)
+  const [previewLesson, setPreviewLesson] = useState<ImportedLesson | null>(null)
   const busy = !!disabled
   const done = () => setEditing(null)
 
@@ -225,13 +227,15 @@ export default function CourseContentPreview({
                         {chapter.lessons.map((lesson, l) => {
                           const lid = lessonKey(index, l)
                           const meta = lessonMeta(lesson, files)
+                          const reading = lesson.type === 'TEXT' ? lesson.content?.trim() : null
+                          const showingReading = previewLesson === lesson
                           return (
                             <li
                               key={lid}
                               {...lessonDrag.rowProps(lid)}
                               className={cn(
                                 lessonDrag.rowProps(lid).className,
-                                'flex items-center gap-3 py-2 first:pt-0 last:pb-0'
+                                'flex flex-wrap items-center gap-3 py-2 first:pt-0 last:pb-0'
                               )}
                             >
                               <DragHandle
@@ -271,6 +275,17 @@ export default function CourseContentPreview({
                                 </span>
                               )}
                               <div className="flex shrink-0 items-center gap-1">
+                                {reading && (
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    appearance="ghost"
+                                    aria-expanded={showingReading}
+                                    onClick={() => setPreviewLesson(showingReading ? null : lesson)}
+                                  >
+                                    {showingReading ? 'Ẩn nội dung' : 'Xem nội dung'}
+                                  </Button>
+                                )}
                                 <IconAction
                                   hover="info"
                                   label={`Sửa tên bài ${lesson.title}`}
@@ -291,6 +306,11 @@ export default function CourseContentPreview({
                                   }
                                 />
                               </div>
+                              {reading && showingReading && (
+                                <div className="min-w-0 basis-full rounded-lg border border-card-border p-4 text-sm text-text-primary">
+                                  <LessonMarkdown content={reading} />
+                                </div>
+                              )}
                             </li>
                           )
                         })}

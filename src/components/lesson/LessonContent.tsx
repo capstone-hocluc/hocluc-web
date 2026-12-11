@@ -8,6 +8,7 @@ import Notice from '../ui/Notice'
 import Skeleton from '../ui/Skeleton'
 import { bySequence } from '../../lib/sequence'
 import { safeExternalUrl } from '../../lib/scheduling'
+import LessonMarkdown from './LessonMarkdown'
 import { MAX_STREAM_RETRIES, useVideoSession } from './use-video-session'
 import LessonVideoPlayer from './video-player/lesson-video-player'
 
@@ -216,9 +217,7 @@ function LessonContent({
         className={`${surface} flex flex-col gap-3.5 p-6 text-base leading-[1.75] text-text-body max-[640px]:p-4`}
       >
         <header className="border-b border-line-soft pb-4">{heading}</header>
-        {lesson.content
-          .split('\n')
-          .map((paragraph, index) => (paragraph.trim() ? <p key={index}>{paragraph}</p> : null))}
+        <LessonMarkdown content={lesson.content} />
         {textFooter}
       </div>
     )
