@@ -48,6 +48,7 @@ import LessonSkillSuggestionsPanel from './lesson-skill-suggestions-panel'
 import { getLessonLabels } from '../../../services/lessonLabelService'
 import { getBankScopes } from '../../../services/questionBankService'
 import { useCurrentUser } from '../../../hooks/useCurrentUser'
+import CourseContentImportAction from './course-content-import-action'
 
 interface Props {
   courseId: string
@@ -64,6 +65,8 @@ interface Props {
   onChapters?: (chapters: ChapterAdmin[]) => void
   /** Called after a change that may alter section counts or readiness. */
   onChange?: () => void
+  /** The management detail page refreshes its course after an import. */
+  onImported?: () => void
 }
 
 interface ChapterGroup {
@@ -99,6 +102,7 @@ export default function CourseContentPanel({
   sections = [],
   onChapters,
   onChange,
+  onImported,
 }: Props) {
   const resource = useScheduleResource(`course-content:${courseId}`, () =>
     getAdminChapters(courseId)
@@ -385,16 +389,28 @@ export default function CourseContentPanel({
     <Panel
       title={title}
       action={
-        !readOnly && chapters.length > 0 ? (
-          <Button
-            size="sm"
-            aria-label="Xuất bản nhanh các chương và bài học"
-            disabled={busy || lessonsBusy || resource.status !== 'ready'}
-            onClick={() => setQuickPublishOpen(true)}
-          >
-            <Send size={16} />
-            Xuất bản nhanh
-          </Button>
+        !readOnly ? (
+          <div className="flex flex-wrap justify-end gap-2">
+            {onImported && (
+              <CourseContentImportAction
+                courseId={courseId}
+                previewTab="chapters"
+                disabled={busy || lessonsBusy}
+                onRefresh={onImported}
+              />
+            )}
+            {chapters.length > 0 && (
+              <Button
+                size="sm"
+                aria-label="Xuất bản nhanh các chương và bài học"
+                disabled={busy || lessonsBusy || resource.status !== 'ready'}
+                onClick={() => setQuickPublishOpen(true)}
+              >
+                <Send size={16} />
+                Xuất bản nhanh
+              </Button>
+            )}
+          </div>
         ) : null
       }
     >

@@ -94,11 +94,15 @@ export default function CourseContentPreview({
   files,
   disabled,
   onChange,
+  defaultTab = 'chapters',
+  appending = false,
 }: {
   draft: CourseContentDraft
   files: VideoFiles
   disabled?: boolean
   onChange: (draft: CourseContentDraft) => void
+  defaultTab?: 'chapters' | 'outcomes'
+  appending?: boolean
 }) {
   const [open, setOpen] = useState<ReadonlySet<number>>(() => new Set())
   const [editing, setEditing] = useState<string | null>(null)
@@ -148,7 +152,7 @@ export default function CourseContentPreview({
     })
 
   return (
-    <ConsoleTabs defaultValue="chapters" className="flex flex-col">
+    <ConsoleTabs defaultValue={defaultTab} className="flex flex-col">
       <ConsoleSubTabsList aria-label="Nội dung đã nhập">
         <ConsoleSubTabsTrigger value="chapters">
           Chương &amp; bài học ({draft.chapters.length})
@@ -310,7 +314,7 @@ export default function CourseContentPreview({
               return (
                 <li key={id} className="flex items-center gap-3 py-2 first:pt-0 last:pb-0">
                   <span className="w-14 shrink-0 text-sm font-semibold text-text-secondary">
-                    {outcome.code || `CLO${index + 1}`}
+                    {outcome.code || (appending ? 'Tự đặt' : `CLO${index + 1}`)}
                   </span>
                   <div className="flex min-w-0 flex-1">
                     <EditableText

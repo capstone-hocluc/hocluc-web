@@ -13,6 +13,7 @@ import {
   type CourseOutcome,
 } from '../../../services/courseOutcomeService'
 import { crudError } from './crud-errors'
+import CourseContentImportAction from './course-content-import-action'
 
 interface Draft {
   code: string
@@ -35,9 +36,11 @@ const skillCodes = (text: string) =>
 export default function CourseOutcomesPanel({
   courseId,
   readOnly,
+  onImported,
 }: {
   courseId: string
   readOnly: boolean
+  onImported: () => void
 }) {
   const resource = useScheduleResource(`course-outcomes:${courseId}`, () =>
     getCourseOutcomes(courseId)
@@ -78,14 +81,22 @@ export default function CourseOutcomesPanel({
       title="Chuẩn đầu ra (CLO)"
       action={
         readOnly || drafts ? undefined : (
-          <Button
-            appearance="outline"
-            disabled={!resource.data}
-            onClick={() => setDrafts((resource.data ?? []).map(toDraft))}
-          >
-            <Pencil size={16} />
-            Sửa chuẩn đầu ra
-          </Button>
+          <div className="flex flex-wrap justify-end gap-2">
+            <CourseContentImportAction
+              courseId={courseId}
+              previewTab="outcomes"
+              onRefresh={onImported}
+            />
+            <Button
+              size="sm"
+              appearance="outline"
+              disabled={!resource.data}
+              onClick={() => setDrafts((resource.data ?? []).map(toDraft))}
+            >
+              <Pencil size={16} />
+              Sửa chuẩn đầu ra
+            </Button>
+          </div>
         )
       }
     >
