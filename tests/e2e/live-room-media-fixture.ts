@@ -12,6 +12,22 @@ let status = 'Stopped';
 const teacher = location.pathname.startsWith('/console/teacher/');
 let activeSharer = 0;
 let audioAttempts = 0;
+let microphones = [
+  { deviceId: 'default', label: 'Micrô mặc định' },
+  { deviceId: 'mic-usb', label: 'Micrô USB' },
+];
+const speakers = [
+  { deviceId: 'default', label: 'Loa mặc định' },
+  { deviceId: 'speaker-usb', label: 'Loa USB' },
+];
+const cameras = [
+  { deviceId: 'camera-built-in', label: 'Camera tích hợp' },
+  { deviceId: 'camera-usb', label: 'Camera USB' },
+];
+let activeMicrophone = 'default';
+let activeSpeaker = 'default';
+let activeCamera = 'camera-built-in';
+window.roomDeviceCalls = [];
 const recording = {
   getCloudRecordingStatus: () => status,
   canStartRecording: () => !!window.roomRecordingEnabled,
@@ -28,12 +44,15 @@ const recording = {
   },
 };
 const stream = {
-  startAudio: async ({ mute }) => {
+  startAudio: async ({ mute, microphoneId, speakerId }) => {
+    window.roomDeviceCalls.push(['startAudio', microphoneId, speakerId]);
     audioAttempts += 1;
     if (window.roomAudioBlocked === 'reject' && (audioAttempts === 1 || !navigator.userActivation.isActive)) {
       throw Error('Missing user gesture');
     }
     if (self.audio) throw Error('Audio already connected');
+    activeMicrophone = microphoneId ?? 'default';
+    activeSpeaker = speakerId ?? 'default';
     self.audio = 'computer';
     self.muted = mute;
     emit('user-updated');
@@ -44,6 +63,42 @@ const stream = {
     emit('current-audio-change');
     return '';
   },
+  muteAudio: async () => {
+    self.muted = true;
+    emit('current-audio-change');
+    return '';
+  },
+  getMicList: () => microphones,
+  getSpeakerList: () => speakers,
+  getCameraList: () => cameras,
+  getActiveMicrophone: () => activeMicrophone,
+  getActiveSpeaker: () => activeSpeaker,
+  getActiveCamera: () => activeCamera,
+  switchMicrophone: async (id) => {
+    window.roomDeviceCalls.push(['switchMicrophone', id]);
+    activeMicrophone = id;
+  },
+  switchSpeaker: async (id) => {
+    window.roomDeviceCalls.push(['switchSpeaker', id]);
+    if (window.rejectRoomSpeakerSwitch) return { errorCode: 6012 };
+    activeSpeaker = id;
+  },
+  switchCamera: async (id) => {
+    window.roomDeviceCalls.push(['switchCamera', id]);
+    activeCamera = id;
+  },
+  startVideo: async ({ cameraId } = {}) => {
+    window.roomDeviceCalls.push(['startVideo', cameraId]);
+    activeCamera = cameraId ?? 'camera-built-in';
+    self.bVideoOn = true;
+    emit('user-updated');
+  },
+  stopVideo: async () => {
+    self.bVideoOn = false;
+    emit('user-updated');
+  },
+  attachVideo: async () => document.createElement('video-player'),
+  detachVideo: async () => [],
   isStartShareScreenWithVideoElement: () => true,
   startShareScreen: async (target) => {
     if (getComputedStyle(target).display === 'none' || !target.clientWidth) throw Error('Share target has no layout');
@@ -75,6 +130,10 @@ const client = {
   off: (name, listener) => listeners.get(name)?.delete(listener),
 };
 window.dispatchRoomEvent = (name, payload) => {
+  if (name === 'device-change' && payload) {
+    microphones = payload;
+    if (!microphones.some(device => device.deviceId === activeMicrophone)) activeMicrophone = 'default';
+  }
   if (name === 'active-share-change') activeSharer = payload.state === 'Active' ? payload.userId : 0;
   if (name === 'passively-stop-share') {
     self.sharerOn = false;
@@ -142,4 +201,8 @@ export function roomEvent(page: Page, event: string, payload?: unknown) {
     const room = window as unknown as { dispatchRoomEvent: (event: string, payload?: unknown) => void }
     room.dispatchRoomEvent(event, payload)
   }, { event, payload })
+}
+
+export function roomDeviceCalls(page: Page) {
+  return page.evaluate(() => (window as unknown as { roomDeviceCalls: Array<Array<string | null>> }).roomDeviceCalls)
 }
