@@ -300,7 +300,7 @@ test('an open week shows one card per quota and a claim can be taken back', asyn
   // Two quotas: the tab row names them, so the card header carries only the count.
   await expect(page.getByRole('tab', { name: 'Toán tư duy' })).toBeVisible()
   const card = page.locator('section').filter({ has: page.getByRole('table', { name: 'Ca chuẩn trong tuần' }) }).first()
-  await expect(card.getByText('Đã nhận')).toContainText('1 / 2 buổi')
+  await expect(card.getByText(/^Đã nhận \d+ \/ \d+ buổi$/)).toContainText('1 / 2 buổi')
 
   // A slot of the teacher's own, a colleague's, and one past the lead time.
   await expect(card.getByRole('button', { name: `Bỏ ca 19:00 ngày ${formatDdMm(dayAt(1))}` })).toBeEnabled()
@@ -311,18 +311,18 @@ test('an open week shows one card per quota and a claim can be taken back', asyn
   // Claim the free slot, then take it back.
   const claim = card.getByRole('button', { name: `Nhận ca 21:00 ngày ${formatDdMm(dayAt(1))}` })
   await claim.click()
-  await expect(card.getByText('Đã nhận')).toContainText('2 / 2 buổi')
+  await expect(card.getByText(/^Đã nhận \d+ \/ \d+ buổi$/)).toContainText('2 / 2 buổi')
   await expect(card.getByRole('button', { name: `Bỏ ca 21:00 ngày ${formatDdMm(dayAt(1))}` })).toBeEnabled()
   await shot(page, 'open-week-claimed')
 
   await card.getByRole('button', { name: `Bỏ ca 21:00 ngày ${formatDdMm(dayAt(1))}` }).click()
-  await expect(card.getByText('Đã nhận')).toContainText('1 / 2 buổi')
+  await expect(card.getByText(/^Đã nhận \d+ \/ \d+ buổi$/)).toContainText('1 / 2 buổi')
   await expect(card.getByRole('button', { name: `Nhận ca 21:00 ngày ${formatDdMm(dayAt(1))}` })).toBeEnabled()
 
   // The second quota is its own card behind its own tab.
   await page.getByRole('tab', { name: 'Đại số' }).click()
   const algebra = page.locator('section').filter({ has: page.getByRole('table', { name: 'Ca chuẩn trong tuần' }) }).first()
-  await expect(algebra.getByText('Đã nhận')).toContainText('0 / 1 buổi')
+  await expect(algebra.getByText(/^Đã nhận \d+ \/ \d+ buổi$/)).toContainText('0 / 1 buổi')
   await expect(algebra.getByRole('button', { name: `Nhận ca 19:00 ngày ${formatDdMm(dayAt(4))}` })).toBeEnabled()
   await shot(page, 'open-week-second-quota')
 
@@ -362,7 +362,7 @@ test('a published week tells why once and takes no claim', async ({ page }) => {
   await expectClaimsDisabled(page)
   // A published week holds what the teacher has, so nothing can be given back either.
   await expect(page.getByRole('button', { name: /Bỏ ca/ })).toHaveCount(0)
-  await expect(page.getByText('Đã nhận').first()).toBeVisible()
+  await expect(page.getByText(/^Đã nhận \d+ \/ \d+ buổi$/).first()).toBeVisible()
   await shot(page, 'published-week')
 
   expect(state.unmatched).toEqual([])
