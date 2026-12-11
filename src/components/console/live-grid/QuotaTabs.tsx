@@ -6,10 +6,11 @@ import { ConsoleSubTabsList, ConsoleSubTabsTrigger } from '../tabs'
 
 interface Props<T extends GridQuota> {
   quotas: T[]
+  listClassName?: string
   children: (quota: T) => ReactNode
 }
 
-export default function QuotaTabs<T extends GridQuota>({ quotas, children }: Props<T>) {
+export default function QuotaTabs<T extends GridQuota>({ quotas, listClassName, children }: Props<T>) {
   const [selected, setSelected] = useState('')
   const quota = quotas.find((item) => item.quotaId === selected) ?? quotas[0]
   if (!quota) return <p className="text-sm text-text-secondary">Chưa có chỉ tiêu.</p>
@@ -22,7 +23,7 @@ export default function QuotaTabs<T extends GridQuota>({ quotas, children }: Pro
 
   return (
     <Tabs value={quota.quotaId} onValueChange={setSelected} className="space-y-4">
-      <ConsoleSubTabsList aria-label="Chỉ tiêu">
+      <ConsoleSubTabsList aria-label="Chỉ tiêu" className={listClassName}>
         {quotas.map((item) => (
           <ConsoleSubTabsTrigger key={item.quotaId} value={item.quotaId}>
             {label(item)}

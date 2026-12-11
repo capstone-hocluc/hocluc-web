@@ -190,7 +190,11 @@ export function ManagementScreen({
           <>
             <PageHeading title={title} />
             {navigation}
-            <ManagerWeekBoard readOnly={readOnly} />
+            <ManagerWeekBoard
+              readOnly={readOnly}
+              quotasHref={roleHome(role).replace('/dashboard', '/live-quotas')}
+              slotsHref={roleHome(role).replace('/dashboard', '/live-slots')}
+            />
           </>
         )
       case 'live-slots':

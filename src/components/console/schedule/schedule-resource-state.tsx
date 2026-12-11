@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { AlertCircle, LockKeyhole, RefreshCw } from '../icons'
 import type { ScheduleResourceStatus } from '../../../hooks/useScheduleResource'
 import Button from '../button'
+import EmptyState from '../empty-state'
 import Notice from '../notice'
 import ResourceSkeleton, { type ResourceSkeletonVariant } from './resource-skeletons'
 
@@ -10,13 +11,15 @@ interface Props {
   errorMessage?: string
   empty?: boolean
   emptyMessage?: string
+  emptyDescription?: string
+  emptyAction?: ReactNode
   onRetry?: () => void
   /** Shape of the loading placeholder; match it to what the section renders once loaded. */
   skeleton?: ResourceSkeletonVariant
   /** Set when the state sits edge to edge inside a card (under a table toolbar), so messages keep the card padding. */
   inset?: boolean
   noticeClassName?: string
-  children: ReactNode
+  children?: ReactNode
 }
 
 export default function ScheduleResourceState({
@@ -24,6 +27,8 @@ export default function ScheduleResourceState({
   errorMessage,
   empty = false,
   emptyMessage = 'Chưa có lịch trong khoảng thời gian này.',
+  emptyDescription,
+  emptyAction,
   onRetry,
   skeleton = 'list',
   inset = false,
@@ -64,15 +69,7 @@ export default function ScheduleResourceState({
     )
   }
   if (empty) {
-    return frame(
-      <div
-        className="rounded-xl border border-dashed border-card-border px-5 py-10 text-center"
-        role="status"
-        aria-live="polite"
-      >
-        <p className="text-sm font-medium text-text-tertiary">{emptyMessage}</p>
-      </div>
-    )
+    return frame(<EmptyState title={emptyMessage} description={emptyDescription} action={emptyAction} />)
   }
   return <>{children}</>
 }

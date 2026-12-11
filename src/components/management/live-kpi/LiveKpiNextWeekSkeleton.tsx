@@ -1,17 +1,22 @@
 import Skeleton from '../../ui/Skeleton'
+import Card from '../../console/card'
+import { FilterToolbar } from '../../console/filter-toolbar'
 
 /** Laid out like `LiveKpiNextWeekList`: its own card, next to the table's. */
 export default function LiveKpiNextWeekSkeleton() {
   return (
-    <section aria-label="Đang tải tuần tới còn thiếu" className="overflow-hidden rounded-xl border border-card-border bg-card-background">
-      <div className="border-b border-card-border px-5 py-4">
-        <Skeleton className="h-5 w-44" />
-      </div>
-      <div className="flex flex-col gap-3 px-5 py-4">
+    <Card as="section" padding="none" role="status" aria-label="Đang tải tuần tới còn thiếu">
+      <FilterToolbar>
+        <Skeleton className="h-6 w-44" />
+      </FilterToolbar>
+      <div className="divide-y divide-card-border">
         {Array.from({ length: 3 }, (_, row) => (
-          <Skeleton key={row} className="h-5 w-full rounded-lg" />
+          <div key={row} className="flex items-center justify-between gap-3 px-5 py-3.5">
+            <Skeleton className="h-5 w-52" />
+            <Skeleton className="h-7 w-28" />
+          </div>
         ))}
       </div>
-    </section>
+    </Card>
   )
 }

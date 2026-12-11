@@ -426,7 +426,7 @@ const CONSOLE_NAV: ConsoleNavItem[] = [
   },
   {
     page: 'live-class-settings',
-    label: 'Lớp trực tuyến',
+    label: 'Cài đặt lớp trực tuyến',
     icon: Video,
     group: 'settings',
     roles: ['ADMINISTRATOR'],

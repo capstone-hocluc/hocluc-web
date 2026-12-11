@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { CircleDot } from 'lucide-react'
 import Button from '../console/button'
 import ConfirmDialog from '../console/confirm-dialog'
@@ -16,6 +16,7 @@ import VideoClassPanel from './VideoClassPanel'
 import VideoStage from './VideoStage'
 import { useActiveShare } from '../../hooks/useActiveShare'
 import { useActiveSpeakers } from '../../hooks/useActiveSpeakers'
+import { useLocalSpeaking } from '../../hooks/useLocalSpeaking'
 import { useRoomDisplay } from '../../hooks/useRoomDisplay'
 import { useVideoChat } from '../../hooks/useVideoChat'
 import { useVideoControls } from '../../hooks/useVideoControls'
@@ -47,11 +48,25 @@ export default function VideoSdkRoom({ room, liveClassId, teacher, onLeave, onRe
   const { self, people, currentUserId } = participants
   const shareVideoRef = useRef<HTMLVideoElement>(null)
   const shareCanvasRef = useRef<HTMLCanvasElement>(null)
-  const controls = useVideoControls(client, stream, self, { video: shareVideoRef, canvas: shareCanvasRef }, teacher)
+  const inRoom = status === 'ready' && client && stream
+  const controls = useVideoControls(inRoom ? client : null, inRoom ? stream : null, self, { video: shareVideoRef, canvas: shareCanvasRef }, teacher)
   const [panel, setPanel] = useState<RoomTab | null>(() => window.matchMedia('(min-width: 768px)').matches ? (teacher ? 'class' : 'chat') : null)
   const chat = useVideoChat(liveClassId, status === 'ready' && Boolean(client), panel === 'chat')
   const recording = useVideoRecording(client, teacher)
-  const speaking = useActiveSpeakers(client)
+  const activeSpeakers = useActiveSpeakers(inRoom ? client : null)
+  const localSpeaking = useLocalSpeaking(
+    inRoom ? client : null,
+    Boolean(inRoom && self?.audio === 'computer' && !self.muted),
+    controls.deviceControls.devices?.microphone.active,
+  )
+  const speaking = useMemo(() => {
+    const speakers = new Set(activeSpeakers)
+    if (currentUserId !== undefined) {
+      if (localSpeaking) speakers.add(currentUserId)
+      else speakers.delete(currentUserId)
+    }
+    return speakers
+  }, [activeSpeakers, currentUserId, localSpeaking])
   const activeShare = useActiveShare(client)
   const { fullscreen, toggleFullscreen, elapsed } = useRoomDisplay(status === 'ready' && Boolean(client))
   const [confirmEnd, setConfirmEnd] = useState(false)
@@ -91,12 +106,10 @@ export default function VideoSdkRoom({ room, liveClassId, teacher, onLeave, onRe
   }
 
   const connecting = status === 'connecting' || (status === 'ready' && !client)
-  const inRoom = status === 'ready' && client && stream
   const time = `${formatDdMmYyyy(dateKeyOfInstant(room.startTime))} · ${formatTimeRangeFromInstants(room.startTime, room.endTime)}`
   const shareUserId = activeShare === currentUserId ? 0 : activeShare
   const showTab = (tab: RoomTab) => { if (tab === 'chat') chat.clearUnread(); setPanel(tab) }
   const toggleTab = (tab: RoomTab) => { if (panel === tab) setPanel(null); else showTab(tab) }
-  const notice = controls.notice
   const sharePreview = controls.sharePreview
 
   return (
@@ -138,16 +151,18 @@ export default function VideoSdkRoom({ room, liveClassId, teacher, onLeave, onRe
         )}
       </div>
       {recording.error && <Notice tone="warning" className="mx-3 mb-3">{recording.error}</Notice>}
-      {notice && <Notice tone="warning" className="mx-3 mb-3">{notice}</Notice>}
+      {controls.notice && <Notice tone="warning" className="mx-3 mb-3">{controls.notice}</Notice>}
+      {controls.deviceControls.deviceNotice && <Notice tone="warning" className="mx-3 mb-3">{controls.deviceControls.deviceNotice}</Notice>}
       {connecting && <RoomControlsSkeleton teacher={teacher} />}
       {inRoom && (
         <RoomControls
           controls={controls}
+          devices={controls.deviceControls}
           recording={teacher ? { on: recording.on, busy: recording.busy, onToggle: () => void recording.toggle() } : null}
           teacher={teacher}
           panel={panel}
           unread={chat.unread}
-          speaking={Boolean(self && !self.muted && speaking.has(self.userId))}
+          speaking={localSpeaking}
           fullscreen={fullscreen}
           onFullscreen={() => void toggleFullscreen()}
           onChat={() => toggleTab('chat')}
