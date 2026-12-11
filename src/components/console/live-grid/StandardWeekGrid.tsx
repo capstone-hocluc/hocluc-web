@@ -15,12 +15,13 @@ interface Props {
   weekStart: string
   cells: SlotCell[]
   renderSlot: (cell: SlotCell) => ReactNode
+  fullBleed?: boolean
 }
 
-export default function StandardWeekGrid({ weekStart, cells, renderSlot }: Props) {
+export default function StandardWeekGrid({ weekStart, cells, renderSlot, fullBleed }: Props) {
   const days = weekDates(weekStart)
   return (
-    <div className="overflow-hidden rounded-xl border border-card-border bg-card-background">
+    <div className={fullBleed ? undefined : 'overflow-hidden rounded-xl border border-card-border bg-card-background'}>
       <TableRoot
         fullBleed
         aria-label="Ca chuẩn trong tuần"

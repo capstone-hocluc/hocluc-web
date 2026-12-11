@@ -1,4 +1,7 @@
 import Status from '../../console/status'
+import Card, { CardTitle } from '../../console/card'
+import EmptyState from '../../console/empty-state'
+import { FilterToolbar } from '../../console/filter-toolbar'
 import type { ManagerKpiNextWeek } from '../../../services/liveQuotaService'
 
 interface Props {
@@ -8,12 +11,12 @@ interface Props {
 /** Active quotas whose next week is not filled yet. */
 export default function LiveKpiNextWeekList({ items }: Props) {
   return (
-    <section className="overflow-hidden rounded-xl border border-card-border bg-card-background">
-      <div className="border-b border-card-border px-5 py-4">
-        <h2 className="text-lg leading-7 font-medium text-text-primary">Tuần tới còn thiếu</h2>
-      </div>
+    <Card as="section" padding="none" className="overflow-hidden">
+      <FilterToolbar>
+        <CardTitle className="mb-0">Tuần tới còn thiếu</CardTitle>
+      </FilterToolbar>
       {items.length === 0 ? (
-        <p className="px-5 py-6 text-sm text-text-tertiary">Tuần tới đã đủ số buổi của mọi chỉ tiêu.</p>
+        <div className="p-4"><EmptyState title="Không có chỉ tiêu còn thiếu buổi." /></div>
       ) : (
         <ul className="divide-y divide-card-border">
           {items.map((item) => (
@@ -31,6 +34,6 @@ export default function LiveKpiNextWeekList({ items }: Props) {
           ))}
         </ul>
       )}
-    </section>
+    </Card>
   )
 }

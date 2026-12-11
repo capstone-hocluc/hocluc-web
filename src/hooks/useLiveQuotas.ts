@@ -74,6 +74,7 @@ export function useLiveQuotas() {
 
   return {
     courses: coursesResource.data ?? [],
+    coursesLoading: coursesResource.status === 'loading',
     weeklyCap: rulesResource.data?.weeklyCap ?? 5,
     quotas: quotasResource.data ?? [],
     status: quotasResource.status,

@@ -16,6 +16,7 @@ interface Props {
 
 export default function LiveGridSkeleton({ variant, showPicker, readOnly }: Props) {
   const table = variant === 'slots'
+  const teacher = variant === 'teacher'
   const columns = Array.from({ length: table ? (readOnly ? 3 : 4) : 8 }, (_, index) => index)
   return (
     <div role="status" aria-label="Đang tải" className="space-y-4">
@@ -25,21 +26,25 @@ export default function LiveGridSkeleton({ variant, showPicker, readOnly }: Prop
           <Skeleton className="size-10 shrink-0 rounded-lg" />
         </div>
       )}
-      {variant === 'manager' && <Skeleton className="h-8 w-64 rounded-lg" />}
       {!table && (
         <>
-          <div className="flex w-fit max-w-full gap-2 rounded-lg bg-background-gray-secondary p-1">
+          <div className={teacher ? 'flex w-fit max-w-full gap-2 rounded-lg bg-background-gray-secondary p-1' : 'mx-4 mt-4 flex w-fit max-w-full gap-2 rounded-lg bg-background-gray-secondary p-1'}>
             <Skeleton className="h-8 w-36 rounded-md" />
             <Skeleton className="h-8 w-36 rounded-md" />
           </div>
-          <Skeleton className="h-5 w-28 rounded-md" />
+          {teacher ? <Skeleton className="h-5 w-28 rounded-md" /> : (
+            <div className="flex items-center justify-between gap-3 border-b border-card-border px-4 py-3">
+              <Skeleton className="h-5 w-32 rounded-md" />
+              <Skeleton className="h-7 w-24 rounded-lg" />
+            </div>
+          )}
         </>
       )}
-      <div className="overflow-hidden rounded-xl border border-card-border bg-card-background">
+      <div className={teacher ? 'overflow-hidden rounded-xl border border-card-border bg-card-background' : undefined}>
         <TableRoot
           fullBleed
           aria-hidden="true"
-          className={table ? 'min-w-[34rem] table-fixed' : 'min-w-[56rem] table-fixed'}
+          className={table ? 'w-full min-w-[34rem] table-fixed' : 'w-full min-w-[56rem] table-fixed'}
         >
           <TableHeader className="bg-background-gray-secondary [&_th]:border-card-border">
             <TableRow>

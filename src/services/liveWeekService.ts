@@ -23,6 +23,12 @@ export interface WeekSummary {
   claimed: number
 }
 
+export interface OpenableWeek {
+  weekStart: string
+  weekEnd: string
+  claimDeadline: string
+}
+
 export interface SlotCell {
   slotId: string
   date: string
@@ -97,6 +103,14 @@ export const liveSlotsApi = {
 
 export const managerWeeksApi = {
   list: () => liveGridRequest<WeekSummary[]>(weeks),
+  listOpenable: async () => {
+    try {
+      return await liveGridRequest<OpenableWeek[]>(`${weeks}/openable`)
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 404) return null
+      throw error
+    }
+  },
   open: (weekStart: string) => liveGridRequest<WeekSummary>(weeks, 'POST', { weekStart }),
   get: (weekStart: string) =>
     liveGridRequest<WeekBoard>(`${weeks}/${encodeURIComponent(weekStart)}`),
