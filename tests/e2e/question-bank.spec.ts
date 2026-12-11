@@ -190,7 +190,7 @@ test('the bank lists questions with their labels and narrows by status', async (
   await expect(page.getByText('Biểu đồ cho biết điều gì?')).toBeVisible()
   const table = page.getByRole('table').filter({ hasText: 'Nội dung' })
   await expect(table.getByText('Toán học')).toBeVisible()
-  await expect(table.getByText('Chưa gán', { exact: true })).toBeVisible()
+  await expect(table.getByText('Chưa thêm', { exact: true })).toBeVisible()
   await expect(page.getByText('2 câu', { exact: true })).toBeVisible()
 
   await page.getByRole('button', { name: /Lọc theo trạng thái$/ }).click()
@@ -387,7 +387,7 @@ test('a stream that ends is not opened again, and the end is told in the log', a
   const done = sse(
     ['snapshot', snapshot(true, 'RUNNING', 'QUESTIONS', [streamPart('READING', '')])],
     ['part', streamPart('DONE', '{"questions": []}')],
-    ['stage', { stage: 'LABEL', progress: 'Đang gán nhãn bằng Jev...' }],
+    ['stage', { stage: 'LABEL', progress: 'Đang thêm nhãn bằng Jev...' }],
     ['label', { labelled: 2, labelTotal: 2 }],
     ['end', { status: 'DONE', error: null }],
   )
@@ -480,7 +480,7 @@ test('a failed paper opened in the workspace offers to load it again', async ({ 
   expect(fixture.state.unmatched).toEqual([]); expect(fixture.state.pageErrors).toEqual([])
 })
 
-const NO_MASTER_DATA = 'Chưa có Master Data đang dùng nên Jev chưa gán nhãn được.'
+const NO_MASTER_DATA = 'Chưa có Master Data đang dùng nên Jev chưa thêm nhãn được.'
 const unlabelledPaper = (): Source => ({ ...source('DONE', 3), unlabelledCount: 3 })
 
 test('without Master Data the papers tab says why nothing is labelled, and labelling is not sent', async ({ page }) => {
@@ -489,7 +489,7 @@ test('without Master Data the papers tab says why nothing is labelled, and label
   await page.getByRole('tab', { name: 'Đề đã nạp' }).click()
   await expect(page.getByText(NO_MASTER_DATA)).toBeVisible()
 
-  await page.getByRole('button', { name: 'Gán nhãn' }).click()
+  await page.getByRole('button', { name: 'Thêm nhãn' }).click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
   expect(fixture.labelled()).toBe(false)
   expect(fixture.state.unmatched).toEqual([]); expect(fixture.state.pageErrors).toEqual([])
@@ -500,10 +500,10 @@ test('a finished paper with unlabelled questions is labelled after a confirmatio
   await page.goto('/console/staff/question-bank')
   await page.getByRole('tab', { name: 'Đề đã nạp' }).click()
 
-  await page.getByRole('button', { name: 'Gán nhãn' }).click()
+  await page.getByRole('button', { name: 'Thêm nhãn' }).click()
   const confirm = page.getByRole('dialog')
-  await expect(confirm.getByText(/Jev gán nhãn 3 câu/)).toBeVisible()
-  await confirm.getByRole('button', { name: 'Gán nhãn' }).click()
+  await expect(confirm.getByText(/Jev thêm nhãn 3 câu/)).toBeVisible()
+  await confirm.getByRole('button', { name: 'Thêm nhãn' }).click()
   await expect.poll(fixture.labelled).toBe(true)
   expect(fixture.state.unmatched).toEqual([]); expect(fixture.state.pageErrors).toEqual([])
 })

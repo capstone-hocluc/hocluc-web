@@ -988,7 +988,7 @@ test('a teacher opens loaded papers in the workspace but cannot load one', async
   const panel = page.getByRole('complementary', { name: 'Danh sách đề' })
   await panel.getByRole('list', { name: 'Đề của tôi', exact: true }).getByRole('button', { name: 'Đề mẫu 2021', exact: true }).click()
   await expect(readingSheet(page)).toContainText('Câu 1. Giải x + 1 = 3')
-  await expect(page.getByRole('button', { name: 'Gán nhãn', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Thêm nhãn', exact: true })).toHaveCount(0)
 })
 
 test('the question bank opens the assistant, whose compose settings ask for no subject, and its back control returns to the bank', async ({ page }) => {

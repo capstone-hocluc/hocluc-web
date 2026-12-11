@@ -85,8 +85,8 @@ export function useLiveClassSettings() {
     setMessage('')
   }
 
-  async function save() {
-    const invalid = validate(form)
+  async function save(values: LiveClassRules = form) {
+    const invalid = validate(values)
     setBusy(true)
     setError(invalid)
     setMessage('')
@@ -95,11 +95,12 @@ export function useLiveClassSettings() {
       return
     }
     try {
-      const data = await saveLiveClassSettings(form)
+      const data = await saveLiveClassSettings(values)
       setSettings(data)
       setForm(data.values)
       setSaved(data.values)
       setMessage('Đã lưu cấu hình.')
+      return true
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Không thể lưu cấu hình.')
     } finally {

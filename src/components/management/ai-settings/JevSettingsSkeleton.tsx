@@ -3,7 +3,7 @@ import Skeleton from '../../ui/Skeleton'
 export default function JevSettingsSkeleton() {
   return (
     <div
-      aria-label="Đang tải cấu hình gán nhãn"
+      aria-label="Đang tải cấu hình thêm nhãn"
       className="divide-y divide-card-border overflow-hidden rounded-xl border border-card-border"
     >
       <div className="flex items-center gap-6 bg-background-gray-secondary px-4 py-3">

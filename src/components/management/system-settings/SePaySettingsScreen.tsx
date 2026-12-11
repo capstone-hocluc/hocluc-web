@@ -14,7 +14,7 @@ import { API_BASE_URL } from '../../../lib/api'
 const rows = [{ id: 'SePay' }]
 export default function SePaySettingsScreen() {
   const s = useSePaySettings()
-  const [open, setOpen] = useState(true)
+  const [open, setOpen] = useState(false)
   const success = s.result?.ok === true
   return (
     <section className="flex flex-col gap-5">
@@ -30,14 +30,14 @@ export default function SePaySettingsScreen() {
               columns={serviceColumns({
                 name: 'SePay',
                 open,
-                toggle: () => setOpen(!open),
+                toggle: () => { if (open) s.reset(); setOpen(!open) },
                 summary: [
-                  ['Ngân hàng', s.form.bankCode],
-                  ['Tài khoản', s.form.accountNumber],
+                  ['Ngân hàng', s.saved.bankCode],
+                  ['Tài khoản', s.saved.accountNumber],
                 ],
                 result: s.result ? success : null,
                 busy: s.busy,
-                enabled: s.form.enabled,
+                enabled: s.saved.enabled,
                 setEnabled: (v) => s.update('enabled', v),
               })}
               data={rows}
@@ -62,6 +62,7 @@ export default function SePaySettingsScreen() {
                       Nguồn: {s.settings?.source === 'database' ? 'Đã lưu' : 'Môi trường'}
                     </p>
 
+                    <label className="flex items-center gap-2"><input type="checkbox" checked={s.form.enabled} disabled={s.busy} onChange={(e) => s.update('enabled', e.target.checked)} /> Bật dịch vụ</label>
                     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                       <Field label="Mã ngân hàng">
                         <input

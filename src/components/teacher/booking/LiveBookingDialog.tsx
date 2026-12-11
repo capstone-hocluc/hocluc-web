@@ -2,6 +2,7 @@ import { useState } from 'react'
 import ConsoleDialog from '../../console/dialog'
 import Button from '../../console/button'
 import ClockSelect from '../../console/schedule/clock-select'
+import { isClock } from '../../console/schedule/clock-options'
 import DateField from '../../console/date-field'
 import Field, { fieldControlClass, textareaControlClass } from '../../console/form-field'
 import Notice from '../../console/notice'
@@ -61,7 +62,7 @@ export default function LiveBookingDialog({
   const submit = () => {
     const problems: BookingFieldErrors = {}
     if (!quotaId) problems.quota = 'Chọn chỉ tiêu để đặt buổi.'
-    if (!dateKey || !startClock) problems.start = 'Chọn ngày và giờ bắt đầu.'
+    if (!dateKey || !isClock(startClock)) problems.start = 'Chọn ngày và nhập giờ bắt đầu hợp lệ theo dạng HH:mm.'
     else {
       const [hour, minute] = startClock.split(':').map(Number)
       const instant = localDateTimeToInstant(dateKey, hour, minute)

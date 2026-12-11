@@ -1,5 +1,4 @@
 import { useState, type ReactNode } from 'react'
-import { Plus } from '../../components/console/icons'
 import Button from '../../components/console/button'
 import ConfirmDialog from '../../components/console/confirm-dialog'
 import Notice from '../../components/console/notice'
@@ -9,7 +8,7 @@ import LiveScheduleSkeleton from '../../components/console/schedule/live-schedul
 import LiveWeekGrid from '../../components/console/schedule/live-week-grid'
 import LiveClassListView from '../../components/console/schedule/live-class-list-view'
 import LiveClassDetailPanel from '../../components/console/schedule/live-class-detail-panel'
-import LiveTimetableWizardDialog from '../../components/console/schedule/live-timetable-wizard-dialog'
+import WeeklyLivePanel from '../../components/console/schedule/weekly-live-panel'
 import LiveClassRefundDialog from '../../components/console/schedule/live-class-refund-dialog'
 import RescheduleLiveClassDialog from '../../components/console/schedule/reschedule-live-class-dialog'
 import ChangeTeacherDialog from '../../components/console/schedule/change-teacher-dialog'
@@ -17,12 +16,15 @@ import NextClassNotice from '../../components/console/schedule/next-class-notice
 import ScheduleResourceState from '../../components/console/schedule/schedule-resource-state'
 import ScheduleViewToggle from '../../components/console/schedule/schedule-view-toggle'
 import WeekNavigator from '../../components/console/schedule/week-navigator'
+import AbsenceReports from '../../components/console/schedule/absence-reports'
+import AvailabilityRoundsPanel from '../../components/console/schedule/availability-rounds-panel'
 import { useManagementSchedule } from '../../hooks/useManagementSchedule'
 import { formatWeekRangeLabel } from '../../lib/liveScheduleFormat'
 import type { ManagementRole } from '../../components/management/ManagementRouteGuard'
+import { ConsoleTabs, ConsoleTabsContent, ConsoleTabsList, ConsoleTabsTrigger } from '../../components/console/tabs'
 
 interface Props {
-  role: Extract<ManagementRole, 'STAFF' | 'MANAGER'>
+  role: Extract<ManagementRole, 'STAFF' | 'MANAGER' | 'ADMINISTRATOR'>
   navigation?: ReactNode
 }
 
@@ -33,29 +35,13 @@ function teacherNameOf(t: { displayName?: string; firstName?: string; lastName?:
 export default function SchedulingPage({ role, navigation }: Props) {
   const s = useManagementSchedule()
   const [creationWarning, setCreationWarning] = useState<string[]>([])
-  const canSchedule = role === 'STAFF' || role === 'MANAGER'
+  const canSchedule = role === 'STAFF' || role === 'MANAGER' || role === 'ADMINISTRATOR'
+  const [activeTab, setActiveTab] = useState('calendar')
+  const canConfigure = role === 'MANAGER' || role === 'ADMINISTRATOR'
 
   return (
     <section className="flex flex-col gap-5">
-      <PageHeading
-        title="Lịch dạy"
-        action={
-          canSchedule ? (
-            <Button
-              disabled={s.coursesStatus === 'loading' || s.teachersStatus === 'loading'}
-              onClick={() => {
-                s.setMutationError('')
-                s.setNotice('')
-                setCreationWarning([])
-                s.setWizardOpen(true)
-              }}
-            >
-              <Plus size={18} aria-hidden="true" />
-              Xếp lịch dạy
-            </Button>
-          ) : undefined
-        }
-      />
+      <PageHeading title="Lịch dạy" />
       {navigation}
 
       {creationWarning.length > 0 && <Notice tone="warning">{creationWarning.join(" · ")}</Notice>}
@@ -72,8 +58,14 @@ export default function SchedulingPage({ role, navigation }: Props) {
           </Button>
         </Notice>
       )}
+      <ConsoleTabs value={activeTab} onValueChange={setActiveTab}>
+        <ConsoleTabsList aria-label="Quản lý lịch live">
+          <ConsoleTabsTrigger value="calendar">Lịch tuần</ConsoleTabsTrigger>
+          {canConfigure && <ConsoleTabsTrigger value="availability">Lịch rảnh giảng viên</ConsoleTabsTrigger>}
+          {canConfigure && <ConsoleTabsTrigger value="schedule">Lịch live hàng tuần</ConsoleTabsTrigger>}
+        </ConsoleTabsList>
+        <ConsoleTabsContent value="calendar">
       {s.nextClass && <NextClassNotice liveClass={s.nextClass} onOpenWeek={s.goToDate} />}
-
       <section className="overflow-hidden rounded-xl border border-card-border bg-card-background">
         <FilterToolbar>
           <FilterGroup>
@@ -101,7 +93,6 @@ export default function SchedulingPage({ role, navigation }: Props) {
               label={formatWeekRangeLabel(s.weekStart)}
               onPrev={s.goPrevWeek}
               onNext={s.goNextWeek}
-              onThisWeek={s.goThisWeek}
             />
             <ScheduleViewToggle view={s.viewMode} onChange={s.setViewMode} />
           </FilterGroup>
@@ -132,6 +123,22 @@ export default function SchedulingPage({ role, navigation }: Props) {
           </ScheduleResourceState>
         )}
       </section>
+
+        </ConsoleTabsContent>
+        {canConfigure && <ConsoleTabsContent value="availability">
+          <AvailabilityRoundsPanel />
+          <AbsenceReports onOpenDate={(date) => { s.goToDate(date); setActiveTab('calendar') }} />
+        </ConsoleTabsContent>}
+        {canConfigure && (
+          <ConsoleTabsContent value="schedule">
+            <WeeklyLivePanel onOpenAvailability={() => setActiveTab('availability')} onCreated={(summary) => {
+              setCreationWarning(summary)
+              s.setNotice('')
+              s.reloadClasses()
+            }} />
+          </ConsoleTabsContent>
+        )}
+      </ConsoleTabs>
 
       {s.selectedClass && (
         <LiveClassDetailPanel
@@ -164,22 +171,6 @@ export default function SchedulingPage({ role, navigation }: Props) {
           }}
         />
       )}
-
-      <LiveTimetableWizardDialog
-        open={s.wizardOpen}
-        courses={s.courses}
-        teachers={s.teachers}
-        initialCourseId={s.courseFilter || undefined}
-        onClose={() => s.setWizardOpen(false)}
-        onCreated={(result) => {
-          s.setWizardOpen(false)
-          const warnings = result.warnings ?? []
-          const skipped = result.missingSessions ?? 0
-          setCreationWarning(skipped || warnings.length ? [skipped ? `Đã tạo lịch, bỏ qua ${skipped} buổi.` : 'Đã tạo lịch.', ...warnings] : [])
-          s.setNotice(skipped || warnings.length ? '' : 'Đã tạo lịch dạy trực tuyến.')
-          s.reloadClasses()
-        }}
-      />
 
       {s.rescheduleTarget && (
         <RescheduleLiveClassDialog

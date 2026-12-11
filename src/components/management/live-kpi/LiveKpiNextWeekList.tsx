@@ -13,7 +13,7 @@ export default function LiveKpiNextWeekList({ items }: Props) {
   return (
     <Card as="section" padding="none" className="overflow-hidden">
       <FilterToolbar>
-        <CardTitle className="mb-0">Tuần tới còn thiếu</CardTitle>
+        <CardTitle className="mb-0">Chỉ tiêu chưa xếp đủ buổi</CardTitle>
       </FilterToolbar>
       {items.length === 0 ? (
         <div className="p-4"><EmptyState title="Không có chỉ tiêu còn thiếu buổi." /></div>

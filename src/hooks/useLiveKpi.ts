@@ -29,7 +29,6 @@ export function useLiveKpi() {
   return {
     range,
     setRange,
-    thisWeek: () => setRange(currentWeekRange()),
     courses: coursesResource.data ?? [],
     coursesLoading: coursesResource.status === 'loading',
     courseFilter,

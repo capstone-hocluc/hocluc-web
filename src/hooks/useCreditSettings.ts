@@ -62,14 +62,14 @@ export function useCreditSettings() {
     setForm((current) => ({ ...current, [key]: value }))
     setMessage('')
   }
-  async function save() {
+  async function save(values: CreditValues = form, milestoneText = milestones) {
     setBusy(true)
     setError('')
     setMessage('')
     try {
       const parsed: Record<string, number> = {}
-      if (milestones.trim())
-        for (const item of milestones.split(',')) {
+      if (milestoneText.trim())
+        for (const item of milestoneText.split(',')) {
           const match = item.trim().match(/^(\d+)\s*:\s*(\d+)$/)
           if (
             !match ||
@@ -81,8 +81,9 @@ export function useCreditSettings() {
             throw new Error('Mốc thưởng phải có dạng ngày:Star, cách nhau bằng dấu phẩy.')
           parsed[match[1]] = Number(match[2])
         }
-      apply(await creditSettingsService.save({ ...form, milestones: parsed }))
+      apply(await creditSettingsService.save({ ...values, milestones: parsed }))
       setMessage('Đã lưu cấu hình.')
+      return true
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Không thể lưu cấu hình.')
     } finally {

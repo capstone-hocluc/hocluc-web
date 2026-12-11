@@ -161,7 +161,7 @@ export default function BankSourcesPanel({
       },
       {
         id: 'unlabelled',
-        header: 'Chưa gán nhãn',
+        header: 'Chưa thêm nhãn',
         enableSorting: false,
         cell: ({ row }) => number.format(row.original.unlabelledCount),
       },
@@ -182,7 +182,7 @@ export default function BankSourcesPanel({
               <IconAction label="Nạp lại" icon={RefreshCw} hover="info" onClick={() => loadAgain(row.original)} />
             )}
             {!readOnly && row.original.status === 'DONE' && row.original.unlabelledCount > 0 && (
-              <IconAction label="Gán nhãn" icon={ListTree} hover="success" onClick={() => askLabelling(row.original)} />
+              <IconAction label="Thêm nhãn" icon={ListTree} hover="success" onClick={() => askLabelling(row.original)} />
             )}
             {!readOnly && row.original.status === 'DONE' && (row.original.unansweredCount ?? 0) > 0 && (
               <IconAction label="AI giải đề" icon={Sparkles} hover="info" onClick={() => askSolving(row.original)} />

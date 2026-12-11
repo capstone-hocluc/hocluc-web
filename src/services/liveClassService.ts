@@ -11,7 +11,10 @@ export interface ConsoleLiveClass {
   timezone?: string | null
   status: string
   published?: boolean
+  managedSchedule?: boolean
   type?: string | null
+  /** The series a manager gave the class; a weekly live-program session carries its series name here. */
+  seriesName?: string | null
   courseId?: string | null
   courseTitle?: string | null
   subjectId?: string | null
@@ -55,6 +58,15 @@ export interface ConsoleLiveClass {
   lateCancel?: boolean
   makeupForId?: string | null
   makeupDueAt?: string | null
+}
+
+/**
+ * A session the manager assigned: the teacher teaches it and may report busy, but cannot move,
+ * cancel or claim it. The backend mapper sets managedSchedule for a course-plan class with no quota
+ * and for a course-less OVERALL_PRACTICE session, which is what the weekly live program creates.
+ */
+export function isManagerAssigned(liveClass: Pick<ConsoleLiveClass, 'managedSchedule'>) {
+  return Boolean(liveClass.managedSchedule)
 }
 
 /** BOOKED: booked ahead at bookPrice. WALK_IN: entered a live class without a booking, at walkInPrice. Null on old rows. */

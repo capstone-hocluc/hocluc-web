@@ -62,7 +62,7 @@ const messages: Record<string, string> = {
   'This group still has active students. Move them before deleting it.':
     'Nhóm còn học viên đang học. Hãy chuyển họ sang nhóm khác trước.',
   'This student is not an active member of the group.': 'Học viên không còn trong nhóm này.',
-  'This mentor is not assigned to the group.': 'Mentor không được gán cho nhóm này.',
+  'This mentor is not assigned to the group.': 'Mentor chưa được thêm vào nhóm này.',
   'This study group is already at capacity.': 'Nhóm đã đủ sĩ số.',
   'Choose an account whose active role is MENTOR.': 'Chọn tài khoản có vai trò Mentor.',
   'Choose an account whose active role is STUDENT.': 'Chọn tài khoản có vai trò Học viên.',

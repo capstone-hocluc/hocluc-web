@@ -189,6 +189,8 @@ export const BOOKING_ERROR_FIELDS: Record<string, BookingErrorField> = {
   NOT_LIVE_CLASS_TEACHER: 'form',
   LIVE_CLASS_STATUS_INVALID: 'form',
   LIVE_QUOTA_INVALID: 'form',
+  LIVE_PLAN_MANAGED: 'form',
+  LIVE_SESSION_MANAGER_ASSIGNED: 'form',
 }
 
 export const BOOKING_ERROR_MESSAGES: Record<string, string> = {
@@ -211,9 +213,15 @@ export const BOOKING_ERROR_MESSAGES: Record<string, string> = {
 
 /**
  * Codes whose server message already says what is wrong — a named teacher who cannot teach the
- * subject, a total over the weekly cap, the allowed duration range — so it is shown as it is.
+ * subject, a total over the weekly cap, the allowed duration range, a course whose shared live plan
+ * took the booking over — so it is shown as it is.
  */
-const SERVER_MESSAGE_CODES = new Set(['LIVE_QUOTA_INVALID', 'LIVE_SESSION_DURATION_INVALID'])
+const SERVER_MESSAGE_CODES = new Set([
+  'LIVE_QUOTA_INVALID',
+  'LIVE_SESSION_DURATION_INVALID',
+  'LIVE_PLAN_MANAGED',
+  'LIVE_SESSION_MANAGER_ASSIGNED',
+])
 
 function serverMessage(error: unknown): string {
   if (!(error instanceof ApiError) || !error.code || !SERVER_MESSAGE_CODES.has(error.code))

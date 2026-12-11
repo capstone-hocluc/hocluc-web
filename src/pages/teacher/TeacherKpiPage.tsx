@@ -24,7 +24,6 @@ export default function TeacherKpiPage() {
             label={formatWeekRangeLabel(k.week)}
             onPrev={k.goPrevWeek}
             onNext={k.goNextWeek}
-            onThisWeek={k.goThisWeek}
           />
         }
       />

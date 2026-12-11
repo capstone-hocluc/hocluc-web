@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import ConsoleDialog from '../console/dialog'
 import ClockSelect from '../console/schedule/clock-select'
+import { isClock } from '../console/schedule/clock-options'
 import DateField from '../console/date-field'
 import Field, { fieldControlClass } from '../console/form-field'
 import Notice from '../console/notice'
@@ -43,8 +44,8 @@ export default function TeacherMoveClassDialog({
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    if (!dateKey || !startClock) {
-      setLocalError('Chọn ngày và giờ bắt đầu.')
+    if (!dateKey || !isClock(startClock)) {
+      setLocalError('Chọn ngày và nhập giờ bắt đầu hợp lệ theo dạng HH:mm.')
       return
     }
     if (duration < rules.minDurationMinutes || duration > rules.maxDurationMinutes) {

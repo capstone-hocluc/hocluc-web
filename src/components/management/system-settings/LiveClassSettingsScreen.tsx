@@ -1,4 +1,3 @@
-import Button from '../../console/button'
 import Notice from '../../console/notice'
 import PageHeading from '../../console/page-heading'
 import {
@@ -42,9 +41,6 @@ export default function LiveClassSettingsScreen() {
             <span className="text-sm text-text-tertiary">
               Nguồn: {s.settings?.source === 'database' ? 'Đã lưu' : 'Môi trường'}
             </span>
-            <Button className="ml-auto" disabled={s.busy} onClick={() => void s.save()}>
-              Lưu
-            </Button>
           </div>
         </div>
       )}

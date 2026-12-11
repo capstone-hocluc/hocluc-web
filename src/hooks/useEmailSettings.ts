@@ -88,5 +88,5 @@ export function useEmailSettings() {
       setBusy(false)
     }
   }
-  return { form, saved, settings, loading, busy, error, message, result, update, save, test }
+  return { reset: () => setForm(saved), form, saved, settings, loading, busy, error, message, result, update, save, test }
 }

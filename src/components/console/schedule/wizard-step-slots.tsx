@@ -21,6 +21,8 @@ interface Props {
   onStartDateChange: (next: string) => void
   endDate: string
   onEndDateChange: (next: string) => void
+  earliestDate: string
+  courseEnd: string
   slots: LiveTimetableSlot[]
   onSlotsChange: (next: LiveTimetableSlot[]) => void
   recurringAvailability: AvailabilitySlot[]
@@ -33,6 +35,8 @@ export default function WizardStepSlots({
   onStartDateChange,
   endDate,
   onEndDateChange,
+  earliestDate,
+  courseEnd,
   slots,
   onSlotsChange,
   recurringAvailability,
@@ -64,8 +68,8 @@ export default function WizardStepSlots({
     <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_270px]">
       <div className="flex flex-col gap-5">
         <div className="grid gap-4 sm:grid-cols-2">
-          <DateField label="Từ ngày" value={startDate} onChange={onStartDateChange} required />
-          <DateField label="Đến ngày" value={endDate} min={startDate} onChange={onEndDateChange} required />
+          <DateField label="Xếp lịch từ ngày" value={startDate} min={earliestDate} max={courseEnd} onChange={onStartDateChange} required />
+          <DateField label="Đến ngày" value={endDate} min={startDate || earliestDate} max={courseEnd} onChange={onEndDateChange} required />
         </div>
 
         <fieldset className="m-0 flex flex-col gap-2.5 border-0 p-0">

@@ -22,16 +22,16 @@ export default function BankLabelAllButton({ labelAll, subject, subjectName, dis
         onClick={labelAll.ask}
       >
         <ListTree size={16} />
-        {labelAll.running ? 'Jev đang gán nhãn...' : 'Gán nhãn'}
+        {labelAll.running ? 'Đang thêm nhãn...' : 'Thêm nhãn'}
       </Button>
       {labelAll.asking && (
         <ConfirmDialog
           title={
-            subjectName ? `Gán nhãn câu môn ${subjectName}?` : 'Gán nhãn mọi câu chưa có nhãn?'
+            subjectName ? `Thêm nhãn câu môn ${subjectName}?` : 'Thêm nhãn mọi câu chưa có nhãn?'
           }
-          description="Jev gán nhãn từng câu chưa có nhãn, việc này tốn token và chạy nền. Danh sách tự cập nhật khi xong."
+          description="Trợ lý phân loại thêm nhãn từng câu chưa có nhãn, việc này tốn token và chạy nền. Danh sách tự cập nhật khi xong."
           cancelLabel="Hủy"
-          confirmLabel="Gán nhãn"
+          confirmLabel="Thêm nhãn"
           busy={labelAll.busy}
           busyLabel="Đang xếp hàng..."
           onCancel={labelAll.cancel}

@@ -62,7 +62,7 @@ test.afterEach(async ({ page }) => {
   })
 })
 
-test('a teacher saves only teaching subjects and Hủy thay đổi restores the stored ones', async ({
+test('a teacher saves only main teaching subjects and Hủy thay đổi restores the stored ones', async ({
   page,
 }) => {
   await installCrudFixture(page, 'ADMINISTRATOR')
@@ -81,7 +81,7 @@ test('a teacher saves only teaching subjects and Hủy thay đổi restores the 
   await expect(author).toHaveCount(0)
   await expect(dialog.getByRole('columnheader', { name: 'Soạn nhãn' })).toHaveCount(0)
   await expect(teach).not.toBeChecked()
-  await expect(algebra).not.toBeChecked()
+  await expect(algebra).toHaveCount(0)
   await expect(save).toBeDisabled()
   await expect(reset).toBeDisabled()
 
@@ -104,6 +104,28 @@ test('a teacher saves only teaching subjects and Hủy thay đổi restores the 
   ])
   await expect(teach).toBeChecked()
   await expect(save).toBeDisabled()
+})
+
+test('mentor promotes a partial child grant only when the main subject is selected', async ({ page }) => {
+  const state = await installCrudFixture(page, 'ADMINISTRATOR')
+  state.users[IDS.teacher] = {
+    id: IDS.teacher, email: 'mentor@example.invalid', firstName: 'Giáo viên', lastName: 'QA',
+    displayName: 'Giáo viên QA', role: 'MENTOR', status: 'ACTIVE', emailVerified: true,
+  }
+  await page.route(`**/api/v1/admin/mentors/${IDS.teacher}/profile`, (route) =>
+    route.fulfill({ json: { success: true, status: 200, data: null } }))
+  const { written } = await installScopes(page, {
+    [IDS.teacher]: [{ categoryId: IDS.child, capability: 'MENTOR' }],
+  })
+  await page.goto('/admin/users')
+  const dialog = await openSubjectTab(page, /Giáo viên QA/)
+  const main = dialog.getByRole('checkbox', { name: 'Mentor · Toán', exact: true })
+  await expect(main).toBeChecked({ indeterminate: true })
+  await expect(dialog.getByRole('checkbox', { name: 'Mentor · Đại số', exact: true })).toHaveCount(0)
+  await expect(dialog.getByRole('button', { name: 'Lưu quyền', exact: true })).toBeDisabled()
+  await main.check({ force: true })
+  await dialog.getByRole('button', { name: 'Lưu quyền', exact: true }).click()
+  await expect.poll(() => written).toEqual([{ scopes: [{ categoryId: IDS.root, capability: 'MENTOR' }] }])
 })
 
 test('an administrator account is told it already has every right in every subject', async ({

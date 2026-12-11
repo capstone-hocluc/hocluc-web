@@ -36,6 +36,9 @@ interface SelectFieldProps {
   className?: string
   triggerClassName?: string
   valueClassName?: string
+  searchable?: boolean
+  menuClassName?: string
+  itemClassName?: string
 }
 
 // NextAdmin single select over a plain option list.
@@ -56,6 +59,9 @@ export default function SelectField({
   className,
   triggerClassName,
   valueClassName,
+  searchable = true,
+  menuClassName,
+  itemClassName,
 }: SelectFieldProps) {
   const [portalContainer, setPortalContainer] = useState<Element>()
   const captureTrigger = useCallback((trigger: HTMLButtonElement | null) => {
@@ -71,7 +77,7 @@ export default function SelectField({
       key={option.id}
       id={option.id}
       textValue={option.label}
-      className="min-h-9 py-2 pr-8 pl-2"
+      className={cn('min-h-9 py-2 pr-8 pl-2', itemClassName)}
     >
       {option.label}
     </SelectItem>
@@ -107,13 +113,13 @@ export default function SelectField({
         <SelectValue className={valueClassName} />
         <SelectIndicator />
       </SelectTrigger>
-      {options.length > SEARCH_FROM ? (
+      {searchable && options.length > SEARCH_FROM ? (
         <SelectSearchContent portalContainer={portalContainer}>{items}</SelectSearchContent>
       ) : (
         <SelectContent
           data-hocluc-select-menu=""
           UNSTABLE_portalContainer={portalContainer}
-          className="z-[100] max-h-72 shadow-lg"
+          className={cn('z-[100] max-h-72 shadow-lg', menuClassName)}
         >
           {items}
         </SelectContent>

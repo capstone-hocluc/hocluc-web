@@ -185,8 +185,8 @@ test('MAIN structure uses parent-scoped phase, gift and teacher IDs', async ({ p
     body: { sectionCourseId: IDS.section },
   })
   await page.getByRole('tab', { name: 'Giảng viên', exact: true }).click()
-  await selectOption(page, page, 'Giảng viên cần gán', 'Giáo viên QA')
-  await page.getByRole('button', { name: 'Gán giảng viên', exact: true }).click()
+  await selectOption(page, page, 'Giảng viên cần thêm', 'Giáo viên QA')
+  await page.getByRole('button', { name: 'Thêm giảng viên', exact: true }).click()
   await expect(page.getByText('Giảng viên chính', { exact: true })).toBeVisible()
   expect(
     state.requests.find(
@@ -268,7 +268,7 @@ test('manager has read-only category/course detail on a narrow viewport', async 
   await expect(page.getByRole('button', { name: 'Thêm phần học', exact: true })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Thêm chương', exact: true })).toHaveCount(0)
   await page.getByRole('tab', { name: 'Giảng viên', exact: true }).click()
-  await expect(page.getByRole('button', { name: 'Gán giảng viên', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Thêm giảng viên', exact: true })).toHaveCount(0)
   expect(state.requests.filter((r) => r.method !== 'GET')).toHaveLength(0)
   expect(
     state.requests.filter((r) => r.path.includes('/users') && r.path !== '/api/v1/users/profiles')

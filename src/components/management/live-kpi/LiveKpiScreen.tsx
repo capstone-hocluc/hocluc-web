@@ -1,12 +1,12 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import DataTable from '../../console/data-table'
 import PageHeading from '../../console/page-heading'
 import ScheduleResourceState from '../../console/schedule/schedule-resource-state'
-import Button from '../../console/button'
+import { ConsoleTabs, ConsoleTabsContent, ConsoleTabsList, ConsoleTabsTrigger } from '../../console/tabs'
 import Card from '../../console/card'
 import DateRangeField from '../../console/date-range-field'
 import EmptyState from '../../console/empty-state'
-import { FilterGroup, FilterSelect, FilterToolbar } from '../../console/filter-toolbar'
+import { FilterGroup, FilterSelect, FilterToolbar, SearchInput } from '../../console/filter-toolbar'
 import { Skeleton } from '../../tailgrids/core/skeleton'
 import { useLiveKpi } from '../../../hooks/useLiveKpi'
 import { liveKpiColumns } from './live-kpi-columns'
@@ -22,7 +22,10 @@ export default function LiveKpiScreen({
   navigation?: ReactNode
 }) {
   const s = useLiveKpi()
-  const teachers = s.kpi?.teachers ?? []
+  const [query, setQuery] = useState('')
+  const normalize = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase()
+  const term = normalize(query.trim())
+  const teachers = (s.kpi?.teachers ?? []).filter((teacher) => normalize(teacher.name).includes(term))
   // Nothing is asked for until both ends of the range are picked.
   const rangeReady = Boolean(s.range.from && s.range.to)
   const loading = s.status === 'loading'
@@ -32,8 +35,15 @@ export default function LiveKpiScreen({
       <PageHeading title={title} />
       {navigation}
 
+      <ConsoleTabs defaultValue="report">
+        <ConsoleTabsList aria-label="Báo cáo giảng viên">
+          <ConsoleTabsTrigger value="report">KPI giảng viên</ConsoleTabsTrigger>
+          <ConsoleTabsTrigger value="next-week">Kế hoạch tuần tới</ConsoleTabsTrigger>
+        </ConsoleTabsList>
+        <ConsoleTabsContent value="report">
       <Card as="section" padding="none" className="overflow-hidden [&_th]:text-sm!">
         <FilterToolbar>
+          <SearchInput value={query} onChange={setQuery} placeholder="Tìm giảng viên…" ariaLabel="Tìm giảng viên trong KPI" />
           <FilterGroup>
             <DateRangeField
               label="Khoảng ngày"
@@ -56,9 +66,6 @@ export default function LiveKpiScreen({
               />
             )}
           </FilterGroup>
-          <Button appearance="outline" onClick={s.thisWeek}>
-            Tuần này
-          </Button>
         </FilterToolbar>
 
         {loading ? (
@@ -70,7 +77,7 @@ export default function LiveKpiScreen({
             errorMessage={s.errorMessage}
             onRetry={s.reload}
             empty={teachers.length === 0}
-            emptyMessage="Không có giảng viên nào trong khoảng ngày này."
+            emptyMessage={term ? 'Không tìm thấy giảng viên phù hợp.' : 'Không có giảng viên nào trong khoảng ngày này.'}
           >
             <DataTable
               columns={liveKpiColumns()}
@@ -82,12 +89,16 @@ export default function LiveKpiScreen({
           <div className="p-4"><EmptyState title="Chọn khoảng ngày để xem KPI." /></div>
         )}
       </Card>
-
+        </ConsoleTabsContent>
+        <ConsoleTabsContent value="next-week">
+          <p className="text-sm text-text-secondary">Các chỉ tiêu theo khóa học chưa được xếp đủ buổi cho tuần tới. Số liệu này thuộc chỉ tiêu cũ, không phải số buổi live hàng tuần vừa tạo.</p>
       {loading ? (
         <LiveKpiNextWeekSkeleton />
       ) : rangeReady && s.kpi ? (
         <LiveKpiNextWeekList items={s.kpi.nextWeek} />
       ) : null}
+        </ConsoleTabsContent>
+      </ConsoleTabs>
     </section>
   )
 }

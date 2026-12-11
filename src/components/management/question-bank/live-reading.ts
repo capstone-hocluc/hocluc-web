@@ -58,7 +58,7 @@ export const STAGE_LABELS: Record<BankIngestStage, string> = {
   FIGURES: 'Cắt hình',
   KEY: 'Ghép đáp án',
   STORE: 'Lưu câu hỏi',
-  LABEL: 'Gán nhãn',
+  LABEL: 'Thêm nhãn',
   SOLVE: 'AI giải đề',
   DONE: 'Xong',
 }
@@ -179,7 +179,7 @@ export function applyEvent(state: LiveReading, event: BankStreamEvent): LiveRead
         ...state,
         labelled: event.data.labelled,
         labelTotal: event.data.labelTotal,
-        log: first ? note(state, `Jev gán nhãn ${event.data.labelTotal} câu`) : state.log,
+        log: first ? note(state, `Trợ lý phân loại thêm nhãn ${event.data.labelTotal} câu`) : state.log,
       }
     }
     case 'end': {

@@ -95,7 +95,7 @@ export function courseSteps(
       title: 'Giáo viên',
       state: taught ? 'done' : 'todo',
       tab: 'instructors',
-      note: taught ? undefined : 'Gán ít nhất một giáo viên dạy khóa ở tab Giáo viên.',
+      note: taught ? undefined : 'Thêm ít nhất một giáo viên dạy khóa ở tab Giáo viên.',
     },
     {
       id: 'content',

@@ -23,7 +23,7 @@ export default function CourseTeacherCard({
   const description =
     detail ??
     (teacher.subjects &&
-      (teacher.subjects.map((subject) => subject.name).join(', ') || 'Chưa gán môn dạy'))
+      (teacher.subjects.map((subject) => subject.name).join(', ') || 'Chưa thêm môn dạy'))
 
   return (
     <li className="flex min-h-16 flex-wrap items-center gap-x-3 gap-y-1 py-2">

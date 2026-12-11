@@ -1,4 +1,4 @@
-import { QUARTER_HOUR_CLOCKS, nextOfferedClock } from '../../console/schedule/clock-select'
+import { QUARTER_HOUR_CLOCKS, nextOfferedClock } from '../../console/schedule/clock-options'
 import { dateKeyOfInstant, formatClockFromInstant, formatDdMmYyyy } from '../../../lib/liveScheduleFormat'
 import { addLocalDays } from '../../../lib/scheduling'
 

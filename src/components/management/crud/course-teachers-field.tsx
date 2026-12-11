@@ -143,7 +143,7 @@ export default function CourseTeachersField({
                 : bySubject && ofSubject.length === 0 && all.some(teachesSubject)
                   ? `Đã thêm hết giáo viên dạy ${subjectName ?? 'môn này'}.`
                   : bySubject && ofSubject.length === 0
-                    ? `Chưa có giáo viên nào được gán dạy ${subjectName ?? 'môn này'}. Gán ở Người dùng → giáo viên → Môn phụ trách, hoặc chọn “Tất cả”.`
+                    ? `Chưa có giáo viên nào phụ trách ${subjectName ?? 'môn này'}. Thêm chuyên môn tại Người dùng → giáo viên → Chuyên môn, hoặc chọn “Tất cả”.`
                     : 'Không có giáo viên nào khác khớp.'}
             </p>
           ) : (

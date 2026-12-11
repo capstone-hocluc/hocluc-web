@@ -1,6 +1,8 @@
+import { Pencil, X } from '../../console/icons'
 import type { ColumnDef } from '@tanstack/react-table'
 import { cn } from '../../../lib/cn'
 import Status from '../../console/status'
+import Button from '../../console/button'
 import { ChevronRight } from '../../console/icons'
 import type { useJevSettings } from '../../../hooks/useJevSettings'
 import type { AiProviderStatus } from '../../../services/aiSettingsService'
@@ -79,5 +81,6 @@ export function jevColumns(
           <Status tone="danger">Lỗi</Status>
         ),
     },
+    { id: 'actions', header: 'Thao tác', meta: { className: 'w-24 text-center' }, cell: () => <Button size="icon" appearance="ghost" onClick={onToggle} aria-label={open ? 'Đóng' : 'Sửa'} title={open ? 'Đóng' : 'Sửa'}>{open ? <X size={18} /> : <Pencil size={18} />}</Button> },
   ]
 }

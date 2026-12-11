@@ -27,7 +27,7 @@ export function useJevSettings() {
       })
       .catch((reason: unknown) => {
         if (!cancelled)
-          setError(reason instanceof Error ? reason.message : 'Không thể tải cấu hình gán nhãn.')
+          setError(reason instanceof Error ? reason.message : 'Không thể tải cấu hình thêm nhãn.')
       })
       .finally(() => {
         if (!cancelled) setLoading(false)
@@ -52,9 +52,9 @@ export function useJevSettings() {
       setForm({ baseUrl, model, apiKey: '' })
       setSaved({ baseUrl, model })
       setMasked(data.maskedApiKey ?? '')
-      setMessage('Đã lưu cấu hình gán nhãn.')
+      setMessage('Đã lưu cấu hình thêm nhãn.')
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Không thể lưu cấu hình gán nhãn.')
+      setError(reason instanceof Error ? reason.message : 'Không thể lưu cấu hình thêm nhãn.')
     } finally {
       setBusy(false)
     }

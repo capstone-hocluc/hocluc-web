@@ -41,7 +41,7 @@ export default function CourseInstructorPicker({
         key={searching ? 'searching' : query.trim()}
         ref={scrollRef}
         role="region"
-        aria-label="Giảng viên có thể gán"
+        aria-label="Giảng viên có thể thêm"
         tabIndex={0}
         className="max-h-80 overflow-y-auto pr-2"
       >
@@ -59,9 +59,9 @@ export default function CourseInstructorPicker({
                     size="sm"
                     disabled={busy}
                     onClick={() => onAssign(teacher.id)}
-                    aria-label={`Gán ${name}`}
+                    aria-label={`Thêm ${name}`}
                   >
-                    Gán
+                    Thêm
                   </Button>
                 </CourseTeacherCard>
               )
@@ -81,7 +81,7 @@ export default function CourseInstructorPicker({
         )}
         {!searching && last && available.length === 0 && (
           <p role="status" className="py-2 text-sm text-text-tertiary">
-            Không tìm thấy giảng viên có thể gán.
+            Không tìm thấy giảng viên có thể thêm.
           </p>
         )}
         {!searching && !last && !loading && !failed && (

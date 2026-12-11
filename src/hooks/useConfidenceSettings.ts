@@ -43,13 +43,14 @@ export function useConfidenceSettings() {
     setForm((current) => ({ ...current, [key]: value }))
     setMessage('')
   }
-  async function save() {
+  async function save(values: ConfidenceValues = form) {
     setBusy(true)
     setError('')
     setMessage('')
     try {
-      apply(await confidenceSettingsService.save(form))
+      apply(await confidenceSettingsService.save(values))
       setMessage('Đã lưu cấu hình.')
+      return true
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Không thể lưu cấu hình.')
     } finally {

@@ -77,7 +77,7 @@ export default function StructurePatterns({
                 ))}
               </ul>
             ) : (
-              <p className="mt-1 text-sm text-text-tertiary">Chưa gán kỹ năng.</p>
+              <p className="mt-1 text-sm text-text-tertiary">Chưa thêm kỹ năng.</p>
             )}
           </li>
         )

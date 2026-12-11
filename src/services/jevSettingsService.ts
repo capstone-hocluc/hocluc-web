@@ -22,12 +22,12 @@ const endpoint = '/api/v1/admin/ai-settings/jev'
 export const jevSettingsService = {
   async get() {
     const result = await request<JevSettings>(endpoint, { auth: true })
-    if (!result.data) throw new Error('Không thể tải cấu hình gán nhãn.')
+    if (!result.data) throw new Error('Không thể tải cấu hình thêm nhãn.')
     return result.data
   },
   async save(input: JevInput) {
     const result = await request<JevSettings>(endpoint, { auth: true, method: 'PUT', body: input })
-    if (!result.data) throw new Error('Không thể lưu cấu hình gán nhãn.')
+    if (!result.data) throw new Error('Không thể lưu cấu hình thêm nhãn.')
     return result.data
   },
   async test(input: JevInput) {

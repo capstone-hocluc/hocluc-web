@@ -30,7 +30,7 @@ export default function CourseInstructorsPanel({ course, readOnly, busy, mutate,
         />
       )}
       {!course.instructors.length ? (
-        <p className="text-sm text-text-tertiary">Chưa gán giảng viên.</p>
+        <p className="text-sm text-text-tertiary">Chưa thêm giảng viên.</p>
       ) : (
         <ul className="divide-y divide-card-border">
           {course.instructors.map((teacher) => (

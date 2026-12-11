@@ -1,8 +1,9 @@
+import { Pencil, X } from '../../console/icons'
 import type { ColumnDef } from '@tanstack/react-table'
 import { cn } from '../../../lib/cn'
 import { ChevronRight, Landmark, Mail, Video } from '../../console/icons'
 import Status from '../../console/status'
-import Switch from '../../console/switch'
+import Button from '../../console/button'
 export interface ServiceRow {
   id: string
 }
@@ -62,21 +63,7 @@ export function serviceColumns(o: Options): ColumnDef<ServiceRow>[] {
           <Status tone={o.result ? 'success' : 'danger'}>{o.result ? 'Tốt' : 'Lỗi'}</Status>
         ),
     },
-    ...(o.setEnabled
-      ? [
-          {
-            id: 'enabled',
-            header: 'Bật',
-            cell: () => (
-              <Switch
-                aria-label={`Bật ${o.name}`}
-                checked={o.enabled}
-                disabled={o.busy}
-                onCheckedChange={o.setEnabled}
-              />
-            ),
-          },
-        ]
-      : []),
+    ...(o.setEnabled ? [{ id: 'enabled', header: 'Trạng thái', cell: () => o.enabled ? 'Đang bật' : 'Đang tắt' } satisfies ColumnDef<ServiceRow>] : []),
+    { id: 'actions', header: 'Thao tác', meta: { className: 'w-24 text-center' }, cell: () => <Button size="icon" appearance="ghost" disabled={o.busy} onClick={o.toggle} aria-label={o.open ? 'Đóng' : 'Sửa'} title={o.open ? 'Đóng' : 'Sửa'}>{o.open ? <X size={18} /> : <Pencil size={18} />}</Button> },
   ]
 }

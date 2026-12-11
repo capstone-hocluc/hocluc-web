@@ -1,3 +1,6 @@
+import { useState } from 'react'
+import SettingsSearch from '../system-settings/SettingsSearch'
+import { matchesSettingsSearch } from '../system-settings/settingsSearchMatch'
 import Button from '../../console/button'
 import DataTable from '../../console/data-table'
 import { Plus } from '../../console/icons'
@@ -20,6 +23,7 @@ export default function ProviderTable({
   state: AiSettingsState
   onDisable: () => void
 }) {
+  const [query, setQuery] = useState('')
   const columns = providerColumns({
     expanded: state.expanded,
     busy: state.busy,
@@ -27,10 +31,13 @@ export default function ProviderTable({
     onSwitch: (provider, on) => (on ? void state.enable(provider) : onDisable()),
   })
   return (
+    <div className="flex flex-col gap-4">
+    <SettingsSearch value={query} onChange={setQuery} />
     <SettingsTableFrame>
       <DataTable
         columns={columns}
-        data={providerRows(state.active, state.statuses, state.draft)}
+        data={providerRows(state.active, state.statuses, state.draft).filter((row) => matchesSettingsSearch(row.label, query))}
+        emptyMessage="Không tìm thấy nhà cung cấp."
         getRowKey={(row) => row.id}
         renderExpanded={(row) =>
           state.expanded === row.id ? <ProviderPanel provider={row} state={state} /> : null
@@ -50,5 +57,6 @@ export default function ProviderTable({
         </Button>
       </div>
     </SettingsTableFrame>
+    </div>
   )
 }

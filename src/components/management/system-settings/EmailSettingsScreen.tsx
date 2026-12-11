@@ -13,7 +13,7 @@ import EmailSettingsSkeleton from './EmailSettingsSkeleton'
 const rows = [{ id: 'Email' }]
 export default function EmailSettingsScreen() {
   const s = useEmailSettings()
-  const [open, setOpen] = useState(true)
+  const [open, setOpen] = useState(false)
   const success = s.result?.ok === true
   return (
     <section className="flex flex-col gap-5">
@@ -29,10 +29,10 @@ export default function EmailSettingsScreen() {
               columns={serviceColumns({
                 name: 'Email',
                 open,
-                toggle: () => setOpen(!open),
+                toggle: () => { if (open) s.reset(); setOpen(!open) },
                 summary: [
-                  ['Máy chủ SMTP', s.form.host],
-                  ['Cổng', String(s.form.port)],
+                  ['Máy chủ SMTP', s.saved.host],
+                  ['Cổng', String(s.saved.port)],
                 ],
                 result: s.result ? success : null,
                 busy: s.busy,

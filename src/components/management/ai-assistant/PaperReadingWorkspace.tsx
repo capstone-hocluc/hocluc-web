@@ -233,7 +233,7 @@ export default function PaperReadingWorkspace({
             onLabel && view.status === 'DONE' ? (
               <Button size="sm" onClick={onLabel}>
                 <ListTree size={15} />
-                <span className="hidden md:inline">Gán nhãn</span>
+                <span className="hidden md:inline">Thêm nhãn</span>
               </Button>
             ) : undefined
           }

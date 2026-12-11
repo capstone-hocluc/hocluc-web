@@ -21,7 +21,7 @@ const SAMPLES: {
   {
     tone: 'info',
     title: 'Đề đang được xử lý nền.',
-    body: 'AI đang đọc đề và Jev gán nhãn từng câu. Bạn có thể rời trang, kết quả sẽ hiện ở tab "Đề đã nạp".',
+    body: 'AI đang đọc đề và Jev thêm nhãn từng câu. Bạn có thể rời trang, kết quả sẽ hiện ở tab "Đề đã nạp".',
     action: 'Xem tiến độ',
   },
   {
@@ -32,9 +32,9 @@ const SAMPLES: {
   },
   {
     tone: 'warning',
-    title: 'Còn 3 câu chưa gán dạng câu.',
+    title: 'Còn 3 câu chưa thêm dạng câu.',
     body: 'Những câu này chưa dùng được cho bài kiểm tra cho đến khi có dạng câu.',
-    action: 'Gán ngay',
+    action: 'Thêm ngay',
   },
   {
     tone: 'danger',
@@ -90,7 +90,7 @@ function ConsoleBoard() {
       <p className="mt-4 text-sm font-semibold text-text-primary">Notice (một dòng)</p>
       <Notice tone="info">Đã lưu giờ hỗ trợ.</Notice>
       <Notice tone="warning">
-        AI sẽ đọc toàn bộ đề và Jev gán nhãn từng câu, việc này tốn token. Đề được xếp hàng và xử lý
+        AI sẽ đọc toàn bộ đề và Jev thêm nhãn từng câu, việc này tốn token. Đề được xếp hàng và xử lý
         nền.
       </Notice>
       <Notice tone="danger">Năm phải là số từ 2000 đến 2100.</Notice>

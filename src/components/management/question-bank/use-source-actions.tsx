@@ -53,7 +53,7 @@ export function useSourceActions(
   const askLabelling = useCallback((source: BankSource) => {
     setActionError('')
     const now = labellingRef.current
-    if (now && !now.ready) setActionError(now.reason ?? 'Jev chưa gán nhãn được.')
+    if (now && !now.ready) setActionError(now.reason ?? 'Trợ lý phân loại chưa thêm nhãn được.')
     else setLabelTarget(source)
   }, [])
 
@@ -116,10 +116,10 @@ export function useSourceActions(
     <>
       {labelTarget && (
         <ConfirmDialog
-          title={`Gán nhãn đề ${labelTarget.title}?`}
-          description={`Jev gán nhãn ${labelTarget.unlabelledCount} câu chưa có nhãn theo khung đề thi đang dùng. Đề không bị đọc lại; Jev tốn ít token.`}
+          title={`Thêm nhãn đề ${labelTarget.title}?`}
+          description={`Trợ lý phân loại thêm nhãn ${labelTarget.unlabelledCount} câu chưa có nhãn theo khung đề thi đang dùng. Đề không bị đọc lại; Jev tốn ít token.`}
           cancelLabel="Hủy"
-          confirmLabel="Gán nhãn"
+          confirmLabel="Thêm nhãn"
           busy={labelBusy}
           busyLabel="Đang gửi..."
           onCancel={() => setLabelTarget(null)}

@@ -1,7 +1,9 @@
+import { Pencil, X } from '../../console/icons'
 import type { ColumnDef } from '@tanstack/react-table'
 import { cn } from '../../../lib/cn'
 import Status from '../../console/status'
 import Switch from '../../console/switch'
+import Button from '../../console/button'
 import { ChevronRight } from '../../console/icons'
 import type { AiProvider } from '../../../services/aiSettingsService'
 import ProviderHealth from './ProviderHealth'
@@ -124,5 +126,6 @@ export function providerColumns({
       ),
       meta: { className: 'w-16' },
     },
+    { id: 'actions', header: 'Thao tác', meta: { className: 'w-24 text-center' }, cell: ({ row }) => <Button size="icon" appearance="ghost" disabled={busy} onClick={() => onToggle(row.original.id)} aria-label={expanded === row.original.id ? 'Đóng' : 'Sửa'} title={expanded === row.original.id ? 'Đóng' : 'Sửa'}>{expanded === row.original.id ? <X size={18} /> : <Pencil size={18} />}</Button> },
   ]
 }

@@ -70,3 +70,58 @@ test('the video library loads a paused thumbnail only when its row comes into vi
   await expect(lastRow.locator('video')).toBeVisible()
   expect(requestedFileIds).toContain(lastVideo.fileId)
 })
+
+test('adding a video marks every existing lesson, closes the picker, and closes the dialog after saving', async ({ page }) => {
+  await installQuizFixture(page, 'ADMINISTRATOR')
+  const usages = ['lesson-a', 'lesson-b'].map((lessonId, index) => ({
+    lessonVideoId: `link-${index}`, lessonId, lessonTitle: `Bài ${index + 1}`,
+    chapterId: 'chapter-video', chapterTitle: 'Chương video', courseId: 'course-video', courseTitle: 'Khóa video',
+  }))
+  const video = { ...videos[0], usageCount: 2, usages }
+  await page.route('**/api/v1/admin/videos?*', route => route.fulfill({ json: { success: true, data: {
+    content: [video], pageNumber: 0, pageSize: 20, totalElements: 1, totalPages: 1, last: true,
+  } } }))
+  await page.route('**/api/v1/admin/videos/*/preview-url', route => route.fulfill({ json: {
+    success: true, data: { url: '', expiresInSeconds: 900 },
+  } }))
+  await page.route('**/api/v1/admin/courses?*', route => route.fulfill({ json: { success: true, data: {
+    content: [{ id: 'course-video', title: 'Khóa video' }], last: true,
+  } } }))
+  await page.route('**/api/v1/courses/course-video/chapters', route => route.fulfill({ json: {
+    success: true, data: [{ id: 'chapter-video', title: 'Chương video', sequence: 1 }],
+  } }))
+  await page.route('**/api/v1/chapters/chapter-video/lessons', route => route.fulfill({ json: {
+    success: true, data: ['lesson-a', 'lesson-b', 'lesson-c'].map((id, index) => ({
+      id, title: `Bài ${index + 1}`, contentType: 'VIDEO', sequence: index + 1,
+    })),
+  } }))
+  let added = 0
+  await page.route('**/api/v1/lessons/*/videos', async route => {
+    expect(route.request().url()).toContain('/lessons/lesson-c/videos')
+    expect(route.request().postDataJSON()).toEqual({ fileId: video.fileId })
+    added += 1
+    usages.push({ ...usages[0], lessonId: 'lesson-c', lessonVideoId: 'link-3', lessonTitle: 'Bài 3' })
+    video.usageCount = 3
+    await route.fulfill({ json: { success: true, data: { id: 'link-3' } } })
+  })
+  await page.goto('/console/admin/video-library')
+  await page.getByRole('button', { name: 'Thêm vào bài', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'Thêm vào bài' })
+  await dialog.getByRole('button', { name: 'Khóa học', exact: true }).click()
+  await dialog.getByRole('option', { name: 'Khóa video' }).click()
+  await dialog.getByRole('button', { name: 'Chương', exact: true }).click()
+  await dialog.getByRole('option', { name: 'Chương video' }).click()
+  await dialog.getByRole('button', { name: 'Bài học video', exact: true }).click()
+  await expect(dialog.getByRole('option', { name: 'Bài 1 (đã thêm)' })).toHaveAttribute('data-picked', 'true')
+  await expect(dialog.getByRole('option', { name: 'Bài 2 (đã thêm)' })).toHaveAttribute('data-picked', 'true')
+  await dialog.getByRole('option', { name: 'Bài 1 (đã thêm)' }).click()
+  await expect(dialog.getByRole('listbox')).toHaveCount(0)
+  await expect(dialog.getByRole('button', { name: 'Thêm vào bài', exact: true })).toBeDisabled()
+  await dialog.getByRole('button', { name: 'Bài học video', exact: true }).click()
+  await dialog.getByRole('option', { name: 'Bài 3', exact: true }).click()
+  await expect(dialog.getByRole('listbox')).toHaveCount(0)
+  await dialog.getByRole('button', { name: 'Thêm vào bài', exact: true }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(page.getByText('Đã thêm video vào bài "Bài 3".', { exact: true })).toBeVisible()
+  expect(added).toBe(1)
+})

@@ -180,12 +180,19 @@ export function ManagementScreen({
         return (
           <Suspense fallback={<SchedulingPageFallback title={title} />}>
             <SchedulingPage
-              role={role === 'MANAGER' ? 'MANAGER' : 'STAFF'}
+              role={role === 'ADMINISTRATOR' || role === 'MANAGER' ? role : 'STAFF'}
               navigation={navigation}
             />
           </Suspense>
         )
       case 'live-weeks':
+        if (role === 'ADMINISTRATOR') {
+          return (
+            <Suspense fallback={<SchedulingPageFallback title={title} />}>
+              <SchedulingPage role={role} navigation={navigation} />
+            </Suspense>
+          )
+        }
         return (
           <>
             <PageHeading title={title} />

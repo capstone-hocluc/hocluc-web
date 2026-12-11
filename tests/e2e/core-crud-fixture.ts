@@ -354,6 +354,7 @@ export async function installCrudFixture(
     const method = request.method()
     const body = request.postData() ? JSON.parse(request.postData()!) : {}
     const path = url.pathname
+    if (method === 'GET' && (path === '/api/v1/availability-rounds' || path === '/api/v1/availability-rounds/mine')) return route.fulfill({ json: { success: true, status: 200, data: [] } })
     state.requests.push({ path, method, body })
     // Model the dangerous case: mutation committed, response lost, not merely a rejected request.
     const loseResponse = method !== 'GET' && state.failNext === 'network'

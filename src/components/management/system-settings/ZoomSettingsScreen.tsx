@@ -14,7 +14,7 @@ import { zoomFields } from './zoomFields'
 const rows = [{ id: 'Zoom' }]
 export default function ZoomSettingsScreen() {
   const s = useZoomSettings()
-  const [open, setOpen] = useState(true)
+  const [open, setOpen] = useState(false)
   const success = s.result?.status === 'valid'
   return (
     <section className="flex flex-col gap-5">
@@ -30,14 +30,14 @@ export default function ZoomSettingsScreen() {
               columns={serviceColumns({
                 name: 'Zoom',
                 open,
-                toggle: () => setOpen(!open),
+                toggle: () => { if (open) s.reset(); setOpen(!open) },
                 summary: [
-                  ['OAuth client ID', s.form.oauthClientId],
-                  ['SDK key', s.form.sdkKey],
+                  ['OAuth client ID', s.saved.oauthClientId],
+                  ['SDK key', s.saved.sdkKey],
                 ],
                 result: s.result ? success : null,
                 busy: s.busy,
-                enabled: s.form.enabled,
+                enabled: s.saved.enabled,
                 setEnabled: (v) => s.update('enabled', v),
               })}
               data={rows}
@@ -65,6 +65,7 @@ export default function ZoomSettingsScreen() {
                       Nguồn: {s.settings?.source === 'database' ? 'Đã lưu' : 'Môi trường'}
                     </p>
 
+                    <label className="flex items-center gap-2"><input type="checkbox" checked={s.form.enabled} disabled={s.busy} onChange={(e) => s.update('enabled', e.target.checked)} /> Bật dịch vụ</label>
                     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                       {zoomFields.map((field) => (
                         <Field key={field.key} label={field.label}>

@@ -9,7 +9,6 @@ import {
 } from '../../../lib/liveScheduleFormat'
 import { addLocalDays, localToday } from '../../../lib/scheduling'
 import { cn } from '../../../lib/cn'
-import Status from '../status'
 import LiveClassLegend from './live-class-legend'
 import {
   hourLinesStyle,
@@ -30,10 +29,12 @@ interface Props {
   showLegend?: boolean
   /** Drops the card border when the grid sits inside another card. */
   bare?: boolean
+  secondaryText?: (liveClass: ConsoleLiveClass) => string
 }
 
 const SLOT_MINUTES = 30
-const ROW_HEIGHT_PX = 24
+/** Short rows keep a whole week on one screen; a card shows the time, the subject and who teaches it. */
+const ROW_HEIGHT_PX = 18
 
 function toneOf(item: ConsoleLiveClass): LiveClassTone {
   if (item.status === 'CANCELLED') return 'cancelled'
@@ -50,10 +51,11 @@ export default function LiveWeekGrid({
   selectedId,
   onSelect,
   mode,
-  minHour = 7,
+  minHour = 18,
   maxHour = 22,
   showLegend = true,
   bare = false,
+  secondaryText,
 }: Props) {
   const todayKey = localToday()
   const weekDates = useMemo(
@@ -91,8 +93,8 @@ export default function LiveWeekGrid({
         !bare && 'rounded-xl border border-card-border bg-card-background'
       )}
     >
-      <div className="min-w-[720px] px-3 pt-3 pb-4">
-        <div className={cn(WEEK_COLUMNS, 'border-b border-card-border pb-2')}>
+      <div className="min-w-[720px] px-2 pt-2 pb-2">
+        <div className={cn(WEEK_COLUMNS, 'border-b border-card-border pb-1')}>
           <div />
           {weekDates.map((dateKey, idx) => {
             const isToday = mode === 'teacher' && dateKey === todayKey
@@ -108,9 +110,9 @@ export default function LiveWeekGrid({
                 {WEEKDAYS_ORDERED[idx].short}
                 <strong
                   className={cn(
-                    'mx-auto mt-0.5 block text-base',
+                    'mx-auto mt-0.5 block text-sm',
                     isToday
-                      ? 'size-8 rounded-full bg-brand-500 leading-8 text-white'
+                      ? 'size-6 rounded-full bg-brand-500 leading-6 text-white'
                       : 'font-semibold text-text-primary'
                   )}
                 >
@@ -164,6 +166,7 @@ export default function LiveWeekGrid({
             const isSelected = selectedId === item.id
 
             const secondaryLine = (() => {
+              if (secondaryText) return secondaryText(item)
               if (item.published === false) return 'Chưa công bố'
               if (tone === 'cancelled') return 'Đã hủy'
               if (tone === 'absent') return 'Giảng viên vắng'
@@ -171,7 +174,7 @@ export default function LiveWeekGrid({
               if (tone === 'live') return 'Đang dạy'
               if (mode === 'teacher') {
                 if (tone === 'completed') return 'Đã dạy'
-                return item.courseTitle || ''
+                return item.courseTitle || item.seriesName || ''
               }
               return item.teacherName || ''
             })()
@@ -184,38 +187,25 @@ export default function LiveWeekGrid({
                 onClick={() => onSelect(item)}
                 style={{ gridColumn: dayIndex + 2, gridRow: `${startRow} / span ${clampedSpan}` }}
                 className={cn(
-                  'z-1 mx-[3px] my-0.5 flex cursor-pointer flex-col gap-px overflow-hidden rounded-lg px-[7px] py-1 text-left text-xs leading-tight transition-shadow focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand-500',
+                  'z-1 mx-[3px] my-px flex cursor-pointer flex-col gap-px overflow-hidden rounded-lg px-1.5 py-0.5 text-left text-xs leading-tight transition-shadow focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand-500',
                   LIVE_CLASS_TONE_CLASS[tone],
                   selectedRing(isSelected, tone === 'attention')
                 )}
               >
-                <strong
-                  className={cn(
-                    'flex items-center gap-1 font-semibold',
-                    tone === 'cancelled' && 'line-through'
-                  )}
-                >
+                <span className="flex items-center gap-1 font-semibold whitespace-nowrap">
                   {tone === 'attention' && (
                     <AlertTriangle
-                      size={13}
+                      size={12}
                       className="shrink-0 text-badge-warning-icon-color"
                       aria-hidden="true"
                     />
                   )}
-                  <span className="truncate">{item.title}</span>
-                </strong>
-                {mode === 'management' && item.hostZoomReconnectRequired && (
-                  <Status
-                    tone="danger"
-                    className="shrink-0 px-1 py-0 text-[10px] leading-3 whitespace-normal"
-                  >
-                    Zoom GV cần kết nối lại
-                  </Status>
-                )}
-                <span className="whitespace-nowrap">
                   {formatTimeRangeFromInstants(item.startTime, item.endTime)}
                 </span>
-                {secondaryLine && (
+                <span className={cn('truncate font-medium', tone === 'cancelled' && 'line-through')}>
+                  {item.subjectName || item.title}
+                </span>
+                {clampedSpan >= 3 && secondaryLine && (
                   <span
                     className={cn(
                       'truncate',
@@ -230,7 +220,7 @@ export default function LiveWeekGrid({
           })}
         </div>
 
-        {showLegend && <LiveClassLegend className="pt-3" />}
+        {showLegend && <LiveClassLegend className="pt-2" />}
       </div>
     </section>
   )

@@ -45,8 +45,9 @@ export async function loadVideoLessonOptions(
       .sort((a, b) => a.sequence - b.sequence)
       .map((lesson) => ({
         id: lesson.id,
-        label: usedLessonIds.has(lesson.id) ? `${lesson.title} (đã gắn)` : lesson.title,
+        label: usedLessonIds.has(lesson.id) ? `${lesson.title} (đã thêm)` : lesson.title,
         selectedLabel: lesson.title,
+        marked: usedLessonIds.has(lesson.id),
       })),
     last: true,
   }

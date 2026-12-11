@@ -12,7 +12,7 @@ import { Skeleton } from '../tailgrids/core/skeleton'
 import Notice from '../console/notice'
 import { useScheduleResource } from '../../hooks/useScheduleResource'
 import { PERSONNEL_ROLES } from '../../lib/role-home'
-import { subjectRows } from '../../lib/subject-rows'
+import { mainSubjects } from '../../lib/subject-rows'
 import { getCategories } from '../../services/categoryService'
 import { ROLE_LABELS, getErrorMessage } from './user-labels'
 
@@ -47,7 +47,7 @@ function UserCreateDialog({ open, accountType, onClose, onCreated }: UserCreateD
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const mentor = form.role === 'MENTOR'
-  const subjects = useScheduleResource(open && mentor ? 'create-user:subjects' : null, async () => subjectRows(await getCategories()))
+  const subjects = useScheduleResource(open && mentor ? 'create-user:subjects' : null, async () => mainSubjects(await getCategories()))
 
   const set = <K extends keyof CreateUserForm>(key: K, value: CreateUserForm[K]) =>
     setForm((current) => ({ ...current, [key]: value }))
@@ -147,10 +147,11 @@ function UserCreateDialog({ open, accountType, onClose, onCreated }: UserCreateD
         {mentor && (
           <fieldset disabled={loading} className="flex flex-col gap-2">
             <legend className="mb-2 text-sm font-medium text-text-primary">Chuyên môn</legend>
+            <p className="text-sm text-text-secondary">Chọn môn chính để bao gồm tất cả môn con.</p>
             {subjects.status === 'ready' && subjects.data ? (
               <div className="grid max-h-56 content-start gap-2 overflow-y-auto rounded-lg border border-card-border p-3">
-                {subjects.data.map(({ category, child }) => (
-                  <Checkbox key={category.id} className={child ? 'pl-6' : undefined}
+                {subjects.data.map((category) => (
+                  <Checkbox key={category.id}
                     isSelected={mentorSubjects.includes(category.id)} isDisabled={loading}
                     onChange={(checked) => setMentorSubjects((current) =>
                       checked ? [...current, category.id] : current.filter((id) => id !== category.id))}>

@@ -251,7 +251,7 @@ export default function LessonSkillSuggestionsPanel({ courseId, onLabelsChanged 
       header: 'Nguồn',
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-text-secondary">{row.original.suggestion.source === 'JEV' ? 'Jev' : 'Mô hình AI'}</span>
+        <span className="text-text-secondary">{row.original.suggestion.source === 'JEV' ? 'Trợ lý phân loại' : 'Mô hình AI'}</span>
       ),
     },
     {

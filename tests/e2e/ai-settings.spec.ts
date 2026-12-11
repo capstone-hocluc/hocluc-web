@@ -415,14 +415,14 @@ test('administrator loads, switches, tests and saves provider settings', async (
   await expect(page.getByLabel('Số phần chạy song song')).toBeHidden()
   await expect(page.getByRole('button', { name: 'TypeSafe Jev' })).toBeHidden()
 
-  await page.getByRole('tab', { name: 'Gán nhãn' }).click()
+  await page.getByRole('tab', { name: 'Thêm nhãn' }).click()
   await expect(page.getByLabel('Khóa API Jev')).toHaveAttribute('placeholder', 'Đã lưu ••••9999')
   // A saved value reads gray until it is edited.
   await expect(page.getByLabel('Model Jev')).toHaveClass(/text-text-tertiary/)
   await page.getByRole('button', { name: 'Kiểm tra kết nối Jev' }).click()
   await expect(page.getByRole('button', { name: 'Đã kết nối Jev · 18 ms' })).toBeVisible()
   await page.getByRole('button', { name: 'Lưu Jev' }).click()
-  await expect(page.getByText('Đã lưu cấu hình gán nhãn.')).toBeVisible()
+  await expect(page.getByText('Đã lưu cấu hình thêm nhãn.')).toBeVisible()
 
   await page.getByRole('tab', { name: 'Soạn đề' }).click()
   await expect(page.getByLabel('Số phần chạy song song')).toBeVisible()
@@ -666,8 +666,8 @@ test('all three AI settings tabs display table-shaped loading skeletons while lo
   await expect(composeSkeleton).toHaveCount(0)
   await expect(page.getByLabel('Số phần chạy song song')).toBeVisible()
 
-  await page.getByRole('tab', { name: 'Gán nhãn' }).click()
-  const jevSkeleton = page.getByLabel('Đang tải cấu hình gán nhãn', { exact: true })
+  await page.getByRole('tab', { name: 'Thêm nhãn' }).click()
+  const jevSkeleton = page.getByLabel('Đang tải cấu hình thêm nhãn', { exact: true })
   await expect(jevSkeleton).toBeVisible()
   releaseJev()
   await expect(jevSkeleton).toHaveCount(0)

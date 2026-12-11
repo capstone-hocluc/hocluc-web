@@ -17,7 +17,7 @@ export default function AiSettingsScreen() {
         <ConsoleTabsList aria-label="Cấu hình AI">
           <ConsoleTabsTrigger value="system">AI hệ thống</ConsoleTabsTrigger>
           <ConsoleTabsTrigger value="compose">Soạn đề</ConsoleTabsTrigger>
-          <ConsoleTabsTrigger value="labelling">Gán nhãn</ConsoleTabsTrigger>
+          <ConsoleTabsTrigger value="labelling">Thêm nhãn</ConsoleTabsTrigger>
         </ConsoleTabsList>
         <ConsoleTabsContent value="system">
           <AiProviderSection />

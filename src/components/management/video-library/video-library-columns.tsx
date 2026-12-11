@@ -83,7 +83,7 @@ export function videoLibraryColumns({
                 disabled={busy}
                 onClick={() => onAttach(video)}
               >
-                Gắn vào bài
+                Thêm vào bài
               </Button>
             )}
             {!readOnly && (

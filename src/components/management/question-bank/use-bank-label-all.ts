@@ -39,7 +39,7 @@ export function useBankLabelAll(onFinished: () => void) {
         .then((labelling) => {
           if (labelling.running) return
           setRunning(false)
-          setMessage('Jev đã gán nhãn xong.')
+          setMessage('Trợ lý phân loại đã thêm nhãn xong.')
           finished.current()
         })
         .catch(() => undefined)
@@ -67,7 +67,7 @@ export function useBankLabelAll(onFinished: () => void) {
         run.questions > 0 && `${run.questions} câu`,
         run.papers > 0 && `${run.papers} đề đã nạp`,
       ].filter(Boolean)
-      setMessage(`Jev đang gán nhãn ${parts.join(' và ')}.`)
+      setMessage(`Trợ lý phân loại đang thêm nhãn ${parts.join(' và ')}.`)
       setRunning(run.questions > 0)
       if (run.questions === 0) finished.current()
       setAsking(false)

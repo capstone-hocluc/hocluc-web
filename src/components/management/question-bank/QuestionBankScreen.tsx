@@ -233,7 +233,7 @@ export default function QuestionBankScreen({ readOnly = false, title, onNavigate
               </span>
             </div>
           ) : (
-            <Status tone="warning">Chưa gán</Status>
+            <Status tone="warning">Chưa thêm</Status>
           )
         },
       },
@@ -474,7 +474,7 @@ export default function QuestionBankScreen({ readOnly = false, title, onNavigate
                 tone="warning"
               />
               <StatCard
-                label="Chưa gán nhãn (toàn bộ)"
+                label="Chưa thêm nhãn (toàn bộ)"
                 value={number.format(stats.data.unlabelled)}
                 icon={ListTree}
                 tone="danger"
@@ -553,7 +553,7 @@ export default function QuestionBankScreen({ readOnly = false, title, onNavigate
                     ...old, unlabelled: old.unlabelled ? undefined : true, patternCode: undefined, page: 0,
                   }))}
                 >
-                  Chưa gán nhãn
+                  Chưa thêm nhãn
                 </Button>
                 {hasFilters && <Button appearance="ghost" size="sm" onClick={() => { setSearch(''); setQuery({ page: 0, size: 20 }) }}>Xóa bộ lọc</Button>}
               </FilterGroup>

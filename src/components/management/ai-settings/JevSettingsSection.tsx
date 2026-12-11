@@ -15,7 +15,7 @@ export default function JevSettingsSection() {
   const state = useJevSettings()
   const usage = useJevUsage()
   // One row only, so its settings start open.
-  const [open, setOpen] = useState(true)
+  const [open, setOpen] = useState(false)
   if (state.loading || usage.loading) return <JevSettingsSkeleton />
   return (
     <div className="flex flex-col gap-4">

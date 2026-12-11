@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useMemo, useState } from 'react'
 import { getErrorMessage } from '../../../lib/errors'
 import { consoleTracePath } from '../../../lib/consoleTrace'
 import { getActiveContent } from '../../../services/masterDataService'
@@ -26,6 +26,7 @@ import { optionColumns } from '../quiz/paper-layout'
 import '../quiz/quiz-paper.css'
 import BankReviewPanel from './BankReviewPanel'
 import BankAnswerPicker from './bank-answer-picker'
+import BankLabelPath, { type LabelKind } from './bank-label-path'
 import {
   BANK_STATUS_LABELS,
   BANK_STATUS_TONES,
@@ -72,15 +73,6 @@ function dialogTitle(question: BankQuestionDetail) {
   return [part, question.sourceTitle, `Câu ${question.sourceNumber}`].filter(Boolean).join(' · ')
 }
 
-function Fact({ term, children }: { term: string; children: ReactNode }) {
-  return (
-    <div className="flex min-w-0 gap-3">
-      <dt className="w-24 shrink-0 pt-0.5 text-xs text-text-tertiary">{term}</dt>
-      <dd className="m-0 min-w-0 break-words text-sm text-text-primary">{children}</dd>
-    </div>
-  )
-}
-
 function LabelPanel({
   question,
   patterns,
@@ -99,16 +91,14 @@ function LabelPanel({
   const [error, setError] = useState('')
   const byCode = useMemo(() => new Map(patterns.map(p => [p.code, p])), [patterns])
   const picked = byCode.get(patternCode)
-  const subjectId = question.categoryId ?? patterns.find((item) => item.code === label?.patternCode)?.categoryId ?? null
+  // The names live in the label set, which sits on a leaf subject (Ngữ văn) while the question may belong to the
+  // subject above it (Tiếng Việt): take the subject of the label's pattern first.
+  const subjectId = byCode.get(label?.patternCode ?? '')?.categoryId ?? question.categoryId ?? null
   const master = useScheduleResource(subjectId ? `question-master:${subjectId}` : null, () => getActiveContent(subjectId!))
   const lessons = useScheduleResource(label?.primarySkillCode ? `question-lessons:${label.primarySkillCode}` : null,
     () => findByLabel({ skillCode: label!.primarySkillCode! }))
-  function labelLink(kind: 'domains' | 'patterns' | 'skills' | 'microSkills', code: string | null, fallback?: string | null) {
-    if (!code) return '—'
-    const name = master.data?.[kind].find((item) => item.code === code)?.nameVi ?? fallback
-    const text = name ? `${code} · ${name}` : code
-    return subjectId ? <a className="text-brand-500 hover:underline" href={consoleTracePath('taxonomy', { categoryId: subjectId, kind, code })}>{text}</a> : text
-  }
+  const nameOf = (kind: LabelKind, code: string | null, fallback?: string | null) =>
+    (code ? master.data?.[kind].find((item) => item.code === code)?.nameVi : null) ?? fallback ?? null
 
   async function save() {
     if (!patternCode || busy) return
@@ -128,31 +118,44 @@ function LabelPanel({
 
   return (
     <section aria-label="Phân loại" className="flex flex-col gap-4 rounded-xl border border-card-border p-4">
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="m-0 text-sm font-semibold text-text-primary">Phân loại</h3>
         {label ? (
           <Status tone={label.labelSource === 'MANUAL' ? 'info' : 'neutral'}>
-            {label.labelSource === 'MANUAL' ? 'Gán thủ công' : `Jev · ${confidenceText(label)}`}
+            {label.labelSource === 'MANUAL' ? 'Thêm thủ công' : `Trợ lý phân loại · ${confidenceText(label)}`}
           </Status>
         ) : (
-          <Status tone="warning">Chưa gán nhãn</Status>
+          <Status tone="warning">Chưa thêm nhãn</Status>
         )}
       </div>
       {label && (
-        <dl className="m-0 flex flex-col gap-3">
-          <Fact term="Phần">{partLabel(label.partCode)}</Fact>
-          <Fact term="Lĩnh vực">{labelLink('domains', label.domainCode, label.domainNameVi)}</Fact>
-          <Fact term="Dạng câu">{labelLink('patterns', label.patternCode, label.patternNameVi)}</Fact>
-          <Fact term="Kỹ năng">{labelLink('skills', label.primarySkillCode)}</Fact>
-          <Fact term="Kỹ năng nhỏ">{labelLink('microSkills', label.microSkillCode)}</Fact>
-        </dl>
+        <>
+          <p className="m-0 text-xs text-text-tertiary">
+            Phần thi <span className="font-medium text-text-secondary">{partLabel(label.partCode)}</span>
+          </p>
+          {master.status === 'loading' ? (
+            <div className="flex flex-col gap-3" role="status" aria-label="Đang tải nhãn">
+              {[0, 1, 2, 3].map((row) => <Skeleton key={row} className="h-9 w-full" />)}
+            </div>
+          ) : (
+            <BankLabelPath
+              subjectId={subjectId}
+              steps={[
+                { kind: 'domains', term: 'Lĩnh vực', code: label.domainCode, name: nameOf('domains', label.domainCode, label.domainNameVi) },
+                { kind: 'patterns', term: 'Dạng câu', code: label.patternCode, name: nameOf('patterns', label.patternCode, label.patternNameVi) },
+                { kind: 'skills', term: 'Kỹ năng', code: label.primarySkillCode, name: nameOf('skills', label.primarySkillCode) },
+                { kind: 'microSkills', term: 'Kỹ năng nhỏ', code: label.microSkillCode, name: nameOf('microSkills', label.microSkillCode) },
+              ]}
+            />
+          )}
+        </>
       )}
       {label?.primarySkillCode && (
-        <section className="flex min-w-0 flex-col gap-2">
-          <h4 className="font-semibold text-text-primary">Bài học dạy kỹ năng này</h4>
+        <section className="flex min-w-0 flex-col gap-2 border-t border-card-border pt-3">
+          <h4 className="m-0 text-xs font-medium text-text-tertiary">Bài học dạy kỹ năng này</h4>
           {lessons.status === 'loading' && <><Skeleton className="h-5 w-full" /><Skeleton className="h-5 w-3/4" /></>}
           {lessons.status === 'error' && <Notice tone="danger">{lessons.errorMessage}</Notice>}
-          {lessons.status === 'ready' && lessons.data?.length === 0 && <span className="text-text-tertiary">Chưa có bài học</span>}
+          {lessons.status === 'ready' && lessons.data?.length === 0 && <span className="text-sm text-text-tertiary">Chưa có bài học</span>}
           {lessons.data && [...new Map(lessons.data.map((lesson) => [lesson.lessonId, lesson])).values()].map((lesson) => (
             <a key={lesson.lessonId} className="break-words text-sm text-brand-500 hover:underline"
               href={consoleTracePath('courses', { courseId: lesson.courseId, tab: 'content' })}>
@@ -164,7 +167,7 @@ function LabelPanel({
       {!readOnly && !editing && (
         <div>
           <Button size="sm" appearance="outline" onClick={() => setEditing(true)}>
-            {label ? 'Sửa nhãn' : 'Gán nhãn'}
+            {label ? 'Sửa nhãn' : 'Thêm nhãn'}
           </Button>
         </div>
       )}

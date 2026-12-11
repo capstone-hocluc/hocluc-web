@@ -1,3 +1,6 @@
+import { useState } from 'react'
+import { ConsoleTabs, ConsoleTabsContent, ConsoleTabsList, ConsoleTabsTrigger } from '../../components/console/tabs'
+import TeacherAvailabilityRegistration from '../../components/teacher/TeacherAvailabilityRegistration'
 import Notice from '../../components/console/notice'
 import TeacherScheduleMakeups from '../../components/teacher/booking/TeacherScheduleMakeups'
 import TeacherPageHeader from '../../components/teacher/TeacherPageHeader'
@@ -11,6 +14,8 @@ import ScheduleResourceState from '../../components/console/schedule/schedule-re
 import WeekNavigator from '../../components/console/schedule/week-navigator'
 import LiveScheduleSkeleton from '../../components/console/schedule/live-schedule-skeleton'
 import LiveWeekGrid from '../../components/console/schedule/live-week-grid'
+import LiveClassListView from '../../components/console/schedule/live-class-list-view'
+import ScheduleViewToggle from '../../components/console/schedule/schedule-view-toggle'
 import LiveClassContentDialog from '../../components/console/schedule/live-class-content-dialog'
 import { FilterToolbar } from '../../components/console/filter-toolbar'
 import { useTeacherSchedule } from '../../hooks/useTeacherSchedule'
@@ -19,6 +24,7 @@ import { teacherNeedsZoom, type ConsoleLiveClass } from '../../services/liveClas
 
 export default function TeacherSchedulePage() {
   const t = useTeacherSchedule()
+  const [view, setView] = useState<'week' | 'list'>('list')
   const weekLabel = formatWeekRangeLabel(t.weekStart)
   const zoomMissing = teacherNeedsZoom(t.zoomAccount)
   const startLabelOf = (liveClass: ConsoleLiveClass) =>
@@ -27,6 +33,13 @@ export default function TeacherSchedulePage() {
   return (
     <div className="space-y-5">
       <TeacherPageHeader title="Lịch dạy" />
+      <ConsoleTabs defaultValue={new URLSearchParams(window.location.search).has('availabilityRound') ? 'availability' : 'teaching'}>
+        <ConsoleTabsList aria-label="Lịch giảng viên">
+          <ConsoleTabsTrigger value="teaching">Lịch dạy</ConsoleTabsTrigger>
+          <ConsoleTabsTrigger value="availability">Đăng ký lịch rảnh</ConsoleTabsTrigger>
+        </ConsoleTabsList>
+        <ConsoleTabsContent value="availability"><TeacherAvailabilityRegistration /></ConsoleTabsContent>
+        <ConsoleTabsContent value="teaching">
 
       {t.notice && <Notice tone="info">{t.notice}</Notice>}
 
@@ -61,10 +74,10 @@ export default function TeacherSchedulePage() {
                   label={weekLabel}
                   onPrev={t.goPrevWeek}
                   onNext={t.goNextWeek}
-                  onThisWeek={t.goThisWeek}
                 />
+                <ScheduleViewToggle view={view} onChange={setView} />
               </FilterToolbar>
-              <LiveWeekGrid
+              {view === 'week' ? <LiveWeekGrid
                 bare
                 weekStart={t.weekStart}
                 classes={t.weekClasses}
@@ -72,7 +85,7 @@ export default function TeacherSchedulePage() {
                 onSelect={(item) => t.setSelectedClass(item)}
                 mode="teacher"
                 showLegend={false}
-              />
+              /> : <LiveClassListView classes={t.weekClasses} selectedId={t.selectedClass?.id} onSelect={t.setSelectedClass} />}
             </section>
             <div className="flex w-full shrink-0 flex-col gap-5 lg:w-[320px]">
               <TeacherZoomCard
@@ -97,6 +110,7 @@ export default function TeacherSchedulePage() {
       {t.selectedClass && (
         <TeacherClassDetailDialog
           liveClass={t.selectedClass}
+          nowMs={t.nowMs}
           busy={t.busy}
           canStart={t.canOpenClass(t.selectedClass)}
           startLabel={startLabelOf(t.selectedClass)}
@@ -158,6 +172,8 @@ export default function TeacherSchedulePage() {
           }}
         />
       )}
+        </ConsoleTabsContent>
+      </ConsoleTabs>
     </div>
   )
 }

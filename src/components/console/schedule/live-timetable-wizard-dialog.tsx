@@ -168,6 +168,8 @@ function LiveTimetableWizardBody({
             onStartDateChange={wizard.setStartDate}
             endDate={wizard.endDate}
             onEndDateChange={wizard.setEndDate}
+            earliestDate={wizard.earliestDate}
+            courseEnd={wizard.courseEnd}
             slots={wizard.slots}
             onSlotsChange={wizard.setSlots}
             recurringAvailability={wizard.availability?.recurringSlots ?? []}

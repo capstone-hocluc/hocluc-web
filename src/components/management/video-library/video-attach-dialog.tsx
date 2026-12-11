@@ -32,7 +32,7 @@ export default function VideoAttachDialog({
   const lessonTitles = useRef(new Map<string, string>())
 
   async function attach() {
-    if (!lessonId || busy) return
+    if (!lessonId || busy || used.has(lessonId)) return
     setBusy(true)
     setError('')
     try {
@@ -47,7 +47,7 @@ export default function VideoAttachDialog({
   return (
     <ConsoleDialog
       open
-      title="Gắn vào bài"
+      title="Thêm vào bài"
       onClose={onClose}
       maxWidth={560}
       dismissable={!busy}
@@ -57,7 +57,7 @@ export default function VideoAttachDialog({
             Hủy
           </Button>
           <Button onClick={() => void attach()} disabled={busy || !lessonId || used.has(lessonId)}>
-            {busy ? 'Đang gắn...' : 'Gắn vào bài'}
+            {busy ? 'Đang thêm...' : 'Thêm vào bài'}
           </Button>
         </>
       }

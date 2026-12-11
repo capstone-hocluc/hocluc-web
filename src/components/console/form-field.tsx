@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { cn } from '../../lib/cn'
 
 // Native controls keep FormData-driven forms simple; these classes give them the NextAdmin look.
 export const fieldControlClass =
@@ -20,12 +21,14 @@ interface FieldProps {
   hint?: ReactNode
   /** Shows the star; the control itself decides whether the browser enforces it. */
   required?: boolean
+  /** Layout classes for the wrapper, such as a width cap. */
+  className?: string
   children: ReactNode
 }
 
-function Field({ label, hint, required, children }: FieldProps) {
+function Field({ label, hint, required, className, children }: FieldProps) {
   return (
-    <label className="flex flex-col gap-2 text-sm font-medium text-text-primary">
+    <label className={cn('flex flex-col gap-2 text-sm font-medium text-text-primary', className)}>
       <span>
         {label}
         {required && <RequiredMark />}

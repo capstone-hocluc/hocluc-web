@@ -7,8 +7,9 @@ import KeyFacts from '../console/detail/key-facts'
 import LiveClassAdmissionsSection from '../console/schedule/live-class-admissions-section'
 import LiveClassStatus from '../console/schedule/live-class-status'
 import LiveClassRecordingLink from '../live-room/LiveClassRecordingLink'
+import TeacherAbsenceReport from './TeacherAbsenceReport'
 import { useScheduleResource } from '../../hooks/useScheduleResource'
-import { getLiveClassAdmissions, type ConsoleLiveClass } from '../../services/liveClassService'
+import { getLiveClassAdmissions, isManagerAssigned, type ConsoleLiveClass } from '../../services/liveClassService'
 import {
   dateKeyOfInstant,
   formatClockFromInstant,
@@ -19,6 +20,7 @@ import {
 
 interface Props {
   liveClass: ConsoleLiveClass
+  nowMs: number
   busy: boolean
   canStart: boolean
   /** "Vào dạy", or "Mở lớp từ HH:mm" while the class cannot be opened yet. */
@@ -38,6 +40,7 @@ interface Props {
 
 export default function TeacherClassDetailDialog({
   liveClass,
+  nowMs,
   busy,
   canStart,
   startLabel,
@@ -77,7 +80,7 @@ export default function TeacherClassDetailDialog({
               Nội dung buổi
             </Button>
           )}
-          {isScheduled && (
+          {isScheduled && !isManagerAssigned(liveClass) && (
             <>
               <Button
                 type="button"
@@ -119,6 +122,7 @@ export default function TeacherClassDetailDialog({
       }
     >
       <div className="flex flex-col gap-4">
+        <TeacherAbsenceReport classId={liveClass.id} canReport={isScheduled && Date.parse(liveClass.startTime) > nowMs && liveClass.published !== false} />
         <div className="flex flex-wrap items-center gap-2">
           <LiveClassStatus status={liveClass.status} published={liveClass.published} />
           <LiveClassRecordingLink liveClass={liveClass} teacher />
@@ -127,7 +131,7 @@ export default function TeacherClassDetailDialog({
           {liveClass.makeupForId && <Status tone="info">Buổi bù</Status>}
         </div>
 
-        {!canMove && isScheduled && <Notice tone="info">{moveDeadlineText}</Notice>}
+        {!isManagerAssigned(liveClass) && !canMove && isScheduled && <Notice tone="info">{moveDeadlineText}</Notice>}
 
         {(absent || liveClass.lateCancel) && (
           <Notice tone="warning">

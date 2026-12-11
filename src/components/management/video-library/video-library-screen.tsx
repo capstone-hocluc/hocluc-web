@@ -192,7 +192,7 @@ export default function VideoLibraryScreen({
           onClose={() => setAttaching(null)}
           onAttached={(lessonTitle) => {
             setAttaching(null)
-            setNotice(`Đã gắn video vào bài "${lessonTitle}".`)
+            setNotice(`Đã thêm video vào bài "${lessonTitle}".`)
             resource.reload()
           }}
         />

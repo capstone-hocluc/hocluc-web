@@ -11,6 +11,6 @@ export function useComposeSettings() {
   function apply(data: ComposeSettings) { setSettings(data); setForm({ ...data.values, mathSandboxUrl: data.values.mathSandboxUrl ?? '' }) }
   useEffect(() => { let active = true; composeSettingsService.get().then(data => { if (active) apply(data) }).catch(e => { if (active) setError(e instanceof Error ? e.message : 'Không thể tải thông số soạn đề.') }).finally(() => { if (active) setLoading(false) }); return () => { active = false } }, [])
   function update<K extends keyof ComposeValues>(key: K, value: ComposeValues[K]) { setForm(current => ({ ...current, [key]: value })); setMessage('') }
-  async function save() { setBusy(true); setError(''); setMessage(''); try { apply(await composeSettingsService.save(form)); setMessage('Đã lưu thông số soạn đề.') } catch (e) { setError(e instanceof Error ? e.message : 'Không thể lưu thông số soạn đề.') } finally { setBusy(false) } }
+  async function save(values: ComposeValues = form) { setBusy(true); setError(''); setMessage(''); try { apply(await composeSettingsService.save(values)); setMessage('Đã lưu thông số soạn đề.'); return true } catch (e) { setError(e instanceof Error ? e.message : 'Không thể lưu thông số soạn đề.') } finally { setBusy(false) } }
   return { form, settings, loading, busy, error, message, update, save }
 }
