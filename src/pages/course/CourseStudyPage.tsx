@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
 import CourseOverview from '../../components/student/course/CourseOverview'
-import NextLiveClassCard from '../../components/student/course/NextLiveClassCard'
 import StudyCurriculum from '../../components/student/course/StudyCurriculum'
 import CourseLiveClassesTab from '../../components/student/course/CourseLiveClassesTab'
 import CourseTutorMascot from '../../components/student/course/CourseTutorMascot'
 import CourseExamsTab from '../../components/student/course/CourseExamsTab'
+import LiveStrip from '../../components/student/live/LiveStrip'
 import StudyReviewButton from '../../components/course/reviews/StudyReviewButton'
 import ResourceState from '../../components/student/common/ResourceState'
 import StudentPageContainer from '../../components/student/layout/StudentPageContainer'
@@ -13,7 +13,8 @@ import Button from '../../components/ui/Button'
 import { BookOpen, CalendarDays, FileQuestion } from '../../components/console/icons'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../components/ui/Tabs'
 import { usePageResource } from '../../hooks/usePageResource'
-import { getCourseStudy } from '../../services/courseService'
+import { mergeCourseLiveClasses, useLiveStrip } from '../../hooks/useLiveStrip'
+import { getCourseLiveClasses, getCourseStudy } from '../../services/courseService'
 import AppLink from '../../components/landing-page/AppLink'
 import styles from '../../components/student/course/CourseStudyAppearance.module.css'
 
@@ -61,6 +62,11 @@ function CourseStudyPage({
     return isStudyTab(tab) ? tab : 'content'
   })
   const [reminderDismissed, setReminderDismissed] = useState(false)
+  // Only this course's classes, and only once the study page itself is readable.
+  const liveStrip = useLiveStrip(
+    status === 'ready' ? `course-live-strip:${courseId}` : null,
+    () => getCourseLiveClasses(courseId).then(mergeCourseLiveClasses)
+  )
   useEffect(() => {
     const search = new URLSearchParams(window.location.search)
     if (search.get('tab') !== 'plan') return
@@ -126,6 +132,11 @@ function CourseStudyPage({
           className="flex flex-col gap-6"
         >
           <CourseOverview study={study} onBack={onBackToMyCourses} onOpenLesson={onOpenLesson} />
+          <LiveStrip
+            classes={liveStrip.classes}
+            loading={liveStrip.loading}
+            onChanged={liveStrip.reload}
+          />
           {study.showPlacementReminder && !reminderDismissed && <aside className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line-card bg-surface p-4" aria-label="Nhắc thi thử miễn phí">
             <div><h2 className="font-semibold">Thử sức trước khi bắt đầu học</h2><p className="mt-1 text-sm text-text-secondary">Làm đề miễn phí của khóa để xem đánh giá năng lực. Bạn vẫn có thể tiếp tục học ngay.</p></div>
             <div className="flex flex-wrap gap-2"><Button size="sm" appearance="outline" onClick={() => setReminderDismissed(true)}>Để sau</Button><Button asChild size="sm"><AppLink href={`/student/assessments?tab=free&course=${encodeURIComponent(courseId)}`}>Xem đề miễn phí</AppLink></Button></div>
@@ -146,11 +157,6 @@ function CourseStudyPage({
 
             <div className={styles.tabPanel}>
               <TabsContent value="content" className="flex flex-col gap-5">
-                {study.nextLiveClass && (
-                  <div className="grid grid-cols-[repeat(auto-fit,minmax(min(320px,100%),1fr))] gap-5">
-                    <NextLiveClassCard liveClass={study.nextLiveClass} onChanged={reload} />
-                  </div>
-                )}
                 <StudyCurriculum
                   phases={study.phases}
                   currentLessonId={study.continueLessonId}

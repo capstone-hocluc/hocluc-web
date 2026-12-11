@@ -20,6 +20,8 @@ export interface ConsoleLiveClass {
   phaseName?: string | null
   teacherId?: string | null
   teacherName?: string | null
+  /** Browser link to the teacher's picture; null without one, absent from older backends. */
+  teacherAvatarUrl?: string | null
   instructorName?: string | null
   meetingUrl?: string | null
   startUrl?: string | null
