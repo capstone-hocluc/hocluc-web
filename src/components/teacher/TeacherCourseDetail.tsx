@@ -5,7 +5,7 @@ import { ConsoleTabs, ConsoleTabsContent, ConsoleTabsList, ConsoleTabsTrigger } 
 import ScheduleResourceState from '../console/schedule/schedule-resource-state'
 import CourseContentPanel from '../management/crud/course-content-panel'
 import TeacherPageHeader from './TeacherPageHeader'
-import TeacherCourseStudents from './TeacherCourseStudents'
+import CourseStudentsPanel from '../course-students/CourseStudentsPanel'
 import { useScheduleResource } from '../../hooks/useScheduleResource'
 import { getAdminCourse, type CourseAdmin } from '../../services/courseAdminService'
 import { getContentSections } from '../../services/contentSectionService'
@@ -54,7 +54,7 @@ export default function TeacherCourseDetail({ course, onBack }: Props) {
               />
             </ConsoleTabsContent>
             <ConsoleTabsContent value="students">
-              {tab === 'students' && <TeacherCourseStudents courseId={course.id} />}
+              {tab === 'students' && <CourseStudentsPanel scope="teacher" courseId={course.id} />}
             </ConsoleTabsContent>
           </ConsoleTabs>
         )}

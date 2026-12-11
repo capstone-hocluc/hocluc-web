@@ -179,6 +179,56 @@ test.describe('staff moderation', () => {
     expect(visibility).toEqual([{ hidden: true, reason: 'Quảng cáo' }])
     await expect(page.getByRole('table').getByText('Đã ẩn', { exact: true })).toBeVisible()
   })
+
+  test('staff list the students of a course with e-mails and open one learning profile', async ({ page }) => {
+    await installCrudFixture(page)
+    const profiles: string[] = []
+    await page.route(`**/api/v1/admin/courses/${IDS.main}/students?**`, (route) =>
+      respond(route, {
+        content: [{ studentId: USER, fullName: 'Nguyễn Minh Anh', avatarUrl: null, email: 'minh@example.invalid',
+          enrolledAt: '2026-10-17T00:00:00Z', progressPercentage: 40 }],
+        pageNumber: 0, pageSize: 20, totalElements: 1, totalPages: 1, last: true,
+      })
+    )
+    await page.route(`**/api/v1/admin/courses/${IDS.main}/students/${USER}`, (route) => {
+      profiles.push(route.request().url())
+      return respond(route, {
+        studentId: USER, fullName: 'Nguyễn Minh Anh', avatarUrl: null, email: 'minh@example.invalid',
+        courseId: IDS.main, courseTitle: 'MAIN Toán',
+        enrollment: { status: 'ACTIVE', type: 'PURCHASED', enrolledAt: '2026-10-17T00:00:00Z', startedAt: null,
+          completedAt: null, expiresAt: '2027-10-17T00:00:00Z' },
+        progress: { lessonCount: 5, completedLessonCount: 2, percentage: 40, lastActivityAt: '2026-11-20T03:00:00Z' },
+        chapters: [
+          { courseId: IDS.main, courseTitle: 'MAIN Toán', chapterId: 'c1', title: 'Hàm số', lessonCount: 3, completedLessonCount: 2 },
+          { courseId: 'gift', courseTitle: 'Khóa tặng Hình học', chapterId: 'c2', title: 'Tam giác', lessonCount: 2, completedLessonCount: 0 },
+        ],
+        quizzes: [{ quizId: 'q1', title: 'Đề thi thử số 1', type: 'EXAM', attemptCount: 2, bestPercentage: 72.5,
+          lastPercentage: 60, passed: true, lastSubmittedAt: '2026-11-19T03:00:00Z' }],
+        competency: { examCount: 1, overallPercentage: 72.5, level: 'INTERMEDIATE', weakCategoryName: 'Hình học',
+          strongCategoryName: 'Đại số', categories: [{ categoryId: 'k1', categoryName: 'Đại số', correctCount: 8,
+            totalCount: 10, percentage: 80 }], pendingExams: [] },
+      })
+    })
+
+    await page.goto('/staff/courses')
+    await page.getByRole('button', { name: 'MAIN Toán', exact: true }).click()
+    await page.getByRole('tab', { name: 'Học viên', exact: true }).click()
+    const row = page.getByRole('row', { name: /Nguyễn Minh Anh/ })
+    await expect(row).toContainText('minh@example.invalid')
+    await expect(row).toContainText('40%')
+
+    await row.getByRole('button', { name: 'Xem hồ sơ học tập của Nguyễn Minh Anh' }).click()
+    const sheet = page.getByRole('dialog', { name: 'Hồ sơ học tập' })
+    await expect(sheet.getByText('Đã hoàn thành 2/5 bài học')).toBeVisible()
+    await expect(sheet.getByText('Khóa tặng Hình học')).toBeVisible()
+    const quiz = sheet.getByRole('listitem').filter({ hasText: 'Đề thi thử số 1' })
+    await expect(quiz).toContainText('Đề thi thử · 2 lần làm')
+    await expect(quiz).toContainText('73%')
+    await expect(quiz.getByText('Đạt', { exact: true })).toBeVisible()
+    await expect(sheet.getByText('Năng lực qua đề thi thử')).toBeVisible()
+    await expect(sheet.getByText('Trung bình', { exact: true })).toBeVisible()
+    expect(profiles).toHaveLength(1)
+  })
 })
 
 test.describe('study page', () => {

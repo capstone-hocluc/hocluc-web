@@ -33,6 +33,7 @@ import CourseSectionsPanel from './course-sections-panel'
 import { assignSectionPhase } from '../../../services/courseAdminService'
 import CourseInstructorsPanel from './course-instructors-panel'
 import CourseReviewsPanel from './course-reviews-panel'
+import CourseStudentsPanel from '../../course-students/CourseStudentsPanel'
 import CourseContentPanel from './course-content-panel'
 import CourseOutcomesPanel from './course-outcomes-panel'
 import ContentSectionsPanel from './content-sections-panel'
@@ -132,10 +133,12 @@ export default function CourseDetailScreen({
   const sectionsResource = useScheduleResource(`content-sections:${id}`, () =>
     getContentSections(id)
   )
-  const [tab, setTab] = useState<CourseStepTab | 'instructors' | 'reviews'>(initialTab)
+  const [tab, setTab] = useState<CourseStepTab | 'instructors' | 'students' | 'reviews'>(initialTab)
   const [overviewTab, setOverviewTab] = useState('info')
   // Teachers teach; moderating what students wrote is for staff, managers and administrators.
   const canModerateReviews = profile?.role !== undefined && profile.role !== 'TEACHER'
+  // Staff, managers and administrators see who studies every course; teachers read their own classes elsewhere.
+  const canSeeStudents = canModerateReviews
   const [chapters, setChapters] = useState<ChapterAdmin[] | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -378,6 +381,7 @@ export default function CourseDetailScreen({
                   <ConsoleTabsTrigger value="gifts">Khóa trong lộ trình</ConsoleTabsTrigger>
                 )}
                 <ConsoleTabsTrigger value="instructors">Giảng viên</ConsoleTabsTrigger>
+                {canSeeStudents && <ConsoleTabsTrigger value="students">Học viên</ConsoleTabsTrigger>}
                 {canModerateReviews && (
                   <ConsoleTabsTrigger value="reviews">Đánh giá</ConsoleTabsTrigger>
                 )}
@@ -508,6 +512,13 @@ export default function CourseDetailScreen({
                   remove={remove}
                 />
               </ConsoleTabsContent>
+
+              {canSeeStudents && (
+                <ConsoleTabsContent value="students">
+                  {/* Loaded only once opened, like the reviews. */}
+                  {tab === 'students' && <CourseStudentsPanel scope="admin" courseId={course.id} />}
+                </ConsoleTabsContent>
+              )}
 
               {canModerateReviews && (
                 <ConsoleTabsContent value="reviews">
