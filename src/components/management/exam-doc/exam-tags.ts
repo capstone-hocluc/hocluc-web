@@ -46,8 +46,10 @@ export const ExamTags = Extension.create({
     ]
   },
   addGlobalAttributes() {
+    // A tag names one block: a line split from it (Enter) does not take it, or one question would be named twice.
     const tag = (name: string, attribute: string) => ({
       default: null,
+      keepOnSplit: false,
       parseHTML: (element: HTMLElement) => element.getAttribute(attribute),
       renderHTML: (attributes: Record<string, unknown>) =>
         attributes[name] ? { [attribute]: String(attributes[name]) } : {},
@@ -65,6 +67,18 @@ export const ExamTags = Extension.create({
         // The answer key written after the end line: 'table' (BẢNG ĐÁP ÁN) or 'guide' (HƯỚNG DẪN GIẢI).
         types: ['paragraph', 'heading', 'table', 'pageBreak'],
         attributes: { examKey: tag('examKey', 'data-exam-key') },
+      },
+      {
+        // An option of a quiz question the author marked right (a lettered option, or an "A. …" line).
+        types: ['choiceCell', 'paragraph'],
+        attributes: {
+          examCorrect: {
+            default: null,
+            keepOnSplit: false,
+            parseHTML: (element: HTMLElement) => (element.getAttribute('data-exam-correct') === 'true' ? true : null),
+            renderHTML: (attributes: Record<string, unknown>) => (attributes.examCorrect ? { 'data-exam-correct': 'true' } : {}),
+          },
+        },
       },
       {
         // The cover above a whole exam's first part: the table of how it is taken, then its structure.

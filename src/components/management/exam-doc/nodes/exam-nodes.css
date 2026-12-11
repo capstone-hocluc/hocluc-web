@@ -144,3 +144,33 @@
     outline: 0;
   }
 }
+
+/*
+ * The option marked right, while the author writes the quiz: its letter in a green ring. Only on a sheet being
+ * written, so a printout or a student's paper never shows it.
+ */
+.ProseMirror[contenteditable='true'] .exam-choice-cell[data-exam-correct] > .exam-choice-label,
+.ProseMirror[contenteditable='true'] p[data-exam-correct]::before {
+  border-radius: 999px;
+  background: var(--color-success-50, #ecfdf3);
+  box-shadow: 0 0 0 2px var(--color-success-500, #12b76a);
+  color: var(--color-success-700, #027a48);
+}
+
+.ProseMirror[contenteditable='true'] p[data-exam-correct]::before {
+  content: '✓';
+  margin-right: 0.35em;
+  padding: 0 0.3em;
+  font-weight: 700;
+}
+
+/* On a quiz sheet the letter is what marks an option right: it shows it can be clicked. */
+.exam-mark-answers .ProseMirror[contenteditable='true'] .exam-choice-label {
+  cursor: pointer;
+  padding: 0 0.15em;
+}
+
+.exam-mark-answers .ProseMirror[contenteditable='true'] .exam-choice-label:hover {
+  border-radius: 999px;
+  box-shadow: 0 0 0 1px var(--color-success-500, #12b76a);
+}

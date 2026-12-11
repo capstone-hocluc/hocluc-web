@@ -63,6 +63,11 @@ html:not([data-theme='dark']) .exam-doc-ui {
   word-break: break-word;
 }
 
+/* The page being typed on has no focus ring, also inside the console, whose focus ring is on every focused element. */
+.exam-doc-sheet .exam-doc-content.ProseMirror:focus-visible {
+  outline: none;
+}
+
 /* Spacer before a block that starts the next sheet: the rest of the sheet, its bottom margin, the gap, the next top margin. */
 .exam-doc-content > .exam-doc-page-gap {
   display: block;

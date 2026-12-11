@@ -13,6 +13,7 @@ import { LiveDraftWidget } from './nodes/live-draft-widget'
 import { AiSuggestions } from './nodes/ai-suggestions'
 import { EXAM_NODES } from './nodes'
 import { ExamPagination } from './pagination'
+import { AnswerMarks } from './nodes/answer-marks'
 
 export interface ExamDocExtensionOptions {
   /** Opens the formula at `pos` for editing. Must be stable: it is fixed into the editor when the editor is built. */
@@ -21,13 +22,15 @@ export interface ExamDocExtensionOptions {
   onInsertFormula?: MathOptions['onInsert']
   /** Page count of the A4 print layout, reported when it changes. Must be stable, like `onEditFormula`. */
   onPages: (pages: number) => void
+  /** A quiz written on the sheet: its options are marked right by clicking their letter. */
+  markAnswers?: boolean
 }
 
 /**
  * The nodes, marks and helpers of an exam document. The document editor and the read-only editor that shows an exam
  * variant are both built from this list, so a variant always holds and shows whatever the document can.
  */
-export function examDocExtensions({ onEditFormula, onInsertFormula, onPages }: ExamDocExtensionOptions): AnyExtension[] {
+export function examDocExtensions({ onEditFormula, onInsertFormula, onPages, markAnswers = false }: ExamDocExtensionOptions): AnyExtension[] {
   return [
     StarterKit.configure({
       heading: { levels: [1, 2, 3, 4] },
@@ -54,6 +57,7 @@ export function examDocExtensions({ onEditFormula, onInsertFormula, onPages }: E
     LiveDraftWidget,
     AiSuggestions,
     ExamPagination.configure({ onPages }),
+    AnswerMarks.configure({ enabled: markAnswers }),
     ...EXAM_NODES,
   ]
 }

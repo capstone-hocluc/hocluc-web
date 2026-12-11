@@ -159,6 +159,8 @@ export interface SaveTeacherQuestionRequest {
 }
 
 export interface TeacherQuizSectionSpec {
+  /** An existing section, kept with its id; none for a new one. */
+  id?: string
   title: string
   categoryId?: string
   suggestedMinutes?: number
@@ -236,6 +238,42 @@ export const quizPath = (quizId?: string) =>
 export function getTeacherQuizzes(courseId?: string): Promise<TeacherQuizRecord[]> {
   const query = courseId ? `?courseId=${encodeURIComponent(courseId)}` : ''
   return requireData(`${quizPath()}${query}`, 'Không thể tải danh sách bài kiểm tra.')
+}
+
+/** One question of a sheet save: a known one by id (with its words only when they changed), a new one by key. */
+export interface QuizSheetQuestion {
+  id?: string
+  key?: string
+  /** The passage it reads from: the group's id or key. */
+  group?: string
+  question?: SaveTeacherQuestionRequest
+}
+
+export interface QuizSheetSave {
+  version: number
+  content: Record<string, unknown>
+  questions: QuizSheetQuestion[]
+  groups: Array<{ id?: string; key?: string; instruction?: string; passage?: string }>
+  sections: TeacherQuizSectionSpec[]
+}
+
+export interface QuizSheet {
+  /** Null for a quiz never written as a sheet. */
+  content: Record<string, unknown> | null
+  version: number
+  /** After a save: the ids of the new questions and passages, by the keys the sheet gave them. */
+  ids: Record<string, string>
+  /** After a save: the quiz as it now is. */
+  editor: TeacherQuizEditor | null
+}
+
+export function getQuizSheet(quizId: string): Promise<QuizSheet> {
+  return requireData(`${quizPath(quizId)}/sheet`, 'Không tải được trang đề.')
+}
+
+/** Saves the sheet with the questions, passages and parts it holds, at once. A 409 means it was saved elsewhere since. */
+export function saveQuizSheet(quizId: string, body: QuizSheetSave): Promise<QuizSheet> {
+  return requireData(`${quizPath(quizId)}/sheet`, 'Không lưu được trang đề.', { method: 'PUT', body })
 }
 
 export function getTeacherQuiz(quizId: string): Promise<TeacherQuizEditor> {

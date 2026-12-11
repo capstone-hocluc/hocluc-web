@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { ApiError } from '../../../lib/api'
 import { isCourseQuizType } from '../../../lib/quiz-types'
 import { useQuizAccess } from '../../../hooks/useQuizAccess'
@@ -32,6 +32,12 @@ export function useQuizEditor(initial: TeacherQuizEditor, onSaved: (message: str
   const access = useQuizAccess()
   const [original, setOriginal] = useState(initial)
   const [baseline, setBaseline] = useState(() => editorBaseline(initial))
+  const [loadedFrom, setLoadedFrom] = useState(initial)
+  // Saves the quiz's sheet (see QuizDocSheet), when its questions are written on it; resolves to the quiz as saved.
+  const sheetFlush = useRef<(() => Promise<TeacherQuizEditor | null>) | null>(null)
+  const attachSheet = useCallback((flush: (() => Promise<TeacherQuizEditor | null>) | null) => {
+    sheetFlush.current = flush
+  }, [])
   const quiz = original.quiz
   const courseQuiz = isCourseQuizType(quiz.type)
   const [settings, setSettings] = useState(baseline.settings)
@@ -68,7 +74,8 @@ export function useQuizEditor(initial: TeacherQuizEditor, onSaved: (message: str
   const [kind, setKind] = useState(savedKind)
   const [heldForSavedKind, setHeldForSavedKind] = useState<Pick<ExamSettings, 'practiceAllowed' | 'duration'> | null>(null)
   // Append only reloads a clean form, so the new snapshot is also the new baseline.
-  if (baseline.snapshot !== initial) {
+  if (loadedFrom !== initial) {
+    setLoadedFrom(initial)
     const next = editorBaseline(initial)
     setBaseline(next)
     setOriginal(initial)
@@ -218,7 +225,18 @@ export function useQuizEditor(initial: TeacherQuizEditor, onSaved: (message: str
     if (entry) moveQuestion(entry.section.clientId, id, direction)
   }
 
-  function validateSave(publish: boolean): boolean {
+  /**
+   * The sheet saved its questions: they are the quiz's now, for the question list, the checks before publishing and the
+   * assistant. What is typed in the settings stays as it is.
+   */
+  function adoptSaved(saved: TeacherQuizEditor) {
+    const next = editorBaseline(saved)
+    setOriginal(saved)
+    setBaseline((current) => ({ ...next, settings: current.settings, signature: JSON.stringify({ settings: current.settings, sections: next.sections }) }))
+    setSections(next.sections)
+  }
+
+  function validateSave(publish: boolean, current = sections, saved = original): boolean {
     const settingsErrors = courseQuiz ? courseQuizFieldErrors(settings) : {}
     const settingsError = courseQuiz
       ? Object.values(settingsErrors)[0]
@@ -231,7 +249,7 @@ export function useQuizEditor(initial: TeacherQuizEditor, onSaved: (message: str
     }
 
     if (canEditContent) {
-      const problem = quizQuestionProblem(sections, original, { publish, courseQuiz, fixedStructure: structureReadOnly })
+      const problem = quizQuestionProblem(current, saved, { publish, courseQuiz, fixedStructure: structureReadOnly })
       if (problem.message) {
         setFieldErrors({})
         setError(problem.message)
@@ -246,7 +264,21 @@ export function useQuizEditor(initial: TeacherQuizEditor, onSaved: (message: str
   /** Saves the form and, with `publish`, sends the quiz out. */
   async function save(publish: boolean) {
     if (!access.canWrite || busy || published || ambiguousQuestionSave || (publish && settingsLocked)) return
-    if (!validateSave(publish)) return
+    // Written on the sheet, the questions are saved with it: what is still typed but unsaved goes first.
+    let fromSheet: TeacherQuizEditor | null = null
+    if (canEditContent && sheetFlush.current) {
+      setBusy(true)
+      try {
+        fromSheet = await sheetFlush.current()
+      } finally {
+        setBusy(false)
+      }
+      if (!fromSheet) {
+        setError('Trang đề chưa lưu được. Xem thông báo dưới trang giấy rồi thử lại.')
+        return
+      }
+    }
+    if (!(fromSheet ? validateSave(publish, editorBaseline(fromSheet).sections, fromSheet) : validateSave(publish))) return
 
     setBusy(true)
     setError('')
@@ -255,7 +287,7 @@ export function useQuizEditor(initial: TeacherQuizEditor, onSaved: (message: str
     try {
       await updateTeacherQuiz(quiz.id, courseQuiz ? quizEditorUpdatePayload(settings, quiz.type, settingsLocked)
         : settingsLocked ? { title: settings.title.trim(), description: settings.description.trim() } : examSavePayload(settings, kind, quiz))
-      if (canEditContent) await saveQuizQuestions(before, sections, canEditQuestions, setSections)
+      if (canEditContent && !fromSheet) await saveQuizQuestions(before, sections, canEditQuestions, setSections)
       if (publish) await publishTeacherQuiz(quiz.id)
       setOriginal(await getTeacherQuiz(quiz.id))
       const label = courseQuiz ? 'quiz' : kind === 'PLACEMENT' ? 'đề đánh giá đầu vào' : 'đề thi thử'
@@ -295,7 +327,8 @@ export function useQuizEditor(initial: TeacherQuizEditor, onSaved: (message: str
   /** Publishing stops to ask only when the quiz takes the place of one learners are using. */
   function requestPublish() {
     if (!access.canWrite || busy || published || ambiguousQuestionSave || settingsLocked) return
-    if (!validateSave(true)) return
+    // Written on the sheet, the checks run in save, once the sheet is saved.
+    if (!sheetFlush.current && !validateSave(true)) return
     const unanswerable = !courseQuiz && kind === 'PLACEMENT' ? numbered.find(({ question }) => !isAnswerable(question.questionType)) : undefined
     if (unanswerable) {
       setError('Đề đánh giá đầu vào chưa nhận câu tự luận hay trả lời ngắn. Đổi loại câu hỏi, hoặc đổi loại đề thành thi thử trong Thiết lập.')
@@ -346,6 +379,6 @@ export function useQuizEditor(initial: TeacherQuizEditor, onSaved: (message: str
     settingsLocked, published, canEditContent, canEditQuestions, hasUnsavedChanges, importBlockedReason, appendBlockedReason,
     publishConfirmation, publishConfirmOpen, requestPublish, confirmPublish, cancelPublish,
     selectPaperItem, updateSettings, updateSection, updateQuestion, addSection, addQuestion, deleteQuestion,
-    moveSection, removeSection, moveQuestion, reorderQuestion, shiftQuestion, save,
+    moveSection, removeSection, moveQuestion, reorderQuestion, shiftQuestion, save, adoptSaved, attachSheet,
   }
 }

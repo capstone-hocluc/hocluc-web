@@ -11,7 +11,8 @@ const STATUS_LABEL: Record<QuestionStatus, string> = {
 
 /** The stem on one line: formulas keep their words, without the `$` that marks them. */
 function preview(text: string) {
-  return text.replace(/\$+/g, '').replace(/\s+/g, ' ').trim()
+  // A stem keeps its bold, italic and underline as tags: the list shows only its words.
+  return text.replace(/<\/?(?:b|i|u|sub|sup)>/g, '').replace(/\$+/g, '').replace(/\s+/g, ' ').trim()
 }
 
 /**
