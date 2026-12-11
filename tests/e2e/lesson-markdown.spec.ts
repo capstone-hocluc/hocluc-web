@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { expect, test, type Locator } from '@playwright/test'
 import type { CourseContentDraft } from '../../src/services/courseContentImportService'
 import { IDS, installCrudFixture } from './core-crud-fixture'
@@ -72,6 +73,26 @@ test('student reading lesson renders Markdown and math', async ({ page }, testIn
   await expectRenderedLesson(viewer)
   await expect(page.getByRole('navigation', { name: 'Nội dung khóa học' }).getByText(title)).toBeVisible()
   await page.screenshot({ path: testInfo.outputPath('rendered-lesson.png'), animations: 'disabled' })
+})
+
+test('a reading lesson with an added library video shows both the player and its text', async ({ page }) => {
+  await installQuizFixture(page, 'STUDENT')
+  await page.route(`**/api/v1/lessons/${QUIZ_IDS.lesson}`, route => route.fulfill({ json: {
+    success: true, data: { id: QUIZ_IDS.lesson, title, contentType: 'TEXT', content,
+      chapterId: QUIZ_IDS.chapter, sectionCourseId: QUIZ_IDS.otherCourse, owned: true, quizzes: [],
+      videos: [{ id: 'library-video', title: 'Video bổ sung', sequence: 1, durationSeconds: 2 }],
+    },
+  } }))
+  await page.route('**/videos/library-video/stream-url', route => route.fulfill({ json: {
+    success: true, data: { streamUrl: 'https://video-fixture.test/hybrid.mp4', expiresInSeconds: 900 },
+  } }))
+  await page.route('https://video-fixture.test/hybrid.mp4', route => route.fulfill({
+    contentType: 'video/mp4', body: readFileSync(new URL('./fixtures/video-thumbnail.mp4', import.meta.url)),
+  }))
+  await page.goto(`/student/courses/${QUIZ_IDS.otherCourse}/study/lessons/${QUIZ_IDS.lesson}`)
+  const viewer = page.getByRole('region', { name: 'Nội dung bài học' })
+  await expect(viewer.locator('video')).toBeVisible()
+  await expectRenderedLesson(viewer)
 })
 
 test('staff workbook preview renders the same reading lesson', async ({ page }) => {

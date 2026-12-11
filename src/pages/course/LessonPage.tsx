@@ -65,11 +65,11 @@ function LessonPage({
     reload,
   } = usePageResource(() => getLesson(lessonId), [lessonId], {
     onLoaded: (data) => {
-      if (data.contentType === 'VIDEO') setNavigationOpen(false)
+      if (data.contentType === 'VIDEO' || data.videos?.length) setNavigationOpen(false)
       const videos = bySequence(data.videos ?? [])
       const initialVideo =
         videos.find((video) => video.id === data.progress?.lastVideoId) ?? videos[0]
-      activeVideoRef.current = data.contentType === 'VIDEO' ? (initialVideo?.id ?? '') : ''
+      activeVideoRef.current = initialVideo?.id ?? ''
       setSelectedVideoId(activeVideoRef.current)
       watchedByVideoRef.current = Object.fromEntries(
         (data.progress?.videos ?? []).map((video) => [
@@ -361,7 +361,7 @@ function LessonPage({
               <div
                 className={styles.viewer}
                 data-reading={isTextLesson || undefined}
-                data-video={lesson.contentType === 'VIDEO' || undefined}
+                data-video={lesson.contentType === 'VIDEO' || Boolean(lesson.videos?.length) || undefined}
                 data-tutor={lesson.owned || undefined}
                 aria-busy={switchingVideo}
                 role="region"

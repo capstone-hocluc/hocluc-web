@@ -67,7 +67,7 @@ function LessonContent({
   const session = useVideoSession({
     lessonId: lesson.id,
     videoId: selectedVideoIdForStream,
-    enabled: hasAccess && lesson.contentType === 'VIDEO',
+    enabled: hasAccess && (lesson.contentType === 'VIDEO' || videos.length > 0),
     videoRef,
     resumeSeconds:
       lesson.progress?.videos?.find((item) => item.videoId === selectedVideoIdForStream)
@@ -84,7 +84,7 @@ function LessonContent({
     )
   }
 
-  if (lesson.contentType === 'VIDEO') {
+  if (lesson.contentType === 'VIDEO' || videos.length > 0) {
     if (!selectedVideo) {
       const hasLegacyVideoUrl = Boolean(lesson.videoUrl?.trim())
       return (
@@ -173,54 +173,15 @@ function LessonContent({
             )}
           </div>
         )}
+        {(lesson.contentType === 'TEXT' || lesson.contentType === 'ARTICLE') && (
+          <LessonReading lesson={lesson} textFooter={textFooter} />
+        )}
       </section>
     )
   }
 
   if (lesson.contentType === 'TEXT' || lesson.contentType === 'ARTICLE') {
-    const heading = (
-      <h1 className="text-xl font-bold leading-snug text-text-heading">{lesson.title}</h1>
-    )
-    if (!lesson.content) {
-      return (
-        <EmptyContent
-          title="Nội dung chưa sẵn sàng"
-          message="Nội dung của bài học này hiện chưa sẵn sàng."
-          footer={textFooter}
-          heading={heading}
-        />
-      )
-    }
-    const documentUrl = safeExternalUrl(lesson.content.trim())
-    if (documentUrl && /\.pdf$/i.test(new URL(documentUrl).pathname)) {
-      return (
-        <section className={surface} aria-label="Tài liệu bài học">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line-soft px-6 py-4 max-[640px]:px-4">
-            {heading}
-            <Button asChild size="sm" appearance="outline">
-              <a href={documentUrl} target="_blank" rel="noopener noreferrer">
-                Mở tài liệu
-              </a>
-            </Button>
-          </div>
-          <iframe
-            src={documentUrl}
-            title={`Tài liệu: ${lesson.title}`}
-            className="h-[65dvh] min-h-80 w-full border-0"
-          />
-          {textFooter && <div className="px-6 pb-5 max-[640px]:px-4">{textFooter}</div>}
-        </section>
-      )
-    }
-    return (
-      <div
-        className={`${surface} flex flex-col gap-3.5 p-6 text-base leading-[1.75] text-text-body max-[640px]:p-4`}
-      >
-        <header className="border-b border-line-soft pb-4">{heading}</header>
-        <LessonMarkdown content={lesson.content} />
-        {textFooter}
-      </div>
-    )
+    return <LessonReading lesson={lesson} textFooter={textFooter} />
   }
 
   return (
@@ -228,6 +189,52 @@ function LessonContent({
       title="Chưa hỗ trợ loại nội dung này"
       message="Nội dung bài học này chưa được hỗ trợ."
     />
+  )
+}
+
+function LessonReading({ lesson, textFooter }: { lesson: LessonDetail; textFooter?: ReactNode }) {
+  const heading = (
+    <h1 className="text-xl font-bold leading-snug text-text-heading">{lesson.title}</h1>
+  )
+  if (!lesson.content) {
+    return (
+      <EmptyContent
+        title="Nội dung chưa sẵn sàng"
+        message="Nội dung của bài học này hiện chưa sẵn sàng."
+        footer={textFooter}
+        heading={heading}
+      />
+    )
+  }
+  const documentUrl = safeExternalUrl(lesson.content.trim())
+  if (documentUrl && /\.pdf$/i.test(new URL(documentUrl).pathname)) {
+    return (
+      <section className={surface} aria-label="Tài liệu bài học">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line-soft px-6 py-4 max-[640px]:px-4">
+          {heading}
+          <Button asChild size="sm" appearance="outline">
+            <a href={documentUrl} target="_blank" rel="noopener noreferrer">
+              Mở tài liệu
+            </a>
+          </Button>
+        </div>
+        <iframe
+          src={documentUrl}
+          title={`Tài liệu: ${lesson.title}`}
+          className="h-[65dvh] min-h-80 w-full border-0"
+        />
+        {textFooter && <div className="px-6 pb-5 max-[640px]:px-4">{textFooter}</div>}
+      </section>
+    )
+  }
+  return (
+    <div
+      className={`${surface} flex flex-col gap-3.5 p-6 text-base leading-[1.75] text-text-body max-[640px]:p-4`}
+    >
+      <header className="border-b border-line-soft pb-4">{heading}</header>
+      <LessonMarkdown content={lesson.content} />
+      {textFooter}
+    </div>
   )
 }
 
