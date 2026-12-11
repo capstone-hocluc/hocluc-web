@@ -118,6 +118,6 @@ test('creating a course waits for the workbook preview before enabling save', as
   } finally {
     finishPreview()
   }
-  await expect(form.getByText(draft.chapters[0].title)).toBeVisible()
+  await expect(form.getByText(draft.chapters[0].title, { exact: true })).toBeVisible()
   await expect(save).toBeEnabled()
 })
