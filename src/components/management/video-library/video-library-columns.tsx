@@ -29,7 +29,7 @@ export function videoLibraryColumns({
         const duration = formatVideoDuration(video.durationSeconds)
         return (
           <div className="flex min-w-0 items-center gap-3">
-            <VideoThumb className="w-28" duration={duration === '—' ? undefined : duration} />
+            <VideoThumb fileId={video.fileId} duration={duration === '—' ? undefined : duration} />
             <div className="flex min-w-0 flex-col gap-0.5">
               <span className="font-medium break-words text-text-primary">
                 {video.title || video.fileName}
