@@ -29,7 +29,13 @@ function selectWorkbook(scope: Locator) {
 
 async function installCourseFixture(page: Page) {
   const state = await installCrudFixture(page)
-  await page.route(/\/api\/v1\/course-(labels|tracks)$/, (route) =>
+  await page.route('**/api/v1/course-labels', (route) => route.fulfill({
+    json: { success: true, data: [{
+      id: 'section-label', name: 'Khóa nhỏ', courseType: 'SECTION', active: true,
+      sortOrder: 0, courseCount: 1, updatedAt: STAMP,
+    }] },
+  }))
+  await page.route('**/api/v1/course-tracks', (route) =>
     route.fulfill({ json: { success: true, data: [] } })
   )
   return state
