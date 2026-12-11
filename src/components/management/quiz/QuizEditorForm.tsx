@@ -264,7 +264,7 @@ export default function QuizEditorForm({
             rulesDisabled={busy || published || settingsLocked || ambiguousQuestionSave} locked={settingsLocked} />
         ) : (
           <ExamSettingsDialog open={settingsOpen} onClose={() => showSettings(false)} kind={kind} onKindChange={updateKind} settings={settings}
-            onChange={updateSettings} courseName={quiz.courseTitle ?? ''}
+            onChange={updateSettings} courseName={quiz.courseTitle ?? ''} lessonName={quiz.lessonTitle ?? ''}
             error={error && error === validateExam(settings, kind, quiz) ? error : ''}
             nameDisabled={published || busy} rulesDisabled={published || settingsLocked || ambiguousQuestionSave || busy} locked={settingsLocked} published={published}
             fromRequired={Boolean(quiz.availableFrom)} untilRequired={Boolean(quiz.availableUntil)} />

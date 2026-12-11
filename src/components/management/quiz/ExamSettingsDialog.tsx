@@ -13,7 +13,7 @@ import type { AssessmentType, ExamSettings } from './exam-settings'
  * it is saved. A draft nobody sat can still become the other kind of exam, or move to another course.
  */
 export default function ExamSettingsDialog({
-  open, onClose, kind, onKindChange, settings, onChange, courseName, error, nameDisabled, rulesDisabled, locked, published, fromRequired, untilRequired,
+  open, onClose, kind, onKindChange, settings, onChange, courseName, lessonName, error, nameDisabled, rulesDisabled, locked, published, fromRequired, untilRequired,
 }: {
   open: boolean
   onClose: () => void
@@ -24,6 +24,8 @@ export default function ExamSettingsDialog({
   settings: ExamSettings
   onChange: <K extends keyof ExamSettings>(key: K, value: ExamSettings[K]) => void
   courseName: string
+  /** The lesson a mock exam sits in; '' for one on a course as a whole. It stays in that lesson. */
+  lessonName: string
   nameDisabled: boolean
   rulesDisabled: boolean
   /** Learners have sat the exam: only its name and description may change. */
@@ -54,13 +56,13 @@ export default function ExamSettingsDialog({
           <textarea className={textareaControlClass} value={settings.description} disabled={nameDisabled}
             onChange={(event) => onChange('description', event.target.value)} placeholder="Nhập mô tả ngắn" />
         </label>
-        {!rulesDisabled ? (
+        {!rulesDisabled && !lessonName ? (
           <ExamKindFields type={kind} courseId={settings.courseId} disabled={false}
             onTypeChange={onKindChange} onCourseChange={(courseId) => onChange('courseId', courseId)} />
         ) : courseName && (
           <p className="m-0 text-sm">
-            <span className="block text-xs font-medium text-text-tertiary">Khóa học</span>
-            <strong className="text-text-primary">{courseName}</strong>
+            <span className="block text-xs font-medium text-text-tertiary">{lessonName ? 'Bài học' : 'Khóa học'}</span>
+            <strong className="text-text-primary">{lessonName ? `${lessonName} · ${courseName}` : courseName}</strong>
           </p>
         )}
         <ExamRuleFields settings={settings} onChange={onChange} placement={!mockExam} disabled={rulesDisabled} />

@@ -7,6 +7,8 @@ export interface ExamSettings {
   description: string
   title: string
   courseId: string
+  /** A mock exam placed in one lesson, of any course; '' for one on a main course as a whole. */
+  lessonId: string
   duration: string
   maxAttempts: string
   passingPercentage: string
@@ -23,6 +25,7 @@ export function examSettingsOf(quiz: TeacherQuizRecord | null, placement: boolea
     description: quiz?.description ?? '',
     title: quiz?.title ?? '',
     courseId: quiz?.courseId ?? '',
+    lessonId: quiz?.lessonId ?? '',
     duration: String(quiz?.durationMinutes ?? (placement ? 30 : 120)),
     maxAttempts: String(quiz?.maxAttempts ?? 1),
     passingPercentage: String(quiz?.passingPercentage ?? 60),
@@ -40,7 +43,7 @@ export function examSettingsOf(quiz: TeacherQuizRecord | null, placement: boolea
  */
 export function validateExamSettings(settings: ExamSettings, placement: boolean, saved: TeacherQuizRecord | null) {
   if (!settings.title.trim()) return 'Nhập tên đề thi trước khi lưu.'
-  if (!placement && !saved && !settings.courseId) return 'Chọn khóa học chính cho đề thi.'
+  if (!placement && !saved && !settings.courseId && !settings.lessonId) return 'Chọn khóa học chính cho đề thi.'
   const duration = Number(settings.duration)
   if (!Number.isInteger(duration) || duration < 1 || duration > 600) return 'Thời gian làm bài phải từ 1 đến 600 phút.'
   const attempts = Number(settings.maxAttempts)
@@ -84,7 +87,7 @@ export function examCreatePayload(settings: ExamSettings, type: AssessmentType):
   const placement = type === 'PLACEMENT'
   return {
     type,
-    ...(settings.courseId ? { courseId: settings.courseId } : {}),
+    ...(settings.lessonId ? { lessonId: settings.lessonId } : settings.courseId ? { courseId: settings.courseId } : {}),
     title: settings.title.trim(),
     description: settings.description.trim(),
     ...examRules(settings, placement),
@@ -103,7 +106,7 @@ export function examUpdatePayload(settings: ExamSettings, placement: boolean, lo
 /** The first thing wrong with an exam of that kind, or '' when it can be saved. `saved` is null for a new exam. */
 export function validateExam(settings: ExamSettings, type: AssessmentType | null, saved: TeacherQuizRecord | null) {
   if (!type) return 'Chọn loại đề.'
-  if (type === 'EXAM' && !settings.courseId) return 'Chọn khóa học chính cho đề thi thử.'
+  if (type === 'EXAM' && !settings.courseId && !settings.lessonId) return 'Chọn khóa học chính hoặc bài học cho đề thi thử.'
   return validateExamSettings(settings, type === 'PLACEMENT', saved)
 }
 
