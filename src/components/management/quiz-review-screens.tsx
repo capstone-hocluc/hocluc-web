@@ -9,6 +9,7 @@ import ConsoleSheet from '../console/sheet'
 import StatCard from '../ui/StatCard'
 import Status from '../console/status'
 import { usePageResource } from '../../hooks/usePageResource'
+import { formatTimeSpent } from '../../lib/formatTimeSpent'
 import { pickedOptionIds } from '../../lib/quiz-answers'
 import { matchesSearch } from '../../lib/search'
 import {
@@ -49,7 +50,7 @@ interface AttemptRow {
   correct: string
   duration: string
   submittedAt: string
-  passed: boolean
+  passed: boolean | null
 }
 
 const toAttemptRow = (item: TeacherAttemptRecord): AttemptRow => ({
@@ -60,9 +61,9 @@ const toAttemptRow = (item: TeacherAttemptRecord): AttemptRow => ({
   status: ATTEMPT_STATUS_LABELS[item.status] ?? item.status,
   score: item.percentage === null ? '—' : `${Math.round(item.percentage)}%`,
   correct: item.totalQuestions === null ? '—' : `${item.correctCount ?? 0}/${item.totalQuestions}`,
-  duration: item.timeSpentSeconds === null ? '—' : `${Math.max(1, Math.round(item.timeSpentSeconds / 60))} phút`,
+  duration: formatTimeSpent(item.timeSpentSeconds),
   submittedAt: formatDateTime(item.submittedAt),
-  passed: item.passed,
+  passed: item.passed ?? null,
 })
 
 function AttemptReviewSheet({ row, onClose }: { row: AttemptRow | null; onClose: () => void }) {
@@ -161,8 +162,10 @@ function QuizAttempts({ quizId, quizPicker }: { quizId: string; quizPicker: Reac
       {
         id: 'passed',
         header: 'Kết quả',
-        accessorFn: (row) => (row.passed ? 1 : 0),
-        cell: ({ row }) => <Status tone={row.original.passed ? 'success' : 'neutral'}>{row.original.passed ? 'Đạt' : 'Chưa đạt'}</Status>,
+        accessorFn: (row) => row.passed == null ? undefined : Number(row.passed),
+        cell: ({ row: { original: { passed } } }) => passed == null
+          ? '—'
+          : <Status tone={passed ? 'success' : 'neutral'}>{passed ? 'Đạt' : 'Chưa đạt'}</Status>,
       },
       {
         id: 'actions',

@@ -1,4 +1,5 @@
 import { request } from '../lib/api'
+import type { StudentProfile, UserProfile } from './userService'
 import type { EnrollmentStatus, EnrollmentType } from './enrollmentAdminService'
 
 /** Teachers read the classes they teach; staff, managers and administrators read every course. */
@@ -58,7 +59,12 @@ export interface CourseStudentCompetency {
   pendingExams: { quizId: string; quizTitle: string }[]
 }
 
+type TeacherStudentAccount = Pick<UserProfile,
+  'firstName' | 'lastName' | 'displayName' | 'bio' | 'status' | 'timezone' | 'language' | 'lastLoginAt' | 'createdAt' | 'updatedAt'
+> & { studentProfile?: Omit<StudentProfile, 'address'> }
+
 export interface CourseStudentProfile {
+  account?: TeacherStudentAccount | null
   studentId: string
   fullName: string
   avatarUrl: string | null

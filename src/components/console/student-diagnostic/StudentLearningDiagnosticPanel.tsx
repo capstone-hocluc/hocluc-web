@@ -16,6 +16,7 @@ import WeakSkillsList from './WeakSkillsList'
 interface StudentLearningDiagnosticPanelProps {
   studentId: string
   active?: boolean
+  teacherCourseId?: string
 }
 
 type DiagnosticTab = 'weak' | 'skills' | 'roadmap'
@@ -23,9 +24,10 @@ type DiagnosticTab = 'weak' | 'skills' | 'roadmap'
 export default function StudentLearningDiagnosticPanel({
   studentId,
   active = true,
+  teacherCourseId,
 }: StudentLearningDiagnosticPanelProps) {
   const [subTab, setSubTab] = useState<DiagnosticTab>('weak')
-  const { mastery, roadmap, selectCourse, reloadAll } = useStudentDiagnostic(studentId, active)
+  const { mastery, roadmap, selectCourse, reloadAll } = useStudentDiagnostic(studentId, active, teacherCourseId)
 
   const skillNamesByCode = useMemo(() => {
     const map: Record<string, string> = {}

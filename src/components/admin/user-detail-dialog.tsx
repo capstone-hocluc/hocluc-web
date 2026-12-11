@@ -1,7 +1,7 @@
-import { useState, type FormEvent } from 'react'
+import { useState, type FormEvent, type ReactNode } from 'react'
 import Button from '../console/button'
 import { IconAction } from '../console/icon-action'
-import { LoaderCircle, Pencil } from '../console/icons'
+import { Pencil } from '../console/icons'
 import type { UpdateUserRequest, UserProfile, UserRole } from '../../services/userService'
 import { getAdminEnrollments } from '../../services/enrollmentAdminService'
 import { can } from '../../lib/permissions'
@@ -23,6 +23,8 @@ import FactGrid from './fact-grid'
 import MentorProfilePanel from './mentor-profile-panel'
 import TeacherZoomPanel from './teacher-zoom-panel'
 import StudentLearningDiagnosticPanel from '../console/student-diagnostic/StudentLearningDiagnosticPanel'
+import UserDetailSkeleton from './UserDetailSkeleton'
+import styles from './user-detail-layout.module.css'
 import {
   STATUS_LABELS,
   getStatusTone,
@@ -32,14 +34,20 @@ import {
 interface UserDetailDialogProps {
   user: UserProfile | null
   loading: boolean
-  canGrantRoles: boolean
-  grantingRoles: boolean
+  canGrantRoles?: boolean
+  grantingRoles?: boolean
   /** Administrators may edit the identity fields of any account. */
-  canEditProfile: boolean
-  savingProfile: boolean
+  canEditProfile?: boolean
+  savingProfile?: boolean
   onClose: () => void
-  onSaveRole: (user: UserProfile, role: UserRole) => Promise<void>
-  onSaveProfile: (user: UserProfile, payload: UpdateUserRequest) => Promise<void>
+  onSaveRole?: (user: UserProfile, role: UserRole) => Promise<void>
+  onSaveProfile?: (user: UserProfile, payload: UpdateUserRequest) => Promise<void>
+  teacherView?: {
+    courseId: string
+    courseTitle: string
+    courseProgress: ReactNode
+    loadError?: ReactNode
+  }
 }
 
 const LISTED_COURSES = 3
@@ -62,14 +70,16 @@ function UserDetail({
   user,
   loading,
   canGrantRoles,
-  grantingRoles,
+  grantingRoles = false,
   canEditProfile,
-  savingProfile,
+  savingProfile = false,
   onClose,
   onSaveRole,
   onSaveProfile,
+  teacherView,
 }: UserDetailDialogProps) {
   const { profile: viewer } = useCurrentUser()
+  const showContacts = !teacherView
   const student = user?.studentProfile
   const isStudent = user?.role === 'STUDENT'
   // Subject permissions are granted by administrators and managers, to staff-side accounts only.
@@ -81,18 +91,18 @@ function UserDetail({
   const showMentorTab =
     user?.role === 'MENTOR' && (viewer?.role === 'ADMINISTRATOR' || viewer?.role === 'MANAGER' || viewer?.role === 'STAFF')
   const showDiagnosticTab =
-    isStudent && (viewer?.role === 'ADMINISTRATOR' || viewer?.role === 'MANAGER' || viewer?.role === 'STAFF')
+    isStudent && (Boolean(teacherView) || viewer?.role === 'ADMINISTRATOR' || viewer?.role === 'MANAGER' || viewer?.role === 'STAFF')
   const [tab, setTab] = useState<UserTab>('overview')
   const busy = grantingRoles || savingProfile
   const [editing, setEditing] = useState(false)
   const [editingRole, setEditingRole] = useState(false)
   // Changing the role sits beside the profile summary, not in a tab of its own.
-  const canChangeRole = canGrantRoles && !!user && !isStudent && !editing
+  const canChangeRole = !teacherView && canGrantRoles && !!onSaveRole && !!user && !isStudent && !editing
   const [draft, setDraft] = useState({ firstName: '', lastName: '', email: '', phone: '' })
   const [error, setError] = useState('')
 
   // "Khóa học đang học" is a read on the enrollment console, so it needs that permission.
-  const showEnrollments = user?.role === 'STUDENT' && !!viewer && can(viewer.role, 'ENROLLMENT_READ')
+  const showEnrollments = !teacherView && user?.role === 'STUDENT' && !!viewer && can(viewer.role, 'ENROLLMENT_READ')
   const enrollments = useScheduleResource(showEnrollments && user ? `user-enrollments:${user.id}` : null, () =>
     getAdminEnrollments({ studentId: user!.id, status: 'ACTIVE', size: 20 })
   )
@@ -126,7 +136,7 @@ function UserDetail({
 
   const save = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    if (!user || !dirty || !complete || busy) return
+    if (!user || !onSaveProfile || !dirty || !complete || busy) return
     setError('')
     try {
       await onSaveProfile(user, trimmed)
@@ -137,10 +147,10 @@ function UserDetail({
   }
 
   const courseTitles = (enrollments.data?.content ?? []).map((item) => item.courseTitle)
-  const learningCourses = courseTitles.length
+  const learningCourses = teacherView?.courseTitle ?? (courseTitles.length
     ? courseTitles.slice(0, LISTED_COURSES).join(', ') +
       (courseTitles.length > LISTED_COURSES ? ` +${courseTitles.length - LISTED_COURSES}` : '')
-    : null
+    : null)
 
   const footer = editing ? (
     <>
@@ -161,21 +171,16 @@ function UserDetail({
     <ConsoleDialog
       open={Boolean(user)}
       onClose={onClose}
-      title="Chi tiết tài khoản"
+      title={teacherView ? 'Hồ sơ học viên' : 'Chi tiết tài khoản'}
       maxWidth={1120}
       height={840}
       dismissable={!busy}
       onSubmit={editing ? (event) => void save(event) : undefined}
       footer={footer}
     >
-      {loading ? (
-        <div className="flex items-center justify-center gap-2 py-8 text-sm text-text-tertiary">
-          <LoaderCircle size={18} className="animate-spin" />
-          Đang tải...
-        </div>
-      ) : user ? (
-        <div className="grid gap-6 md:grid-cols-[15rem_minmax(0,1fr)]">
-          <aside className="flex flex-col items-center gap-4 text-center md:border-r md:border-card-border md:pr-6">
+      {loading ? <UserDetailSkeleton /> : teacherView?.loadError ?? (user ? (
+        <div className={styles.layout}>
+          <aside className={`${styles.sidebar} flex flex-col items-center gap-4 text-center`}>
             <Avatar className="size-28 text-3xl">
               {user.avatarUrl && <AvatarImage src={user.avatarUrl} alt="" />}
               <AvatarFallback className="border border-border-secondary-alt bg-background-gray-secondary_alt">
@@ -184,7 +189,7 @@ function UserDetail({
             </Avatar>
             <div className="flex min-w-0 max-w-full flex-col gap-1">
               <h3 className="text-lg leading-6 font-medium break-words text-text-primary">{getUserName(user)}</h3>
-              <p className="text-sm break-all text-text-tertiary">{user.email}</p>
+              {showContacts && <p className="text-sm break-all text-text-tertiary">{user.email}</p>}
             </div>
             <div className="flex flex-wrap items-center justify-center gap-2">
               {(!canChangeRole || !editingRole) && <RoleBadge role={user.role} />}
@@ -193,11 +198,11 @@ function UserDetail({
               )}
               <Status tone={getStatusTone(user.status ?? 'PENDING')}>{STATUS_LABELS[user.status ?? 'PENDING']}</Status>
             </div>
-            {canChangeRole && editingRole && (
+            {canChangeRole && editingRole && onSaveRole && (
               <RoleEditor key={`${user.id}:${user.role}`} user={user} saving={grantingRoles} onSave={onSaveRole}
                 onClose={() => setEditingRole(false)} />
             )}
-            {canEditProfile && !editing && (
+            {!teacherView && canEditProfile && onSaveProfile && !editing && (
               <Button appearance="outline" onClick={startEditing} disabled={busy} className="w-full">
                 Sửa thông tin
               </Button>
@@ -287,9 +292,11 @@ function UserDetail({
                         { label: 'Họ', value: user.firstName },
                         { label: 'Tên', value: user.lastName },
                         { label: 'Tên hiển thị', value: user.displayName },
-                        { label: 'Email', value: user.email },
-                        { label: 'Số điện thoại', value: user.phone },
-                        { label: 'Xác thực email', value: user.emailVerified ? 'Đã xác thực' : 'Chưa xác thực' },
+                        ...(showContacts ? [
+                          { label: 'Email', value: user.email },
+                          { label: 'Số điện thoại', value: user.phone },
+                          { label: 'Xác thực email', value: user.emailVerified ? 'Đã xác thực' : 'Chưa xác thực' },
+                        ] : []),
                         { label: 'Giới thiệu', value: user.bio, wide: true },
                       ]}
                     />
@@ -308,12 +315,13 @@ function UserDetail({
                           { label: 'Môn tự tin nhất', value: student?.selfReportedStrongCategoryName },
                         ]}
                       />
+                      {teacherView && <div className="mt-6">{teacherView.courseProgress}</div>}
                     </ConsoleTabsContent>
                   )}
 
                   {showDiagnosticTab && (
                     <ConsoleTabsContent value="diagnostic">
-                      <StudentLearningDiagnosticPanel studentId={user.id} active={tab === 'diagnostic'} />
+                      <StudentLearningDiagnosticPanel studentId={user.id} active={tab === 'diagnostic'} teacherCourseId={teacherView?.courseId} />
                     </ConsoleTabsContent>
                   )}
 
@@ -324,7 +332,7 @@ function UserDetail({
                           { label: 'Ngày sinh', value: student?.dateOfBirth && <DateTime value={student.dateOfBirth} absolute /> },
                           { label: 'Giới tính', value: student?.gender && (GENDER_LABELS[student.gender] ?? student.gender) },
                           { label: 'Tỉnh/thành', value: student?.province },
-                          { label: 'Địa chỉ', value: student?.address },
+                          ...(showContacts ? [{ label: 'Địa chỉ', value: student?.address }] : []),
                           { label: 'Trường', value: student?.schoolName },
                           { label: 'Lớp', value: student?.grade },
                           { label: 'Khối/ban', value: student?.academicTrack && (TRACK_LABELS[student.academicTrack] ?? student.academicTrack) },
@@ -366,7 +374,7 @@ function UserDetail({
             )}
           </div>
         </div>
-      ) : null}
+      ) : null)}
     </ConsoleDialog>
   )
 }

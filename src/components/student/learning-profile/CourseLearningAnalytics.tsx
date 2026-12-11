@@ -1,8 +1,9 @@
+import { formatTimeSpent } from '../../../lib/formatTimeSpent'
 import { useEffect, useState, type ReactNode } from 'react'
 import { usePageResource } from '../../../hooks/usePageResource'
 import type { QuizAttemptSummary } from '../../../services/assessmentService'
 import { getLearningCourseQuizzes, getLearningQuizHistory, type LearningCourseQuiz, type LearningProfileCourse, type LearningQuizAttempt } from '../../../services/learningProfileService'
-import { formatDateTime, formatDuration } from '../../../lib/courseFormat'
+import { formatDateTime } from '../../../lib/courseFormat'
 import { quizTypeLabel } from '../../../lib/quiz-types'
 import { studentRoutes } from '../../../lib/studentRoutes'
 import type { ProfileNavigate } from './LearningCoursePanel'
@@ -122,7 +123,7 @@ function QuizAttemptHistory({ quizzes, aggregate, courseId, onNavigate }: {
             <tbody>{[...graded].reverse().map(attempt => <tr key={`${attempt.quizId}:${attempt.attemptId}`} className="h-20 border-t border-line-card">
               <td className="max-w-52 px-3 py-2">{aggregate && <p className="mb-1 font-semibold break-words text-text-heading">{attempt.quizTitle}</p>}<strong>Lần {attempt.attemptNumber}{attempt.previousVersion ? ' · Đề trước khi sửa' : ''}</strong><p className="mt-1 text-text-body">{MODES.find(item => item.id === modeOf(attempt))!.label}</p><p className="mt-1 text-text-muted">{attempt.submittedAt ? formatDateTime(attempt.submittedAt) : 'Chưa có ngày nộp'}</p></td>
               <td className="px-3 py-2"><strong className="text-primary-text">{attempt.percentage}%</strong>{attempt.score != null && attempt.maxScore != null && <p className="mt-1 text-text-body">{attempt.score}/{attempt.maxScore} điểm</p>}</td>
-              <td className="px-3 py-2 text-text-body">{attempt.timeSpentSeconds == null ? 'Chưa có dữ liệu' : attempt.timeSpentSeconds > 0 && attempt.timeSpentSeconds < 60 ? `${attempt.timeSpentSeconds} giây` : formatDuration(attempt.timeSpentSeconds)}</td>
+              <td className="px-3 py-2 text-text-body">{formatTimeSpent(attempt.timeSpentSeconds)}</td>
               <td className="px-3 py-2"><Button size="sm" appearance="ghost" onClick={() => onNavigate(studentRoutes.attemptReview(attempt.attemptId), courseId)}>Xem kết quả</Button></td>
             </tr>)}</tbody>
           </table>

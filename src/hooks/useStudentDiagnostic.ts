@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react'
 import { useScheduleResource } from './useScheduleResource'
 import { getStudentMastery, getStudentRoadmap } from '../services/roadmapService'
 
-export function useStudentDiagnostic(studentId: string | null, active = true) {
+export function useStudentDiagnostic(studentId: string | null, active = true, teacherCourseId?: string) {
   const [courseSelection, setCourseSelection] = useState<{
     studentId: string | null
     courseId: string | null
@@ -17,13 +17,13 @@ export function useStudentDiagnostic(studentId: string | null, active = true) {
   const enabled = Boolean(studentId) && (active || activatedFor === studentId)
 
   const mastery = useScheduleResource(
-    enabled && studentId ? `student-mastery:${studentId}` : null,
-    () => getStudentMastery(studentId!)
+    enabled && studentId ? `student-mastery:${teacherCourseId ?? 'admin'}:${studentId}` : null,
+    () => getStudentMastery(studentId!, teacherCourseId)
   )
 
   const roadmap = useScheduleResource(
-    enabled && studentId ? `student-roadmap:${studentId}:${courseId ?? 'default'}` : null,
-    () => getStudentRoadmap(studentId!, courseId)
+    enabled && studentId ? `student-roadmap:${teacherCourseId ?? 'admin'}:${studentId}:${courseId ?? 'default'}` : null,
+    () => getStudentRoadmap(studentId!, courseId, teacherCourseId)
   )
 
   const selectCourse = useCallback(
