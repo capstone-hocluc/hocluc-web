@@ -299,6 +299,7 @@ for (const hasFigure of [false, true]) {
     await expect(page.getByRole('heading', { level: 1, name: 'Sửa câu hỏi' })).toBeVisible()
     const paper = page.getByRole('article', { name: 'Câu hỏi', exact: true })
     const stem = paper.getByRole('textbox', { name: 'Nội dung câu hỏi' })
+    const solution = paper.getByRole('textbox', { name: 'Lời giải' })
     const toolbar = paper.getByRole('toolbar', { name: 'Công cụ định dạng' })
     const correct = (letter: string) => paper.getByRole('button', { name: `Đánh dấu lựa chọn ${letter} là đáp án đúng` })
     const classification = page.getByRole('complementary', { name: 'Phân loại câu hỏi' })
@@ -318,6 +319,8 @@ for (const hasFigure of [false, true]) {
     const screenshot = testInfo.outputPath(`bank-question-paper-${name}.png`)
     await expect(page.getByText('Bạn muốn soạn câu hỏi nào?')).toBeVisible()
     await page.mouse.move(0, 0)
+    const solutionPlaceholder = () => solution.locator('p').evaluate((p) => getComputedStyle(p, '::before').content)
+    await expect.poll(solutionPlaceholder).toBe('none')
     await page.screenshot({ path: screenshot, animations: 'disabled' })
     await testInfo.attach(`paper editor with ${name}`, { path: screenshot, contentType: 'image/png' })
 
@@ -338,7 +341,9 @@ for (const hasFigure of [false, true]) {
     await expect(paper.getByRole('textbox', { name: 'Lựa chọn E' })).toBeVisible()
     await paper.getByRole('button', { name: 'Bỏ lựa chọn E' }).click()
     await expect(paper.getByRole('textbox', { name: 'Lựa chọn E' })).toHaveCount(0)
-    await paper.getByRole('textbox', { name: 'Lời giải' }).fill('Lời giải đã cập nhật.')
+    await solution.focus()
+    await expect.poll(solutionPlaceholder).toBe('"Nhập lời giải"')
+    await solution.fill('Lời giải đã cập nhật.')
     await classification.getByRole('button', { name: 'Lưu', exact: true }).click()
     await expect(page.getByText('Đã lưu câu hỏi.')).toBeVisible()
     expect(calls.find((call) => call.method === 'PUT')?.body).toMatchObject({
