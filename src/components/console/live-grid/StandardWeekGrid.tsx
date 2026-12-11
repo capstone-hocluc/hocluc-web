@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react'
-import { cn } from '../../../lib/cn'
 import { formatDdMm, shortDayLabel } from '../../../lib/liveScheduleFormat'
 import { slotRows, weekDates } from '../../../lib/liveWeekGrid'
 import type { SlotCell } from '../../../services/liveWeekService'
@@ -16,14 +15,13 @@ interface Props {
   weekStart: string
   cells: SlotCell[]
   renderSlot: (cell: SlotCell) => ReactNode
-  /** Set when the grid sits edge to edge inside a card that already draws the border. */
-  bare?: boolean
+  fullBleed?: boolean
 }
 
-export default function StandardWeekGrid({ weekStart, cells, renderSlot, bare }: Props) {
+export default function StandardWeekGrid({ weekStart, cells, renderSlot, fullBleed }: Props) {
   const days = weekDates(weekStart)
   return (
-    <div className={cn(!bare && 'overflow-hidden rounded-xl border border-card-border bg-card-background')}>
+    <div className={fullBleed ? undefined : 'overflow-hidden rounded-xl border border-card-border bg-card-background'}>
       <TableRoot
         fullBleed
         aria-label="Ca chuẩn trong tuần"

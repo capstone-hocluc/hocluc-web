@@ -11,11 +11,6 @@ interface Options {
   onToggleActive: (quota: LiveQuota) => void
 }
 
-function windowLabel(quota: LiveQuota) {
-  if (!quota.endsOn) return 'Không giới hạn'
-  return `${formatDdMmYyyy(quota.startsOn)} – ${formatDdMmYyyy(quota.endsOn)}`
-}
-
 export function liveQuotaColumns({ readOnly, busy, onEdit, onToggleActive }: Options): ColumnDef<LiveQuota>[] {
   return [
     {
@@ -34,7 +29,12 @@ export function liveQuotaColumns({ readOnly, busy, onEdit, onToggleActive }: Opt
     {
       id: 'window',
       header: 'Thời hạn',
-      cell: ({ row }) => <span className="tabular-nums">{windowLabel(row.original)}</span>,
+      cell: ({ row }) => row.original.endsOn ? (
+        <span className="flex flex-col whitespace-nowrap tabular-nums">
+          <span>{formatDdMmYyyy(row.original.startsOn)}</span>
+          <span>đến {formatDdMmYyyy(row.original.endsOn)}</span>
+        </span>
+      ) : 'Không giới hạn',
     },
     {
       id: 'teachers',

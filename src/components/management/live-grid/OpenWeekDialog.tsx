@@ -1,10 +1,12 @@
-import { useState } from 'react'
-import { dayOfWeekFromDateKey } from '../../../lib/liveScheduleFormat'
-import { addLocalDays, localToday, startOfLocalWeek } from '../../../lib/scheduling'
+import { useOpenLiveWeek } from '../../../hooks/useOpenLiveWeek'
+import { formatClockAndDayMonth, formatDdMm, formatDdMmYyyy } from '../../../lib/liveScheduleFormat'
+import { Skeleton } from '../../tailgrids/core/skeleton'
 import Button from '../../console/button'
 import DateField from '../../console/date-field'
 import ConsoleDialog from '../../console/dialog'
 import Notice from '../../console/notice'
+import ScheduleResourceState from '../../console/schedule/schedule-resource-state'
+import SelectField from '../../console/select-field'
 
 interface Props {
   busy: boolean
@@ -14,9 +16,7 @@ interface Props {
 }
 
 export default function OpenWeekDialog({ busy, error, onClose, onOpen }: Props) {
-  const [today] = useState(localToday)
-  const [date, setDate] = useState(() => addLocalDays(startOfLocalWeek(today), 7))
-  const valid = date > today && dayOfWeekFromDateKey(date) === 'MONDAY'
+  const { options, legacy, weekStart, canOpen, changeWeek, minDate, unavailableDate } = useOpenLiveWeek()
 
   return (
     <ConsoleDialog
@@ -29,7 +29,7 @@ export default function OpenWeekDialog({ busy, error, onClose, onOpen }: Props) 
           <Button appearance="outline" onClick={onClose} disabled={busy}>
             Hủy
           </Button>
-          <Button onClick={() => onOpen(date)} disabled={busy || !valid}>
+          <Button onClick={() => onOpen(weekStart)} disabled={busy || !canOpen}>
             {busy ? 'Đang mở…' : 'Mở tuần'}
           </Button>
         </>
@@ -41,16 +41,50 @@ export default function OpenWeekDialog({ busy, error, onClose, onOpen }: Props) 
             {error}
           </Notice>
         )}
-        <DateField
-          label="Ngày thứ Hai"
-          value={date}
-          onChange={setDate}
-          min={addLocalDays(today, 1)}
-          isDateUnavailable={(day) => dayOfWeekFromDateKey(day) !== 'MONDAY'}
-          disabled={busy}
-          invalid={Boolean(date) && !valid}
-          required
-        />
+        {options.status === 'loading' ? (
+          <div role="status" aria-label="Đang tải tuần có thể mở" className="space-y-2">
+            <Skeleton className="h-5 w-24" />
+            <Skeleton className="h-10 w-full" />
+          </div>
+        ) : (
+          <ScheduleResourceState
+            status={options.status}
+            errorMessage={options.errorMessage}
+            onRetry={options.reload}
+            empty={options.data?.length === 0}
+            emptyMessage="Không có tuần nào có thể mở."
+          >
+            {legacy ? (
+              <DateField
+                label="Ngày thứ Hai"
+                value={weekStart}
+                onChange={changeWeek}
+                min={minDate}
+                isDateUnavailable={unavailableDate}
+                disabled={busy}
+                invalid={Boolean(weekStart) && !canOpen}
+                required
+              />
+            ) : (
+              <div className="space-y-2">
+                <label htmlFor="open-week-start" className="text-sm font-medium text-text-primary">Tuần dạy</label>
+                <SelectField
+                  id="open-week-start"
+                  ariaLabel="Tuần dạy"
+                  value={weekStart}
+                  onChange={changeWeek}
+                  disabled={busy}
+                  triggerClassName="h-auto min-h-10 py-2"
+                  valueClassName="overflow-visible whitespace-normal"
+                  options={(options.data ?? []).map((week) => ({
+                    id: week.weekStart,
+                    label: `${formatDdMm(week.weekStart)} – ${formatDdMmYyyy(week.weekEnd)} · Nhận ca đến ${formatClockAndDayMonth(week.claimDeadline)}`,
+                  }))}
+                />
+              </div>
+            )}
+          </ScheduleResourceState>
+        )}
       </div>
     </ConsoleDialog>
   )

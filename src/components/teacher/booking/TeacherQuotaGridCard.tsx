@@ -39,7 +39,7 @@ export default function TeacherQuotaGridCard({ weekStart, quota, title, renderSl
         </div>
       ) : (
         <StandardWeekGrid
-          bare
+          fullBleed
           weekStart={weekStart}
           cells={quota.cells}
           renderSlot={renderSlot}

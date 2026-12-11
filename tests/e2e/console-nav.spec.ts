@@ -28,19 +28,19 @@ const EXPECTED_MENU: Record<MenuRole, SidebarGroup[]> = {
     { label: '', items: ['Tổng quan'] },
     { label: 'Đào tạo', items: ['Khóa học', 'Bài kiểm tra', 'Ngân hàng câu hỏi'] },
     { label: 'Học viên & thanh toán', items: ['Học viên', 'Thanh toán', 'Doanh thu'] },
-    { label: 'Vận hành', items: ['Lịch dạy', 'Giám sát hỗ trợ'] },
+    { label: 'Vận hành', items: ['Lịch dạy', 'Lớp trực tuyến', 'Giám sát hỗ trợ'] },
     { label: 'Hệ thống', items: ['Nhân sự & phân quyền'] },
   ],
   STAFF: [
     { label: '', items: ['Tổng quan'] },
     { label: 'Đào tạo', items: ['Khóa học', 'Bài kiểm tra', 'Ngân hàng câu hỏi'] },
     { label: 'Học viên & thanh toán', items: ['Học viên', 'Thanh toán'] },
-    { label: 'Vận hành', items: ['Lịch dạy', 'Phân công Mentor'] },
+    { label: 'Vận hành', items: ['Lịch dạy', 'Lớp trực tuyến', 'Phân công Mentor'] },
     { label: 'Hệ thống', items: ['Nhân sự & phân quyền'] },
   ],
   TEACHER: [
     { label: '', items: ['Tổng quan'] },
-    { label: 'Lớp học', items: ['Lịch dạy', 'Giờ rảnh'] },
+    { label: 'Lớp học', items: ['Lịch dạy', 'Nhận ca', 'Chỉ số dạy'] },
     { label: 'Đào tạo', items: ['Lớp của tôi'] },
   ],
   MENTOR: [
@@ -52,11 +52,11 @@ const EXPECTED_MENU: Record<MenuRole, SidebarGroup[]> = {
     { label: '', items: ['Tổng quan'] },
     { label: 'Đào tạo', items: ['Khóa học', 'Bài kiểm tra', 'Ngân hàng câu hỏi'] },
     { label: 'Học viên & thanh toán', items: ['Học viên', 'Thanh toán', 'Doanh thu'] },
-    { label: 'Vận hành', items: ['Phân công Mentor'] },
+    { label: 'Vận hành', items: ['Lớp trực tuyến', 'Phân công Mentor'] },
     { label: 'Hệ thống', items: ['Nhân sự & phân quyền'] },
     {
       label: 'Cấu hình hệ thống',
-      items: ['Ngưỡng AI', 'Giá và Star', 'Zoom', 'Email', 'SePay', 'Cấu hình AI'],
+      items: ['Ngưỡng AI', 'Giá và Star', 'Cài đặt lớp trực tuyến', 'Zoom', 'Email', 'SePay', 'Cấu hình AI'],
     },
   ],
 }
@@ -76,6 +76,10 @@ const TAB_ONLY_PAGES = [
   'Điểm danh',
   'Ghi danh',
   'Star',
+  'Tuần dạy',
+  'Ca chuẩn',
+  'Chỉ tiêu',
+  'KPI',
 ]
 const ALSO_HIDDEN: Partial<Record<MenuRole, string[]>> = {
   TEACHER: ['Trợ lý AI', 'Bài kiểm tra', 'Bài thi thử', 'Bài làm học viên', 'Duyệt lời giải AI'],
