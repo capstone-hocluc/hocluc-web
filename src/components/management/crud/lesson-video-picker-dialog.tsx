@@ -12,6 +12,7 @@ import { getVideoLibrary } from '../../../services/videoLibraryService'
 import { addLessonVideo } from '../../../services/lessonAdminService'
 import { crudError } from './crud-errors'
 import { formatVideoDuration } from '../video-library/video-library-format'
+import VideoThumb from '../video-library/video-thumb'
 
 /** Picks library videos to attach to the lesson; videos already in the lesson are ticked and locked. */
 export default function LessonVideoPickerDialog({
@@ -135,13 +136,18 @@ export default function LessonVideoPickerDialog({
                     })
                   }
                 >
-                  <span className="flex min-w-0 flex-1 items-center justify-between gap-3">
+                  <span className="flex min-w-0 flex-1 items-center gap-3">
+                    <VideoThumb
+                      fileId={video.fileId}
+                      duration={video.durationSeconds && video.durationSeconds > 0
+                        ? formatVideoDuration(video.durationSeconds)
+                        : undefined}
+                      className="w-20"
+                    />
                     <span className="truncate text-sm font-medium text-text-primary">
                       {video.fileName}
                     </span>
-                    <span className="shrink-0 text-sm tabular-nums text-text-tertiary">
-                      {formatVideoDuration(video.durationSeconds)}
-                    </span>
+                    <span className="sr-only">{formatVideoDuration(video.durationSeconds)}</span>
                   </span>
                 </Checkbox>
               </li>
