@@ -1,7 +1,7 @@
 import type { ConsoleLiveClass } from '../../../services/liveClassService'
 import LiveClassFeedback from './LiveClassFeedback'
 import LiveClassJoinButton from './LiveClassJoinButton'
-import LiveClassRecordingLink from './LiveClassRecordingLink'
+import LiveClassRecordingLink from '../../live-room/LiveClassRecordingLink'
 import LiveClassSeatRefund from './LiveClassSeatRefund'
 import LiveSeatActions from './LiveSeatActions'
 

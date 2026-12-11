@@ -12,3 +12,9 @@ export function videoSdkFailure(error: unknown, fallback: string) {
   }
   return error instanceof Error && error.message ? error.message : fallback
 }
+
+export function videoSdkErrorCode(error: unknown) {
+  if (typeof error !== 'object' || error === null) return undefined
+  if ('errorCode' in error && typeof error.errorCode === 'number') return error.errorCode
+  return 'code' in error && typeof error.code === 'number' ? error.code : undefined
+}

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { CircleDot } from 'lucide-react'
 import Button from '../console/button'
 import ConfirmDialog from '../console/confirm-dialog'
@@ -46,9 +46,9 @@ export default function VideoSdkRoom({ room, liveClassId, teacher, onLeave, onRe
   const { self, people, currentUserId } = participants
   const shareVideoRef = useRef<HTMLVideoElement>(null)
   const shareCanvasRef = useRef<HTMLCanvasElement>(null)
-  const controls = useVideoControls(stream, self, { video: shareVideoRef, canvas: shareCanvasRef }, teacher)
+  const controls = useVideoControls(client, stream, self, { video: shareVideoRef, canvas: shareCanvasRef }, teacher)
   const [panel, setPanel] = useState<RoomTab | null>(() => window.matchMedia('(min-width: 768px)').matches ? (teacher ? 'class' : 'chat') : null)
-  const chat = useVideoChat(client, panel === 'chat')
+  const chat = useVideoChat(liveClassId, status === 'ready' && Boolean(client), panel === 'chat')
   const recording = useVideoRecording(client, teacher)
   const speaking = useActiveSpeakers(client)
   const activeShare = useActiveShare(client)
@@ -66,11 +66,6 @@ export default function VideoSdkRoom({ room, liveClassId, teacher, onLeave, onRe
     if (next !== undefined) setLastSpeaker(next)
   }
   const featuredId = lastSpeaker ?? people.find((person) => person.isHost && person.userId !== currentUserId)?.userId
-
-  // Join the class audio straight away: the teacher with the mic on, students muted until they speak.
-  useEffect(() => {
-    stream?.startAudio({ mute: !teacher, backgroundNoiseSuppression: true }).catch(() => undefined)
-  }, [stream, teacher])
 
   const handleLeave = async () => {
     try { await leave() } catch { /* Leaving must work even when Zoom has disconnected. */ }
@@ -97,16 +92,17 @@ export default function VideoSdkRoom({ room, liveClassId, teacher, onLeave, onRe
   const connecting = status === 'connecting' || (status === 'ready' && !client)
   const inRoom = status === 'ready' && client && stream
   const time = `${formatDdMmYyyy(dateKeyOfInstant(room.startTime))} · ${formatTimeRangeFromInstants(room.startTime, room.endTime)}`
-  const shareUserId = self?.sharerOn ? self.userId : activeShare
+  const shareUserId = activeShare === currentUserId ? 0 : activeShare
   const showTab = (tab: RoomTab) => { if (tab === 'chat') chat.clearUnread(); setPanel(tab) }
   const toggleTab = (tab: RoomTab) => { if (panel === tab) setPanel(null); else showTab(tab) }
-  const notice = controls.notice || recording.error
+  const notice = controls.notice
+  const sharePreview = controls.sharePreview
 
   return (
     <main className="flex h-dvh flex-col overflow-hidden bg-background-gray-secondary">
       {!fullscreen && (
         <RoomHeader title={room.title} time={{ start: room.startTime, label: time }} live={inRoom ? { elapsed, people: people.length } : null}>
-          {recording.on && <Badge color="error" size="md" prefixIcon={<CircleDot />}>Đang ghi hình</Badge>}
+          {recording.on && <Badge color="error" size="md" prefixIcon={<CircleDot />}>{recording.paused ? 'Đã tạm dừng ghi hình' : 'Đang ghi hình'}</Badge>}
           {!inRoom && <Button size="sm" shape="pill" variant="danger" appearance="outline" onClick={() => void handleLeave()} disabled={ending}>Rời lớp</Button>}
         </RoomHeader>
       )}
@@ -114,6 +110,8 @@ export default function VideoSdkRoom({ room, liveClassId, teacher, onLeave, onRe
       <div className={`relative flex min-h-0 flex-1 ${fullscreen ? '' : 'gap-3 p-3'}`} aria-busy={connecting}>
         <div className="relative flex min-h-0 min-w-0 flex-1 items-center justify-center">
           {inRoom && <VideoStage stream={stream} people={people} currentUserId={currentUserId} speaking={speaking} view={controls.view} shareUserId={shareUserId} featuredId={featuredId} />}
+          <video ref={shareVideoRef} className="hocluc-local-share" data-active={sharePreview === 'video'} muted playsInline autoPlay aria-label="Màn hình của bạn" />
+          <canvas ref={shareCanvasRef} className="hocluc-local-share" data-active={sharePreview === 'canvas'} aria-label="Màn hình của bạn" />
           {connecting && <Skeleton role="status" aria-label="Đang vào phòng học" className={`absolute inset-0 h-full w-full ${fullscreen ? 'rounded-none' : 'rounded-2xl'}`} />}
           {(status === 'failed' || status === 'closed') && (
             <Notice tone={status === 'failed' ? 'danger' : 'info'} className="max-w-xl">
@@ -137,12 +135,14 @@ export default function VideoSdkRoom({ room, liveClassId, teacher, onLeave, onRe
           </div>
         )}
       </div>
+      {inRoom && controls.audioBlocked && <Notice tone="warning" className="mx-3 mb-3">Trình duyệt đã chặn phát âm thanh</Notice>}
+      {recording.error && <Notice tone="warning" className="mx-3 mb-3">{recording.error}</Notice>}
       {notice && <Notice tone="warning" className="mx-3 mb-3">{notice}</Notice>}
       {connecting && <RoomControlsSkeleton teacher={teacher} />}
       {inRoom && (
         <RoomControls
           controls={controls}
-          recording={recording.available || recording.on ? { on: recording.on, busy: recording.busy, onToggle: () => void recording.toggle() } : null}
+          recording={teacher ? { on: recording.on, busy: recording.busy, onToggle: () => void recording.toggle() } : null}
           teacher={teacher}
           panel={panel}
           unread={chat.unread}
@@ -155,9 +155,6 @@ export default function VideoSdkRoom({ room, liveClassId, teacher, onLeave, onRe
           onEnd={() => setConfirmEnd(true)}
         />
       )}
-      {/* Zoom draws the sharer's own preview into one of these while the screen is shared. */}
-      <video ref={shareVideoRef} className="hidden" muted playsInline />
-      <canvas ref={shareCanvasRef} className="hidden" />
       {confirmEnd && (
         <ConfirmDialog
           title="Kết thúc buổi học?"

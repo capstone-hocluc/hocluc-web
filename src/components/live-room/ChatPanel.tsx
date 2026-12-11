@@ -4,9 +4,9 @@ import Button from '../console/button'
 import Notice from '../console/notice'
 import { Input } from '../tailgrids/core/input'
 import RoomChatMessage from './RoomChatMessage'
-import { useRoomChat } from '../../hooks/useRoomChat'
+import type { RoomChatEntry } from './RoomChatMessage'
 
-export default function ChatPanel({ chat, currentUserId }: { chat: ReturnType<typeof useRoomChat>; currentUserId?: number }) {
+export default function ChatPanel({ chat, currentUserId }: { chat: { messages: RoomChatEntry[]; error: string; send: (text: string) => Promise<boolean> }; currentUserId?: number }) {
   const [text, setText] = useState('')
   const endRef = useRef<HTMLDivElement>(null)
   useEffect(() => { endRef.current?.scrollIntoView({ block: 'end' }) }, [chat.messages.length])
@@ -15,7 +15,7 @@ export default function ChatPanel({ chat, currentUserId }: { chat: ReturnType<ty
       <div className="min-h-0 flex-1 overflow-y-auto p-3">
         {chat.messages.length === 0
           ? <p className="py-10 text-center text-sm text-text-tertiary">Chưa có tin nhắn</p>
-          : <div className="space-y-4">{chat.messages.map((message) => <RoomChatMessage key={message.id} message={message} outgoing={message.senderId === currentUserId} />)}</div>}
+          : <div className="space-y-4">{chat.messages.map((message) => <RoomChatMessage key={message.id} message={message} outgoing={message.outgoing ?? message.senderId === currentUserId} />)}</div>}
         {chat.error && <Notice tone="danger" className="mt-3">{chat.error}</Notice>}
         <div ref={endRef} />
       </div>

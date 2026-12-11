@@ -9,17 +9,19 @@ export function useVideoParticipants(client: VideoSdkClient | null) {
   useEffect(() => {
     if (!client) return
     const refresh = () => {
-      setPeople(client.getAllUser())
+      setPeople(client.getAllUser().map((person) => ({ ...person })))
       setCurrentUserId(client.getCurrentUserInfo()?.userId)
     }
     client.on('user-added', refresh)
     client.on('user-updated', refresh)
     client.on('user-removed', refresh)
+    client.on('current-audio-change', refresh)
     refresh()
     return () => {
       client.off('user-added', refresh)
       client.off('user-updated', refresh)
       client.off('user-removed', refresh)
+      client.off('current-audio-change', refresh)
       setPeople([])
     }
   }, [client])

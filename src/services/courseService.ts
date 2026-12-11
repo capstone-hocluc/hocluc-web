@@ -350,13 +350,14 @@ export async function getCourseLiveClasses(courseId: string): Promise<CourseLive
 export interface LiveClassRecording {
   id: string
   status?: string | null
+  urlExpiresAt?: string | null
   recordingUrl?: string | null
 }
 
-export async function getLiveClassRecordings(liveClassId: string): Promise<LiveClassRecording[]> {
+export async function getLiveClassRecordings(liveClassId: string, signal?: AbortSignal): Promise<LiveClassRecording[]> {
   const response = await request<LiveClassRecording[]>(
     `/api/v1/live-classes/${encodeURIComponent(liveClassId)}/recordings`,
-    { auth: true }
+    { auth: true, guardIdentity: true, signal }
   )
   return response.data ?? []
 }
