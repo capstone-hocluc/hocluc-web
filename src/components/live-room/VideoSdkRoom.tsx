@@ -5,6 +5,7 @@ import ConfirmDialog from '../console/confirm-dialog'
 import Notice from '../console/notice'
 import { Badge } from '../tailgrids/core/badge'
 import { Skeleton } from '../tailgrids/core/skeleton'
+import AudioConnectionPrompt from './AudioConnectionPrompt'
 import ChatPanel from './ChatPanel'
 import RoomControls from './RoomControls'
 import RoomControlsSkeleton from './RoomControlsSkeleton'
@@ -112,6 +113,7 @@ export default function VideoSdkRoom({ room, liveClassId, teacher, onLeave, onRe
           {inRoom && <VideoStage stream={stream} people={people} currentUserId={currentUserId} speaking={speaking} view={controls.view} shareUserId={shareUserId} featuredId={featuredId} />}
           <video ref={shareVideoRef} className="hocluc-local-share" data-active={sharePreview === 'video'} muted playsInline autoPlay aria-label="Màn hình của bạn" />
           <canvas ref={shareCanvasRef} className="hocluc-local-share" data-active={sharePreview === 'canvas'} aria-label="Màn hình của bạn" />
+          {inRoom && controls.audioPrompt && <AudioConnectionPrompt message={controls.audioPrompt} onConnect={controls.connectAudio} />}
           {connecting && <Skeleton role="status" aria-label="Đang vào phòng học" className={`absolute inset-0 h-full w-full ${fullscreen ? 'rounded-none' : 'rounded-2xl'}`} />}
           {(status === 'failed' || status === 'closed') && (
             <Notice tone={status === 'failed' ? 'danger' : 'info'} className="max-w-xl">
@@ -135,7 +137,6 @@ export default function VideoSdkRoom({ room, liveClassId, teacher, onLeave, onRe
           </div>
         )}
       </div>
-      {inRoom && controls.audioBlocked && <Notice tone="warning" className="mx-3 mb-3">Trình duyệt đã chặn phát âm thanh</Notice>}
       {recording.error && <Notice tone="warning" className="mx-3 mb-3">{recording.error}</Notice>}
       {notice && <Notice tone="warning" className="mx-3 mb-3">{notice}</Notice>}
       {connecting && <RoomControlsSkeleton teacher={teacher} />}

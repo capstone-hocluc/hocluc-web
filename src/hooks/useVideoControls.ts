@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type RefObject } from 'react'
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { videoSdkErrorCode, type VideoSdkClient, type VideoSdkParticipant, type VideoSdkStream } from '../lib/video-sdk'
 import type { RoomView } from './useZoomMeeting'
 
@@ -23,33 +23,56 @@ export function useVideoControls(
 ) {
   const [view, setView] = useState<RoomView>(teacher ? 'gallery' : 'speaker')
   const [notice, setNotice] = useState('')
-  const [audioBlocked, setAudioBlocked] = useState(false)
+  const [audioPrompt, setAudioPrompt] = useState('')
   const [sharePreview, setSharePreview] = useState<'video' | 'canvas' | null>(null)
   const audioPending = useRef(false)
+  const autoplayFailures = useRef(0)
   const sharePending = useRef(false)
   const shareStopped = useRef(false)
 
+  const startAudio = useCallback(async () => {
+    if (!stream || audioPending.current) return
+    audioPending.current = true
+    const failuresBeforeStart = autoplayFailures.current
+    try {
+      const result = await stream.startAudio({ mute: !teacher })
+      if (result instanceof Error || videoSdkErrorCode(result) !== undefined) throw result
+      if (autoplayFailures.current === failuresBeforeStart) setAudioPrompt('')
+    } catch (error) {
+      setAudioPrompt(videoSdkErrorCode(error) === 6010 ? 'Không truy cập được micrô' : 'Không kết nối được âm thanh')
+    } finally {
+      audioPending.current = false
+    }
+  }, [stream, teacher])
+
   useEffect(() => {
     if (!client) return
-    const blockAudio = () => setAudioBlocked(true)
+    const blockAudio = () => {
+      autoplayFailures.current += 1
+      setAudioPrompt('Trình duyệt đã chặn phát âm thanh')
+    }
     const stopShare = () => {
       shareStopped.current = true
       setSharePreview(null)
     }
     client.on('auto-play-audio-failed', blockAudio)
     client.on('passively-stop-share', stopShare)
+    let active = true
+    queueMicrotask(() => {
+      if (active) void startAudio()
+    })
     return () => {
+      active = false
       client.off('auto-play-audio-failed', blockAudio)
       client.off('passively-stop-share', stopShare)
     }
-  }, [client])
+  }, [client, startAudio])
 
   const run = async (operation: () => Promise<unknown>, failure: (error: unknown) => string) => {
     setNotice('')
     try {
-      // Media actions resolve to an empty string on success, but can return a failure object.
       const result = await operation()
-      if (result !== '') throw result
+      if (result instanceof Error || videoSdkErrorCode(result) !== undefined) throw result
       return true
     } catch (error) {
       setNotice(failure(error))
@@ -57,19 +80,25 @@ export function useVideoControls(
     }
   }
 
+  const connectAudio = () => {
+    if (audioPending.current) return
+    if (client?.getCurrentUserInfo()?.audio) {
+      // Zoom resumes blocked playback on the next page gesture.
+      setAudioPrompt('')
+    } else {
+      void startAudio()
+    }
+  }
+
   const mic = async () => {
     if (!stream || !self || audioPending.current) return
+    if (audioPrompt || !self.audio) {
+      connectAudio()
+      return
+    }
     audioPending.current = true
     try {
-      if (audioBlocked) {
-        // Zoom resumes playback on the next page gesture. Preserve the current mic state.
-        setAudioBlocked(false)
-        if (self.audio) return
-      }
-      if (!self.audio) {
-        await run(() => stream.startAudio({ mute: !teacher }), (error) =>
-          videoSdkErrorCode(error) === 6010 ? 'Không truy cập được micrô' : 'Không kết nối được âm thanh')
-      } else if (self.muted) await run(() => stream.unmuteAudio(), () => 'Không bật được mic')
+      if (self.muted) await run(() => stream.unmuteAudio(), () => 'Không bật được mic')
       else await run(() => stream.muteAudio(), () => 'Không tắt được mic')
     } finally {
       audioPending.current = false
@@ -102,7 +131,7 @@ export function useVideoControls(
   }
 
   return {
-    self, custom: true, notice, audioBlocked, sharePreview,
+    self, custom: true, notice, audioBlocked: Boolean(audioPrompt), audioPrompt, connectAudio, sharePreview,
     mic: () => void mic(), camera, share: () => void toggleShare(), view,
     toggleView: () => setView((current) => current === 'gallery' ? 'speaker' : 'gallery'),
   }

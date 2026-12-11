@@ -11,6 +11,7 @@ const self = { userId: 1, displayName: 'Học viên', audio: '', muted: false };
 let status = 'Stopped';
 const teacher = location.pathname.startsWith('/console/teacher/');
 let activeSharer = 0;
+let audioAttempts = 0;
 const recording = {
   getCloudRecordingStatus: () => status,
   canStartRecording: () => !!window.roomRecordingEnabled,
@@ -28,11 +29,15 @@ const recording = {
 };
 const stream = {
   startAudio: async ({ mute }) => {
-    if (!navigator.userActivation.isActive) throw Error('Missing user gesture');
+    audioAttempts += 1;
+    if (window.roomAudioBlocked === 'reject' && (audioAttempts === 1 || !navigator.userActivation.isActive)) {
+      throw Error('Missing user gesture');
+    }
+    if (self.audio) throw Error('Audio already connected');
     self.audio = 'computer';
     self.muted = mute;
     emit('user-updated');
-    return '';
+    if (window.roomAudioBlocked === 'autoplay') emit('auto-play-audio-failed');
   },
   unmuteAudio: async () => {
     self.muted = false;
@@ -45,7 +50,6 @@ const stream = {
     if (window.rejectRoomShare) return { errorCode: 6200 };
     self.sharerOn = true;
     emit('user-updated');
-    return '';
   },
   getActiveShareUserId: () => activeSharer,
   attachShareView: async () => {
@@ -82,9 +86,18 @@ window.dispatchRoomEvent = (name, payload) => {
 export default { createClient: () => client, destroyClient: async () => {} };
 `
 
-export async function openLiveRoom(page: Page, { unsupportedShare = false, teacher = false } = {}) {
+interface RoomFixtureOptions {
+  unsupportedShare?: boolean
+  teacher?: boolean
+  blockedAudio?: 'reject' | 'autoplay'
+}
+
+export async function openLiveRoom(page: Page, { unsupportedShare = false, teacher = false, blockedAudio }: RoomFixtureOptions = {}) {
   if (teacher) await installQuizFixture(page, 'TEACHER')
   else await installRoadmapFixture(page)
+  if (blockedAudio) {
+    await page.addInitScript((mode) => Object.assign(window, { roomAudioBlocked: mode }), blockedAudio)
+  }
   if (unsupportedShare) {
     await page.addInitScript(() => Object.defineProperty(navigator.mediaDevices, 'getDisplayMedia', { value: undefined }))
   }

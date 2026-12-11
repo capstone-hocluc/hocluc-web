@@ -3,13 +3,10 @@ import { openLiveRoom, roomEvent } from './live-room-media-fixture'
 
 test.setTimeout(75_000)
 
-test('students connect audio with a click and can unmute', async ({ page }) => {
+test('student audio connects muted on join and can unmute', async ({ page }) => {
   await openLiveRoom(page)
-  await expect(page.getByRole('button', { name: 'Kết nối âm thanh' })).toBeVisible()
-  await roomEvent(page, 'auto-play-audio-failed')
-  await expect(page.getByText('Trình duyệt đã chặn phát âm thanh')).toBeVisible()
-  await page.getByRole('button', { name: 'Bật âm thanh' }).click()
-  await expect(page.getByText('Trình duyệt đã chặn phát âm thanh')).toBeHidden()
+  await expect(page.getByRole('button', { name: 'Bật mic' })).toBeVisible()
+  await expect(page.getByRole('group', { name: 'Kết nối âm thanh lớp học' })).toHaveCount(0)
   await page.getByRole('button', { name: 'Bật mic' }).click()
   await expect(page.getByRole('button', { name: 'Tắt mic' })).toBeVisible()
 
@@ -18,6 +15,24 @@ test('students connect audio with a click and can unmute', async ({ page }) => {
   await expect(page.getByText('Đang ghi hình')).toBeVisible()
   await roomEvent(page, 'recording-change', 'Stopped')
   await expect(page.getByText('Đang ghi hình')).toBeHidden()
+})
+
+test('the stage prompts for a click when joining audio fails', async ({ page }) => {
+  await openLiveRoom(page, { blockedAudio: 'reject' })
+  const prompt = page.getByRole('group', { name: 'Kết nối âm thanh lớp học' })
+  await expect(prompt.getByRole('status')).toHaveText('Không kết nối được âm thanh')
+  await prompt.getByRole('button', { name: 'Bật âm thanh' }).click()
+  await expect(prompt).toBeHidden()
+  await expect(page.getByRole('button', { name: 'Bật mic' })).toBeVisible()
+})
+
+test('the stage prompts when Zoom blocks playback on an open audio connection', async ({ page }) => {
+  await openLiveRoom(page, { blockedAudio: 'autoplay' })
+  const prompt = page.getByRole('group', { name: 'Kết nối âm thanh lớp học' })
+  await expect(prompt.getByRole('status')).toHaveText('Trình duyệt đã chặn phát âm thanh')
+  await prompt.getByRole('button', { name: 'Bật âm thanh' }).click()
+  await expect(prompt).toBeHidden()
+  await expect(page.getByRole('button', { name: 'Bật mic' })).toBeVisible()
 })
 
 test('history includes class messages and own messages after reloading', async ({ page }) => {
