@@ -42,7 +42,7 @@ for (const mode of ['unchanged', 'edited', 'invalid-response'] as const) {
     await waitForEditor(page)
     if (mode !== 'unchanged') {
       await page.locator('[data-exam-item]', { hasText: /^Câu 1\. / }).click()
-      await page.getByPlaceholder('Nhập nội dung câu hỏi', { exact: true }).fill('Câu hỏi vừa chỉnh sửa')
+      await page.getByRole('textbox', { name: 'Nội dung câu hỏi', exact: true }).fill('Câu hỏi vừa chỉnh sửa')
     }
     await publishEditor(page)
     if (mode === 'invalid-response') {
@@ -761,7 +761,7 @@ test('quiz rail add focuses the new question and dragging keeps saved and new qu
   expect(state.questions[0].questionText).toBe('Câu mới kéo lên đầu')
   await page.goto(`/console/staff/quizzes/${QUIZ_IDS.quiz}/edit`)
   await railQuestion(page, 1).click()
-  await expect(questionStem(page)).toHaveValue('Câu mới kéo lên đầu')
+  await expect(questionStem(page)).toHaveAttribute('data-value', 'Câu mới kéo lên đầu')
   expect(state.unmatched).toEqual([]); expect(state.pageErrors).toEqual([])
 })
 
@@ -807,11 +807,11 @@ test('exam workspace moves a question up inside its section and persists the ord
   await page.goto(`/console/staff/mock-exams/${QUIZ_IDS.exam}/edit`, { waitUntil: 'domcontentloaded' })
   await waitForEditor(page)
   await page.getByRole('navigation').getByRole('button', { name: /^Câu 2(,|$)/ }).click()
-  await expect(page.getByRole('textbox', { name: 'Nội dung câu hỏi', exact: true })).toHaveValue('Câu thi thứ hai')
+  await expect(page.getByRole('textbox', { name: 'Nội dung câu hỏi', exact: true })).toHaveAttribute('data-value', 'Câu thi thứ hai')
   await page.getByRole('button', { name: 'Đưa câu hỏi lên', exact: true }).click()
   await expect(page.getByRole('article', { name: 'Câu 1' })).toBeVisible()
   await expect(page.locator('[data-exam-item]', { hasText: /Câu 1\. Câu thi thứ hai/ })).toHaveAttribute('data-quiz-selected', '')
-  await expect(page.getByRole('textbox', { name: 'Nội dung câu hỏi', exact: true })).toHaveValue('Câu thi thứ hai')
+  await expect(page.getByRole('textbox', { name: 'Nội dung câu hỏi', exact: true })).toHaveAttribute('data-value', 'Câu thi thứ hai')
   await saveEditor(page)
   await expect(page.getByRole('heading', { name: 'Bài kiểm tra', exact: true })).toBeVisible()
   expect(writes(state).find(request => request.path.endsWith('/questions/order'))?.body.questionIds).toEqual(['60000000-0000-0000-0000-000000000009', QUIZ_IDS.question])
@@ -834,19 +834,19 @@ test('a mock exam question opens from the paper and live stem edits survive savi
   await question.click()
   await expect(question).toHaveAttribute('data-quiz-selected', '')
   await expect(side).toBeVisible()
-  await expect(stem).toHaveValue(state.questions[0].questionText)
+  await expect(stem).toHaveAttribute('data-value', state.questions[0].questionText)
   await stem.fill(revised)
   await expect(question).toContainText(revised)
 
   await page.getByRole('button', { name: 'Thu về trong console', exact: true }).click()
-  await expect(stem).toHaveValue(revised)
+  await expect(stem).toHaveAttribute('data-value', revised)
   await expect(question).toContainText(revised)
   // The settings open in a dialog over the editor: the question beside the sheet stays as it is.
   await openEditorSettings(page)
   await expect(editorSettings(page).getByRole('textbox', { name: 'Tên đề', exact: true })).toBeVisible()
   await closeEditorSettings(page)
   await question.click()
-  await expect(stem).toHaveValue(revised)
+  await expect(stem).toHaveAttribute('data-value', revised)
   await side.getByRole('button', { name: 'Đóng', exact: true }).click()
   await expect(side).toHaveCount(0)
   // The assistant came back beside the sheet; put it away, or on the narrower screen it lies over the editor.
@@ -854,7 +854,7 @@ test('a mock exam question opens from the paper and live stem edits survive savi
   await page.setViewportSize({ width: 1100, height: 950 })
   await question.click()
   const drawer = page.getByRole('dialog', { name: 'Câu 1', exact: true })
-  await expect(drawer.getByRole('textbox', { name: 'Nội dung câu hỏi', exact: true })).toHaveValue(revised)
+  await expect(drawer.getByRole('textbox', { name: 'Nội dung câu hỏi', exact: true })).toHaveAttribute('data-value', revised)
   await page.keyboard.press('Escape')
   await expect(drawer).toHaveCount(0)
 
@@ -878,16 +878,16 @@ test('a draft question is typed over on the paper: its words reach the draft, th
   const question = page.locator('[data-exam-item]', { hasText: /^Câu 1\. / })
   const side = page.getByRole('complementary', { name: 'Câu 1', exact: true })
   const stem = side.getByRole('textbox', { name: 'Nội dung câu hỏi', exact: true })
-  const fields = () => side.locator('textarea, input').evaluateAll((items) => items.map((item) => (item as HTMLInputElement).value))
+  const fields = () => side.locator('textarea, input, [contenteditable=true]').evaluateAll((items) => items.map((item) => (item instanceof HTMLInputElement || item instanceof HTMLTextAreaElement ? item.value : item.getAttribute('data-value') ?? '')))
   await question.click()
-  await expect(stem).toHaveValue(original)
+  await expect(stem).toHaveAttribute('data-value', original)
 
   // Words typed on the sheet go to the draft, and the caret stays where it was for the next ones.
   await page.keyboard.press('End')
   await page.keyboard.type(' thêm')
-  await expect(stem).toHaveValue(`${original} thêm`)
+  await expect(stem).toHaveAttribute('data-value', `${original} thêm`)
   await page.keyboard.type(' chữ')
-  await expect(stem).toHaveValue(`${original} thêm chữ`)
+  await expect(stem).toHaveAttribute('data-value', `${original} thêm chữ`)
   await expect(page.getByText('Chưa lưu', { exact: true })).toBeVisible()
 
   // The number is not the author's to type over.
@@ -897,12 +897,12 @@ test('a draft question is typed over on the paper: its words reach the draft, th
   await expect(page.getByRole('status').filter({ hasText: 'Trên trang giấy chỉ gõ được vào nội dung câu hỏi' })).toBeVisible()
   await page.keyboard.press('End')
   await page.keyboard.type('.')
-  await expect(stem).toHaveValue(`${original} thêm chữ.`)
+  await expect(stem).toHaveAttribute('data-value', `${original} thêm chữ.`)
 
   // Enter breaks the line inside the stem; the question stays one question and the caret stays on its new line.
   await page.keyboard.press('Enter')
   await page.keyboard.type('dòng hai')
-  await expect(stem).toHaveValue(`${original} thêm chữ.\ndòng hai`)
+  await expect(stem).toHaveAttribute('data-value', `${original} thêm chữ.\ndòng hai`)
   await expect(page.locator('[data-exam-item]')).toHaveCount(state.questions.length)
 
   // A question stores no italics. Bold is stored, as the tag a question's text carries, and undo takes it back.
@@ -910,9 +910,9 @@ test('a draft question is typed over on the paper: its words reach the draft, th
   await page.keyboard.press('Control+i')
   await expect(question.locator('em')).toHaveCount(0)
   await page.keyboard.press('Control+b')
-  await expect(stem).toHaveValue(`${original} thêm chữ.\ndòng ha<b>i</b>`)
+  await expect(stem).toHaveAttribute('data-value', `${original} thêm chữ.\ndòng ha<b>i</b>`)
   await page.keyboard.press('Control+z')
-  await expect(stem).toHaveValue(`${original} thêm chữ.\ndòng hai`)
+  await expect(stem).toHaveAttribute('data-value', `${original} thêm chữ.\ndòng hai`)
 
   // An option is typed over the same way.
   await page.locator('[data-label="A"]', { hasText: 'Lựa chọn A' }).click()
@@ -948,20 +948,20 @@ test('typing on the paper writes back only what was typed: formulas, marks and t
   const question = page.locator('[data-exam-item]', { hasText: /^Câu 1\. / })
   const side = page.getByRole('complementary', { name: 'Câu 1', exact: true })
   const stem = side.getByRole('textbox', { name: 'Nội dung câu hỏi', exact: true })
-  const fields = () => side.locator('textarea, input').evaluateAll((items) => items.map((item) => (item as HTMLInputElement).value))
+  const fields = () => side.locator('textarea, input, [contenteditable=true]').evaluateAll((items) => items.map((item) => (item instanceof HTMLInputElement || item instanceof HTMLTextAreaElement ? item.value : item.getAttribute('data-value') ?? '')))
   // The end of the stem's last line.
   const box = (await question.boundingBox())!
   await question.click({ position: { x: box.width - 4, y: box.height - 4 } })
-  await expect(stem).toHaveValue(stemText)
+  await expect(stem).toHaveAttribute('data-value', stemText)
   await page.keyboard.type('x')
-  await expect(stem).toHaveValue(`${stemText}x`)
+  await expect(stem).toHaveAttribute('data-value', `${stemText}x`)
   expect(await fields()).toEqual(expect.arrayContaining(optionTexts))
 
   await page.locator('[data-label="B"]').click()
   await page.keyboard.press('End')
   await page.keyboard.type('z')
   await expect.poll(fields).toContain(`${optionTexts[1]}z`)
-  await expect(stem).toHaveValue(`${stemText}x`)
+  await expect(stem).toHaveAttribute('data-value', `${stemText}x`)
   expect(await fields()).toContain(optionTexts[0])
 
   await saveEditor(page)
@@ -995,7 +995,7 @@ test('the paper takes no typing where it could not write the words back as store
   await page.keyboard.type('x')
   await expect(refused).toBeVisible()
   await expect(question).toHaveText(before!)
-  await expect(stem).toHaveValue(stemText)
+  await expect(stem).toHaveAttribute('data-value', stemText)
   // Its panel still changes it, and the sheet shows the change.
   await stem.fill('Viết lại ở bảng bên')
   await expect(question).toHaveText('Câu 1. Viết lại ở bảng bên')
@@ -1068,7 +1068,7 @@ test('mobile question controls add and move questions without overflow', async (
   await questionStem(page).fill('Câu hỏi vừa thêm')
   await page.getByRole('button', { name: 'Đưa câu hỏi lên', exact: true }).click()
   await expect(page.getByRole('dialog', { name: 'Câu 1', exact: true })).toBeVisible()
-  await expect(questionStem(page)).toHaveValue('Câu hỏi vừa thêm')
+  await expect(questionStem(page)).toHaveAttribute('data-value', 'Câu hỏi vừa thêm')
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   await page.screenshot({ path: testInfo.outputPath('question-controls-mobile.png'), fullPage: true })
   expect(writes(state)).toEqual([])

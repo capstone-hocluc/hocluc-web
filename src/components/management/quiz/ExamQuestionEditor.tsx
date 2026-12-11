@@ -53,7 +53,7 @@ export default function ExamQuestionEditor({
   const article = useRef<HTMLElement>(null)
   useEffect(() => {
     if (!focusQuestion || !editable) return
-    const frame = window.requestAnimationFrame(() => article.current?.querySelector('textarea')?.focus())
+    const frame = window.requestAnimationFrame(() => article.current?.querySelector<HTMLElement>('textarea, [contenteditable="true"]')?.focus())
     return () => window.cancelAnimationFrame(frame)
   }, [editable, focusQuestion])
   const navigation = onPrevious !== undefined && (

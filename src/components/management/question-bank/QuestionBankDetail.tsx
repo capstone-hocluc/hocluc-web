@@ -25,6 +25,7 @@ import MathText from '../../ui/MathText'
 import { optionColumns } from '../quiz/paper-layout'
 import '../quiz/quiz-paper.css'
 import BankReviewPanel from './BankReviewPanel'
+import BankAnswerPicker from './bank-answer-picker'
 import {
   BANK_STATUS_LABELS,
   BANK_STATUS_TONES,
@@ -369,6 +370,10 @@ function QuestionBody({
             </h3>
             <Status tone={ANSWER_SOURCE_TONES[question.answerSource]}>{ANSWER_SOURCE_LABELS[question.answerSource]}</Status>
           </div>
+          {!readOnly && (question.canEdit || question.canReview) && question.status !== 'RETIRED'
+            && question.options.length >= 2 && question.approvedVersionNo !== question.headVersionNo && (
+            <BankAnswerPicker question={question} onSaved={onSaved} />
+          )}
           {question.explanation && (
             <p className="m-0 whitespace-pre-wrap break-words text-text-primary">
               <MathText>{question.explanation}</MathText>

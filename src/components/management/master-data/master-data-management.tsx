@@ -98,78 +98,84 @@ function subjectTree(categories: Category[]): SubjectOption[] {
 // Only a row of a sheet this screen shows can be clicked through to it.
 const selectableRow = (item: MasterDataIssue) => TABLE_TABS.some((tab) => tab.sheet === item.sheetName)
 
-function ValidationCard({
+const invalidReport = (report: MasterDataReport) => !report.valid || report.errors.length > 0
+
+/** The draft's check result, as a badge in the version bar beside the draft's own status. */
+function ValidationStatus({
   status,
   report,
   errorMessage,
+  expanded,
   onRetry,
-  onSelect,
+  onToggle,
 }: {
   status: string
   report: MasterDataReport | null
   errorMessage: string
+  expanded: boolean
   onRetry: () => void
-  onSelect: (item: MasterDataIssue) => void
+  onToggle: () => void
 }) {
-  const [expanded, setExpanded] = useState(false)
   if (status === 'loading' && !report) {
     return (
-      <Panel>
-        <div role="status" aria-label="Đang kiểm tra bản nháp" className="animate-pulse space-y-3">
-          <div className="h-6 w-32 rounded bg-background-gray-secondary" />
-          {[0, 1, 2].map((row) => (
-            <div key={row} className="h-10 rounded bg-background-gray-secondary" />
-          ))}
-        </div>
-      </Panel>
+      <span
+        role="status"
+        aria-label="Đang kiểm tra bản nháp"
+        className="h-6 w-24 animate-pulse rounded-full bg-background-gray-secondary"
+      />
     )
   }
   if (!report) {
     return (
-      <Notice tone="danger">
-        <span>{errorMessage || 'Không thể kiểm tra bản nháp.'}</span>
+      <span className="flex items-center gap-2 text-sm text-danger">
+        {errorMessage || 'Không thể kiểm tra bản nháp.'}
         <Button appearance="outline" size="sm" onClick={onRetry}>
           Thử lại
         </Button>
-      </Notice>
+      </span>
     )
   }
-  const invalid = !report.valid || report.errors.length > 0
+  if (invalidReport(report)) {
+    return (
+      <Status tone="danger">
+        {report.errors.length} lỗi{report.warnings.length ? ` · ${report.warnings.length} cảnh báo` : ''}
+      </Status>
+    )
+  }
+  if (!report.warnings.length) return <Status tone="success">Hợp lệ</Status>
   return (
-    <Panel>
-      <div className="space-y-3">
-        <div className="flex flex-wrap items-center gap-3">
-          <Status tone={invalid ? 'danger' : 'success'}>
-            {invalid
-              ? `Chưa kích hoạt được: ${report.errors.length} lỗi, ${report.warnings.length} cảnh báo`
-              : `Hợp lệ${report.warnings.length ? ` · ${report.warnings.length} cảnh báo` : ''}`}
-          </Status>
-          {!invalid && report.warnings.length > 0 && (
-            <Button
-              appearance="outline"
-              size="sm"
-              aria-expanded={expanded}
-              onClick={() => setExpanded((value) => !value)}
-            >
-              {expanded ? 'Ẩn cảnh báo' : 'Xem cảnh báo'}
-            </Button>
-          )}
-        </div>
-        {invalid && (
-          <ReportTable
-            items={report.errors}
-            warnings={report.warnings}
-            tone="danger"
-            onSelect={onSelect}
-            selectable={selectableRow}
-          />
-        )}
-        {!invalid && expanded && report.warnings.length > 0 && (
-          <ReportTable items={report.warnings} tone="warning" onSelect={onSelect} selectable={selectableRow} />
-        )}
-      </div>
-    </Panel>
+    <button type="button" aria-expanded={expanded} onClick={onToggle} title={expanded ? 'Ẩn cảnh báo' : 'Xem cảnh báo'}>
+      <Status tone="warning">
+        Hợp lệ · {report.warnings.length} cảnh báo
+      </Status>
+    </button>
   )
+}
+
+/** What the check found: every error while the draft cannot be activated, else the warnings when opened. */
+function ValidationReport({
+  report,
+  expanded,
+  onSelect,
+}: {
+  report: MasterDataReport | null
+  expanded: boolean
+  onSelect: (item: MasterDataIssue) => void
+}) {
+  if (!report) return null
+  if (invalidReport(report)) {
+    return (
+      <ReportTable
+        items={report.errors}
+        warnings={report.warnings}
+        tone="danger"
+        onSelect={onSelect}
+        selectable={selectableRow}
+      />
+    )
+  }
+  if (!expanded || !report.warnings.length) return null
+  return <ReportTable items={report.warnings} tone="warning" onSelect={onSelect} selectable={selectableRow} />
 }
 
 /**
@@ -219,6 +225,8 @@ export default function MasterDataManagement({
     () => getVersions(categoryId!)
   )
   const [pickedVersion, setPickedVersion] = useState<string | null>(null)
+  /** The draft whose check warnings are opened under the version bar. */
+  const [warningsOpenFor, setWarningsOpenFor] = useState<string | null>(null)
   const versionList = useMemo(
     () =>
       [...(versions.data ?? [])].sort(
@@ -508,6 +516,18 @@ export default function MasterDataManagement({
                         {VERSION_STATUS_LABELS[version.status]}
                       </Status>
                     )}
+                    {isDraft && !reader && version && (
+                      <ValidationStatus
+                        status={validation.status}
+                        report={report}
+                        errorMessage={validation.errorMessage}
+                        expanded={warningsOpenFor === version.id}
+                        onRetry={recheckValidation}
+                        onToggle={() =>
+                          setWarningsOpenFor((open) => (open === version.id ? null : version.id))
+                        }
+                      />
+                    )}
                     {version && !reader && !isDraft && (
                       <Button
                         appearance="outline"
@@ -557,22 +577,18 @@ export default function MasterDataManagement({
                       {contentSummary(shownContent, !reader)}
                     </p>
                   )}
+                  {isDraft && !reader && version && (
+                    <ValidationReport
+                      report={report}
+                      expanded={warningsOpenFor === version.id}
+                      onSelect={(item) => {
+                        const selected = TABLE_TABS.find((entry) => entry.sheet === item.sheetName)
+                        if (selected) setTab(selected.id)
+                      }}
+                    />
+                  )}
                 </div>
               </Panel>
-            )}
-
-            {isDraft && !reader && version && (
-              <ValidationCard
-                key={version.id}
-                status={validation.status}
-                report={report}
-                errorMessage={validation.errorMessage}
-                onRetry={recheckValidation}
-                onSelect={(item) => {
-                  const selected = TABLE_TABS.find((entry) => entry.sheet === item.sheetName)
-                  if (selected) setTab(selected.id)
-                }}
-              />
             )}
 
             {notice && <Notice tone="info">{notice}</Notice>}

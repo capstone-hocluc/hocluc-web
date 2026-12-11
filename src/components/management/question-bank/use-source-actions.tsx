@@ -4,6 +4,7 @@ import {
   getBankLabelling,
   labelBankSource,
   retryBankSource,
+  solveBankSource,
   type BankLabelling,
   type BankSource,
 } from '../../../services/questionBankService'
@@ -25,6 +26,8 @@ export function useSourceActions(
   const [retrying, setRetrying] = useState<BankSource | null>(null)
   const [retryBusy, setRetryBusy] = useState(false)
   const [reloading, setReloading] = useState<BankSource | null>(null)
+  const [solving, setSolving] = useState<BankSource | null>(null)
+  const [solveBusy, setSolveBusy] = useState(false)
   const [actionError, setActionError] = useState('')
   // read by callbacks made once (table row actions): the latest answer, not the one they were made with
   const labellingRef = useRef<BankLabelling | null>(null)
@@ -75,6 +78,26 @@ export function useSourceActions(
     }
   }
 
+  /** The AI solves the questions still without an answer, after a confirmation. */
+  const askSolving = useCallback((source: BankSource) => {
+    setActionError('')
+    setSolving(source)
+  }, [])
+
+  async function confirmSolving() {
+    if (!solving || solveBusy) return
+    setSolveBusy(true)
+    try {
+      changed.current(await solveBankSource(solving.id))
+      setSolving(null)
+    } catch (reason) {
+      setSolving(null)
+      setActionError(getErrorMessage(reason))
+    } finally {
+      setSolveBusy(false)
+    }
+  }
+
   async function confirmRetry() {
     if (!retrying || retryBusy) return
     setRetryBusy(true)
@@ -103,6 +126,18 @@ export function useSourceActions(
           onConfirm={confirmLabelling}
         />
       )}
+      {solving && (
+        <ConfirmDialog
+          title={`AI giải đề ${solving.title}?`}
+          description={`AI chọn đáp án và viết lời giải ngắn cho ${solving.unansweredCount ?? 0} câu chưa có đáp án. Đáp án do AI giải chờ giáo viên xác nhận khi duyệt.`}
+          cancelLabel="Hủy"
+          confirmLabel="AI giải đề"
+          busy={solveBusy}
+          busyLabel="Đang gửi..."
+          onCancel={() => setSolving(null)}
+          onConfirm={confirmSolving}
+        />
+      )}
       {retrying && (
         <ConfirmDialog
           title={`Nạp lại đề ${retrying.title}?`}
@@ -128,5 +163,5 @@ export function useSourceActions(
     </>
   )
 
-  return { labelling, refreshLabelling, askLabelling, loadAgain, actionError, setActionError, dialogs }
+  return { labelling, refreshLabelling, askLabelling, askSolving, loadAgain, actionError, setActionError, dialogs }
 }
