@@ -51,10 +51,12 @@ test('a valid draft with warnings hides them until asked and mentions them in th
   })
   await page.goto('/console/staff/taxonomy')
 
-  await expect(page.getByText('Hợp lệ · 2 cảnh báo', { exact: true })).toBeVisible()
+  const warnings = page.getByRole('button', { name: 'Hợp lệ · 2 cảnh báo', exact: true })
+  await expect(warnings).toHaveAttribute('aria-expanded', 'false')
   await expect(reportTable(page)).toHaveCount(0)
 
-  await page.getByRole('button', { name: 'Xem cảnh báo' }).click()
+  await warnings.click()
+  await expect(warnings).toHaveAttribute('aria-expanded', 'true')
   const table = reportTable(page)
   await expect(table).toBeVisible()
   await expect(table.getByRole('cell', { name: 'Question_Types' })).toBeVisible()
@@ -86,7 +88,7 @@ test('an invalid draft lists errors before warnings and blocks activation', asyn
   await page.goto('/console/staff/taxonomy')
 
   await expect(
-    page.getByText('Chưa kích hoạt được: 2 lỗi, 1 cảnh báo', { exact: true })
+    page.getByText('2 lỗi · 1 cảnh báo', { exact: true })
   ).toBeVisible()
   const rows = reportTable(page).locator('tbody tr')
   await expect(rows).toHaveCount(3)
@@ -140,7 +142,7 @@ test('Kiểm tra lại asks for a new report and shows its result', async ({ pag
   await page.goto('/console/staff/taxonomy')
 
   await expect(
-    page.getByText('Chưa kích hoạt được: 1 lỗi, 0 cảnh báo', { exact: true })
+    page.getByText('1 lỗi', { exact: true })
   ).toBeVisible()
   await page.getByRole('button', { name: 'Kiểm tra lại' }).click()
 
@@ -179,7 +181,7 @@ test('a failed validation shows a retry notice and blocks activation until it re
   expect(state.pageErrors).toEqual([])
 })
 
-test('a validation report returned by activate replaces the card', async ({ page }) => {
+test('a validation report returned by activate replaces the badge and shows the errors', async ({ page }) => {
   const rejection = report([
     issue('Mappings', 'Mapping trỏ tới dạng câu đã xóa', { rowNumber: 4, columnName: 'question_type_code' }),
   ])
@@ -194,7 +196,7 @@ test('a validation report returned by activate replaces the card', async ({ page
 
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(
-    page.getByText('Chưa kích hoạt được: 1 lỗi, 0 cảnh báo', { exact: true })
+    page.getByText('1 lỗi', { exact: true })
   ).toBeVisible()
   await expect(reportTable(page).getByRole('cell', { name: 'Mappings' })).toBeVisible()
   await expect(activateButton(page)).toBeDisabled()
