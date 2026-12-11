@@ -19,11 +19,15 @@ import {
   StudyPlanCard,
 } from '../../components/student/dashboard/LearningCards'
 import PracticeTestCard from '../../components/student/dashboard/PracticeTestCard'
+import LiveStrip from '../../components/student/live/LiveStrip'
 import StudentPageContainer from '../../components/student/layout/StudentPageContainer'
 import Button from '../../components/ui/Button'
 import Skeleton from '../../components/ui/Skeleton'
 import StreakCard from '../../components/credits/StreakCard'
 import { useCredits } from '../../lib/credits'
+import { useLiveStrip } from '../../hooks/useLiveStrip'
+import { getLiveClassesInRange } from '../../services/liveClassService'
+import { addLocalDays, localDateTimeToInstant, localToday } from '../../lib/scheduling'
 
 const getVisibleCounts = () => {
   if (typeof window === 'undefined') {
@@ -61,6 +65,18 @@ function StudentDashboard(props: StudentDashboardProps) {
   })
   const vm = useMemo(() => (data ? buildDashboardViewModel(data) : null), [data])
 
+  // Every course's classes from today to 7 days ahead: the same window the schedule page uses.
+  const stripRange = useMemo(() => {
+    const today = localToday()
+    return {
+      from: localDateTimeToInstant(today, 0, 0),
+      to: localDateTimeToInstant(addLocalDays(today, 7), 23, 59),
+    }
+  }, [])
+  const liveStrip = useLiveStrip(`student-dashboard:${stripRange.from}:${stripRange.to}`, () =>
+    getLiveClassesInRange(stripRange)
+  )
+
   return (
     <StudentPageContainer width="wide" className={pageClass}>
       <DashboardWelcome
@@ -72,6 +88,12 @@ function StudentDashboard(props: StudentDashboardProps) {
             Khóa học của tôi
           </Button>
         }
+      />
+      <LiveStrip
+        classes={liveStrip.classes}
+        loading={liveStrip.loading}
+        onChanged={liveStrip.reload}
+        className="mb-8"
       />
       <ResourceState
         status={status}

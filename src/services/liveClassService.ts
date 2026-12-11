@@ -20,6 +20,8 @@ export interface ConsoleLiveClass {
   phaseName?: string | null
   teacherId?: string | null
   teacherName?: string | null
+  /** Added by the backend on feat/live-class-teacher-avatar; absent on older deployments. */
+  teacherAvatarUrl?: string | null
   instructorName?: string | null
   meetingUrl?: string | null
   startUrl?: string | null
