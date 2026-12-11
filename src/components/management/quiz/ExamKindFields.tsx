@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { usePageResource } from '../../../hooks/usePageResource'
 import { getQuizCourses } from '../../../services/quizCourseService'
 import Button from '../../console/button'
@@ -11,13 +12,15 @@ const KINDS: { type: AssessmentType; label: string; note: string }[] = [
 ]
 
 /** What an exam is, a mock exam of a course or a free placement test, and the main course it belongs to. */
-export default function ExamKindFields({ type, courseId, onTypeChange, onCourseChange, disabled }: {
+export default function ExamKindFields({ type, courseId, onTypeChange, onCourseChange, disabled, lessonPlace }: {
   /** Null until the author chooses, in a new exam. */
   type: AssessmentType | null
   courseId: string
   onTypeChange: (type: AssessmentType) => void
   onCourseChange: (courseId: string) => void
   disabled: boolean
+  /** A new mock exam may go into one lesson of any course instead: whether it does, and where. */
+  lessonPlace?: { inLesson: boolean; onChange: (inLesson: boolean) => void; fields: ReactNode }
 }) {
   const courses = usePageResource(() => getQuizCourses('MAIN'), [])
   const coursesFailed = ['error', 'forbidden', 'not-found'].includes(courses.status)
@@ -34,7 +37,14 @@ export default function ExamKindFields({ type, courseId, onTypeChange, onCourseC
           </RadioGroupItem>
         ))}
       </RadioGroup>
-      {type && (
+      {type === 'EXAM' && lessonPlace && (
+        <RadioGroup aria-label="Đặt đề ở" value={lessonPlace.inLesson ? 'LESSON' : 'COURSE'} disabled={disabled}
+          onValueChange={(value) => lessonPlace.onChange(value === 'LESSON')} className="grid gap-3 sm:grid-cols-2">
+          <RadioGroupItem value="COURSE">Cả khóa học chính</RadioGroupItem>
+          <RadioGroupItem value="LESSON">Một bài học</RadioGroupItem>
+        </RadioGroup>
+      )}
+      {type === 'EXAM' && lessonPlace?.inLesson ? lessonPlace.fields : type && (
         <div className="flex flex-col gap-1.5 text-sm font-medium text-text-primary">
           <span>{type === 'PLACEMENT' ? 'Khóa học chính (không bắt buộc)' : 'Khóa học chính'}</span>
           <DropdownField ariaLabel="Khóa học chính" placeholder="Chọn khóa học chính"

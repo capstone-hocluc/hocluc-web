@@ -8,6 +8,8 @@ import Notice from '../../console/notice'
 import ExamKindFields from './ExamKindFields'
 import ExamFreeForAllField from './ExamFreeForAllField'
 import ExamRuleFields from './ExamRuleFields'
+import QuizTargetFields from './QuizTargetFields'
+import { useQuizTarget } from './use-quiz-target'
 import { findPendingExamCreateCandidates, pendingExamCreate, type PendingExamCreate } from './exam-create'
 import { examCreatePayload, examSettingsOf, validateExam, withKindDefaults, type AssessmentType, type ExamSettings } from './exam-settings'
 import { formatApiError, isAmbiguousCreateFailure } from './quiz-form-errors'
@@ -28,6 +30,12 @@ export default function ExamCreateDialog({ onClose, onCreated }: {
   const [error, setError] = useState('')
   const [ambiguous, setAmbiguous] = useState(false)
   const pendingRef = useRef<PendingExamCreate | null>(null)
+  const target = useQuizTarget()
+  const [inLesson, setInLesson] = useState(false)
+  // A mock exam in a lesson takes that lesson's course; one on a main course as a whole has no lesson.
+  const placed: ExamSettings = type === 'EXAM' && inLesson
+    ? { ...settings, courseId: target.course.id, lessonId: target.lesson.id }
+    : { ...settings, lessonId: '' }
 
   const update = <K extends keyof ExamSettings>(key: K, value: ExamSettings[K]) => {
     setSettings((current) => ({ ...current, [key]: value }))
@@ -36,15 +44,17 @@ export default function ExamCreateDialog({ onClose, onCreated }: {
 
   const create = async () => {
     if (busy || ambiguous) return
-    const problem = validateExam(settings, type, null)
+    const problem = type === 'EXAM' && inLesson && !target.complete
+      ? 'Chọn khóa học, chương và bài học cho đề thi thử.'
+      : validateExam(placed, type, null)
     if (problem || !type) { setError(problem); return }
     setBusy(true)
     setError('')
     try {
-      pendingRef.current = pendingExamCreate(type, settings, await getTeacherQuizzes(), currentUser?.id ?? null)
+      pendingRef.current = pendingExamCreate(type, placed, await getTeacherQuizzes(), currentUser?.id ?? null)
       let created: TeacherQuizRecord
       try {
-        created = await createTeacherQuiz(examCreatePayload(settings, type))
+        created = await createTeacherQuiz(examCreatePayload(placed, type))
       } catch (creationError) {
         if (!isAmbiguousCreateFailure(creationError)) throw creationError
         setAmbiguous(true)
@@ -90,7 +100,12 @@ export default function ExamCreateDialog({ onClose, onCreated }: {
       <div className="flex flex-col gap-4">
         <ExamKindFields type={type} courseId={settings.courseId} disabled={busy || ambiguous}
           onTypeChange={(next) => { setType(next); setSettings((current) => withKindDefaults(current, next)); setError('') }}
-          onCourseChange={(courseId) => update('courseId', courseId)} />
+          onCourseChange={(courseId) => update('courseId', courseId)}
+          lessonPlace={{
+            inLesson,
+            onChange: (next) => { setInLesson(next); setError('') },
+            fields: <QuizTargetFields target={target} disabled={busy || ambiguous} invalid={false} onChange={() => setError('')} />,
+          }} />
         <label className="flex flex-col gap-1.5 text-sm font-medium text-text-primary">
           Tên đề
           <input className={fieldControlClass} value={settings.title} maxLength={500} autoFocus disabled={busy || ambiguous}

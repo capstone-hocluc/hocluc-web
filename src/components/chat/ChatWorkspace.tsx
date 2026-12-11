@@ -79,6 +79,8 @@ export default function ChatWorkspace({
     canSend
   )
   const [newRequest, setNewRequest] = useState(false)
+  // Why a new question is refused shows only once the student asks for one.
+  const [blockedShown, setBlockedShown] = useState(false)
   const [hoursOpen, setHoursOpen] = useState(false)
   const [mentorCardId, setMentorCardId] = useState<string | null>(null)
   const [diagnosticStudent, setDiagnosticStudent] = useState<{ id: string; name: string } | null>(
@@ -188,13 +190,17 @@ export default function ChatWorkspace({
           )}
           {!isConsole && (
             <Button
-              disabled={!chat.capabilities?.canCreate}
-              onClick={() =>
+              disabled={!chat.capabilities}
+              onClick={() => {
+                if (!chat.capabilities?.canCreate) {
+                  setBlockedShown(true)
+                  return
+                }
                 guard.requestAction(() => {
                   discardDraft()
                   setNewRequest(true)
                 })
-              }
+              }}
             >
               <Plus size={16} />
               Yêu cầu mới
@@ -214,7 +220,7 @@ export default function ChatWorkspace({
         </div>
       </div>
       {chat.error && <Notice tone="danger">{chat.error}</Notice>}
-      {chat.capabilities && !chat.capabilities.canCreate && !isConsole && (
+      {blockedShown && chat.capabilities && !chat.capabilities.canCreate && !isConsole && (
         <ChatStarNotice variant="blocked" reason={chat.capabilities.reason} />
       )}
       {chat.socketState !== 'connected' && (

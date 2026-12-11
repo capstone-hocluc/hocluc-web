@@ -108,10 +108,14 @@ test('expired student keeps readable history but cannot create or send', async (
   const state = await installChatFixture(page)
   state.canCreate = false
   state.conversations[0].canSend = false
-  state.conversations[0].sendDisabledReason = 'Khóa học đã hết hiệu lực.'
+  state.conversations[0].sendDisabledReason = 'Hội thoại này đã đóng.'
   await page.goto(`/student/chat/${CHAT_ID}`)
   await expect(page.getByText('Lời giải riêng tư QA', { exact: true })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Yêu cầu mới', exact: true })).toBeDisabled()
+  // Why a new question is refused shows only once the student asks for one.
+  await expect(page.getByText('Khóa học đã hết hiệu lực.', { exact: true })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Yêu cầu mới', exact: true }).click()
+  await expect(page.getByText('Khóa học đã hết hiệu lực.', { exact: true }).first()).toBeVisible()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(page.getByLabel('Tin nhắn', { exact: true })).toBeDisabled()
   await expect(page.getByRole('button', { name: 'Gửi', exact: true })).toBeDisabled()
   expect(state.requests.filter(request => request.path.startsWith('/api/v1/chat/') && request.method === 'POST')).toHaveLength(0)
