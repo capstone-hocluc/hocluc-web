@@ -40,6 +40,7 @@ import CourseCover from './course-cover'
 import CourseRejectDialog from './course-reject-dialog'
 import CourseStepper from './course-stepper'
 import { courseSteps, firstBlocker, type CourseStep, type CourseStepTab } from './course-steps'
+import { useCourseLessonReadiness } from './use-course-lesson-readiness'
 import {
   COURSE_STATUS_LABELS,
   COURSE_STATUS_TONES,
@@ -68,7 +69,7 @@ function courseStatusLine(
       ? null
       : {
           tone: 'neutral',
-          body: 'Khóa đang bán. Muốn chỉnh sửa nội dung, hãy lưu trữ khóa trước rồi gửi duyệt lại.',
+          body: 'Khóa đang bán. Muốn sửa thông tin khóa, hãy lưu trữ khóa trước rồi gửi duyệt lại.',
         }
   }
   if (waiting) {
@@ -144,7 +145,6 @@ export default function CourseDetailScreen({
   const [rejecting, setRejecting] = useState(false)
 
   const course = resource.data
-  const onChapters = useCallback((items: ChapterAdmin[]) => setChapters(items), [])
   const reloadContent = useCallback(() => sectionsResource.reload(), [sectionsResource])
   function refreshImportedContent() {
     setChapters(null)
@@ -154,10 +154,16 @@ export default function CourseDetailScreen({
   // Backend field when present (it knows per-subject reviewers); otherwise the roles that always review.
   const canReview =
     course?.canReview ?? (profile?.role === 'ADMINISTRATOR' || profile?.role === 'MANAGER')
+  const hasRoadmapCourses = course?.courseType === 'MAIN' && course.sections.length > 0
+  const hasLessons = useCourseLessonReadiness(
+    course && course.status !== 'PUBLISHED' && (!readOnly || canReview) && !hasRoadmapCourses
+      ? chapters
+      : null
+  )
 
   const steps = useMemo(
-    () => (course ? courseSteps(course, chapters, canReview) : []),
-    [course, chapters, canReview]
+    () => (course ? courseSteps(course, hasLessons, canReview) : []),
+    [course, hasLessons, canReview]
   )
   const blocker = firstBlocker(steps)
 
@@ -470,9 +476,9 @@ export default function CourseDetailScreen({
                   categoryId={course.categoryId}
                   readOnly={readOnly}
                   title="Chương và bài học"
-                  publishedByDefault={course.status !== 'DRAFT'}
+                  isOnSale={course.status === 'PUBLISHED'}
                   sections={sectionsResource.data ?? []}
-                  onChapters={onChapters}
+                  onChapters={setChapters}
                   onChange={reloadContent}
                   onImported={refreshImportedContent}
                 />

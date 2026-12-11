@@ -20,13 +20,13 @@ export const ACTION_COPY: Record<
   },
   approve: {
     title: 'Duyệt và bán khóa học?',
-    body: 'Khóa sẽ hiện ngay ở trang chủ để học viên mua.',
+    body: 'Khóa sẽ hiện ở trang chủ. Các chương và bài học đủ nội dung sẽ được xuất bản.',
     confirm: 'Duyệt và bán',
     done: 'Đã duyệt. Khóa đang được bán.',
   },
   sell: {
     title: 'Bán khóa học?',
-    body: 'Khóa sẽ hiện ngay ở trang chủ để học viên mua.',
+    body: 'Khóa sẽ hiện ở trang chủ. Các chương và bài học đủ nội dung sẽ được xuất bản.',
     confirm: 'Bán khóa',
     done: 'Khóa đang được bán.',
   },

@@ -55,8 +55,8 @@ const data = <T>(response: { data?: T }): T => {
   return response.data
 }
 
-export async function getAdminLessons(chapterId: string): Promise<LessonAdmin[]> {
-  return data(await request<LessonAdmin[]>(path(chapterId), { auth: true }))
+export async function getAdminLessons(chapterId: string, signal?: AbortSignal): Promise<LessonAdmin[]> {
+  return data(await request<LessonAdmin[]>(path(chapterId), { auth: true, signal }))
 }
 
 export async function getAdminLesson(chapterId: string, lessonId: string): Promise<LessonAdmin> {

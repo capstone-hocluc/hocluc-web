@@ -122,7 +122,7 @@ export default function LessonVideosField({ lessonId }: { lessonId: string }) {
         onRetry={resource.reload}
       >
         {videos.length === 0 && !uploading ? (
-          <p className="text-sm text-text-tertiary">Bài chưa có video. Chưa xuất bản được.</p>
+          <p className="text-sm text-text-tertiary">Bài chưa có video.</p>
         ) : (
           <ul className="flex list-none flex-col divide-y divide-card-border">
             {videos.map((video, index) => (

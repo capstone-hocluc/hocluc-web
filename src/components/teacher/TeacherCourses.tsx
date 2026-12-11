@@ -69,6 +69,7 @@ function CourseDetail({ course, onBack }: { course: Pick<CourseAdmin, 'id' | 'ti
         {status === 'ready' && (
           <CourseContentPanel
             courseId={course.id}
+            isOnSale={data?.status === 'PUBLISHED'}
             sections={sections}
             readOnly
             title="Nội dung khóa học"

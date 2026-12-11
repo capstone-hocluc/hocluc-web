@@ -35,7 +35,7 @@ function reorder<T>(list: T[], ids: string[], from: string, to: string): T[] {
   return arrayMove(ids, from, to).map((id) => list[ids.indexOf(id)])
 }
 
-/** What a lesson is, and what still stops it from being published, if anything. */
+/** The lesson type and any content still needed before publication. */
 function lessonMeta(lesson: ImportedLesson, files: VideoFiles) {
   if (lesson.type === 'TEXT')
     return {
@@ -166,7 +166,7 @@ export default function CourseContentPreview({
         <ol className="divide-y divide-card-border">
           {draft.chapters.map((chapter, index) => {
             const id = chapterKey(index)
-            const drafts = chapter.lessons.filter((lesson) => lessonMeta(lesson, files).warning)
+            const incomplete = chapter.lessons.filter((lesson) => lessonMeta(lesson, files).warning)
             return (
               <li
                 key={id}
@@ -196,7 +196,7 @@ export default function CourseContentPreview({
                     />
                     <span className="text-xs text-text-tertiary">
                       {chapter.lessons.length} bài
-                      {drafts.length > 0 && ` · ${drafts.length} bài sẽ lưu nháp`}
+                      {incomplete.length > 0 && ` · ${incomplete.length} bài thiếu nội dung hoặc video`}
                     </span>
                   </div>
                   <div className="flex shrink-0 items-center gap-1">

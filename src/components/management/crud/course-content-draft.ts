@@ -28,8 +28,8 @@ export function videoState(lesson: ImportedLesson, files: VideoFiles): VideoStat
   return files.has(videoKey(video)) ? 'file' : 'missing-file'
 }
 
-/** A lesson is published on saving when it is ready: a reading with words, a video with its video. */
-export function lessonReady(lesson: ImportedLesson, files: VideoFiles): boolean {
+/** A complete imported lesson has text or a video source. */
+function lessonHasContent(lesson: ImportedLesson, files: VideoFiles): boolean {
   if (lesson.type === 'TEXT') return !!lesson.content?.trim()
   const state = videoState(lesson, files)
   return state === 'link' || state === 'file'
@@ -41,7 +41,7 @@ export function draftCounts(draft: CourseContentDraft, files: VideoFiles) {
     outcomes: draft.outcomes.length,
     chapters: draft.chapters.length,
     lessons: lessons.length,
-    drafts: lessons.filter((lesson) => !lessonReady(lesson, files)).length,
+    incompleteLessons: lessons.filter((lesson) => !lessonHasContent(lesson, files)).length,
     missingFiles: lessons.filter(
       (lesson) => lesson.type === 'VIDEO' && videoState(lesson, files) === 'missing-file'
     ).length,
