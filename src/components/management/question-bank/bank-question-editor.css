@@ -1,0 +1,106 @@
+.bank-editor-content {
+  container-type: inline-size;
+}
+
+.bank-editor-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 1.25rem;
+}
+
+@container (min-width: 38rem) {
+  .bank-editor-layout {
+    grid-template-columns: minmax(0, 1fr) 15rem;
+  }
+}
+
+.quiz-paper.bank-editor-paper {
+  width: 100%;
+  min-height: 25rem;
+  padding: clamp(1rem, 5cqi, 2rem);
+  border: 1px solid var(--color-card-border);
+  border-radius: 0.5rem;
+  container-type: inline-size;
+}
+
+.bank-paper-line {
+  display: flex;
+  align-items: baseline;
+  gap: 0.3em;
+}
+
+.bank-paper-line > strong {
+  flex-shrink: 0;
+}
+
+.bank-editor-paper .quiz-paper-options {
+  row-gap: 0.3em;
+}
+
+@container (max-width: 23rem) {
+  .bank-editor-paper .quiz-paper-options[data-columns='4'] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.bank-paper-letter,
+.bank-paper-option-action {
+  flex-shrink: 0;
+  border: 0;
+  border-radius: 0.25rem;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.bank-paper-letter {
+  padding: 0 0.2em;
+  font: inherit;
+  font-weight: 700;
+}
+
+.bank-paper-letter[aria-pressed='true'] {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.bank-paper-letter:hover:not(:disabled) {
+  outline: 1px solid #64748b;
+}
+
+.bank-paper-option-action {
+  display: inline-grid;
+  width: 1.25rem;
+  height: 1.25rem;
+  padding: 0;
+  place-items: center;
+  color: #475569;
+  opacity: 0;
+}
+
+.bank-paper-option:focus-within .bank-paper-option-action,
+.bank-paper-option:hover .bank-paper-option-action,
+.bank-paper-choices:focus-within > .bank-paper-option-action,
+.bank-paper-choices:hover > .bank-paper-option-action {
+  opacity: 1;
+}
+
+.bank-paper-option-action:hover:not(:disabled) {
+  background: #e2e8f0;
+}
+
+@media (hover: none) {
+  .bank-paper-option-action {
+    opacity: 1;
+  }
+}
+
+.bank-paper-solution {
+  margin-top: 1rem;
+  border-top: 1px solid #e2e8f0;
+}
+
+.bank-paper-solution:not(:hover, :focus-within) .is-editor-empty::before {
+  content: none;
+}

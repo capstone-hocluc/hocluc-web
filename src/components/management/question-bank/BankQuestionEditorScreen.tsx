@@ -22,12 +22,13 @@ import Notice from '../../console/notice'
 import PageHeading from '../../console/page-heading'
 import ScheduleResourceState from '../../console/schedule/schedule-resource-state'
 import Status from '../../console/status'
-import { Skeleton } from '../../tailgrids/core/skeleton'
 import AiToggleButton from '../exam-doc/ai-toggle-button'
-import QuestionEditor from '../question/QuestionEditor'
+import QuestionClassificationFields from '../question/QuestionClassificationFields'
 import type { QuestionDraft } from '../question/question-draft'
 import { hasContent, questionFromAssistant } from './bank-assistant-draft'
 import BankDockSkeleton from './BankDockSkeleton'
+import BankEditorSkeleton from './BankEditorSkeleton'
+import BankQuestionPaper from './BankQuestionPaper'
 import { BANK_STATUS_LABELS, BANK_STATUS_TONES } from './question-bank-labels'
 
 // The chat brings the assistant's whole runtime with it: it is fetched when the editor opens it.
@@ -72,31 +73,6 @@ function draftFrom(
     difficulty: question.difficulty,
     options: question.options.map(({ text, correct }) => ({ text, correct })),
   }
-}
-
-function EditorSkeleton() {
-  return (
-    <div role="status" aria-label="Đang tải trình soạn câu" className="flex flex-col gap-5">
-      <div className="flex flex-col gap-4 rounded-xl border border-card-border bg-card-background p-6">
-        {[0, 1, 2, 3].map((i) => (
-          <div key={i} className="flex flex-col gap-2">
-            <Skeleton className="h-4 w-28" />
-            <Skeleton className="h-11 w-full rounded-lg" />
-          </div>
-        ))}
-        <Skeleton className="h-4 w-24" />
-        {[0, 1, 2, 3].map((i) => (
-          <Skeleton key={i} className="h-11 w-full rounded-lg" />
-        ))}
-        <Skeleton className="h-10 w-24 rounded-lg" />
-      </div>
-      <div className="flex flex-col gap-3 rounded-xl border border-card-border bg-card-background p-6">
-        <Skeleton className="h-6 w-24" />
-        <Skeleton className="h-4 w-full" />
-        <Skeleton className="h-4 w-3/4" />
-      </div>
-    </div>
-  )
 }
 
 const EVENT_LABELS: Record<string, string> = {
@@ -199,7 +175,12 @@ export default function BankQuestionEditorScreen({
     return (
       <>
         {heading}
-        {resource.status === 'loading' || resource.status === 'idle' ? <EditorSkeleton /> : (
+        {resource.status === 'loading' || resource.status === 'idle' ? (
+          <div className="flex items-start gap-5">
+            <BankEditorSkeleton />
+            {open && docked && <BankDockSkeleton />}
+          </div>
+        ) : (
           <ScheduleResourceState
             status={resource.status}
             errorMessage={resource.errorMessage}
@@ -357,14 +338,7 @@ function Editor({
 
   return (
     <div className="flex items-start gap-5">
-    <div className="flex min-w-0 flex-1 flex-col gap-5">
-      {question && (
-        <div>
-          <Status tone={BANK_STATUS_TONES[question.status]}>
-            {BANK_STATUS_LABELS[question.status]}
-          </Status>
-        </div>
-      )}
+    <div className="bank-editor-content flex min-w-0 flex-1 flex-col gap-5">
       {error && (
         <Notice tone="danger">
           {error}
@@ -376,33 +350,44 @@ function Editor({
         </Notice>
       )}
       {saved && <Notice>Đã lưu câu hỏi.</Notice>}
-      <section className="flex flex-col gap-4 rounded-xl border border-card-border bg-card-background p-6">
-        <QuestionEditor
-          value={draft}
-          onChange={changeDraft}
-          disabled={!canSave}
-          busy={busy}
-          categoryOptions={options}
-          categoriesReady
-          categoriesLoading={false}
-          categoryAriaLabel="Môn học"
-          categoryLabel="Môn học"
-          categoryPlaceholder="Chọn môn"
-        />
-        <div className="flex flex-wrap gap-2">
-          {canSave && (
-            <Button onClick={save} disabled={busy || conflict}>
-              Lưu
-            </Button>
-          )}
-          {question?.canEdit &&
-            (question.status === 'DRAFT' || question.status === 'CHANGES_REQUESTED') && (
-              <Button appearance="outline" onClick={submit} disabled={busy || dirty || conflict}>
-                Gửi duyệt
+      <div className="bank-editor-layout">
+        <BankQuestionPaper question={question} draft={draft} onChange={changeDraft} readOnly={!canSave} busy={busy} />
+        <aside aria-label="Phân loại câu hỏi" className="flex min-w-0 flex-col gap-3 rounded-xl border border-card-border bg-card-background p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="m-0 text-sm font-semibold text-text-primary">Phân loại</h2>
+            {question && (
+              <Status tone={BANK_STATUS_TONES[question.status]}>
+                {BANK_STATUS_LABELS[question.status]}
+              </Status>
+            )}
+          </div>
+          <QuestionClassificationFields
+            value={draft}
+            onChange={changeDraft}
+            disabled={!canSave}
+            busy={busy}
+            categoryOptions={options}
+            categoriesReady
+            categoriesLoading={false}
+            categoryAriaLabel="Môn học"
+            categoryLabel="Môn học"
+            categoryPlaceholder="Chọn môn"
+          />
+          <div className="flex flex-wrap gap-2">
+            {canSave && (
+              <Button onClick={save} disabled={busy || conflict}>
+                Lưu
               </Button>
             )}
-        </div>
-      </section>
+            {question?.canEdit &&
+              (question.status === 'DRAFT' || question.status === 'CHANGES_REQUESTED') && (
+                <Button appearance="outline" onClick={submit} disabled={busy || dirty || conflict}>
+                  Gửi duyệt
+                </Button>
+              )}
+          </div>
+        </aside>
+      </div>
       {question && <History versions={versions} events={events} />}
     </div>
       {assistant && canSave && (
