@@ -80,13 +80,11 @@ export default function QuestionTextEditor({
     extensions,
     content: toDoc(value),
     editorProps: {
-      // data-value: the text as the question stores it, read by tests and by anyone inspecting the field
-      attributes: (state) => ({
+      attributes: {
         'aria-label': ariaLabel,
         role: 'textbox',
         'aria-multiline': String(multiline),
-        'data-value': state.doc.firstChild ? runText(state.doc.firstChild) : '',
-      }),
+      },
     },
     onUpdate: ({ editor }) => {
       const text = textOf(editor)
@@ -96,13 +94,17 @@ export default function QuestionTextEditor({
   }, [])
 
   useEffect(() => {
-    if (!editor || value === written.current) return
-    written.current = value
-    editor.commands.setContent(toDoc(value), { emitUpdate: false })
+    if (!editor) return
+    if (value !== written.current) {
+      written.current = value
+      editor.commands.setContent(toDoc(value), { emitUpdate: false })
+    }
+    // The rendered document can normalize stored syntax such as Markdown bold.
+    editor.view.dom.setAttribute('data-value', value)
   }, [editor, value])
 
   useEffect(() => {
-    editor?.setEditable(!disabled)
+    editor?.setEditable(!disabled, false)
   }, [editor, disabled])
 
   const marks = useEditorState({
@@ -116,7 +118,7 @@ export default function QuestionTextEditor({
   }
 
   function save(formula: FormulaValue) {
-    if (!editor || !target) return
+    if (!editor?.isEditable || !target) return
     const chain = editor.chain().focus()
     if (target.pos === undefined) {
       if (formula.latex) chain.insertMath(formula).run()
