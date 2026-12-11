@@ -16,7 +16,7 @@ interface Props {
   /** Set when the state sits edge to edge inside a card (under a table toolbar), so messages keep the card padding. */
   inset?: boolean
   noticeClassName?: string
-  children: ReactNode
+  children?: ReactNode
 }
 
 export default function ScheduleResourceState({

@@ -34,21 +34,22 @@ export default function TeacherSlotCell({
     >
       <span className="text-text-secondary">{cell.durationMinutes} phút</span>
       {mine ? (
-        canRelease && classId ? (
-          <Button
-            size="sm"
-            appearance="outline"
-            variant="danger"
-            className="text-sm"
-            aria-label={`Bỏ ca ${timeLabel}`}
-            disabled={busy}
-            onClick={() => onRelease(classId)}
-          >
-            Bỏ
-          </Button>
-        ) : (
-          <span>Đã nhận</span>
-        )
+        <div className="flex w-full flex-wrap items-center justify-between gap-1.5">
+          <span className="font-medium">Đã nhận</span>
+          {canRelease && classId && (
+            <Button
+              size="sm"
+              appearance="outline"
+              variant="danger"
+              className="text-sm"
+              aria-label={`Bỏ ca ${timeLabel}`}
+              disabled={busy}
+              onClick={() => onRelease(classId)}
+            >
+              Bỏ
+            </Button>
+          )}
+        </div>
       ) : cell.state === 'TAKEN' ? (
         <span className="break-words">{cell.teacherName || 'Đã có người nhận'}</span>
       ) : (
