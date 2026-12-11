@@ -20,6 +20,7 @@ import type {
 import DragHandle from './drag-handle'
 import { arrayMove, useDragReorder } from './use-drag-reorder'
 import { moved, videoState, type VideoFiles } from './course-content-draft'
+import DraftSkillChips from './draft-skill-chips'
 
 const VIDEO_STATUS = {
   link: null,
@@ -263,6 +264,22 @@ export default function CourseContentPreview({
                                 >
                                   {meta.kind}
                                 </span>
+                                <div className="mt-1.5 empty:hidden">
+                                  <DraftSkillChips
+                                    picked={lesson.skillCodes ?? []}
+                                    suggested={lesson.suggestedSkills}
+                                    disabled={busy}
+                                    withMain
+                                    onChange={(skillCodes) =>
+                                      setLessons(
+                                        index,
+                                        chapter.lessons.map((old, i) =>
+                                          i === l ? { ...old, skillCodes } : old
+                                        )
+                                      )
+                                    }
+                                  />
+                                </div>
                               </div>
                               {meta.warning && (
                                 <span className="shrink-0">
@@ -332,11 +349,11 @@ export default function CourseContentPreview({
             {draft.outcomes.map((outcome, index) => {
               const id = `o${index}`
               return (
-                <li key={id} className="flex items-center gap-3 py-2 first:pt-0 last:pb-0">
-                  <span className="w-14 shrink-0 text-sm font-semibold text-text-secondary">
+                <li key={id} className="flex items-start gap-3 py-2 first:pt-0 last:pb-0">
+                  <span className="w-14 shrink-0 pt-0.5 text-sm font-semibold text-text-secondary">
                     {outcome.code || (appending ? 'Tự đặt' : `CLO${index + 1}`)}
                   </span>
-                  <div className="flex min-w-0 flex-1">
+                  <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                     <EditableText
                       value={outcome.description}
                       label={`Mô tả CLO ${index + 1}`}
@@ -351,6 +368,19 @@ export default function CourseContentPreview({
                         })
                       }
                       className="text-sm text-text-primary"
+                    />
+                    <DraftSkillChips
+                      picked={outcome.skillCodes}
+                      suggested={outcome.suggestedSkills}
+                      disabled={busy}
+                      onChange={(skillCodes) =>
+                        onChange({
+                          ...draft,
+                          outcomes: draft.outcomes.map((old, i) =>
+                            i === index ? { ...old, skillCodes } : old
+                          ),
+                        })
+                      }
                     />
                   </div>
                   <div className="flex shrink-0 items-center gap-1">

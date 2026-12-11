@@ -10,10 +10,12 @@ import {
   ChevronDown,
   ChevronRight,
   EyeOff,
+  ListTree,
   Pencil,
   PlayCircle,
   Plus,
   Send,
+  Sparkles,
   Trash2,
 } from '../../console/icons'
 import { IconAction } from '../../console/icon-action'
@@ -44,7 +46,8 @@ import LessonVideoUploadAction from './lesson-video-upload-action'
 import LessonUploadProgress from './lesson-upload-progress'
 import { useLessonVideoUploads } from './use-lesson-video-uploads'
 import LessonSkillsDialog from './lesson-skills-dialog'
-import LessonSkillSuggestionsPanel from './lesson-skill-suggestions-panel'
+import DraftSkillChips from './draft-skill-chips'
+import { useInlineSkillSuggestions } from './use-inline-skill-suggestions'
 import { getLessonLabels } from '../../../services/lessonLabelService'
 import { getBankScopes } from '../../../services/questionBankService'
 import { useCurrentUser } from '../../../hooks/useCurrentUser'
@@ -131,7 +134,7 @@ export default function CourseContentPanel({
   const [labelEditor, setLabelEditor] = useState<{ lessonId: string; chapterId: string } | null>(
     null
   )
-  const [openChapter, setOpenChapter] = useState<string | null>(null)
+  const [openChapters, setOpenChapters] = useState<ReadonlySet<string>>(() => new Set())
   const [lessons, setLessons] = useState<Record<string, LessonAdmin[]>>({})
   const [lessonsBusy, setLessonsBusy] = useState(false)
   const [quickPublishOpen, setQuickPublishOpen] = useState(false)
@@ -371,25 +374,43 @@ export default function CourseContentPanel({
   )
 
   async function toggleChapter(chapter: ChapterAdmin) {
-    if (openChapter === chapter.id) {
-      setOpenChapter(null)
+    if (openChapters.has(chapter.id)) {
+      setOpenChapters((old) => new Set([...old].filter((id) => id !== chapter.id)))
       return
     }
-    setOpenChapter(chapter.id)
+    setOpenChapters((old) => new Set(old).add(chapter.id))
     if (!lessons[chapter.id]) await loadLessons(chapter.id)
   }
 
-  // Accepted skill suggestions change lessons' skills: reload the chapters whose lessons are on screen.
-  const reloadLabelledChapters = (chapterIds: string[]) => {
-    for (const chapterId of chapterIds) if (lessons[chapterId]) void loadLessons(chapterId)
+  // Suggestions open every chapter they touch, so they can be read and dropped where the lessons are.
+  const suggestions = useInlineSkillSuggestions(courseId, !readOnly && canLabel && suggestsSkills, (chapterIds) => {
+    setOpenChapters((old) => new Set([...old, ...chapterIds]))
+    for (const chapterId of chapterIds) if (!lessons[chapterId]) void loadLessons(chapterId)
+  })
+
+  async function saveSuggestions() {
+    const changed = await suggestions.save()
+    for (const chapterId of changed) void loadLessons(chapterId)
+    if (changed.length) setNotice('Đã lưu nhãn.')
   }
 
-  const content = (
+  return (
     <Panel
       title={title}
       action={
-        !readOnly && (onImported || (isOnSale && chapters.length > 0)) ? (
+        !readOnly && (onImported || (isOnSale && chapters.length > 0) || (canLabel && suggestsSkills && chapters.length > 0)) ? (
           <div className="flex flex-wrap justify-end gap-2">
+            {canLabel && suggestsSkills && chapters.length > 0 && (
+              <Button
+                size="sm"
+                appearance="outline"
+                disabled={busy || lessonsBusy || suggestions.running || suggestions.saving}
+                onClick={() => void suggestions.start()}
+              >
+                <Sparkles size={16} />
+                {suggestions.running ? 'Đang gợi ý nhãn...' : 'Gợi ý nhãn'}
+              </Button>
+            )}
             {onImported && (
               <CourseContentImportAction
                 courseId={courseId}
@@ -413,6 +434,35 @@ export default function CourseContentPanel({
         ) : null
       }
     >
+      {(suggestions.running || suggestions.byLesson.size > 0 || suggestions.error) && (
+        <div className="mb-5 flex flex-col gap-2">
+          {suggestions.running && (
+            <Notice tone="info">
+              <span role="status">{suggestions.progress ?? 'Đang gợi ý nhãn cho các bài học...'}</span>
+            </Notice>
+          )}
+          {suggestions.error && (
+            <Notice tone="danger">
+              <span role="alert">{suggestions.error}</span>
+            </Notice>
+          )}
+          {!suggestions.running && suggestions.byLesson.size > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-background-gray-secondary px-4 py-2.5">
+              <span className="text-sm text-text-primary">
+                Gợi ý nhãn cho {suggestions.byLesson.size} bài · giữ {suggestions.keptCount} nhãn
+              </span>
+              <div className="flex gap-2">
+                <Button size="sm" appearance="ghost" disabled={suggestions.saving} onClick={suggestions.discard}>
+                  Bỏ gợi ý
+                </Button>
+                <Button size="sm" disabled={suggestions.saving} onClick={() => void saveSuggestions()}>
+                  {suggestions.saving ? 'Đang lưu...' : 'Lưu nhãn'}
+                </Button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
       {(notice || error) && (
         <div className="mb-5 flex flex-col gap-2">
           {notice && (
@@ -489,14 +539,14 @@ export default function CourseContentPanel({
                             size="icon"
                             appearance="ghost"
                             aria-label={
-                              openChapter === chapter.id
+                              openChapters.has(chapter.id)
                                 ? `Thu gọn ${chapter.title}`
                                 : `Mở ${chapter.title}`
                             }
                             disabled={lessonsBusy}
                             onClick={() => void toggleChapter(chapter)}
                           >
-                            {openChapter === chapter.id ? (
+                            {openChapters.has(chapter.id) ? (
                               <ChevronDown size={16} />
                             ) : (
                               <ChevronRight size={16} />
@@ -567,7 +617,7 @@ export default function CourseContentPanel({
                           </div>
                         )}
                       </div>
-                      {openChapter === chapter.id && (
+                      {openChapters.has(chapter.id) && (
                         <div className="mt-3 rounded-lg border border-card-border bg-card-background p-3">
                           {lessonsBusy && !lessons[chapter.id] ? (
                             <p className="text-sm text-text-tertiary">Đang tải bài học…</p>
@@ -607,6 +657,20 @@ export default function CourseContentPanel({
                                     <p className="text-xs text-text-tertiary">
                                       {lessonMeta(lesson)}
                                     </p>
+                                    {suggestions.byLesson.has(lesson.id) && (
+                                      <div className="mt-1.5">
+                                        <DraftSkillChips
+                                          picked={suggestions.keptCodes(lesson.id)}
+                                          suggested={suggestions.byLesson.get(lesson.id)?.map((row) => ({
+                                            code: row.skillCode,
+                                            name: row.skillName,
+                                            confidence: row.confidence,
+                                          }))}
+                                          disabled={suggestions.saving}
+                                          onChange={(codes) => suggestions.setLessonKept(lesson.id, codes)}
+                                        />
+                                      </div>
+                                    )}
                                     {videoUploads.get(lesson.id) && (
                                       <LessonUploadProgress upload={videoUploads.get(lesson.id)!} />
                                     )}
@@ -625,9 +689,10 @@ export default function CourseContentPanel({
                                     {!readOnly && (
                                       <>
                                         {canLabel && (
-                                          <Button
-                                            size="sm"
-                                            appearance="ghost"
+                                          <IconAction
+                                            hover="info"
+                                            label={`Gắn nhãn kỹ năng cho ${lesson.title}`}
+                                            icon={ListTree}
                                             disabled={busy}
                                             onClick={() =>
                                               setLabelEditor({
@@ -635,9 +700,7 @@ export default function CourseContentPanel({
                                                 chapterId: chapter.id,
                                               })
                                             }
-                                          >
-                                            Nhãn
-                                          </Button>
+                                          />
                                         )}
                                         {lesson.contentType === 'VIDEO' && (
                                           <LessonVideoUploadAction
@@ -838,13 +901,4 @@ export default function CourseContentPanel({
     </Panel>
   )
 
-  // One root whether or not the suggestions show, so the content above is not remounted once scopes load.
-  return (
-    <>
-      {content}
-      {!readOnly && canLabel && suggestsSkills && (
-        <LessonSkillSuggestionsPanel courseId={courseId} onLabelsChanged={reloadLabelledChapters} />
-      )}
-    </>
-  )
 }

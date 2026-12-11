@@ -626,6 +626,7 @@ export default function CourseEditorForm({
                     onReadingChange={setReadingWorkbook}
                     disabled={busy}
                     appending={!!course}
+                    course={{ categoryId, title, shortIntroduction, description }}
                     uploading={
                       step?.step === 'videos' && step.video
                         ? { fileName: step.detail ?? '', progress: step.video }

@@ -9,7 +9,7 @@ import type { ContentSection } from '../../../services/contentSectionService'
 import { getFieldErrors } from '../../../lib/errors'
 import { crudError, unknownMutation } from './crud-errors'
 import { useScheduleResource } from '../../../hooks/useScheduleResource'
-import { getActiveCategories, getActiveContent } from '../../../services/masterDataService'
+import { getActiveContent } from '../../../services/masterDataService'
 import { Skeleton } from '../../tailgrids/core/skeleton'
 import { Checkbox } from '../../tailgrids/core/checkbox'
 
@@ -37,11 +37,10 @@ export default function ChapterEditorDialog({
   onSaved,
 }: Props) {
   const [domainCodes, setDomainCodes] = useState<string[]>(chapter?.domainCodes ?? [])
-  const active = useScheduleResource(canLabel && categoryId ? `chapter-domains:${categoryId}` : null, async () => {
-    const categories = await getActiveCategories()
-    if (!categories.some((item) => item.categoryId === categoryId)) return null
-    return getActiveContent(categoryId!)
-  })
+  // A subject reads its own label set and those of the subjects under it.
+  const active = useScheduleResource(canLabel && categoryId ? `chapter-domains:${categoryId}` : null, () =>
+    getActiveContent(categoryId!)
+  )
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})

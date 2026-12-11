@@ -1,20 +1,22 @@
 import { useRef, useState } from 'react'
 import Button from '../../console/button'
 import Notice from '../../console/notice'
-import { FileText, Video, X } from '../../console/icons'
+import { FileText, Sparkles, Video, X } from '../../console/icons'
 import { getErrorMessage } from '../../../lib/errors'
 import {
   CONTENT_TEMPLATE_FILE_NAME,
   downloadContentTemplate,
   previewCourseContent,
+  suggestDraftSkills,
   type CourseContentDraft,
+  type DraftCourseContext,
 } from '../../../services/courseContentImportService'
 import { VIDEO_UPLOAD_TYPES, videoFileProblem } from '../../../services/fileService'
 import { downloadBlob } from '../exam-doc/export/file-name'
 import CourseContentPreview from './course-content-preview'
 import CourseContentPreviewSkeleton from './course-content-preview-skeleton'
 import CourseVideoUploadProgress from './course-video-upload-progress'
-import { draftCounts, videoKey, type VideoFiles } from './course-content-draft'
+import { draftCounts, videoKey, withSuggestions, type VideoFiles } from './course-content-draft'
 import type { VideoUploadProgress } from './course-save-steps'
 
 /**
@@ -32,6 +34,7 @@ export default function CourseContentField({
   appending,
   previewTab,
   uploading,
+  course,
 }: {
   draft: CourseContentDraft | null
   files: VideoFiles
@@ -45,10 +48,35 @@ export default function CourseContentField({
   previewTab?: 'chapters' | 'outcomes'
   /** The video being uploaded into the library right now, while the course is saved. */
   uploading?: { fileName: string; progress: VideoUploadProgress } | null
+  /** The course around the content, which the AI reads to suggest skills; without it there is no suggesting. */
+  course?: DraftCourseContext
 }) {
   const workbookInput = useRef<HTMLInputElement>(null)
   const videoInput = useRef<HTMLInputElement>(null)
   const [message, setMessage] = useState('')
+  const [suggesting, setSuggesting] = useState(false)
+  const [suggested, setSuggested] = useState('')
+
+  async function suggestSkills() {
+    if (!draft || !course) return
+    setSuggesting(true)
+    setMessage('')
+    setSuggested('')
+    try {
+      const sent = draft
+      const result = await suggestDraftSkills(course, sent)
+      onDraftChange(withSuggestions(sent, result))
+      setSuggested(
+        result.failed > 0
+          ? `Đã gợi ý nhãn. ${result.failed} mục chưa gợi ý được, bấm lại để thử.`
+          : 'Đã gợi ý nhãn. Bấm vào nhãn để chọn hoặc bỏ.'
+      )
+    } catch (error) {
+      setMessage(getErrorMessage(error) || 'Không gợi ý được nhãn.')
+    } finally {
+      setSuggesting(false)
+    }
+  }
 
   async function readWorkbook(file?: File) {
     if (!file) return
@@ -56,6 +84,7 @@ export default function CourseContentField({
     setMessage('')
     try {
       onDraftChange(await previewCourseContent(file))
+      setSuggested('')
     } catch (error) {
       setMessage(getErrorMessage(error) || 'Không đọc được file Excel.')
     } finally {
@@ -86,7 +115,7 @@ export default function CourseContentField({
   }
 
   const counts = draft ? draftCounts(draft, files) : null
-  const busy = disabled || reading
+  const busy = disabled || reading || suggesting
 
   return (
     <div className="flex flex-col gap-4">
@@ -101,6 +130,16 @@ export default function CourseContentField({
         </Button>
         {draft && (
           <>
+            {course && (
+              <Button
+                appearance="outline"
+                disabled={busy || draft.errors.length > 0}
+                onClick={() => void suggestSkills()}
+              >
+                <Sparkles size={16} />
+                {suggesting ? 'Đang gợi ý nhãn...' : 'Gợi ý nhãn'}
+              </Button>
+            )}
             <Button
               appearance="outline"
               disabled={busy}
@@ -116,6 +155,7 @@ export default function CourseContentField({
               onClick={() => {
                 onDraftChange(null)
                 onFilesChange(new Map())
+                setSuggested('')
               }}
             >
               <X size={16} />
@@ -150,6 +190,12 @@ export default function CourseContentField({
       {message && (
         <Notice tone="danger">
           <span role="alert">{message}</span>
+        </Notice>
+      )}
+
+      {suggested && !suggesting && (
+        <Notice tone="info">
+          <span role="status">{suggested}</span>
         </Notice>
       )}
 

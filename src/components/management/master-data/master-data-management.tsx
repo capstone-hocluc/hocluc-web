@@ -209,6 +209,11 @@ export default function MasterDataManagement({
     new URLSearchParams(window.location.search).get('categoryId')
   )
   const categoryId = pickedCategory ?? categories.data?.[0]?.id ?? null
+  // A label set lives on a subject with none under it. A subject above shows, read only, the sets in use of the
+  // subjects under it; importing and editing stay on each of those.
+  const childSubjects = (categories.data ?? []).filter((c) => c.parentId && c.parentId === categoryId)
+  const combined = !reader && childSubjects.length > 0
+  const viewOnly = reader || combined
   const subjectGroups = useMemo(() => {
     const toCategory = (c: SubjectOption) => ({ id: c.id, name: c.label, active: true }) as Category
     const all = categories.data ?? []
@@ -221,7 +226,7 @@ export default function MasterDataManagement({
   }, [categories.data])
 
   const versions = useScheduleResource(
-    !reader && categoryId ? `md-versions:${categoryId}` : null,
+    !viewOnly && categoryId ? `md-versions:${categoryId}` : null,
     () => getVersions(categoryId!)
   )
   const [pickedVersion, setPickedVersion] = useState<string | null>(null)
@@ -262,7 +267,7 @@ export default function MasterDataManagement({
     validation.reload()
   }
 
-  const contentKey = reader
+  const contentKey = viewOnly
     ? categoryId
       ? `md-active:${categoryId}`
       : null
@@ -270,7 +275,7 @@ export default function MasterDataManagement({
       ? `md-content:${version.id}`
       : null
   const content = useScheduleResource(contentKey, () =>
-    reader ? getActiveContent(categoryId!) : getVersionContent(version!.id)
+    viewOnly ? getActiveContent(categoryId!) : getVersionContent(version!.id)
   )
   // A reload after an edit keeps the old rows on screen until the new ones arrive, so the diagram,
   // the open table and its search stay where they were.
@@ -363,7 +368,7 @@ export default function MasterDataManagement({
     }
   }
 
-  const tabs = reader ? TABLE_TABS.filter((t) => t.id !== 'mappings') : TABLE_TABS
+  const tabs = viewOnly ? TABLE_TABS.filter((t) => t.id !== 'mappings') : TABLE_TABS
   // Only a draft changes; the version in use is copied into one first.
   const actions = !reader && isDraft ? { onEdit: setEditing, onDelete: setDeleting } : undefined
   const sheetActions = actions && {
@@ -378,12 +383,12 @@ export default function MasterDataManagement({
       setDeleting(target)
     },
   }
-  const hasData = reader ? !!categoryId : versionList.length > 0
-  const versionsLoading = !reader && versions.status !== 'ready'
+  const hasData = viewOnly ? !!categoryId : versionList.length > 0
+  const versionsLoading = !viewOnly && versions.status !== 'ready'
   // A subject with no version starts its first draft with the first pattern; one with versions
   // adds to its draft, and copies the active version into a draft only when a person asks.
   const canAddPattern =
-    !reader && !!categoryId && (isDraft || (!versionsLoading && versionList.length === 0))
+    !viewOnly && !!categoryId && (isDraft || (!versionsLoading && versionList.length === 0))
 
   const historyColumns = useMemo<ColumnDef<MasterDataVersion>[]>(
     () => [
@@ -574,7 +579,24 @@ export default function MasterDataManagement({
                   </div>
                   {shownContent && (
                     <p className="text-sm text-text-secondary">
-                      {contentSummary(shownContent, !reader)}
+                      {contentSummary(shownContent, !viewOnly)}
+                    </p>
+                  )}
+                  {combined && (
+                    <p className="text-sm text-text-secondary">
+                      Gồm khung đề thi của{' '}
+                      {childSubjects.map((child, index) => (
+                        <span key={child.id}>
+                          {index > 0 && ', '}
+                          <button
+                            type="button"
+                            className="font-medium text-brand-500 hover:underline"
+                            onClick={() => chooseCategory(child.id)}
+                          >
+                            {child.label}
+                          </button>
+                        </span>
+                      ))}
                     </p>
                   )}
                   {isDraft && !reader && version && (
@@ -636,7 +658,7 @@ export default function MasterDataManagement({
                       {TAB_LABELS[t.id] ?? t.label}
                     </ConsoleTabsTrigger>
                   ))}
-                  {!reader && (
+                  {!viewOnly && (
                     <ConsoleTabsTrigger value="history" className="px-3">
                       {TAB_LABELS.history}
                     </ConsoleTabsTrigger>
@@ -681,7 +703,7 @@ export default function MasterDataManagement({
                     </ScheduleResourceState>
                   </ConsoleTabsContent>
                 ))}
-                {!reader && (
+                {!viewOnly && (
                   <ConsoleTabsContent value="history">
                     <DataTable
                       data={versionList}
