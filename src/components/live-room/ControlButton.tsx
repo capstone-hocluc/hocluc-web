@@ -17,14 +17,16 @@ interface ControlButtonProps {
   tone?: ControlTone
   /** Unread count shown on the icon. */
   badge?: number
+  disabled?: boolean
 }
 
 /** A room control: round icon with its label underneath, like the call bars people already know. */
-export default function ControlButton({ label, icon: Icon, onClick, tone = 'default', badge = 0 }: ControlButtonProps) {
+export default function ControlButton({ label, icon: Icon, onClick, tone = 'default', badge = 0, disabled = false }: ControlButtonProps) {
   return (
     <button
       type="button"
       onClick={onClick}
+      disabled={disabled}
       aria-label={badge > 0 ? `${label} (${badge})` : label}
       aria-pressed={tone === 'active' ? true : undefined}
       className="group flex min-w-16 shrink-0 flex-col items-center gap-1 rounded-xl px-1.5 py-1 text-xs font-medium text-text-secondary outline-none focus-visible:ring-2 focus-visible:ring-button-primary-focus-ring"

@@ -457,3 +457,28 @@ export function zoomErrorMessage(error: unknown, fallback: string) {
   if (code && ZOOM_ERRORS[code]) return ZOOM_ERRORS[code]
   return error instanceof Error && error.message ? error.message : fallback
 }
+
+export interface LiveRoomChatMessage {
+  id: number
+  text: string
+  sender: string
+  sentAt: string
+  mine: boolean
+}
+
+export async function getLiveRoomChat(liveClassId: string, after: number, signal: AbortSignal) {
+  const response = await request<LiveRoomChatMessage[]>(
+    `/api/v1/live-classes/${encodeURIComponent(liveClassId)}/room/chat?after=${after}`,
+    { auth: true, guardIdentity: true, signal },
+  )
+  return response.data ?? []
+}
+
+export async function sendLiveRoomChat(liveClassId: string, body: { text: string; requestId: string }) {
+  const response = await request<LiveRoomChatMessage>(
+    `/api/v1/live-classes/${encodeURIComponent(liveClassId)}/room/chat`,
+    { method: 'POST', auth: true, guardIdentity: true, body },
+  )
+  if (!response.data) throw new Error('Không gửi được tin nhắn')
+  return response.data
+}

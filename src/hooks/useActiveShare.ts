@@ -8,16 +8,15 @@ export function useActiveShare(client: VideoSdkClient | null) {
     if (!client) return
     const stream = client.getMediaStream()
     const change = (payload: { state: 'Active' | 'Inactive'; userId: number }) => {
-      setUserId(payload.state === 'Active' ? payload.userId : stream.getActiveShareUserId())
+      if (payload.state === 'Active') setUserId(payload.userId)
+      else setUserId((current) => current === payload.userId ? 0 : current)
     }
     // Someone may already be sharing when this person joins.
     const refresh = () => setUserId(stream.getActiveShareUserId())
     client.on('active-share-change', change)
-    client.on('user-updated', refresh)
     refresh()
     return () => {
       client.off('active-share-change', change)
-      client.off('user-updated', refresh)
       setUserId(0)
     }
   }, [client])

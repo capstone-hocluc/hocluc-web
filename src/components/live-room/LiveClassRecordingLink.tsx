@@ -1,28 +1,27 @@
-import Button from '../../ui/Button'
-import type { ConsoleLiveClass } from '../../../services/liveClassService'
+import Button from '../ui/Button'
+import type { ConsoleLiveClass } from '../../services/liveClassService'
 import { useLiveClassRecording } from './useLiveClassRecording'
 
 interface LiveClassRecordingLinkProps {
   liveClass: ConsoleLiveClass
   size?: 'sm' | 'md'
   shape?: 'default' | 'pill'
+  teacher?: boolean
 }
 
-/** The replay of a finished class, open to everyone who can join the course's classes. */
 export default function LiveClassRecordingLink({
   liveClass,
   size = 'sm',
   shape = 'default',
+  teacher = false,
 }: LiveClassRecordingLinkProps) {
-  const recording = useLiveClassRecording(liveClass)
+  const { url, status } = useLiveClassRecording(liveClass, teacher)
 
-  if (!recording.wanted || !recording.url) return null
+  if (!url) return status ? <span role="status" className="text-sm text-text-secondary">{status}</span> : null
 
   return (
     <Button asChild size={size} shape={shape} appearance="outline">
-      <a href={recording.url} target="_blank" rel="noreferrer">
-        Xem lại
-      </a>
+      <a href={url} target="_blank" rel="noreferrer">Xem lại</a>
     </Button>
   )
 }

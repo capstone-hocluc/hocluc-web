@@ -1,45 +1,53 @@
-import { useEffect, useState } from 'react'
-import { videoSdkFailure, type VideoSdkClient } from '../lib/video-sdk'
+import { useEffect, useRef, useState } from 'react'
+import { videoSdkErrorCode, type VideoSdkClient } from '../lib/video-sdk'
 
-/**
- * Cloud recording of the room. Only the teacher (the room's host) starts and stops it; everyone sees that it is on.
- * The finished recording reaches the class through Zoom's webhook.
- */
 export function useVideoRecording(client: VideoSdkClient | null, teacher: boolean) {
-  const [on, setOn] = useState(false)
-  const [available, setAvailable] = useState(false)
+  const [status, setStatus] = useState('Stopped')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const pending = useRef(false)
+  const on = status === 'Recording' || status === 'Paused'
+
   useEffect(() => {
     if (!client) return
     const recording = client.getRecordingClient()
-    const change = (status: string) => setOn(status === 'Recording' || status === 'Paused')
-    const check = () => setAvailable(teacher && client.isHost() && recording.canStartRecording())
-    change(recording.getCloudRecordingStatus())
-    check()
+    const change = (next: string) => setStatus(next)
     client.on('recording-change', change)
-    // Host rights can arrive a moment after joining.
-    client.on('user-updated', check)
-    return () => {
-      client.off('recording-change', change)
-      client.off('user-updated', check)
-      setOn(false)
-      setAvailable(false)
-    }
-  }, [client, teacher])
+    change(recording.getCloudRecordingStatus())
+    return () => client.off('recording-change', change)
+  }, [client])
+
   const toggle = async () => {
-    if (!client || busy) return
+    if (!client || !teacher || pending.current) return
+    if (!client.isHost()) {
+      setError('Bạn chưa có quyền ghi hình')
+      return
+    }
+    const recording = client.getRecordingClient()
+    const current = recording.getCloudRecordingStatus()
+    const stopping = current === 'Recording' || current === 'Paused'
+    if (!stopping && !recording.canStartRecording()) {
+      setError('Phòng học chưa được bật ghi hình đám mây')
+      return
+    }
+
+    pending.current = true
     setBusy(true)
     setError('')
     try {
-      const recording = client.getRecordingClient()
-      const result = on ? await recording.stopCloudRecording() : await recording.startCloudRecording()
-      if (result instanceof Error) throw result
-    } catch (reason) {
-      setError(videoSdkFailure(reason, on ? 'Không dừng được ghi hình' : 'Không bắt đầu ghi hình được'))
+      const result = stopping ? await recording.stopCloudRecording() : await recording.startCloudRecording()
+      if (result !== '') throw result
+    } catch (error) {
+      const code = videoSdkErrorCode(error)
+      if (code === 7200) setError('Tài khoản Zoom chưa được bật ghi hình đám mây')
+      else if (code === 7201) setError('Bạn chưa có quyền dừng ghi hình')
+      else setError(stopping ? 'Không dừng được ghi hình' : 'Không bắt đầu được ghi hình')
     } finally {
+      setStatus(recording.getCloudRecordingStatus())
+      pending.current = false
       setBusy(false)
     }
   }
-  return { on, available, busy, error, toggle }
+
+  return { on, paused: status === 'Paused', busy, error, toggle }
 }

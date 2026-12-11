@@ -1,35 +1,41 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { VideoSdkStream } from '../../lib/video-sdk'
+import Notice from '../console/notice'
 
-/** The screen someone shares, drawn in its own player container as Zoom requires. */
+/** Mounts the SDK's remote share player in its own container. */
 export default function ShareView({ stream, userId }: { stream: VideoSdkStream; userId: number }) {
-  const slotRef = useRef<HTMLDivElement>(null)
+  const slotRef = useRef<HTMLElement>(null)
+  const [failed, setFailed] = useState(false)
+
   useEffect(() => {
     const slot = slotRef.current
     if (!slot) return
-    let player: HTMLElement | null = null
     let cancelled = false
-    stream.attachShareView(userId).then((result) => {
-      if (!(result instanceof HTMLElement)) return
-      if (cancelled) {
-        void stream.detachShareView(userId, result).catch(() => undefined)
-        result.remove()
-        return
-      }
-      player = result
-      slot.appendChild(result)
-    }).catch(() => undefined)
-    return () => {
-      cancelled = true
-      if (!player) return
-      const element = player
-      void stream.detachShareView(userId, element as Parameters<VideoSdkStream['detachShareView']>[1]).catch(() => undefined)
+    let player: Exclude<Parameters<VideoSdkStream['detachShareView']>[1], string>
+    const detach = (element: NonNullable<typeof player>) => {
+      void stream.detachShareView(userId, element).catch(() => undefined)
       element.remove()
     }
+    stream.attachShareView(userId).then((result) => {
+      if (!(result instanceof HTMLElement)) throw result
+      if (cancelled) detach(result)
+      else {
+        player = result
+        slot.appendChild(result)
+      }
+    }).catch(() => {
+      if (!cancelled) setFailed(true)
+    })
+    return () => {
+      cancelled = true
+      if (player) detach(player)
+    }
   }, [stream, userId])
+
   return (
-    <video-player-container className="hocluc-video-share block size-full">
-      <div ref={slotRef} className="size-full" />
-    </video-player-container>
+    <>
+      <video-player-container ref={slotRef} className="hocluc-video-share block size-full" />
+      {failed && <Notice tone="warning" className="absolute mx-3">Không hiển thị được màn hình chia sẻ</Notice>}
+    </>
   )
 }
