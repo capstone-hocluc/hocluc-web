@@ -414,6 +414,8 @@ export async function installCrudFixture(
         totalPages: 1,
         last: true,
       })
+    // The course screens read course labels for their filters; none are needed here.
+    if (path === '/api/v1/course-labels' && method === 'GET') return answer([])
     if (path === '/api/v1/categories') {
       if (method === 'GET') {
         const gate = state.categoryReadGate

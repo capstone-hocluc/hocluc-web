@@ -81,6 +81,19 @@ async function installTeacherClasses(page: Page) {
     ]
     return route.fulfill({ json: { success: true, data: { content, totalPages: 2 } } })
   })
+  await page.route(`**/api/v1/teacher/courses/${courseId}/students/student-1`, (route) =>
+    route.fulfill({ json: { success: true, data: {
+      studentId: 'student-1', fullName: 'Nguyễn Quỳnh An', avatarUrl: avatar, email: null,
+      courseId, courseTitle: singleTitle,
+      enrollment: { status: 'ACTIVE', type: 'PURCHASED', enrolledAt: stamp, startedAt: stamp, completedAt: null, expiresAt: null },
+      progress: { lessonCount: 8, completedLessonCount: 5, percentage: 62.5, lastActivityAt: '2026-11-02T03:00:00Z' },
+      chapters: [{ courseId, courseTitle: singleTitle, chapterId: QUIZ_IDS.chapter, title: 'Đọc hiểu',
+        lessonCount: 2, completedLessonCount: 1 }],
+      quizzes: [{ quizId: QUIZ_IDS.quiz, title: 'Kiểm tra chương Đọc hiểu', type: 'CHAPTER', attemptCount: 1,
+        bestPercentage: 90, lastPercentage: 90, passed: true, lastSubmittedAt: '2026-11-01T03:00:00Z' }],
+      competency: null,
+    } } })
+  )
   return { state, courseLoad, studentLoad, rosterPages, labelRequests }
 }
 
@@ -130,6 +143,17 @@ test('teachers browse their class table, see the outline counts, and page throug
   await expect(page.getByRole('row', { name: /Trần Đức Minh/ })).toContainText('—')
   await expect(page.getByText(/student@example.invalid|0912345678/)).toHaveCount(0)
   await page.screenshot({ path: testInfo.outputPath('teacher-class-students.png'), fullPage: true })
+
+  await student.click()
+  const profile = page.getByRole('dialog', { name: 'Hồ sơ học tập' })
+  await expect(profile.getByText('Đã hoàn thành 5/8 bài học')).toBeVisible()
+  await expect(profile.getByText('Đọc hiểu', { exact: true })).toBeVisible()
+  await expect(profile.getByText('Kiểm tra chương Đọc hiểu')).toBeVisible()
+  await expect(profile.getByText('90%')).toBeVisible()
+  await expect(profile.getByText('Năng lực qua đề thi thử')).toHaveCount(0)
+  await page.screenshot({ path: testInfo.outputPath('teacher-student-profile.png'), fullPage: true })
+  await page.keyboard.press('Escape')
+  await expect(profile).toHaveCount(0)
 
   await page.getByRole('button', { name: 'Next page' }).click()
   await expect(page.getByRole('row', { name: /Lê Thu Hà/ })).toContainText('0%')
