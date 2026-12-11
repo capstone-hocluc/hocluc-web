@@ -484,15 +484,27 @@ export default function QuestionBankScreen({ readOnly = false, title, onNavigate
 
           {labelAll.message && <Notice tone="info"><span role="status">{labelAll.message}</span></Notice>}
           {labelAll.error && <Notice tone="danger"><span role="alert">{labelAll.error}</span></Notice>}
-          <SubjectFilter
-            compact
-            options={subjectOptions}
-            value={query.subject ?? 'ALL'}
-            loading={stats.status === 'loading' || stats.status === 'idle'}
-            onChange={(value) => setQuery((old) => ({
-              ...old, subject: value === 'ALL' ? undefined : value, patternCode: undefined, unlabelled: undefined, page: 0,
-            }))}
-          />
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="min-w-0 flex-1">
+              <SubjectFilter
+                compact
+                options={subjectOptions}
+                value={query.subject ?? 'ALL'}
+                loading={stats.status === 'loading' || stats.status === 'idle'}
+                onChange={(value) => setQuery((old) => ({
+                  ...old, subject: value === 'ALL' ? undefined : value, patternCode: undefined, page: 0,
+                }))}
+              />
+            </div>
+            {!legacyReadOnly && (
+              <BankLabelAllButton
+                labelAll={labelAll}
+                subject={query.subject}
+                subjectName={stats.data?.bySubject.find((subject) => subject.id === query.subject)?.name ?? undefined}
+                disabled={query.subject === NO_SUBJECT || !stats.data?.unlabelled}
+              />
+            )}
+          </div>
           <section className="overflow-hidden rounded-xl border border-card-border bg-card-background">
             <FilterToolbar className="justify-start py-2">
               {query.primarySkillCode && <span className="text-sm text-text-primary">Kỹ năng chính: {query.primarySkillCode}</span>}
@@ -517,17 +529,15 @@ export default function QuestionBankScreen({ readOnly = false, title, onNavigate
                 <FilterSelect
                   ariaLabel="Lọc theo dạng câu"
                   className="w-36 sm:w-40"
-                  value={query.unlabelled ? 'UNLABELLED' : query.patternCode ?? 'ALL'}
-                  disabled={!query.subject || patterns.status !== 'ready'}
+                  value={query.patternCode ?? 'ALL'}
+                  disabled={!query.subject || query.unlabelled || patterns.status !== 'ready'}
                   onChange={(value) => setQuery((old) => ({
                     ...old,
-                    patternCode: value === 'ALL' || value === 'UNLABELLED' ? undefined : value,
-                    unlabelled: value === 'UNLABELLED' || undefined,
+                    patternCode: value === 'ALL' ? undefined : value,
                     page: 0,
                   }))}
                   options={[
                     { id: 'ALL', label: 'Tất cả dạng câu' },
-                    { id: 'UNLABELLED', label: 'Chưa gán nhãn' },
                     ...patternOptions.map((p) => ({ id: p.code, label: p.nameVi })),
                   ]}
                 />
@@ -535,15 +545,17 @@ export default function QuestionBankScreen({ readOnly = false, title, onNavigate
                 <Button appearance="outline" size="sm" aria-label={moreFilterCount ? `Bộ lọc khác (${moreFilterCount})` : 'Bộ lọc khác'} aria-expanded={moreFiltersOpen} aria-controls="bank-more-filters" onClick={() => setMoreFiltersOpen((open) => !open)}>
                   Bộ lọc khác{moreFilterCount > 0 && <span className="rounded-full bg-background-gray-secondary px-1.5 text-xs">{moreFilterCount}</span>}
                 </Button>
+                <Button
+                  size="sm"
+                  appearance={query.unlabelled ? 'fill' : 'outline'}
+                  aria-pressed={!!query.unlabelled}
+                  onClick={() => setQuery((old) => ({
+                    ...old, unlabelled: old.unlabelled ? undefined : true, patternCode: undefined, page: 0,
+                  }))}
+                >
+                  Chưa gán nhãn
+                </Button>
                 {hasFilters && <Button appearance="ghost" size="sm" onClick={() => { setSearch(''); setQuery({ page: 0, size: 20 }) }}>Xóa bộ lọc</Button>}
-                {!legacyReadOnly && (
-                  <BankLabelAllButton
-                    labelAll={labelAll}
-                    subject={query.subject}
-                    subjectName={stats.data?.bySubject.find((subject) => subject.id === query.subject)?.name ?? undefined}
-                    disabled={query.subject === NO_SUBJECT || !stats.data?.unlabelled}
-                  />
-                )}
               </FilterGroup>
             </FilterToolbar>
             {moreFiltersOpen && <div id="bank-more-filters" className="flex flex-wrap gap-2 border-b border-card-border px-4 py-3">

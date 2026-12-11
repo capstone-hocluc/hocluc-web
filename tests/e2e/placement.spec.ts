@@ -85,7 +85,7 @@ async function createPlacement(page: Page, area: string) {
   await page.getByRole('button', { name: 'Sửa', exact: true }).click()
   await page.getByRole('textbox', { name: 'Nội dung câu hỏi', exact: true }).fill('2 + 2 bằng bao nhiêu?')
   for (const [index, letter] of ['A','B','C','D'].entries()) {
-    await page.getByPlaceholder('Lựa chọn ' + letter, { exact: true }).fill(String(index + 4))
+    await page.getByRole('textbox', { name: 'Lựa chọn ' + letter, exact: true }).fill(String(index + 4))
   }
   await page.getByLabel('Đánh dấu lựa chọn A là đáp án đúng', { exact: true }).check()
   await page.getByRole('button', { name: /Môn cho câu 1 trong Phần 1$/ }).click()

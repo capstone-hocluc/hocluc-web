@@ -3,7 +3,7 @@ import type { TeacherQuestionType } from './teacherQuizService'
 import type { ExtractedGroup, ExtractedQuestion, ExtractedSection, QuestionReviewStatus } from './aiExtractionService'
 import type { BankIngestStage } from './bankReadingStream'
 
-export const BANK_ANSWER_SOURCES = ['PUBLISHED_KEY', 'REFERENCE_KEY', 'NONE'] as const
+export const BANK_ANSWER_SOURCES = ['PUBLISHED_KEY', 'REFERENCE_KEY', 'AI_SOLVED', 'TEACHER', 'NONE'] as const
 export type BankAnswerSource = (typeof BANK_ANSWER_SOURCES)[number]
 export type BankLabelSource = 'JEV' | 'MANUAL'
 export type BankIngestStatus = 'PENDING' | 'RUNNING' | 'DONE' | 'FAILED'
@@ -227,6 +227,8 @@ export interface BankSource {
   duplicateCount: number
   needsReviewCount: number
   unlabelledCount: number
+  /** Questions with options and none marked correct: what the AI can still solve. Absent from an older server. */
+  unansweredCount?: number
   /** When the paper was loaded; a paper still being read has no `finishedAt` yet. */
   createdAt: string
   /** When its reading last began (a paper read again starts over); absent from an older server. */
@@ -317,6 +319,24 @@ export async function labelUnlabelledBankQuestions(subject?: string): Promise<Ba
 export async function labelBankSource(sourceId: string): Promise<BankSource> {
   return requireData(
     await request<BankSource>(`${BASE}/sources/${encodeURIComponent(sourceId)}/label`, { auth: true, method: 'POST' })
+  )
+}
+
+/** Has the AI solve the paper's questions without an answer, each with a short solution, for a teacher to confirm. */
+export async function solveBankSource(sourceId: string): Promise<BankSource> {
+  return requireData(
+    await request<BankSource>(`${BASE}/sources/${encodeURIComponent(sourceId)}/solve`, { auth: true, method: 'POST' })
+  )
+}
+
+/** The teacher picks the one correct option of a question not approved yet. */
+export async function pickBankAnswer(id: string, label: string): Promise<BankQuestionDetail> {
+  return requireData(
+    await request<BankQuestionDetail>(`${BASE}/questions/${encodeURIComponent(id)}/answer`, {
+      auth: true,
+      method: 'PUT',
+      body: { label },
+    })
   )
 }
 

@@ -11,7 +11,7 @@ import {
 import { examRoundLabel } from './exam-rounds'
 import ConfirmDialog from '../../console/confirm-dialog'
 import DataTable from '../../console/data-table'
-import { Eye, ListTree, Pencil, RefreshCw, Trash2 } from '../../console/icons'
+import { Eye, ListTree, Pencil, RefreshCw, Sparkles, Trash2 } from '../../console/icons'
 import { IconAction, RowActions } from '../../console/icon-action'
 import Notice from '../../console/notice'
 import ScheduleResourceState from '../../console/schedule/schedule-resource-state'
@@ -56,7 +56,7 @@ export default function BankSourcesPanel({
   const [removing, setRemoving] = useState<BankSource | null>(null)
   const [removeBusy, setRemoveBusy] = useState(false)
   const [tick, setTick] = useState(0)
-  const { labelling, refreshLabelling, askLabelling, loadAgain, actionError, setActionError, dialogs } = useSourceActions(
+  const { labelling, refreshLabelling, askLabelling, askSolving, loadAgain, actionError, setActionError, dialogs } = useSourceActions(
     (source) => {
       setQueued(source)
       setTick((current) => current + 1)
@@ -151,6 +151,12 @@ export default function BankSourcesPanel({
         cell: ({ row }) => number.format(row.original.needsReviewCount),
       },
       {
+        id: 'unanswered',
+        header: 'Chưa có đáp án',
+        enableSorting: false,
+        cell: ({ row }) => number.format(row.original.unansweredCount ?? 0),
+      },
+      {
         id: 'unlabelled',
         header: 'Chưa gán nhãn',
         enableSorting: false,
@@ -175,6 +181,9 @@ export default function BankSourcesPanel({
             {!readOnly && row.original.status === 'DONE' && row.original.unlabelledCount > 0 && (
               <IconAction label="Gán nhãn" icon={ListTree} hover="success" onClick={() => askLabelling(row.original)} />
             )}
+            {!readOnly && row.original.status === 'DONE' && (row.original.unansweredCount ?? 0) > 0 && (
+              <IconAction label="AI giải đề" icon={Sparkles} hover="info" onClick={() => askSolving(row.original)} />
+            )}
             {!readOnly && (
               <IconAction label="Sửa thông tin" icon={Pencil} hover="info" onClick={() => setEditing(row.original)} />
             )}
@@ -188,7 +197,7 @@ export default function BankSourcesPanel({
         ),
       },
     ],
-    [readOnly, askLabelling, loadAgain, askRemoving, onOpenPaper]
+    [readOnly, askLabelling, askSolving, loadAgain, askRemoving, onOpenPaper]
   )
 
 

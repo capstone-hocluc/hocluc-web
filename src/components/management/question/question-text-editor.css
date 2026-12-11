@@ -1,0 +1,109 @@
+/* The field: words on the left, a small B / U / Σ group on the right, the console field look around both. */
+.question-text-editor {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.25rem;
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--color-card-border);
+  border-radius: 0.5rem;
+  background: var(--color-input-background);
+  color: var(--color-text-primary);
+  font-size: 0.875rem;
+  line-height: 1.6;
+}
+
+.question-text-editor:focus-within {
+  border-color: var(--color-input-primary-focus-border);
+}
+
+.question-text-editor.is-disabled {
+  border-color: var(--color-input-disabled-border);
+  background: var(--color-input-disabled-background);
+  color: var(--color-input-disabled-text);
+}
+
+.question-text-content {
+  flex: 1;
+  min-width: 0;
+}
+
+/* The field's own border shows the focus; the page's focus ring on the editable box would draw a second one inside. */
+.question-text-editor .question-text-content .ProseMirror,
+.question-text-editor .question-text-content .ProseMirror:focus,
+.question-text-editor .question-text-content .ProseMirror:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+.question-text-content .ProseMirror {
+  padding: 0.5rem 0.875rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.question-text-editor.is-multiline .question-text-content .ProseMirror {
+  min-height: 2.75rem;
+}
+
+.question-text-editor.is-single .question-text-content .ProseMirror {
+  min-height: 2.375rem;
+}
+
+.question-text-content p {
+  margin: 0;
+}
+
+.question-text-content p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  color: var(--color-input-placeholder-text);
+  pointer-events: none;
+}
+
+.question-text-content [data-math] {
+  cursor: pointer;
+}
+
+.question-text-content .exam-doc-math-selected .katex-html > .base,
+.question-text-content .exam-doc-math-selected [data-math-pending] {
+  background: rgb(37 99 235 / 0.18);
+}
+
+.question-text-tools {
+  display: flex;
+  flex-shrink: 0;
+  gap: 0.125rem;
+  padding: 0.3rem 0.3rem 0 0;
+}
+
+.question-text-tool {
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 0;
+  border-radius: 0.375rem;
+  background: transparent;
+  color: var(--color-text-tertiary);
+  font-size: 0.875rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.question-text-tool:hover:not(:disabled) {
+  background: var(--color-background-gray-secondary);
+  color: var(--color-text-primary);
+}
+
+.question-text-tool.is-active {
+  background: var(--color-badge-blue-background);
+  color: var(--color-primary);
+}
+
+.question-text-tool:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}

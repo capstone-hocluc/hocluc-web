@@ -354,12 +354,14 @@ export const MathNode = Node.create<MathOptions>({
         props: {
           // The browser's range over a formula is read back as text: its glyph boxes were painted with the selection colour
           // and the formula stopped acting as one piece. A range covering exactly one formula selects the formula.
-          createSelectionBetween(view, $anchor, $head) {
+          // The positions belong to $anchor's document: while typing it is the one just read from the DOM, not the
+          // view's state yet, and a short document's state may not even reach them.
+          createSelectionBetween(_view, $anchor, $head) {
             const from = Math.min($anchor.pos, $head.pos)
             const to = Math.max($anchor.pos, $head.pos)
-            const node = view.state.doc.nodeAt(from)
+            const node = $anchor.doc.nodeAt(from)
             if (!node || node.type.name !== name || from + node.nodeSize !== to) return null
-            return NodeSelection.create(view.state.doc, from)
+            return NodeSelection.create($anchor.doc, from)
           },
         },
       }),

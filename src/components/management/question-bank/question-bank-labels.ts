@@ -13,12 +13,16 @@ export const PART_LABELS: Record<string, string> = {
 export const ANSWER_SOURCE_LABELS: Record<BankAnswerSource, string> = {
   PUBLISHED_KEY: 'Chính thức',
   REFERENCE_KEY: 'Tham khảo',
+  AI_SOLVED: 'AI giải',
+  TEACHER: 'Giáo viên chọn',
   NONE: 'Chưa có đáp án',
 }
 
 export const ANSWER_SOURCE_TONES: Record<BankAnswerSource, StatusTone> = {
   PUBLISHED_KEY: 'success',
   REFERENCE_KEY: 'warning',
+  AI_SOLVED: 'info',
+  TEACHER: 'success',
   NONE: 'danger',
 }
 

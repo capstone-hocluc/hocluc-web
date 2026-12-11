@@ -156,7 +156,7 @@ test('staff authors, submits, edits and handles a concurrent save', async ({ pag
   await page.getByRole('button', { name: 'Soạn câu' }).click()
   await page.getByLabel('Nội dung câu hỏi').fill('Một cộng một bằng mấy?')
   for (const [i, letter] of ['A', 'B', 'C', 'D'].entries())
-    await page.getByPlaceholder(`Lựa chọn ${letter}`).fill(String(i + 1))
+    await page.getByRole('textbox', { name: `Lựa chọn ${letter}`, exact: true }).fill(String(i + 1))
   await page.getByLabel('Đánh dấu lựa chọn B là đáp án đúng').click()
   await page.getByRole('button', { name: /Chọn môn Môn học$/ }).click()
   await page.getByRole('option', { name: 'Toán học' }).click()
@@ -228,11 +228,11 @@ test('the editor names its place, goes back by its arrow and takes a question th
   // Words already in the editor are only replaced once the author agrees.
   const ask = page.getByRole('dialog', { name: 'Thay nội dung đang soạn?' })
   await ask.getByRole('button', { name: 'Giữ nội dung' }).click()
-  await expect(page.getByLabel('Nội dung câu hỏi')).toHaveValue('Câu đang gõ dở')
+  await expect(page.getByLabel('Nội dung câu hỏi')).toHaveAttribute('data-value', 'Câu đang gõ dở')
   await page.getByRole('button', { name: 'Đưa câu 1 vào ô soạn' }).click()
   await ask.getByRole('button', { name: 'Thay', exact: true }).click()
-  await expect(page.getByLabel('Nội dung câu hỏi')).toHaveValue('Đạo hàm của $x^2$ là gì?')
-  await expect(page.getByPlaceholder('Lựa chọn B')).toHaveValue('$2x$')
+  await expect(page.getByLabel('Nội dung câu hỏi')).toHaveAttribute('data-value', 'Đạo hàm của $x^2$ là gì?')
+  await expect(page.getByRole('textbox', { name: 'Lựa chọn B' })).toHaveAttribute('data-value', '$2x$')
   await expect(page.getByLabel('Đánh dấu lựa chọn B là đáp án đúng')).toBeChecked()
 
   // The subject is the author's to choose; then it saves as a question they wrote.

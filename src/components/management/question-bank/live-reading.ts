@@ -59,6 +59,7 @@ export const STAGE_LABELS: Record<BankIngestStage, string> = {
   KEY: 'Ghép đáp án',
   STORE: 'Lưu câu hỏi',
   LABEL: 'Gán nhãn',
+  SOLVE: 'AI giải đề',
   DONE: 'Xong',
 }
 
