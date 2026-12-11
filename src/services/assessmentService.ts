@@ -48,8 +48,8 @@ export interface QuizAttemptSummary {
   score: number
   maxScore?: number | null
   percentage: number
-  passed: boolean
-  timeSpentSeconds: number
+  passed: boolean | null
+  timeSpentSeconds: number | null
   /** Missing only when served by an older backend. Never infer a missing mode. */
   mode?: 'EXAM' | 'PRACTICE' | null
   /** Sat on a version of the quiz that this one has since replaced. */

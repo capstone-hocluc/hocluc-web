@@ -436,7 +436,7 @@ export interface TeacherAttemptRecord {
   percentage: number | null
   correctCount: number | null
   totalQuestions: number | null
-  passed: boolean
+  passed: boolean | null
   timeSpentSeconds: number | null
   /** Sat on a version of the quiz that this one has since replaced. */
   previousVersion?: boolean

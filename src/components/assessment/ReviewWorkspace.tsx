@@ -10,6 +10,7 @@ import { reviewVerdict, type ReviewVerdict } from './paper/review-verdict'
 import type { QuizDetail, QuizAttemptSummary, QuizQuestion, QuizReview } from '../../services/assessmentService'
 import { bySequence } from '../../lib/sequence'
 import { cn } from '../../lib/cn'
+import { formatTimeSpent } from '../../lib/formatTimeSpent'
 import { formatDateTime } from '../../lib/courseFormat'
 import { quizTypeLabel } from '../../lib/quiz-types'
 import styles from './AssessmentWorkspace.module.css'
@@ -57,8 +58,7 @@ export default function ReviewWorkspace({ quiz, result, review, answersHidden, r
     setZoom(next)
     savePaperZoom(next)
   }
-  const spent = Number.isFinite(result.timeSpentSeconds)
-    ? `${Math.floor(result.timeSpentSeconds / 60)} phút ${result.timeSpentSeconds % 60} giây` : 'Chưa có dữ liệu'
+  const spent = formatTimeSpent(result.timeSpentSeconds)
 
   return <div className={styles.attempt}>
     <header className={styles.attemptHeader}><h1>{quiz.title}</h1><Button appearance="outline" size="sm" onClick={onBack}><ArrowLeft size={16} />{backLabel}</Button></header>
@@ -68,6 +68,7 @@ export default function ReviewWorkspace({ quiz, result, review, answersHidden, r
           <p className={reviewStyles.kind}>{quizTypeLabel(quiz.type)} · Lần làm {result.attemptNumber}{result.mode === 'PRACTICE' ? ' · Luyện tập' : result.mode === 'EXAM' ? ' · Thi chính thức' : ''}</p>
           <strong className={reviewStyles.score}>{result.percentage}%</strong>
           {result.maxScore != null && <p className={reviewStyles.points}>Điểm: {result.score}/{result.maxScore}</p>}
+          {result.passed != null && <p>Kết quả: {result.passed ? 'Đạt' : 'Chưa đạt'}</p>}
           <p>Thời gian làm bài: {spent}</p>
           {result.submittedAt && <p>Đã nộp: {formatDateTime(result.submittedAt)}</p>}
         </section>

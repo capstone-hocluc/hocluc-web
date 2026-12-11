@@ -19,6 +19,7 @@ async function installTeacherClasses(page: Page) {
   const state = await installQuizFixture(page, 'TEACHER')
   const courseLoad = pauseResponse()
   const studentLoad = pauseResponse()
+  const profileLoad = pauseResponse()
   const rosterPages: string[] = []
   const labelRequests: string[] = []
   const outline = {
@@ -81,10 +82,15 @@ async function installTeacherClasses(page: Page) {
     ]
     return route.fulfill({ json: { success: true, data: { content, totalPages: 2 } } })
   })
-  await page.route(`**/api/v1/teacher/courses/${courseId}/students/student-1`, (route) =>
-    route.fulfill({ json: { success: true, data: {
+  await page.route(`**/api/v1/teacher/courses/${courseId}/students/student-1`, async (route) => {
+    await profileLoad.ready
+    return route.fulfill({ json: { success: true, data: {
       studentId: 'student-1', fullName: 'Nguyễn Quỳnh An', avatarUrl: avatar, email: null,
       courseId, courseTitle: singleTitle,
+      account: {
+        firstName: 'Nguyễn Quỳnh', lastName: 'An', status: 'ACTIVE', createdAt: stamp, lastLoginAt: stamp,
+        studentProfile: { id: 'school-profile-1', schoolName: 'THPT Nguyễn Du', targetUniversity: 'Đại học Quốc gia', grade: 12 },
+      },
       enrollment: { status: 'ACTIVE', type: 'PURCHASED', enrolledAt: stamp, startedAt: stamp, completedAt: null, expiresAt: null },
       progress: { lessonCount: 8, completedLessonCount: 5, percentage: 62.5, lastActivityAt: '2026-11-02T03:00:00Z' },
       chapters: [{ courseId, courseTitle: singleTitle, chapterId: QUIZ_IDS.chapter, title: 'Đọc hiểu',
@@ -93,12 +99,26 @@ async function installTeacherClasses(page: Page) {
         bestPercentage: 90, lastPercentage: 90, passed: true, lastSubmittedAt: '2026-11-01T03:00:00Z' }],
       competency: null,
     } } })
+  })
+  await page.route(`**/api/v1/teacher/courses/${courseId}/students/student-1/mastery`, (route) =>
+    route.fulfill({ json: { success: true, data: {
+      masteredCount: 1, developingCount: 0, weakCount: 0, dueReviewCount: 0, weakSkills: [], skills: [], subjects: [],
+    } } })
   )
-  return { state, courseLoad, studentLoad, rosterPages, labelRequests }
+  await page.route(`**/api/v1/teacher/courses/${courseId}/students/student-1/roadmap`, (route) =>
+    route.fulfill({ json: { success: true, data: {
+      hasEnrolledCourse: true, selectedCourseId: courseId, selectedCourseTitle: singleTitle,
+      enrolledCourses: [{ courseId, title: singleTitle, courseType: 'SECTION', selected: true }],
+      coverage: { totalLessons: 2, labelledLessons: 2, coverageRatio: 1 },
+      nextAction: { type: 'STUDY_LESSON', lessonTitle: 'Suy luận từ văn bản' },
+      phases: [], weakSkills: [], reviewQueue: [],
+    } } })
+  )
+  return { state, courseLoad, studentLoad, profileLoad, rosterPages, labelRequests }
 }
 
 test('teachers browse their class table, see the outline counts, and page through their students', async ({ page }, testInfo) => {
-  const { state, courseLoad, studentLoad, rosterPages, labelRequests } = await installTeacherClasses(page)
+  const { state, courseLoad, studentLoad, profileLoad, rosterPages, labelRequests } = await installTeacherClasses(page)
   await page.goto('/console/teacher/courses')
   try {
     await expect(page.getByText('Đang tải khóa học')).toBeAttached()
@@ -145,7 +165,23 @@ test('teachers browse their class table, see the outline counts, and page throug
   await page.screenshot({ path: testInfo.outputPath('teacher-class-students.png'), fullPage: true })
 
   await student.click()
-  const profile = page.getByRole('dialog', { name: 'Hồ sơ học tập' })
+  const profile = page.getByRole('dialog', { name: 'Hồ sơ học viên' })
+  try {
+    await expect(profile.getByRole('status', { name: 'Đang tải hồ sơ học viên' })).toBeVisible()
+  } finally {
+    profileLoad.release()
+  }
+  await expect(profile.getByRole('heading', { name: 'Nguyễn Quỳnh An' })).toBeVisible()
+  await expect(profile.getByText(/Email|Số điện thoại|Sửa thông tin|Mua online/)).toHaveCount(0)
+  await profile.getByRole('tab', { name: 'Hồ sơ', exact: true }).click()
+  await expect(profile.getByText('THPT Nguyễn Du')).toBeVisible()
+  await expect(profile.getByText('Địa chỉ', { exact: true })).toHaveCount(0)
+  await profile.getByRole('tab', { name: 'Năng lực & Lộ trình' }).click()
+  await expect(profile.getByText('Đã vững')).toBeVisible()
+  await profile.getByRole('tab', { name: 'Lộ trình', exact: true }).click()
+  await expect(profile.getByText('Suy luận từ văn bản')).toBeVisible()
+  await profile.getByRole('tab', { name: 'Học tập' }).click()
+  await expect(profile.getByText('Đại học Quốc gia')).toBeVisible()
   await expect(profile.getByText('Đã hoàn thành 5/8 bài học')).toBeVisible()
   await expect(profile.getByText('Đọc hiểu', { exact: true })).toBeVisible()
   await expect(profile.getByText('Kiểm tra chương Đọc hiểu')).toBeVisible()

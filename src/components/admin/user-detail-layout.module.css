@@ -1,0 +1,15 @@
+.layout {
+  display: grid;
+  gap: 1.5rem;
+}
+
+@media (min-width: 48rem) {
+  .layout {
+    grid-template-columns: 15rem minmax(0, 1fr);
+  }
+
+  .sidebar {
+    border-right: 1px solid var(--card-border);
+    padding-right: 1.5rem;
+  }
+}

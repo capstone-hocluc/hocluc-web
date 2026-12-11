@@ -203,9 +203,14 @@ export async function getMyMastery(): Promise<StudentMasteryResponse> {
   return response.data
 }
 
-export async function getStudentMastery(studentId: string): Promise<StudentMasteryResponse> {
+function teacherStudentDiagnosticPath(teacherCourseId: string, studentId: string) {
+  return `/api/v1/teacher/courses/${encodeURIComponent(teacherCourseId)}/students/${encodeURIComponent(studentId)}`
+}
+
+export async function getStudentMastery(studentId: string, teacherCourseId?: string): Promise<StudentMasteryResponse> {
   const response = await request<StudentMasteryResponse>(
-    `/api/v1/learning/mastery/students/${encodeURIComponent(studentId)}`,
+    teacherCourseId ? `${teacherStudentDiagnosticPath(teacherCourseId, studentId)}/mastery`
+      : `/api/v1/learning/mastery/students/${encodeURIComponent(studentId)}`,
     { auth: true, guardIdentity: true }
   )
   if (!response.data) throw new Error('Không thể tải mức độ nắm vững kỹ năng của học viên.')
@@ -223,10 +228,13 @@ export async function getMyRoadmap(courseId?: string | null): Promise<PersonalRo
 
 export async function getStudentRoadmap(
   studentId: string,
-  courseId?: string | null
+  courseId?: string | null,
+  teacherCourseId?: string
 ): Promise<PersonalRoadmapResponse> {
   const response = await request<PersonalRoadmapResponse>(
-    `/api/v1/learning/roadmap/students/${encodeURIComponent(studentId)}${roadmapQuery(courseId)}`,
+    teacherCourseId
+      ? `${teacherStudentDiagnosticPath(teacherCourseId, studentId)}/roadmap${courseId ? `?selectedCourseId=${encodeURIComponent(courseId)}` : ''}`
+      : `/api/v1/learning/roadmap/students/${encodeURIComponent(studentId)}${roadmapQuery(courseId)}`,
     { auth: true, guardIdentity: true }
   )
   if (!response.data) throw new Error('Không thể tải lộ trình học của học viên.')
