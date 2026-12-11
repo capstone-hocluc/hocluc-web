@@ -157,7 +157,7 @@ async function mockTeacherWeeks(page: Page, liveWeeks: TeacherWeek | null) {
       return route.fulfill(answer(liveWeeks))
     }
     if (request.method() === 'DELETE') {
-      const classId = path.split('/').at(-1)
+      const classId = decodeURIComponent(path.split('/').at(-1) ?? '')
       liveWeeks.quotas = liveWeeks.quotas.map((quota) => ({
         ...quota,
         myClaimed: Math.max(0, quota.myClaimed - (quota.cells.some((item) => item.classId === classId) ? 1 : 0)),
