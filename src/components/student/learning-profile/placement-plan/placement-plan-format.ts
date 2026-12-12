@@ -24,6 +24,7 @@ export function bundleComparison(bundle: PlacementBundle) {
 /** What the placement-test button does now, from the quiz's own gate. */
 export function placementAction(quiz: PlacementPlanQuiz, hasResult: boolean) {
   if (quiz.inProgressAttemptId) return { label: 'Tiếp tục bài kiểm tra', disabled: false }
-  if (quiz.locked || quiz.attemptsUsed >= quiz.maxAttempts) return { label: 'Đã hết lượt làm bài', disabled: true }
+  if (quiz.lockReason === 'NO_ATTEMPTS_LEFT' || quiz.attemptsUsed >= quiz.maxAttempts) return { label: 'Đã hết lượt làm bài', disabled: true }
+  if (quiz.locked) return { label: 'Chưa thể làm bài', disabled: true }
   return { label: hasResult ? 'Làm lại bài kiểm tra đầu vào' : 'Làm bài kiểm tra đầu vào', disabled: false }
 }

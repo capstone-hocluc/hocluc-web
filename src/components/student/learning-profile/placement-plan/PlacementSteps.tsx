@@ -6,7 +6,7 @@ interface PlacementStepsProps {
   steps: PlacementStep[]
   adding: string | null
   onAdd: (courseId: string) => void
-  onOpenCourse: (courseId: string) => void
+  onOpenCourse: (courseId: string, owned?: boolean) => void
 }
 
 const statusLabel = { OWNED: 'Đã có', TO_BUY: 'Nên học', NO_COURSE: 'Chưa có khóa phù hợp' } as const
@@ -21,7 +21,7 @@ export default function PlacementSteps({ steps, adding, onAdd, onOpenCourse }: P
             <p className="text-sm font-bold text-text-heading">{step.categoryName} · {formatPercent(step.percentage)} <span className="font-semibold text-text-body">· {statusLabel[step.status]}</span></p>
             {step.course && (
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <button type="button" className="min-w-0 text-left text-sm font-semibold text-primary-text hover:underline focus-visible:outline-2 focus-visible:outline-focus-ring" onClick={() => onOpenCourse(step.course!.courseId)}>
+                <button type="button" className="min-w-0 text-left text-sm font-semibold text-primary-text hover:underline focus-visible:outline-2 focus-visible:outline-focus-ring" onClick={() => onOpenCourse(step.course!.courseId, step.status === 'OWNED')}>
                   {step.course.title}{step.course.broaderSubject ? ' (môn rộng hơn)' : ''}
                 </button>
                 {step.status === 'TO_BUY' && <div className="flex items-center gap-2">

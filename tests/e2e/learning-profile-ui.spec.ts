@@ -934,7 +934,7 @@ async function installProfile(page: Page) {
 
 const readyPlan: PlacementPlan = {
   status: 'READY', currency: 'VND', separateTotal: 550000,
-  placementQuiz: { quizId: 'placement-qa', title: 'Bài kiểm tra đầu vào QA', durationMinutes: 60, attemptsUsed: 2, maxAttempts: 2, locked: true, lockReason: 'MAX_ATTEMPTS_REACHED', inProgressAttemptId: null },
+  placementQuiz: { quizId: 'placement-qa', title: 'Bài kiểm tra đầu vào QA', durationMinutes: 60, attemptsUsed: 2, maxAttempts: 2, locked: true, lockReason: 'NO_ATTEMPTS_LEFT', inProgressAttemptId: null },
   result: { resultId: 'result-qa', quizId: 'placement-qa', quizTitle: 'Bài kiểm tra đầu vào QA', takenAt: '2026-12-10T03:00:00Z', overallPercentage: 45,
     level: 'BEGINNER', autoSubmitted: true, subjects: [
       { categoryId: 'math', categoryName: 'Toán học', correctCount: 3, totalCount: 10, percentage: 30, level: 'BEGINNER', needsWork: true, fewQuestions: false },
@@ -991,7 +991,7 @@ test('Learning profile builds a child-course roadmap from the placement result a
 })
 
 test('Learning profile offers the placement test, and the self-assessment step offers it too', async ({ page }) => {
-  await installProfile(page)
+  const state = await installProfile(page)
   await page.goto(profilePath)
   const panel = page.getByRole('region', { name: 'Lộ trình từ bài kiểm tra đầu vào', exact: true })
   await expect(panel.getByText('Đã làm 0/2 lượt', { exact: false })).toBeVisible()
@@ -1002,6 +1002,8 @@ test('Learning profile offers the placement test, and the self-assessment step o
   await expect(entry.getByRole('button', { name: 'Làm bài kiểm tra đầu vào' })).toBeEnabled()
   await entry.getByRole('button', { name: 'Làm bài kiểm tra đầu vào' }).click()
   await expect(page).toHaveURL(/\/student\/assessments\/quizzes\/placement-qa$/)
+  // the dialog's draft is saved before the page changes
+  expect(state.writes).toHaveLength(1)
 })
 
 test('Learning profile uses real categories and progress and restores the selected tab', async ({ page }, testInfo) => {

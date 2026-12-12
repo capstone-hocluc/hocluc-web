@@ -9,12 +9,13 @@ import PlacementSteps from './PlacementSteps'
 import PlacementTestEntry from './PlacementTestEntry'
 import { formatVnd } from './placement-plan-format'
 import { useAddToCart } from './useAddToCart'
+import { studentRoutes } from '../../../../lib/studentRoutes'
 
 /** Placement test entry plus the child-course roadmap and bundle comparison built from its latest result. */
 export default function PlacementPlanPanel({ onNavigate }: { onNavigate: (path: string) => void }) {
   const plan = usePageResource(getPlacementPlan, [])
   const cart = useAddToCart(onNavigate)
-  const openCourse = (courseId: string) => onNavigate(`/courses/${encodeURIComponent(courseId)}`)
+  const openCourse = (courseId: string, owned = false) => onNavigate(owned ? studentRoutes.courseStudy(courseId) : `/courses/${encodeURIComponent(courseId)}`)
   const data = plan.data
   return (
     <Card as="section" aria-labelledby="placement-plan-heading" className="space-y-4 rounded-3xl p-4">
