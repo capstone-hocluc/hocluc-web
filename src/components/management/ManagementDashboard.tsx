@@ -137,7 +137,7 @@ export function ManagementScreen({
             audience="staff"
             title={title}
             readOnly={readOnly}
-            canCreateUsers={role === 'ADMINISTRATOR'}
+            canCreateUsers={role === 'ADMINISTRATOR' || role === 'MANAGER'}
           />
         )
       case 'learners':
@@ -147,7 +147,7 @@ export function ManagementScreen({
             title={title}
             navigation={navigation}
             readOnly={readOnly}
-            canCreateUsers={role === 'ADMINISTRATOR'}
+            canCreateUsers={role === 'ADMINISTRATOR' || role === 'MANAGER'}
           />
         )
       case 'audit-log':
@@ -228,7 +228,7 @@ export function ManagementScreen({
           // Confirming a payment by hand stays administrator-only, as on the backend.
           <OrderManagement
             readOnly={readOnly}
-            canConfirm={role === 'ADMINISTRATOR'}
+            canConfirm={role === 'ADMINISTRATOR' || role === 'MANAGER'}
             title={title}
             navigation={navigation}
           />
@@ -242,7 +242,7 @@ export function ManagementScreen({
             title={title}
             navigation={navigation}
             canEditPacks={role === 'ADMINISTRATOR' || role === 'MANAGER'}
-            canAdjust={role === 'ADMINISTRATOR'}
+            canAdjust={role === 'ADMINISTRATOR' || role === 'MANAGER'}
           />
         )
       case 'solution-queue':

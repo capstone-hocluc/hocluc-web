@@ -11,7 +11,8 @@ import { Checkbox } from '../tailgrids/core/checkbox'
 import { Skeleton } from '../tailgrids/core/skeleton'
 import Notice from '../console/notice'
 import { useScheduleResource } from '../../hooks/useScheduleResource'
-import { PERSONNEL_ROLES } from '../../lib/role-home'
+import { grantableRoles } from '../../lib/role-home'
+import { useCurrentUser } from '../../hooks/useCurrentUser'
 import { mainSubjects } from '../../lib/subject-rows'
 import { getCategories } from '../../services/categoryService'
 import { ROLE_LABELS, getErrorMessage } from './user-labels'
@@ -42,6 +43,7 @@ interface UserCreateDialogProps {
 }
 
 function UserCreateDialog({ open, accountType, onClose, onCreated }: UserCreateDialogProps) {
+  const { profile: viewer } = useCurrentUser()
   const [form, setForm] = useState<CreateUserForm>(() => emptyForm(accountType))
   const [mentorSubjects, setMentorSubjects] = useState<string[]>([])
   const [loading, setLoading] = useState(false)
@@ -140,7 +142,7 @@ function UserCreateDialog({ open, accountType, onClose, onCreated }: UserCreateD
         {form.role === 'STUDENT' ? (
           <p className="text-sm text-text-tertiary">Học sinh chỉ có vai trò Học viên.</p>
         ) : (
-          <SelectField ariaLabel="Vai trò" options={PERSONNEL_ROLES.map((role) => ({ id: role, label: ROLE_LABELS[role] }))}
+          <SelectField ariaLabel="Vai trò" options={grantableRoles(viewer?.role).map((role) => ({ id: role, label: ROLE_LABELS[role] }))}
             value={form.role} disabled={loading} onChange={(value) => set('role', value as UserRole)} />
         )}
 

@@ -47,7 +47,7 @@ export default function ChatAssignmentScreen({ role, conversationId, onSelectCon
   const [identity, setIdentity] = useState(tokenIdentity)
   const identityRef = useRef(identity)
   const allowed = !!identity && !!profile?.id && ['STAFF', 'ADMINISTRATOR', 'MANAGER'].includes(role)
-  const canAssign = role === 'STAFF' || role === 'ADMINISTRATOR'
+  const canAssign = role === 'STAFF' || role === 'MANAGER' || role === 'ADMINISTRATOR'
   const [search, setSearch] = useState('')
   const [tab, setTab] = useState<QueueTab>('all')
   const [subject, setSubject] = useState('')
