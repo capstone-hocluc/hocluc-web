@@ -7,6 +7,7 @@ import { getProfileSubjects, updateStudentProfile, type ProfileSubject, type Sub
 import { getErrorMessage } from '../../lib/errors'
 import styles from './onboarding/LearningProfileForm.module.css'
 import { formatExamLabel } from '../../lib/courseFormat'
+import PlacementTestPrompt from './learning-profile/placement-plan/PlacementTestPrompt'
 
 const inputClass = 'mt-2 min-h-11 w-full rounded-xl border border-line bg-surface-input px-3 text-text-heading focus-visible:outline-2 focus-visible:outline-focus-ring aria-invalid:border-danger'
 const groups = [
@@ -102,6 +103,11 @@ export default function StudentOnboarding({ onClose, onComplete, restoreFocus }:
     if (completed) onClose()
     else void save('DEFERRED')
   }
+  // the placement test opens on its own page; the dialog closes the same way "Để sau" does
+  const openPlacement = (path: string) => {
+    defer()
+    window.dispatchEvent(new CustomEvent('hl-navigate', { detail: { path } }))
+  }
 
   return (
     <Dialog.Root open onOpenChange={(open) => { if (!open) defer() }}>
@@ -167,6 +173,7 @@ export default function StudentOnboarding({ onClose, onComplete, restoreFocus }:
                 {categoryLoading && <p role="status">Đang tải môn học…</p>}
                 {categoryError && <div role="alert">Không thể tải môn học. Các lựa chọn đã lưu vẫn được giữ.<Button appearance="outline" onClick={loadCategories}>Thử tải lại</Button></div>}
                 {!categoryLoading && !categoryError && categories.length === 0 && <p>Chưa có môn học để lựa chọn.</p>}
+                <PlacementTestPrompt onOpen={openPlacement} />
                 {groups.map((group) => {
                   const items = group.names.flatMap((name) => categories.filter((item) => item.name === name))
                   if (!items.length) return null
