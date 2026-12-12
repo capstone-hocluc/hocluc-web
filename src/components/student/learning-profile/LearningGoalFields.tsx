@@ -41,7 +41,12 @@ export default function LearningGoalFields({ value, onChange, disabled }: {
       <div className="space-y-2"><p className="text-sm font-semibold">Trường đại học mục tiêu</p>
         <DropdownField ariaLabel="Trường đại học mục tiêu" options={options(universities)} value={value.universityId ?? (value.university ? 'legacy' : 'none')}
           selectedLabel={value.university || 'Chưa xác định'} placeholder="Chọn trường" isSearchable searchPlaceholder="Tìm tên hoặc mã trường…" isLoading={loading} isError={Boolean(error)} isDisabled={disabled}
-          onChange={id => { const selected = universities.find(item => item.id === id); onChange({ universityId: selected?.id ?? null, university: selected?.name ?? '', majorId: null, major: '' }) }} />
+          onChange={id => {
+            const selected = universities.find(item => item.id === id)
+            const changed = !selected || selected.id !== value.universityId
+            setMajorError('')
+            onChange({ universityId: selected?.id ?? null, university: selected?.name ?? '', majorId: changed ? null : value.majorId, major: changed ? '' : value.major })
+          }} />
       </div>
       <div className="space-y-2"><p className="text-sm font-semibold">Ngành học mục tiêu</p>
         <DropdownField ariaLabel="Ngành học mục tiêu" options={options(majors)} value={value.majorId ?? (value.major ? 'legacy' : 'none')}
