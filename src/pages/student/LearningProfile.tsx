@@ -3,6 +3,7 @@ import { ArrowRight } from '../../components/console/icons'
 import MascotState from '../../components/common/MascotState'
 import StreakCard from '../../components/credits/StreakCard'
 import SavedLearningGoals from '../../components/student/learning-profile/SavedLearningGoals'
+import PlacementPlanPanel from '../../components/student/learning-profile/placement-plan/PlacementPlanPanel'
 import { SegmentedTabs } from '../../components/student/learning-profile/controls'
 import { CourseDistribution, CourseMockExamResults, LearningCourseList, type ProfileNavigate } from '../../components/student/learning-profile/LearningCoursePanel'
 import CourseLearningAnalytics from '../../components/student/learning-profile/CourseLearningAnalytics'
@@ -109,6 +110,7 @@ function LearningProfile({ onNavigate }: LearningProfileProps) {
           <CourseCompetencyPanel competency={competency} onNavigate={onNavigate} compact />
           <SkillMasterySummaryCard onOpenRoadmap={() => onNavigate(studentRoutes.roadmap())} />
           <SavedLearningGoals />
+          <PlacementPlanPanel onNavigate={onNavigate} />
           <SuggestedCourses compact onOpen={course => onNavigate(course.purchased ? studentRoutes.courseStudy(course.id) : `/courses/${encodeURIComponent(course.id)}`)} />
         </>}
         {activeTab === 'learning' && <>

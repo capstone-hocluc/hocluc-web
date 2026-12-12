@@ -8,6 +8,7 @@ import { getErrorMessage } from '../../lib/errors'
 import styles from './onboarding/LearningProfileForm.module.css'
 import { formatExamLabel } from '../../lib/courseFormat'
 import LearningGoalFields from './learning-profile/LearningGoalFields'
+import PlacementTestPrompt from './learning-profile/placement-plan/PlacementTestPrompt'
 
 const inputClass = 'mt-2 min-h-11 w-full rounded-xl border border-line bg-surface-input px-3 text-text-heading focus-visible:outline-2 focus-visible:outline-focus-ring aria-invalid:border-danger'
 const groups = [
@@ -67,12 +68,12 @@ export default function StudentOnboarding({ onClose, onComplete, restoreFocus }:
     if (scrollBody.current) scrollBody.current.scrollTop = 0
   }, [step])
 
-  const save = async (state: 'DEFERRED' | 'COMPLETED' | 'EDIT') => {
-    if (busy.current) return
+  const save = async (state: 'DEFERRED' | 'COMPLETED' | 'EDIT'): Promise<boolean> => {
+    if (busy.current) return false
     if (state !== 'DEFERRED' && (scoreError || universityError || majorError)) {
       setStep(1)
       heading.current?.focus()
-      return
+      return false
     }
     busy.current = true
     setSaving(true)
@@ -95,8 +96,10 @@ export default function StudentOnboarding({ onClose, onComplete, restoreFocus }:
       if (profile) applyStudentProfile(profile.id, response.data)
       if (state === 'COMPLETED') onComplete()
       else onClose()
+      return true
     } catch (error) {
       setFailure(getErrorMessage(error) || 'Chưa lưu được hồ sơ. Câu trả lời của bạn vẫn được giữ lại.')
+      return false
     } finally {
       busy.current = false
       setSaving(false)
@@ -106,6 +109,13 @@ export default function StudentOnboarding({ onClose, onComplete, restoreFocus }:
     if (busy.current) return
     if (completed) onClose()
     else void save('DEFERRED')
+  }
+  // The placement test opens on its own page. What is on the form is saved first (as an edit
+  // once the profile is complete, as a draft before that), and the page changes only once saved.
+  const openPlacement = async (path: string) => {
+    if (await save(completed ? 'EDIT' : 'DEFERRED')) {
+      window.dispatchEvent(new CustomEvent('hl-navigate', { detail: { path } }))
+    }
   }
 
   return (
@@ -165,6 +175,7 @@ export default function StudentOnboarding({ onClose, onComplete, restoreFocus }:
                 {categoryLoading && <p role="status">Đang tải môn học…</p>}
                 {categoryError && <div role="alert">Không thể tải môn học. Các lựa chọn đã lưu vẫn được giữ.<Button appearance="outline" onClick={loadCategories}>Thử tải lại</Button></div>}
                 {!categoryLoading && !categoryError && categories.length === 0 && <p>Chưa có môn học để lựa chọn.</p>}
+                <PlacementTestPrompt onOpen={(path) => void openPlacement(path)} />
                 {groups.map((group) => {
                   const items = group.names.flatMap((name) => categories.filter((item) => item.name === name))
                   if (!items.length) return null
