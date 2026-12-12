@@ -17,7 +17,7 @@ import { getErrorMessage } from '../../../lib/errors'
 import { closeAvailabilityRound, getAvailabilityRound, getAvailabilityRounds, openAvailabilityRound, remindAvailabilityRound } from '../../../services/availabilityRegistrationService'
 
 const roundLabel = (round: { startDate: string; endDate: string }) => `${formatDdMmYyyy(round.startDate)} – ${formatDdMmYyyy(round.endDate)}`
-const mailLabels: Record<string, string> = { PENDING: 'Email đang chờ gửi', SENDING: 'Đang gửi email', SENT: 'Đã gửi email', FAILED: 'Gửi email lỗi' }
+const mailLabels: Record<string, string> = { PENDING: 'Email đang chờ gửi', SENDING: 'Đang gửi email', SENT: 'Đã gửi email', FAILED: 'Gửi email lỗi', SKIPPED: 'Không gửi email (mô phỏng)' }
 
 export default function AvailabilityRoundsPanel() {
   const rounds = useScheduleResource('availability-rounds', getAvailabilityRounds)
