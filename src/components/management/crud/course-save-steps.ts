@@ -123,6 +123,8 @@ export async function saveCourseAndExtras(
   input.onStep('course')
   let course = await saveAdminCourse(input.course?.id ?? null, input.request)
   input.onCourse(course)
+  // A roadmap uses its section courses' teachers and lessons; do not mutate its own extras.
+  if (input.request.courseType === 'MAIN') return { course, content: null }
   input.onStep('teachers')
   course = await syncTeachers(course, input.teachers, input.onCourse)
   if (!input.draft) return { course, content: null }

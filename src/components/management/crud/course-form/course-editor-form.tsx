@@ -189,7 +189,7 @@ export default function CourseEditorForm({
   const trackChoices = tracks.filter((t) => t.active || t.id === course?.trackId)
 
   function openStage(id: StageId) {
-    setStage(id)
+    setStage(isMain ? 'course' : id)
   }
 
   function scrollTo(id: SectionId) {
@@ -214,9 +214,12 @@ export default function CourseEditorForm({
   ].filter(Boolean).length
   const teachersMissing = teachers.length === 0 ? 1 : 0
   // A saved course may have lessons already; a new one has only what is imported here.
-  const contentMissing = !course && !draft?.chapters.some((chapter) => chapter.lessons.length > 0) ? 1 : 0
-  const stageIndex = STAGES.indexOf(stage)
-  const lastStage = stageIndex === STAGES.length - 1
+  const contentMissing =
+    !course && !draft?.chapters.some((chapter) => chapter.lessons.length > 0) ? 1 : 0
+  const stages: StageId[] = isMain ? ['course'] : STAGES
+  const activeStage = isMain ? 'course' : stage
+  const stageIndex = stages.indexOf(activeStage)
+  const lastStage = stageIndex === stages.length - 1
 
   function pickTrack(id: string) {
     setTrackId(id)
@@ -248,7 +251,7 @@ export default function CourseEditorForm({
       window.requestAnimationFrame(() => invalid.reportValidity())
       return
     }
-    if (draft && draft.errors.length > 0) {
+    if (!isMain && draft && draft.errors.length > 0) {
       setError('File nội dung còn lỗi. Sửa trong Excel và chọn lại file, hoặc bỏ nội dung đã nhập.')
       scrollTo('content')
       return
@@ -289,7 +292,7 @@ export default function CourseEditorForm({
           expectedUpdatedAt: course?.updatedAt,
         },
         teachers,
-        draft,
+        draft: isMain ? null : draft,
         files: videoFiles,
         uploaded: uploaded.current,
         onCourse: setCourse,
@@ -358,20 +361,24 @@ export default function CourseEditorForm({
           </Notice>
         )}
 
-        <ConsoleTabs value={stage} onValueChange={(id) => openStage(id as StageId)}>
+        <ConsoleTabs value={activeStage} onValueChange={(id) => openStage(id as StageId)}>
           <ConsoleTabsList className="px-0">
             <ConsoleTabsTrigger value="course">
               Thông tin khóa
               <CourseStageBadge missing={courseMissing} />
             </ConsoleTabsTrigger>
-            <ConsoleTabsTrigger value="teachers">
-              Giáo viên
-              <CourseStageBadge missing={teachersMissing} />
-            </ConsoleTabsTrigger>
-            <ConsoleTabsTrigger value="content">
-              Nội dung
-              <CourseStageBadge missing={contentMissing} />
-            </ConsoleTabsTrigger>
+            {!isMain && (
+              <ConsoleTabsTrigger value="teachers">
+                Giáo viên
+                <CourseStageBadge missing={teachersMissing} />
+              </ConsoleTabsTrigger>
+            )}
+            {!isMain && (
+              <ConsoleTabsTrigger value="content">
+                Nội dung
+                <CourseStageBadge missing={contentMissing} />
+              </ConsoleTabsTrigger>
+            )}
           </ConsoleTabsList>
           <Card padding="none" className="rounded-t-none border-t-0">
             <fieldset disabled={busy} className="@container min-w-0 border-0 p-5">
@@ -603,38 +610,42 @@ export default function CourseEditorForm({
                 </details>
               </ConsoleTabsContent>
 
-              <ConsoleTabsContent value="teachers" className="pt-0">
-                <CourseContentSection id="teachers">
-                  <CourseTeachersField
-                    subjectId={categoryId}
-                    subjectName={categories.find((c) => c.id === categoryId)?.name ?? null}
-                    value={teachers}
-                    onChange={setTeachers}
-                    disabled={busy}
-                  />
-                </CourseContentSection>
-              </ConsoleTabsContent>
+              {!isMain && (
+                <ConsoleTabsContent value="teachers" className="pt-0">
+                  <CourseContentSection id="teachers">
+                    <CourseTeachersField
+                      subjectId={categoryId}
+                      subjectName={categories.find((c) => c.id === categoryId)?.name ?? null}
+                      value={teachers}
+                      onChange={setTeachers}
+                      disabled={busy}
+                    />
+                  </CourseContentSection>
+                </ConsoleTabsContent>
+              )}
 
-              <ConsoleTabsContent value="content" className="pt-0">
-                <CourseContentSection id="content">
-                  <CourseContentField
-                    draft={draft}
-                    files={videoFiles}
-                    onDraftChange={setDraft}
-                    onFilesChange={setVideoFiles}
-                    reading={readingWorkbook}
-                    onReadingChange={setReadingWorkbook}
-                    disabled={busy}
-                    appending={!!course}
-                    course={{ categoryId, title, shortIntroduction, description }}
-                    uploading={
-                      step?.step === 'videos' && step.video
-                        ? { fileName: step.detail ?? '', progress: step.video }
-                        : null
-                    }
-                  />
-                </CourseContentSection>
-              </ConsoleTabsContent>
+              {!isMain && (
+                <ConsoleTabsContent value="content" className="pt-0">
+                  <CourseContentSection id="content">
+                    <CourseContentField
+                      draft={draft}
+                      files={videoFiles}
+                      onDraftChange={setDraft}
+                      onFilesChange={setVideoFiles}
+                      reading={readingWorkbook}
+                      onReadingChange={setReadingWorkbook}
+                      disabled={busy}
+                      appending={!!course}
+                      course={{ categoryId, title, shortIntroduction, description }}
+                      uploading={
+                        step?.step === 'videos' && step.video
+                          ? { fileName: step.detail ?? '', progress: step.video }
+                          : null
+                      }
+                    />
+                  </CourseContentSection>
+                </ConsoleTabsContent>
+              )}
             </fieldset>
 
             <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-end gap-3 rounded-b-xl border-t border-card-border bg-card-background px-5 py-3">
@@ -644,7 +655,7 @@ export default function CourseEditorForm({
               {stageIndex > 0 && (
                 <Button
                   appearance="outline"
-                  onClick={() => openStage(STAGES[stageIndex - 1])}
+                  onClick={() => openStage(stages[stageIndex - 1])}
                   disabled={busy}
                 >
                   Quay lại
@@ -658,7 +669,7 @@ export default function CourseEditorForm({
                 {saveLabel}
               </Button>
               {!lastStage && (
-                <Button onClick={() => openStage(STAGES[stageIndex + 1])} disabled={busy}>
+                <Button onClick={() => openStage(stages[stageIndex + 1])} disabled={busy}>
                   Tiếp tục
                 </Button>
               )}
