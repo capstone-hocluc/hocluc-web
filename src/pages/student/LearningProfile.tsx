@@ -19,6 +19,8 @@ import StudentPageContainer from '../../components/student/layout/StudentPageCon
 import StudentPageHeader from '../../components/student/layout/StudentPageHeader'
 import Button from '../../components/ui/Button'
 import Skeleton from '../../components/ui/Skeleton'
+import LiveStrip from '../../components/student/live/LiveStrip'
+import { useStudentLiveStrip } from '../../hooks/useStudentLiveStrip'
 import { useCurrentUser } from '../../hooks/useCurrentUser'
 import { usePageResource } from '../../hooks/usePageResource'
 import { studentRoutes } from '../../lib/studentRoutes'
@@ -65,6 +67,7 @@ function LearningProfile({ onNavigate }: LearningProfileProps) {
     scrollToPanel.current = false
     panelRef.current?.scrollIntoView({ block: 'start', behavior: 'instant' })
   }, [activeTab])
+  const liveStrip = useStudentLiveStrip('student-learning-profile')
   const competency = useCourseCompetency()
   const courses = usePageResource(getLearningProfileCourses, [])
   useEffect(() => {
@@ -95,6 +98,7 @@ function LearningProfile({ onNavigate }: LearningProfileProps) {
   return (
     <StudentPageContainer width="fluid" className="space-y-4 pb-8">
       <StudentPageHeader title="Hồ sơ năng lực" description="Theo dõi quá trình học tập và sự tiến bộ của bạn." className={`${bannerStyles.pageHeading} mb-0 border-b-0 pb-0`} />
+      <LiveStrip classes={liveStrip.classes} loading={liveStrip.loading} onChanged={liveStrip.reload} />
       <LearningProfileBanner profile={profile} result={competency.data} resultStatus={competency.status} onEdit={() => onNavigate(studentRoutes.profile())} />
       <div ref={tabsRef} className={bannerStyles.stickyTabs}><SegmentedTabs variant="profile" ariaLabel="Hồ sơ năng lực" tabs={tabs} active={activeTab} onChange={changeTab} idPrefix="hl-profile" /></div>
       <section ref={panelRef} role="tabpanel" id={`hl-profile-panel-${activeTab}`} aria-labelledby={`hl-profile-tab-${activeTab}`} className="space-y-4">
