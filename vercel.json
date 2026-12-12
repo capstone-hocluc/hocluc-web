@@ -31,6 +31,18 @@
       "source": "/console/teacher/live-classes/:id/room",
       "headers": [
         {
+          "key": "Cache-Control",
+          "value": "no-store, max-age=0"
+        },
+        {
+          "key": "CDN-Cache-Control",
+          "value": "no-store"
+        },
+        {
+          "key": "Vercel-CDN-Cache-Control",
+          "value": "no-store"
+        },
+        {
           "key": "Cross-Origin-Opener-Policy",
           "value": "same-origin"
         },
@@ -43,6 +55,18 @@
     {
       "source": "/student/live-classes/:id/room",
       "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-store, max-age=0"
+        },
+        {
+          "key": "CDN-Cache-Control",
+          "value": "no-store"
+        },
+        {
+          "key": "Vercel-CDN-Cache-Control",
+          "value": "no-store"
+        },
         {
           "key": "Cross-Origin-Opener-Policy",
           "value": "same-origin"
