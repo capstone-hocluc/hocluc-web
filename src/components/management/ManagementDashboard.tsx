@@ -15,6 +15,7 @@ import ExamYearManagement from './crud/exam-year-management'
 import CourseLabelManagement from './crud/course-label-management'
 import CourseTrackManagement from './crud/course-track-management'
 import VideoLibraryScreen from './video-library/video-library-screen'
+import LearningGoalManagement from './learning-goals/learning-goal-management'
 import OrderManagement from './crud/order-management'
 import CreditManagement from './crud/credit-management'
 import RevenueManagement from './revenue/revenue-management'
@@ -172,6 +173,8 @@ export function ManagementScreen({
         return <CourseTrackManagement readOnly={readOnly} title={title} navigation={navigation} />
       case 'video-library':
         return <VideoLibraryScreen readOnly={readOnly} title={title} navigation={navigation} />
+      case 'learning-goals':
+        return <LearningGoalManagement />
       // The old subject page is the same merged screen; its URL keeps working.
       case 'categories':
       case 'courses':

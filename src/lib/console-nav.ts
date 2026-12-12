@@ -221,6 +221,15 @@ const CONSOLE_NAV: ConsoleNavItem[] = [
     writePermission: 'COURSE_WRITE',
   },
   {
+    page: 'learning-goals',
+    label: 'Trường và ngành',
+    icon: GraduationCap,
+    group: 'training',
+    permission: 'USER_MANAGE',
+    writePermission: 'USER_MANAGE',
+    roles: ['ADMINISTRATOR'],
+  },
+  {
     // The old subject page is the merged course screen itself, so it has no tab of its own.
     page: 'categories',
     tabOf: 'courses',

@@ -7,6 +7,7 @@ import { getProfileSubjects, updateStudentProfile, type ProfileSubject, type Sub
 import { getErrorMessage } from '../../lib/errors'
 import styles from './onboarding/LearningProfileForm.module.css'
 import { formatExamLabel } from '../../lib/courseFormat'
+import LearningGoalFields from './learning-profile/LearningGoalFields'
 
 const inputClass = 'mt-2 min-h-11 w-full rounded-xl border border-line bg-surface-input px-3 text-text-heading focus-visible:outline-2 focus-visible:outline-focus-ring aria-invalid:border-danger'
 const groups = [
@@ -31,6 +32,9 @@ export default function StudentOnboarding({ onClose, onComplete, restoreFocus }:
   const [score, setScore] = useState(saved?.targetScore == null ? '' : String(saved.targetScore))
   const [university, setUniversity] = useState(saved?.targetUniversity ?? '')
   const [major, setMajor] = useState(saved?.targetMajor ?? '')
+  const [universityId, setUniversityId] = useState<string | null>(saved?.targetUniversityId ?? null)
+  const [majorId, setMajorId] = useState<string | null>(saved?.targetMajorId ?? null)
+  const [goalsChanged, setGoalsChanged] = useState(false)
   const [subjects, setSubjects] = useState<Record<string, SubjectLevel>>(() => Object.fromEntries(
     (saved?.subjectAssessments ?? []).map((item) => [item.categoryId, item.level])
   ))
@@ -81,8 +85,9 @@ export default function StudentOnboarding({ onClose, onComplete, restoreFocus }:
         displayName: profile?.displayName, phone: profile?.phone, bio: profile?.bio,
         targetExam: 'VNUHCM_DGNL',
         ...(scoreError ? {} : { targetScore: score === '' ? null : Number(score) }),
-        ...(universityError ? {} : { targetUniversity: university.trim() }),
-        ...(majorError ? {} : { targetMajor: major.trim() }),
+        ...(goalsChanged && !universityError && !majorError ? {
+          targetUniversity: university.trim(), targetMajor: major.trim(), targetUniversityId: universityId, targetMajorId: majorId,
+        } : {}),
         subjectAssessments: Object.entries(subjects).map(([categoryId, level]) => ({ categoryId, level })),
         onboardingState: state === 'EDIT' ? undefined : state,
       })
@@ -150,16 +155,9 @@ export default function StudentOnboarding({ onClose, onComplete, restoreFocus }:
                   </div>
                   {scoreError && <p id="learning-score-error" role="alert" className="mt-2 text-sm text-danger">{scoreError}</p>}
                 </div>
-                <div className="grid gap-4 sm:grid-cols-2">
-                <label className="min-w-0 text-sm font-semibold">Trường đại học mục tiêu
-                  <input className={inputClass} value={university} placeholder="Nhập tên trường (không bắt buộc)" aria-invalid={!!universityError} aria-describedby={universityError ? 'learning-university-error' : undefined} onChange={(event) => setUniversity(event.target.value)} />
-                  {universityError && <span id="learning-university-error" className="mt-2 block text-danger">{universityError}</span>}
-                </label>
-                <label className="min-w-0 text-sm font-semibold">Ngành học mục tiêu
-                  <input className={inputClass} value={major} placeholder="Nhập tên ngành (không bắt buộc)" aria-invalid={!!majorError} aria-describedby={majorError ? 'learning-major-error' : undefined} onChange={(event) => setMajor(event.target.value)} />
-                  {majorError && <span id="learning-major-error" className="mt-2 block text-danger">{majorError}</span>}
-                </label>
-                </div>
+                <LearningGoalFields disabled={saving} value={{ universityId, majorId, university, major }} onChange={next => {
+                  setUniversityId(next.universityId); setMajorId(next.majorId); setUniversity(next.university); setMajor(next.major); setGoalsChanged(true)
+                }} />
               </div>
             ) : (
               <div className="flex flex-col gap-3">
