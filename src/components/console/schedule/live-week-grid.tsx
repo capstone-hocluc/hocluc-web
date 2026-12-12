@@ -77,13 +77,12 @@ export default function LiveWeekGrid({
 
   const totalRows = (endHour - startHour) * 2
   const hours = useMemo(() => {
-    const step = mode === 'management' ? 2 : 1
     const list: number[] = []
-    for (let h = startHour; h < endHour; h += step) {
+    for (let h = startHour; h < endHour; h += 1) {
       list.push(h)
     }
     return list
-  }, [startHour, endHour, mode])
+  }, [startHour, endHour])
 
   return (
     <section
@@ -218,6 +217,12 @@ export default function LiveWeekGrid({
               </button>
             )
           })}
+        </div>
+
+        <div className={cn(WEEK_COLUMNS, 'h-4 border-t border-card-border')}>
+          <div className="pr-2 text-right text-xs text-text-tertiary">
+            {String(endHour).padStart(2, '0')}:00
+          </div>
         </div>
 
         {showLegend && <LiveClassLegend className="pt-2" />}

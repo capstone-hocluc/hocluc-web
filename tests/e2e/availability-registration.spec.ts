@@ -56,6 +56,10 @@ test('manager opens arbitrary dates for all teachers, views the calendar, remind
   expect(mock.opens[0]).toMatchObject({ startDate: today, endDate: addLocalDays(today, 30) })
   expect(Object.keys(mock.opens[0]).sort()).toEqual(['deadline', 'endDate', 'requestId', 'startDate'])
   await expect(page.getByRole('region', { name: 'Lịch rảnh đã đăng ký', exact: true })).toBeVisible()
+  const calendar = page.getByRole('region', { name: 'Lịch rảnh đã đăng ký', exact: true })
+  for (const hour of ['18:00', '19:00', '20:00', '21:00', '22:00']) {
+    await expect(calendar.getByText(hour, { exact: true })).toBeVisible()
+  }
   await page.screenshot({ path: 'test-results/availability-layout.png', fullPage: true })
   await page.getByRole('button', { name: 'Gửi email nhắc', exact: true }).click()
   await expect.poll(mock.reminders).toBe(1)
