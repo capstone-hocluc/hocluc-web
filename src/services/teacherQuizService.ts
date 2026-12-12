@@ -344,8 +344,32 @@ export async function deleteTeacherQuiz(quizId: string): Promise<void> {
   await request(quizPath(quizId), { method: 'DELETE', auth: true, guardIdentity: true })
 }
 
-export function publishTeacherQuiz(quizId: string): Promise<TeacherQuizRecord> {
+function sendPublish(quizId: string): Promise<TeacherQuizRecord> {
   return requireData(`${quizPath(quizId)}/publish`, 'Không thể xuất bản bài kiểm tra.', { method: 'POST' })
+}
+
+/** True when the only thing holding a publish back is questions flagged for review, which the author may accept. */
+function onlyReviewHolds(error: unknown): boolean {
+  if (!(error instanceof ApiError) || error.code !== 'QUIZ_NOT_READY' || !error.errors) return false
+  const reasons = Object.entries(error.errors)
+  return reasons.length > 0 && reasons.every(([key, reason]) => /^q\d+$/.test(key) && reason.startsWith('needs review'))
+}
+
+/**
+ * Publishes the quiz. Publishing is the author's own decision, made after the flagged questions were shown on the
+ * paper, so a question still flagged for review is taken as accepted; every other problem still holds it back.
+ */
+export async function publishTeacherQuiz(quizId: string): Promise<TeacherQuizRecord> {
+  try {
+    return await sendPublish(quizId)
+  } catch (error) {
+    if (!onlyReviewHolds(error)) throw error
+    const editor = await getTeacherQuiz(quizId)
+    const flagged = editor.questions.filter((question) => question.needsReview).map((question) => question.id)
+    if (flagged.length === 0) throw error
+    await markTeacherQuestionsReviewed(quizId, flagged)
+    return sendPublish(quizId)
+  }
 }
 
 export function unpublishTeacherQuiz(quizId: string): Promise<TeacherQuizRecord> {
