@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { installCrudFixture } from './core-crud-fixture'
 import { installQuizFixture } from './quiz-permissions-fixture'
 import { addLocalDays, localToday, localDateTimeToInstant } from '../../src/lib/scheduling'
+import { formatDdMmYyyy } from '../../src/lib/liveScheduleFormat'
 import type { AvailabilityRound, RegisteredSlot } from '../../src/services/availabilityRegistrationService'
 
 const ID = '75000000-0000-0000-0000-000000000001'
@@ -74,15 +75,59 @@ test('teacher follows the email link, registers dated hours and can replace them
   await page.goto(`/console/teacher/schedule?availabilityRound=${ID}`)
   const panel = page.getByRole('region', { name: 'Đăng ký lịch rảnh của tôi', exact: true })
   await panel.getByRole('button', { name: 'Thêm khung giờ', exact: true }).click()
-  await panel.getByRole('combobox', { name: 'Bắt đầu giờ rảnh 1', exact: true }).fill('19:15')
-  await panel.getByRole('combobox', { name: 'Kết thúc giờ rảnh 1', exact: true }).fill('21:45')
+  const editor = page.getByRole('dialog', { name: 'Khung giờ rảnh', exact: true })
+  await editor.getByRole('combobox', { name: 'Bắt đầu giờ rảnh', exact: true }).fill('19:15')
+  await editor.getByRole('combobox', { name: 'Kết thúc giờ rảnh', exact: true }).fill('21:45')
+  await editor.getByRole('button', { name: 'Thêm khung giờ', exact: true }).click()
   await panel.getByRole('button', { name: 'Gửi đăng ký lịch rảnh', exact: true }).click()
   await expect(panel.getByText('Đã gửi đăng ký', { exact: true })).toBeVisible()
   expect(mock.submissions[0]).toEqual({ slots: [{ date: today, startTime: '19:15', endTime: '21:45' }], noAvailability: false, expectedSubmittedAt: null })
-  await expect(panel.getByRole('button', { name: /Giờ rảnh đã đăng ký/ })).toBeVisible()
+  await expect(panel.getByRole('button', { name: /Sửa giờ rảnh/ })).toBeVisible()
   await panel.getByRole('checkbox', { name: 'Tôi không có giờ rảnh trong khoảng này', exact: true }).check({ force: true })
   await panel.getByRole('button', { name: 'Cập nhật đăng ký', exact: true }).click()
   await expect.poll(() => mock.submissions.length).toBe(2)
   expect(mock.submissions[1]).toMatchObject({ slots: [], noAvailability: true })
   expect(mock.submissions[1].expectedSubmittedAt).toBeTruthy()
+})
+
+
+test('teacher drags, merges overlapping hours, repeats and edits before saving', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 1100 })
+  const mock = await install(page, true)
+  await page.goto('/console/teacher/schedule?availabilityRound='+ID)
+  const panel = page.getByRole('region', { name: 'Đăng ký lịch rảnh của tôi', exact: true })
+  async function drag(start: string, end: string) {
+    const a = panel.getByRole('button', { name: 'Chọn giờ rảnh '+formatDdMmYyyy(today)+' '+start, exact: true })
+    const b = panel.getByRole('button', { name: 'Chọn giờ rảnh '+formatDdMmYyyy(today)+' '+end, exact: true })
+    await a.scrollIntoViewIfNeeded()
+    const from = (await a.boundingBox())!
+    const to = (await b.boundingBox())!
+    await page.mouse.move(from.x+from.width/2, from.y+from.height/2)
+    await page.mouse.down()
+    await page.mouse.move(to.x+to.width/2, to.y+to.height/2, { steps: 8 })
+    await page.mouse.up()
+  }
+  await drag('19:00','20:45')
+  await expect(panel.getByRole('button', { name: 'Sửa giờ rảnh '+formatDdMmYyyy(today)+' 19:00 – 21:00', exact: true })).toBeVisible()
+  expect(mock.submissions).toHaveLength(0)
+  await drag('21:00','21:45')
+  await expect(panel.getByRole('button', { name: /Sửa giờ rảnh/ })).toHaveCount(1)
+  await panel.getByRole('button', { name: 'Lặp các tuần sau', exact: true }).click()
+  await panel.getByRole('button', { name: /Sửa giờ rảnh/ }).click()
+  const editor = page.getByRole('dialog', { name: 'Khung giờ rảnh', exact: true })
+  await editor.getByRole('combobox', { name: 'Kết thúc giờ rảnh', exact: true }).fill('21:30')
+  await editor.getByRole('button', { name: 'Lưu khung giờ', exact: true }).click()
+  await panel.getByRole('button', { name: 'Gửi đăng ký lịch rảnh', exact: true }).click()
+  await expect.poll(() => mock.submissions.length).toBe(1)
+  const slots = mock.submissions[0].slots as RegisteredSlot[]
+  expect(slots.length).toBeGreaterThan(1)
+  expect(slots[0]).toEqual({date: today, startTime: '19:00', endTime: '21:30'})
+  expect(slots.slice(1).every(slot => slot.startTime === '19:00' && slot.endTime === '22:00')).toBe(true)
+  await expect(panel.getByText('Đã gửi đăng ký', { exact: true })).toBeVisible()
+  await page.screenshot({ path: 'test-results/teacher-availability-calendar.png', fullPage: true })
+  await panel.getByRole('button', { name: /Sửa giờ rảnh/ }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Xóa khung giờ', exact: true }).click()
+  await expect(panel.getByRole('button', { name: /Sửa giờ rảnh/ })).toHaveCount(0)
+  await panel.getByRole('button', { name: 'Hủy thay đổi', exact: true }).click()
+  await expect(panel.getByRole('button', { name: /Sửa giờ rảnh/ })).toHaveCount(1)
 })
