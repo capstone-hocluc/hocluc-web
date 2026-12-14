@@ -1,14 +1,19 @@
 import type { ComponentProps } from 'react'
 import { CircleX, type LucideIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { formatDuration } from '@/components/assistant-ui/elements/format-duration'
 
 export type StepState = 'running' | 'done' | 'failed' | 'cancelled'
 
-/** A single line with an optional hint, such as a question number. */
+/**
+ * One step of a run on one line: the icon of what it did, what it did, a short hint (which question, which file) and
+ * how long it took. A step going on shimmers; one that failed shows a cross, one that was stopped is struck through.
+ */
 export function StepRow({
   icon: Icon,
   label,
   detail,
+  duration,
   state,
   className,
   ...props
@@ -16,6 +21,7 @@ export function StepRow({
   icon: LucideIcon
   label: string
   detail?: string | undefined
+  duration?: number | undefined
   state: StepState
 }) {
   const Shown = state === 'failed' ? CircleX : Icon
@@ -34,6 +40,11 @@ export function StepRow({
         <span className={running ? undefined : 'font-medium text-foreground'}>{label}</span>
         {detail ? ` · ${detail}` : null}
       </span>
+      {duration !== undefined && (
+        <span data-slot="run-step-duration" className="shrink-0 text-xs tabular-nums">
+          {formatDuration(duration)}
+        </span>
+      )}
     </div>
   )
 }
