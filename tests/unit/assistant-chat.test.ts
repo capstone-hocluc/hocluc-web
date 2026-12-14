@@ -1,8 +1,8 @@
 import { expect, it } from 'vitest'
-import { replaySteps, toolLine, traceLines } from '../../src/hooks/ai-run-stages'
+import { initialStages, replaySteps, toolLine, traceLines } from '../../src/hooks/ai-run-stages'
 import { assistantError } from '../../src/components/management/ai-assistant/chat/assistant-error'
 import { followUps, replyText } from '../../src/components/management/ai-assistant/chat/reply-text'
-import { stageParts, stepHint } from '../../src/components/management/ai-assistant/chat/run-parts'
+import { stageHeads, stageParts, stepHint } from '../../src/components/management/ai-assistant/chat/run-parts'
 
 it('uses the same labels for live and saved calls and discards result echoes', () => {
   expect(toolLine({ tool: 'read_exam' }).label).toBe('Đọc đề')
@@ -42,4 +42,10 @@ it('normalises formula delimiters without rewriting existing inline math', () =>
 
 it('drops blank and duplicate suggestions', () => {
   expect(followUps([' ', ' Thêm  câu?', 'thêm câu'])).toEqual([{ prompt: 'Thêm câu?', title: 'Thêm câu?' }])
+})
+
+it('shows a stage only once it has started', () => {
+  const stages = initialStages('compose', false, 0)
+  expect(stageHeads(stages).map((head) => head.id)).toEqual(['explore'])
+  expect(stageParts(stages).filter((part) => part.type === 'reasoning')).toHaveLength(1)
 })

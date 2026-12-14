@@ -21,9 +21,14 @@ export interface StageHead {
   running: boolean
 }
 
-/** A message's stages in the order of its reasoning parts, kept as `metadata.custom.stageHeads`. */
+/** A stage not started yet stays off the page: shown early, it reads like a step already done. */
+function started(stage: AiTraceStage) {
+  return stage.state !== 'pending'
+}
+
+/** A message's started stages in the order of their reasoning parts, kept as `metadata.custom.stageHeads`. */
 export function stageHeads(stages: readonly AiTraceStage[] | undefined): StageHead[] {
-  return (stages ?? []).map((stage) => ({ id: stage.id, title: stage.title, running: stage.state === 'running' }))
+  return (stages ?? []).filter(started).map((stage) => ({ id: stage.id, title: stage.title, running: stage.state === 'running' }))
 }
 
 /** What a call's row shows besides its label, kept as the call's `artifact`: its tool (the icon) and a short hint. */
@@ -72,7 +77,7 @@ function shares(stages: readonly AiTraceStage[], since: number | undefined, unti
  */
 export function stageParts(stages: readonly AiTraceStage[], since?: number, until?: number, groupCalls = true): Part[] {
   const times = shares(stages, since, until)
-  return stages.flatMap((stage, index): Part[] => [
+  return stages.flatMap((stage, index): Part[] => !started(stage) ? [] : [
     // The title is the stage's summary: assistant-ui keeps a reasoning part with no words only when it has one.
     { type: 'reasoning', id: `stage-${index}`, text: stageText(stage), unstable_summary: stage.title, ...timingOf(times[index]) },
     ...(stage.items ?? []).map(
