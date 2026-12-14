@@ -2,6 +2,10 @@ import { request } from '../lib/api'
 import type { ExamSessionSummary } from './examYearService'
 import type { ConsoleLiveClass } from './liveClassService'
 
+export type CourseEntryLevel = 'BEGINNER' | 'INTERMEDIATE' | 'ADVANCED'
+export type SuggestedGoalFit = 'REACHES_GOAL' | 'BELOW_GOAL' | 'UNKNOWN'
+export type SuggestedLevelFit = 'MATCH' | 'TOO_HARD' | 'TOO_EASY' | 'UNKNOWN'
+
 export interface Course {
   id: string
   title: string
@@ -33,6 +37,12 @@ export interface Course {
   totalWeakSkillCount?: number | null
   matchedWeakSkillNames?: string[] | null
   recommendationReason?: string | null
+  /** MAIN only: the entry level and target score the course is built for. */
+  entryLevel?: CourseEntryLevel | null
+  targetScore?: number | null
+  goalFit?: SuggestedGoalFit | null
+  levelFit?: SuggestedLevelFit | null
+  fitReasons?: string[] | null
 }
 
 export interface MyCourseEnrollment {
