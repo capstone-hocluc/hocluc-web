@@ -105,9 +105,9 @@ function clocked(stage: AiTraceStage, at: number): AiTraceStage {
   return { ...stage, ...(finishes ? { completedAt: at } : {}), ...(items ? { items } : {}) }
 }
 
-/** A stage over at `at`; one that never ran (still pending) is marked done with no time of its own. */
+/** A stage over at `at`; one that never ran stays pending, so a stopped or failed run never shows it as done. */
 function ended(stage: AiTraceStage, at: number): AiTraceStage {
-  return stage.state === 'pending' ? { ...stage, state: 'done' } : clocked({ ...stage, state: 'done' }, at)
+  return stage.state === 'pending' ? stage : clocked({ ...stage, state: 'done' }, at)
 }
 
 /**

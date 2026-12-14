@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { initialStages, replaySteps, toolLine, traceLines } from '../../src/hooks/ai-run-stages'
+import { initialStages, markAllDone, replaySteps, toolLine, traceLines } from '../../src/hooks/ai-run-stages'
 import { assistantError } from '../../src/components/management/ai-assistant/chat/assistant-error'
 import { followUps, replyText } from '../../src/components/management/ai-assistant/chat/reply-text'
 import { stageHeads, stageParts, stepHint } from '../../src/components/management/ai-assistant/chat/run-parts'
@@ -48,4 +48,9 @@ it('shows a stage only once it has started', () => {
   const stages = initialStages('compose', false, 0)
   expect(stageHeads(stages).map((head) => head.id)).toEqual(['explore'])
   expect(stageParts(stages).filter((part) => part.type === 'reasoning')).toHaveLength(1)
+})
+
+it('a run that ends early does not show the stages it never reached', () => {
+  const stages = markAllDone(initialStages('compose', false, 0), 10)
+  expect(stageHeads(stages).map((head) => head.id)).toEqual(['explore'])
 })
