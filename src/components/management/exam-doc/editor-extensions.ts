@@ -10,6 +10,7 @@ import { Placeholder } from '@tiptap/extensions'
 import { Boxed, Indent, LineSpacing, MathNode, PageBreak, ParagraphStyles, type MathOptions } from './extensions'
 import { ExamTags } from './exam-tags'
 import { LiveDraftWidget } from './nodes/live-draft-widget'
+import { ReviewMarksWidget } from './nodes/review-marks'
 import { AiSuggestions } from './nodes/ai-suggestions'
 import { EXAM_NODES } from './nodes'
 import { ExamPagination } from './pagination'
@@ -55,6 +56,7 @@ export function examDocExtensions({ onEditFormula, onInsertFormula, onPages, mar
     MathNode.configure({ onEdit: onEditFormula, onInsert: onInsertFormula }),
     ExamTags,
     LiveDraftWidget,
+    ReviewMarksWidget,
     AiSuggestions,
     ExamPagination.configure({ onPages }),
     AnswerMarks.configure({ enabled: markAnswers }),

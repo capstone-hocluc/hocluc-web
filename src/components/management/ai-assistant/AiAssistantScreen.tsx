@@ -63,6 +63,7 @@ import type { BankSource } from '../../../services/questionBankService'
 import { useSourceActions } from '../question-bank/use-source-actions'
 import PaperReadingWorkspace from './PaperReadingWorkspace'
 import SheetWriting from './SheetWriting'
+import { useSheetReviewMarks } from './use-sheet-review-marks'
 import { useBankPapers } from './use-bank-papers'
 import { clearRequestedPaper, requestedPaper, showPaperInAddress } from './open-paper'
 
@@ -478,6 +479,7 @@ export default function AiAssistantScreen({
   const quizAccess = useQuizAccess()
   const bankAllowed = quizAccess.role === 'STAFF' || quizAccess.role === 'MANAGER' || quizAccess.role === 'ADMINISTRATOR'
   const writtenQuestions = useMemo(() => ai.paper.questions.filter((question) => !question.failure), [ai.paper])
+  useSheetReviewMarks(editor, writtenQuestions)
   const bankKey = ai.running ? 'running' : ai.paper.questions.map((question) => question.id).join(',')
   // Looked up once the draft is in, so opening an exam asks once (not for the empty draft, then again for its questions).
   const bank = useDraftBank(ai.draftLoading ? null : (ai.activeId ?? null), bankKey, bankAllowed)
