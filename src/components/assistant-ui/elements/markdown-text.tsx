@@ -1,5 +1,6 @@
 "use client";
 
+import "./markdown-text.css";
 import "@assistant-ui/react-markdown/styles/dot.css";
 
 import {

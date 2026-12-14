@@ -1,3 +1,4 @@
+import { assistantError } from '../components/management/ai-assistant/chat/assistant-error'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   type AiAttachment,
@@ -46,11 +47,10 @@ import {
   emptyManualQuestion,
   EXAM_FORMATS,
   questionNumbers,
-  traceLines,
   type AiChatMessage,
   type AiTraceStage,
 } from '../components/management/ai-assistant/exam-format'
-import { addRunItem, finishBefore, initialStages, markAllDone, replaySteps, stepStages, stepTime, toolLine, withStage } from './ai-run-stages'
+import { traceLines, addRunItem, finishBefore, initialStages, markAllDone, replaySteps, stepStages, stepTime, withStage } from './ai-run-stages'
 import {
   liveDraftView,
   type LiveDraft,
@@ -124,7 +124,7 @@ export interface AiRun {
   messageId: string | null
   jobId: string | null
   stages: AiTraceStage[]
-  trace: string[]
+  delivered?: boolean
   itemIds: string[]
   knownAssistantIds: string[]
   /** The unit the AI is writing right now, as far as its words have come. */
@@ -142,9 +142,8 @@ export interface AiRun {
 export type AiRunStore = ValueStore<AiRun | null>
 
 const NO_STAGES: AiTraceStage[] = []
-const NO_TRACE: string[] = []
 export const runStagesOf = (run: AiRun | null) => run?.stages ?? NO_STAGES
-export const runTraceOf = (run: AiRun | null) => run?.trace ?? NO_TRACE
+export const runDelivered = (run: AiRun | null) => Boolean(run?.delivered)
 export const runWritingOf = (run: AiRun | null) => run?.draft ?? null
 export const runAnswerOf = (run: AiRun | null) => run?.answer ?? ''
 /** The question the run added last, for following the writing on the sheet. */
@@ -165,11 +164,6 @@ interface StreamHandle {
   syncResolve: (() => void) | null
   quietTimer: number | null
   hardTimer: number | null
-}
-
-function errorMessage(error: unknown) {
-  if (error instanceof Error && error.message) return error.message
-  return 'Không kết nối được máy chủ. Kiểm tra mạng và thử lại.'
 }
 
 /** The code of the backend's refusal of a compose request that names no subject. */
@@ -762,13 +756,8 @@ export function useAiAssistant(
           return
         }
         case 'tool': {
-          const line = toolLine(event.data)
           updateRun({
             ...current,
-            trace:
-              current.mode === 'ask'
-                ? [...current.trace, line.detail ? `${line.label} · ${line.detail}` : line.label]
-                : current.trace,
             stages: stepStages(current.stages, event, current.mode, stepTime(event), crypto.randomUUID()),
             // Words written before a tool call were the model thinking, not the answer.
             answer: undefined,
@@ -840,15 +829,15 @@ export function useAiAssistant(
               {
                 id: event.data.messageId,
                 role: 'assistant',
-                body: event.data.text,
+                body: event.data.text.trim() || current.answer || '',
                 createdAt: new Date().toISOString(),
                 mode: 'ask',
-                trace: current.trace,
+                stages: markAllDone(current.stages, Date.now()),
               },
             ])
           }
           // The reply now holds the words; the running turn stops showing them.
-          updateRun({ ...current, stages: markAllDone(current.stages, Date.now()), answer: undefined })
+          updateRun({ ...current, stages: markAllDone(current.stages, Date.now()), delivered: true, answer: undefined })
           return
         }
         case 'end': {
@@ -869,7 +858,7 @@ export function useAiAssistant(
             {
               id: `error-${crypto.randomUUID()}`,
               role: 'assistant',
-              body: event.data.message || 'Trợ lý AI gặp lỗi.',
+              body: assistantError(event.data),
               createdAt: new Date().toISOString(),
               mode: current.mode,
               error: true,
@@ -1030,7 +1019,6 @@ export function useAiAssistant(
             messageId: null,
             jobId: null,
             stages: initialStages(runMode, agent, null),
-            trace: [],
             itemIds: [],
             knownAssistantIds: messagesRef.current
               .filter((message) => message.role === 'assistant')
@@ -1041,7 +1029,7 @@ export function useAiAssistant(
           armRunTimer(conversationId, runMode)
         }
       } catch (error) {
-        if (activeIdRef.current === conversationId) setNotice(errorMessage(error))
+        if (activeIdRef.current === conversationId) setNotice(assistantError(error))
       } finally {
         if (activeIdRef.current === conversationId) setDraftLoading(false)
       }
@@ -1074,7 +1062,7 @@ export function useAiAssistant(
       }
     } catch (error) {
       setConversationsError(true)
-      setNotice(errorMessage(error))
+      setNotice(assistantError(error))
     } finally {
       listedRef.current = true
       setListed(true)
@@ -1327,7 +1315,6 @@ export function useAiAssistant(
           messageId: null,
           jobId: null,
           stages: initialStages(runMode, toAssistant),
-          trace: [],
           itemIds: [],
           knownAssistantIds,
           draft: null,
@@ -1394,7 +1381,7 @@ export function useAiAssistant(
             {
               id: `subject-${crypto.randomUUID()}`,
               role: 'assistant',
-              body: error.message || 'Bạn muốn soạn môn nào?',
+              body: assistantError(error),
               createdAt: new Date().toISOString(),
               mode: runMode,
               subjectChoices: { text, subjects: subjectsOf(error.data), whole: wholeOf(error.data) },
@@ -1415,7 +1402,7 @@ export function useAiAssistant(
           {
             id: `error-${crypto.randomUUID()}`,
             role: 'assistant',
-            body: errorMessage(error),
+            body: assistantError(error),
             createdAt: new Date().toISOString(),
             mode: runMode,
             error: true,
@@ -1639,7 +1626,7 @@ export function useAiAssistant(
       })
       .catch((error) => {
         setCancelling(false)
-        setNotice(errorMessage(error))
+        setNotice(assistantError(error))
       })
   }, [finishRun])
 
@@ -1686,7 +1673,7 @@ export function useAiAssistant(
         await renameAiConversation(conversationId, nextTitle)
       } catch (error) {
         updateConversations(previous)
-        setNotice(errorMessage(error))
+        setNotice(assistantError(error))
         throw error
       }
     },
@@ -1713,7 +1700,7 @@ export function useAiAssistant(
         await publishAiConversation(conversationId, as)
       } catch (error) {
         mark(before?.publishedAt ?? null, before?.publishedAs ?? null)
-        setNotice(errorMessage(error))
+        setNotice(assistantError(error))
       }
     },
     [updateConversations]
@@ -1729,7 +1716,7 @@ export function useAiAssistant(
         await deleteAiConversation(conversationId)
       } catch (error) {
         updateConversations(previous)
-        setNotice(errorMessage(error))
+        setNotice(assistantError(error))
         if (wasActive) void loadConversation(conversationId)
       }
     },
@@ -1744,7 +1731,7 @@ export function useAiAssistant(
         await request()
       } catch (error) {
         rollback()
-        setNotice(errorMessage(error))
+        setNotice(assistantError(error))
       } finally {
         setSaving((count) => Math.max(0, count - 1))
       }
@@ -1894,7 +1881,7 @@ export function useAiAssistant(
         updateDraft(loaded)
         return loaded.items.find((item) => !before.has(item.id))?.id ?? null
       } catch (error) {
-        setNotice(errorMessage(error))
+        setNotice(assistantError(error))
         return null
       } finally {
         setSaving((count) => Math.max(0, count - 1))
@@ -1961,7 +1948,7 @@ export function useAiAssistant(
     deleteItem,
     moveItem,
     addManual,
-    /** The run going on: its stages, trace and the words being written (see `runStagesOf` and the other selectors). */
+    /** The run going on: its stages and the words being written (see `runStagesOf` and the other selectors). */
     runStore,
     /** Grows by one each time an exam run the server took ends on the open exam (done, stopped, failed, given up). */
     examRunsEnded,

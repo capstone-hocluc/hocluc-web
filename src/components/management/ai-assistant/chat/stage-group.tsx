@@ -12,7 +12,6 @@ import type { StageHead } from './run-parts'
 import { StageActivity, type StageCall } from './stage-activity'
 import { stageIcon } from './step-icons'
 import { StepRow } from './step-row'
-import { useElapsed } from './use-elapsed'
 
 type Parts = readonly ThreadAssistantMessagePart[] | readonly { type: string }[]
 
@@ -41,16 +40,7 @@ function latestCall(parts: Parts, group: ThreadGroupPart) {
   return undefined
 }
 
-/**
- * A run's stage, as the thread's reasoning group: the same Reasoning element, headed by the stage's icon and title
- * (what the run does: "Khảo sát ngân hàng câu hỏi") instead of a generic word, and by how long it took. Each stage is a
- * group of its own (its part has an id), so the heading names it alone and the steps under it are only its own: what
- * it found, then each call on a line of its own.
- *
- * A stage stays folded until the teacher opens it, also while it goes on (assistant-ui's run activity): then its title
- * shimmers and counts up, and the line under it shows only the call it is on, one after another, or before any call
- * the last line of its words (its place in the queue, the parts of a paper read so far).
- */
+/** Fold each stage, keeping its latest activity visible while it runs. */
 export function StageGroup({ group, children }: PropsWithChildren<{ group: ThreadGroupPart }>) {
   const [open, setOpen] = useState(false)
   const paperReading = useAuiState(({ message }) => Boolean(message.metadata.custom?.reading))
@@ -60,16 +50,6 @@ export function StageGroup({ group, children }: PropsWithChildren<{ group: Threa
     return stage === undefined ? undefined : heads?.[stage.number]
   })
   const running = useAuiState(({ message }) => message.status?.type === 'running') && head?.running === true
-  const startedAt = useAuiState(({ message }) => {
-    const stage = stageOf(message.parts, group)
-    const part = stage === undefined ? undefined : message.parts[stage.index]
-    return part?.type === 'reasoning' ? part.timing?.startedAt : undefined
-  })
-  const completedAt = useAuiState(({ message }) => {
-    const stage = stageOf(message.parts, group)
-    const part = stage === undefined ? undefined : message.parts[stage.index]
-    return part?.type === 'reasoning' ? part.timing?.completedAt : undefined
-  })
   const empty = useAuiState(({ message }) => {
     const stage = stageOf(message.parts, group)
     const part = stage === undefined ? undefined : message.parts[stage.index]
@@ -82,19 +62,13 @@ export function StageGroup({ group, children }: PropsWithChildren<{ group: Threa
     const part = stage === undefined ? undefined : message.parts[stage.index]
     return part?.type === 'reasoning' ? lastLine(part.text) : undefined
   })
-  const elapsed = useElapsed(
-    startedAt === undefined ? undefined : { startedAt, ...(completedAt !== undefined ? { completedAt } : {}) },
-    running
-  )
   return (
     <ReasoningRoot variant="ghost" streaming={running} open={open} onOpenChange={setOpen} data-stage-disclosure="">
       <ReasoningTrigger
         active={running}
         icon={stageIcon(head?.id)}
         label={head?.title}
-        duration={elapsed === undefined ? undefined : elapsed / 1000}
         disabled={empty}
-        durationClassName={paperReading ? undefined : 'text-text-tertiary'}
         className={`max-w-full disabled:cursor-default [&:disabled_[data-slot=reasoning-trigger-chevron]]:hidden ${paperReading ? 'disabled:hover:text-muted-foreground' : 'text-foreground disabled:hover:text-foreground'}`}
       />
       {running && !open && latest && <StageActivity call={latest} />}

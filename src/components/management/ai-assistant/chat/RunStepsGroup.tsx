@@ -4,16 +4,21 @@ import { formatDuration } from '@/components/assistant-ui/elements/format-durati
 import type { ThreadGroupPart } from '@/components/assistant-ui/elements/thread.aui'
 import { useElapsed, type StepTiming } from './use-elapsed'
 
-/**
- * Paper readings keep their run timer. An assistant reply has no header: each stage shows its own time, and a failed
- * or stopped reply already says so in its body.
- */
+/** Keep the reading timer separate. Finished replies fold all steps into one line. */
 export function RunStepsGroup({ group, children }: PropsWithChildren<{ group: ThreadGroupPart }>) {
   const paperReading = useAuiState(({ message }) => Boolean(message.metadata.custom?.reading))
   const runTime = useAuiState(({ message }) => message.metadata.custom?.runTime as StepTiming | undefined)
   const status = useAuiState(({ message }) => message.status?.type)
   const running = status === 'running'
   const elapsed = useElapsed(paperReading ? runTime ?? group.timing : undefined, paperReading && running)
+  if (!paperReading && !running) {
+    return (
+      <details data-slot="aui_chain-of-thought" className="mb-2 text-sm text-muted-foreground">
+        <summary className="cursor-pointer py-1 hover:text-foreground">Các bước thực hiện</summary>
+        {children}
+      </details>
+    )
+  }
   return (
     <div data-slot="aui_chain-of-thought">
       {paperReading && elapsed !== undefined && (

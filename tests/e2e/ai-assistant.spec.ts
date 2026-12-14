@@ -254,7 +254,7 @@ const reviseStream = (target: { itemId?: string; number: number }) =>
 
 const askStream = [
   ['tool', { tool: 'tra-cuu', arguments: { query: 'đạo hàm' } }],
-  ['error', { message: 'Máy chủ không xử lý được câu hỏi.' }],
+  ['error', { message: 'OpenAI-style API HTTP 400' }],
 ] as [string, unknown][]
 
 interface AiFixtureOptions {
@@ -314,6 +314,9 @@ test.afterEach(() => {
 
 /** Opens every folded step of the run in the chat: the reasoning of each stage and the tools it called. */
 async function openRunSteps(page: Page) {
+  for (const summary of await page.locator('details[data-slot="aui_chain-of-thought"]:not([open]) > summary').all()) {
+    await summary.click()
+  }
   const triggers = page.locator('[data-slot="reasoning-trigger"], [data-slot="tool-group-trigger"]')
   for (let index = 0; index < (await triggers.count()); index++) {
     const trigger = triggers.nth(index)
@@ -1063,9 +1066,8 @@ test('a compose run streams its stages and items into the paper', async ({ page 
   await page.getByRole('button', { name: 'Gửi tin nhắn' }).click()
 
   await expect(page.getByRole('button', { name: 'Dừng tạo câu trả lời' })).toBeVisible()
-  await expect(page.getByText('Khảo sát ngân hàng câu hỏi')).toBeVisible()
   await expect(page.getByText('Đã thêm 2 câu vào đề')).toBeVisible({ timeout: 15_000 })
-  // Each stage folds to one line; opening the steps shows the questions it went through.
+  await expect(page.getByText('Các bước thực hiện')).toBeVisible()
   await openRunSteps(page)
   await expect(page.getByText('Soạn câu 2/2', { exact: true })).toBeVisible()
   await expect(page.getByText('Mình đã soạn xong 2 câu cho phần Toán học.')).toBeVisible()
@@ -1387,7 +1389,7 @@ test('a teacher composing another exam elsewhere is told so instead of starting 
   await page.getByRole('textbox', { name: 'Tin nhắn cho trợ lý AI' }).fill('Soạn 2 câu đại số cơ bản')
   await page.getByRole('button', { name: 'Gửi tin nhắn' }).click()
 
-  await expect(page.getByText('Bạn đang có một đề khác đang soạn. Đợi đề đó xong hoặc dừng nó rồi soạn tiếp.').first()).toBeVisible({ timeout: 15_000 })
+  await expect(page.getByText('Bạn đang có một đề khác đang soạn, hãy đợi hoặc dừng đề đó rồi thử lại.').first()).toBeVisible({ timeout: 15_000 })
   await expect(page.getByRole('button', { name: 'Dừng tạo câu trả lời' })).toHaveCount(0)
 })
 
@@ -1422,7 +1424,8 @@ test('an ask run that fails shows the error inside the thread', async ({ page })
   await page.getByRole('button', { name: 'Gửi tin nhắn' }).click()
 
   await expect(replyError(page)).toBeVisible({ timeout: 15_000 })
-  await expect(page.getByText('Máy chủ không xử lý được câu hỏi.')).toBeVisible()
+  await expect(replyError(page)).toContainText('Trợ lý AI tạm thời không khả dụng')
+  await expect(page.getByText(/OpenAI-style/)).toHaveCount(0)
   expect(state.requests.find((entry) => entry.method === 'POST' && entry.path.endsWith('/messages'))?.body)
     .toMatchObject({ content: 'Đạo hàm là gì?', mode: 'ask' })
 })
@@ -1548,7 +1551,7 @@ test('opening a saved conversation loads its messages, title and paper', async (
   await expect(page.getByRole('textbox', { name: 'Tên đề thi' })).toHaveValue('')
 })
 
-test('a reopened reply shows each step of its run and how long each took', async ({ page }, testInfo) => {
+test('a reopened reply shows its steps folded without timers', async ({ page }, testInfo) => {
   const saved: Conversation = { id: 'conv-9', title: 'Đề đã lưu', subjectId: 'category-1', mode: 'compose', createdAt: stamp, updatedAt: stamp }
   const start = Date.parse(stamp)
   const at = (seconds: number) => start + seconds * 1000
@@ -1562,7 +1565,7 @@ test('a reopened reply shows each step of its run and how long each took', async
           conversationId: 'conv-9',
           role: 'ASSISTANT',
           mode: 'compose',
-          content: 'Mình đã soạn xong 2 câu, đề nằm ở trang bên cạnh.',
+          content: 'Mình đã soạn xong 2 câu, đề nằm ở trang bên cạnh.\n\n$x$ và \\(y\\)\n\n$$' + 'a+'.repeat(60) + 'b$$\n\n\\[z\\]',
           createdAt: new Date(at(95)).toISOString(),
           // The steps the server kept with the reply, each at the time it was written.
           steps: [
@@ -1590,17 +1593,18 @@ test('a reopened reply shows each step of its run and how long each took', async
 
   const chat = page.getByRole('complementary', { name: 'Trợ lý AI', exact: true })
   await expect(chat.getByText('Mình đã soạn xong 2 câu, đề nằm ở trang bên cạnh.')).toBeVisible()
+  await expect(chat.locator('.aui-md .katex')).toHaveCount(4)
+  await expect(chat.locator('.aui-md .katex-display')).toHaveCount(2)
+  expect(await chat.locator('.aui-md').first().evaluate((node) => node.scrollWidth <= node.clientWidth + 1)).toBe(true)
   await expect(chat.getByText(/^Đã làm trong/)).toHaveCount(0)
   await expect(chat.locator('[data-slot="tool-group-trigger"]')).toHaveCount(0)
-  // Each stage heads a disclosure of its own and takes its share of the task, from where the stage before it stopped
-  // (the plan, told only once done, from the end of the survey) until it stopped, the last until the reply: they add
-  // up to the task.
+  await expect(chat.getByText('Các bước thực hiện')).toBeVisible()
+  await expect(chat.locator('[data-slot="reasoning-trigger-label"]').first()).toBeHidden()
   await expect(chat.locator('[data-slot="reasoning-trigger-label"]')).toHaveText([
-    'Khảo sát ngân hàng câu hỏi · 6,5 giây',
-    'Lập ma trận đề · 2,5 giây',
-    'Soạn câu hỏi · 1 phút 26 giây',
+    'Khảo sát ngân hàng câu hỏi',
+    'Lập ma trận đề',
+    'Soạn câu hỏi',
   ])
-  // Each call runs until the next step of its stage.
   await openRunSteps(page)
   // Under its title a stage says what it found, without its title again.
   await expect(chat.getByText('Sẽ soạn 2 câu đạo hàm.')).toBeVisible()
@@ -1614,9 +1618,9 @@ test('a reopened reply shows each step of its run and how long each took', async
   await expect(calls.nth(0)).toContainText('Tìm câu mẫu trong ngân hàng')
   // Each step leads with the icon of what it did.
   await expect(calls.nth(0).locator('svg')).toHaveCount(1)
-  await expect(calls.nth(0).locator('[data-slot="run-step-duration"]')).toHaveText('4,5 giây')
+  await expect(calls.nth(0).locator('[data-slot="run-step-duration"]')).toHaveCount(0)
   await expect(calls.nth(1)).toContainText('Kiểm tra lại câu')
-  await expect(calls.nth(1).locator('[data-slot="run-step-duration"]')).toHaveText('10 giây')
+  await expect(calls.nth(1).locator('[data-slot="run-step-duration"]')).toHaveCount(0)
   // The question the run was at has no time: the server tells of a question once it is saved, not when it is begun.
   await expect(calls.nth(2)).toContainText('Soạn câu 2/2')
   await expect(calls.nth(2).locator('[data-slot="run-step-duration"]')).toHaveCount(0)
@@ -3779,15 +3783,11 @@ test('a run still going when the exam is opened is followed again, from right be
   const stop = page.getByRole('button', { name: 'Dừng tạo câu trả lời' })
   await expect(stop).toBeVisible({ timeout: 15_000 })
   await expect(page.getByRole('button', { name: 'Khảo sát ngân hàng câu hỏi' })).toBeVisible()
-  // The stages keep their original times after reconnecting.
   await expect(page.getByText(/^Đang làm · /)).toHaveCount(0)
-  await expect(page.locator('[data-slot="reasoning-trigger-label"]').first()).toHaveText('Khảo sát ngân hàng câu hỏi · 1 phút 5 giây')
-  // The stage being written goes on with its calls after it in the thread: its title shimmers and its time counts up.
+  await expect(page.locator('[data-slot="reasoning-trigger-label"]').first()).toHaveText('Khảo sát ngân hàng câu hỏi')
   const writing = page.locator('[data-slot="reasoning-trigger-label"]').filter({ hasText: /^Soạn câu hỏi/ })
-  await expect(writing).toHaveText(/^Soạn câu hỏi · \d+ giây$/)
+  await expect(writing).toHaveText('Soạn câu hỏi')
   await expect(writing).toHaveClass(/shimmer/)
-  const counted = (await writing.textContent()) ?? ''
-  await expect(writing).not.toHaveText(counted, { timeout: 5_000 })
   // The running stage stays folded: under its title one line says what it is doing now, and opening it trades that
   // line for every step.
   const writingStage = page.locator('[data-stage-disclosure]').filter({ has: writing })
@@ -3798,7 +3798,7 @@ test('a run still going when the exam is opened is followed again, from right be
   await openRunSteps(page)
   await expect(activity).toHaveCount(0)
   const search = page.locator('[data-slot="run-step"]').filter({ hasText: 'Tìm câu mẫu trong ngân hàng' })
-  await expect(search.locator('[data-slot="run-step-duration"]')).toHaveText('1 phút')
+  await expect(search.locator('[data-slot="run-step-duration"]')).toHaveCount(0)
   await expect(page.getByText('Soạn câu 2/2', { exact: true })).toBeVisible()
   await expect(page.getByText(/excludeIds|patternCode/)).toHaveCount(0)
   // The question being written shows word by word on the sheet (and as one line in the chat), never in the saved document.

@@ -1,3 +1,4 @@
+import { assistantError } from './chat/assistant-error'
 // The AI exam composer, laid out like a document editor: header with menus, formatting toolbar, the document
 // panel (the exams, templates) on the left, the A4 paper in the middle, the AI chat on the right, a status bar below.
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
@@ -692,7 +693,7 @@ export default function AiAssistantScreen({
       })
       .catch((error: unknown) => {
         cancelAiEdit(editor, piece.id)
-        settle(`Chưa sửa được đoạn này: ${getErrorMessage(error)}`)
+        settle(assistantError(error))
       })
     return true
   }

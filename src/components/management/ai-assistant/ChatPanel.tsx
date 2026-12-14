@@ -16,6 +16,7 @@ import { modeOf } from './composer-modes'
 import { StageGroup } from './chat/stage-group'
 import { RunStepsGroup } from './chat/RunStepsGroup'
 import { StageNote } from './chat/stage-note'
+import { StepList } from './chat/StepList'
 import { StepCall } from './chat/step-call'
 import StarterSuggestions from './StarterSuggestions'
 import type { AiChatMessage } from './exam-format'
@@ -101,6 +102,7 @@ const THREAD_PARTS = {
   ReasoningGroup: StageGroup,
   ChainOfThought: RunStepsGroup,
   Reasoning: StageNote,
+  ToolGroup: StepList,
   ToolFallback: StepCall,
 }
 
