@@ -239,6 +239,7 @@ function mapMessage(message: AiMessage): AiChatMessage {
     trace: traceLines(message.trace),
     ...stepsOf(message),
     ...(message.suggestions ? { suggestions: message.suggestions } : {}),
+    ...(message.asksTeacher ? { asksTeacher: true } : {}),
     ...(message.attachments?.length ? { attachments: message.attachments } : {}),
     ...(message.files?.length ? { files: message.files } : {}),
     ...(message.agreed ? { agreed: true } : {}),

@@ -148,7 +148,13 @@ function convertMessage(message: AiChatMessage, examCard: boolean, askedAt: numb
     status: { type: 'complete', reason: 'stop' },
     metadata: {
       // The page's own reply (a piece rewritten on the sheet) has nothing to copy or ask again.
-      custom: { source: message, stageHeads: stageHeads(message.stages), ...(message.pageReply ? { actionsHidden: true } : {}) },
+      custom: {
+        source: message,
+        stageHeads: stageHeads(message.stages),
+        ...(message.pageReply ? { actionsHidden: true } : {}),
+        // A question to the teacher: besides its answers, the follow-ups offer typing another one.
+        ...(message.asksTeacher ? { answerChoices: true } : {}),
+      },
     },
     content: [
       ...stepParts(message, askedAt, runTime),

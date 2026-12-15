@@ -73,6 +73,8 @@ export interface AiMessage {
   steps?: AiRunStep[] | null
   /** What the teacher might ask next, once proposed for an ask answer. */
   suggestions?: string[] | null
+  /** The reply asks the teacher a question: its `suggestions` are the answers to pick from. */
+  asksTeacher?: boolean | null
   attachments?: AiAttachment[] | null
   /** The files of the exam the assistant prepared in this reply, because the teacher asked for them. */
   files?: AiExamFile[] | null

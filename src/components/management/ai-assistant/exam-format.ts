@@ -51,6 +51,8 @@ export interface AiChatMessage {
   parentId?: string | null
   /** What the teacher might ask after this ask answer, as the server kept them. */
   suggestions?: string[]
+  /** This reply asks the teacher a question: its suggestions are the answers to pick from, or they type their own. */
+  asksTeacher?: boolean
   /** The images and PDFs the teacher attached to this question. */
   attachments?: AiAttachment[]
   role: 'user' | 'assistant'
