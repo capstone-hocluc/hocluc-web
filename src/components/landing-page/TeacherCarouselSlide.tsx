@@ -34,6 +34,8 @@ function TeacherCarouselSlide({ teacher, open, side, onOpen, onClose }: TeacherC
   const subject = teacherPrimarySubject(teacher)
   const flyoutId = `teacher-courses-${teacher.id}`
   const hasCourses = teacher.courses.length > 0
+  // Only a name under the photo: the card is short, so its courses list takes the whole panel.
+  const brief = !teacher.bio && teacher.highlights.length === 0
   const hoverTimer = useRef(0)
   const openHere = () => ref.current && onOpen(teacher.id, measureSide(ref.current))
   const close = () => onClose(teacher.id)
@@ -46,6 +48,7 @@ function TeacherCarouselSlide({ teacher, open, side, onOpen, onClose }: TeacherC
       className="teacher-slide"
       data-teacher-slide={teacher.id}
       data-open={open}
+      data-brief={brief}
       style={{ '--subject-tone': subject.tone, '--subject-soft': subject.soft } as React.CSSProperties}
       onPointerEnter={(event) => {
         if (event.pointerType !== 'mouse' || !hasCourses) return
@@ -72,7 +75,12 @@ function TeacherCarouselSlide({ teacher, open, side, onOpen, onClose }: TeacherC
           <span className="teacher-subject-pill" style={{ color: subject.tone }}>
             {subject.short}
           </span>
-          <TeacherAvatar teacher={teacher} mode="portrait" className="teacher-carousel-portrait" />
+          {teacher.portraitUrl ? (
+            <TeacherAvatar teacher={teacher} mode="portrait" className="teacher-carousel-portrait" />
+          ) : (
+            // A square profile photo, not a cut-out: framed as a round medallion instead of a pasted box.
+            <TeacherAvatar teacher={teacher} mode="avatar" className="teacher-carousel-medallion" />
+          )}
         </div>
         <div className="teacher-carousel-body">
           <div className="teacher-card-head">
