@@ -1,6 +1,5 @@
 import { memo, useEffect, useRef } from 'react'
 import type { FeaturedTeacher } from '../../services/teacherService'
-import Icon from './Icon'
 import TeacherAvatar from './TeacherAvatar'
 import TeacherCoursesFlyout, { type FlyoutSide } from './TeacherCoursesFlyout'
 import TeacherStageArt from './TeacherStageArt'
@@ -59,7 +58,15 @@ function TeacherCarouselSlide({ teacher, open, side, onOpen, onClose }: TeacherC
         if (open) close()
       }}
     >
-      <article className="teacher-carousel-card">
+      <article
+        className="teacher-carousel-card"
+        onClick={(event) => {
+          // A mouse opens the courses on hover; a tap on the card opens or closes them.
+          if (!hasCourses || (event.nativeEvent as PointerEvent).pointerType === 'mouse') return
+          if (open) close()
+          else openHere()
+        }}
+      >
         <div className="teacher-carousel-stage">
           <TeacherStageArt subject={subject} />
           <span className="teacher-subject-pill" style={{ color: subject.tone }}>
@@ -81,21 +88,19 @@ function TeacherCarouselSlide({ teacher, open, side, onOpen, onClose }: TeacherC
             </ul>
           )}
           {hasCourses && (
+            // Not shown: the card opens on hover or tap; this keeps it reachable by keyboard and screen readers.
             <button
               type="button"
-              className="teacher-courses-toggle"
+              className="sr-only"
               aria-expanded={open}
               aria-controls={flyoutId}
               onClick={(event) => {
-                // A mouse already opened it on hover, so its click keeps it open; touch and keys toggle.
-                const byMouse = (event.nativeEvent as PointerEvent).pointerType === 'mouse'
-                if (open && !byMouse) close()
+                event.stopPropagation()
+                if (open) close()
                 else openHere()
               }}
             >
-              <Icon name="book-open" />
-              <span>{teacher.courses.length} khóa học đang dạy</span>
-              <Icon name="arrow-right" />
+              Khóa học của {teacher.name}
             </button>
           )}
         </div>

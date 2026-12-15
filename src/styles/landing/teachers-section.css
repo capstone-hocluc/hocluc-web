@@ -259,53 +259,6 @@
   background: var(--blue);
 }
 
-.landing-page .teacher-courses-toggle {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  margin-top: auto;
-  padding: 12px 14px;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  background: var(--soft);
-  color: var(--ink);
-  font-size: 0.9rem;
-  font-weight: 700;
-  text-align: left;
-  transition:
-    border-color 180ms,
-    background-color 180ms,
-    color 180ms;
-}
-
-.landing-page .teacher-courses-toggle .ui-icon {
-  width: 18px;
-  height: 18px;
-  flex-shrink: 0;
-  color: var(--blue);
-}
-
-.landing-page .teacher-courses-toggle .ui-icon:last-child {
-  margin-left: auto;
-  transition: transform 220ms var(--ease);
-}
-
-.landing-page .teacher-courses-toggle:hover,
-.landing-page .teacher-courses-toggle[aria-expanded='true'] {
-  border-color: var(--blue);
-  background: var(--blue-soft);
-  color: var(--blue-text);
-}
-
-.landing-page .teacher-courses-toggle[aria-expanded='true'] .ui-icon:last-child {
-  transform: translateX(3px);
-}
-
-.landing-page .teacher-slide:has(.teacher-flyout[data-side='left']) .teacher-courses-toggle[aria-expanded='true'] .ui-icon:last-child {
-  transform: rotate(180deg) translateX(3px);
-}
-
 /* --------------------------------------------------------------------------
    Khóa đang dạy: mở ra đè lên thẻ bên cạnh (bên trái nếu là thẻ cuối, đè thẻ mình trên điện thoại)
    -------------------------------------------------------------------------- */
@@ -504,7 +457,7 @@
   flex: 1;
   min-height: 0;
   flex-direction: column;
-  gap: 8px;
+  gap: 4px;
   overflow-y: auto;
   margin: 0 6px 18px 0;
   padding: 16px 12px 20px 18px;
@@ -515,7 +468,6 @@
 
 .landing-page .teacher-flyout-list .teacher-course-link {
   flex-shrink: 0;
-  min-height: 54px;
 }
 
 /* Logo HọcLực mờ ở góc dưới, lấp khoảng trống khi giáo viên dạy ít khóa */
@@ -562,35 +514,29 @@
   }
 }
 
+/* Không viền quanh từng khóa: dành chỗ cho ảnh bìa lớn hơn */
 .landing-page .teacher-course-link {
   display: flex;
   align-items: center;
-  gap: 12px;
-  min-height: 58px;
-  padding: 8px 12px 8px 8px;
-  border: 1px solid var(--line);
+  gap: 14px;
+  padding: 6px 10px 6px 6px;
   border-radius: 14px;
-  background: var(--soft);
-  transition:
-    border-color 180ms,
-    background-color 180ms,
-    transform 180ms var(--ease);
+  transition: background-color 180ms;
 }
 
 .landing-page .teacher-course-link:hover {
-  border-color: var(--blue);
   background: var(--blue-soft);
-  transform: translateY(-1px);
 }
 
 .landing-page .teacher-course-thumb {
   display: grid;
   place-items: center;
-  width: 60px;
-  height: 40px;
+  width: 104px;
+  aspect-ratio: 16 / 10;
   flex-shrink: 0;
   overflow: hidden;
-  border-radius: 9px;
+  border-radius: 10px;
+  box-shadow: 0 4px 12px rgba(11, 35, 72, 0.12);
 }
 
 .landing-page .teacher-course-thumb img {
@@ -857,8 +803,7 @@ html[data-theme='dark'] .landing-page .teachers-section .teacher-nav-btn {
   color: var(--color-text-heading, #e8f1ff);
 }
 
-html[data-theme='dark'] .landing-page .teachers-section .teacher-course-link,
-html[data-theme='dark'] .landing-page .teachers-section .teacher-courses-toggle {
+html[data-theme='dark'] .landing-page .teachers-section .teacher-course-link:hover {
   background: var(--color-surface-soft, #101e32);
   border-color: var(--color-line, #304763);
   color: #f3f7ff;
