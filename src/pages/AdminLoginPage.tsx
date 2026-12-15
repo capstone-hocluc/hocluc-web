@@ -34,11 +34,11 @@ const ADMINISTRATOR_ONLY: readonly UserRole[] = ['ADMINISTRATOR']
 
 // Tạm thời, chỉ chạy local: bấm để điền sẵn tài khoản dev. Không hiện ở bản production.
 const DEV_ACCOUNTS = [
-  { label: 'Admin', email: 'admin@gmail.com' },
-  { label: 'Manager', email: 'manager@gmail.com' },
-  { label: 'Staff', email: 'staff@gmail.com' },
-  { label: 'Teacher', email: 'teacher@gmail.com' },
-  { label: 'Mentor', email: 'mentor@gmail.com' },
+  { label: 'Admin', email: 'administrator@hocluc.com' },
+  { label: 'Manager', email: 'anan0x0.z0z@gmail.com' },
+  { label: 'Staff', email: '1311qnhuu@gmail.com' },
+  { label: 'Teacher', email: 'gv.toan.1@hocluc.com' },
+  { label: 'Mentor', email: 'mentor.toan.1@hocluc.com' },
 ] as const
 const DEV_PASSWORD = 'hocluc@2026'
 
