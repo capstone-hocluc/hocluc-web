@@ -56,7 +56,7 @@ const PAPER_STATUS: Record<BankIngestStatus, { label: string; tone: StatusTone }
 
 const GROUP_LABEL: Record<ExamGroup, string> = {
   draft: 'Bản nháp',
-  published: 'Đã xuất bản',
+  published: 'Đã lưu',
   papers: 'Đề nạp vào kho',
 }
 

@@ -9,7 +9,6 @@ import { useQuizAccess } from '../../../hooks/useQuizAccess'
 import { getErrorMessage } from '../../../lib/errors'
 import ThemeProvider from '../../common/ThemeProvider'
 import Button from '../../console/button'
-import { Landmark } from '../../console/icons'
 import ConfirmDialog from '../../console/confirm-dialog'
 import Notice from '../../console/notice'
 import { SheetContent, SheetOverlay, SheetTitle } from '../../tailgrids/core/sheet'
@@ -22,8 +21,7 @@ import ChatPanel from './ChatPanel'
 import ChatBar from './ChatBar'
 import { useChatDock } from './use-chat-dock'
 import ExamPaper from './ExamPaper'
-import ExportQuizDialog from './ExportQuizDialog'
-import SaveToBankDialog from './SaveToBankDialog'
+import SaveExamDialog from './save/SaveExamDialog'
 import { useDraftBank } from './use-draft-bank'
 import DocHeader from '../exam-doc/DocHeader'
 import DocSheet from '../exam-doc/DocSheet'
@@ -507,11 +505,9 @@ export default function AiAssistantScreen({
   // The runtime is made by AssistantChatProvider (it follows the run on its own); the page reaches its composer here.
   const chatRuntime = useRef<AssistantRuntime | null>(null)
   const composerOf = () => chatRuntime.current?.thread.composer ?? null
-  const [bankDialog, setBankDialog] = useState(false)
-  // The questions the quiz being made takes, while its dialog is open.
-  const [quizDialog, setQuizDialog] = useState<string[] | null>(null)
-  const canSaveToBank = bank.ready && writtenQuestions.some((question) => bank.authorable(question.id))
-  const keptWritten = writtenQuestions.filter((question) => question.kept).length
+  // The questions the save takes, while its dialog is open.
+  const [saveDialog, setSaveDialog] = useState<string[] | null>(null)
+  const canSave = (quizAccess.canWrite || bankAllowed) && writtenQuestions.length > 0
   const { save: saveToBank } = bank
 
   /**
@@ -527,10 +523,10 @@ export default function AiAssistantScreen({
     return writtenQuestions.filter((question) => question.kept).map((question) => question.id)
   }
 
-  function openQuizExport() {
+  function openSave() {
     const items = quizItems()
-    if (items.length === 0) showErrorToast('Trang đề không còn câu nào do AI soạn để xuất.')
-    else setQuizDialog(items)
+    if (items.length === 0) showErrorToast('Trang đề không còn câu nào do AI soạn để lưu.')
+    else setSaveDialog(items)
   }
 
   const saveOneToBank = useCallback(
@@ -1020,17 +1016,11 @@ export default function AiAssistantScreen({
           outlineOpen={outlineOpen || outlineSheet}
           onToggleOutline={toggleOutline}
           onNew={startNew}
-          onExportQuiz={quizAccess.canWrite && keptWritten > 0 ? openQuizExport : undefined}
+          onSave={canSave ? openSave : undefined}
           actions={
-            canSaveToBank && (
-              <Button
-                size="sm"
-                onClick={() => setBankDialog(true)}
-                aria-label="Lưu vào ngân hàng"
-                title="Lưu vào ngân hàng"
-              >
-                <Landmark size={15} />
-                <span className="hidden lg:inline">Lưu vào ngân hàng</span>
+            canSave && (
+              <Button size="sm" onClick={openSave}>
+                Lưu
               </Button>
             )
           }
@@ -1187,25 +1177,19 @@ export default function AiAssistantScreen({
         </div>
 
 
-        {bankDialog && bankAllowed && (
-          <SaveToBankDialog
-            questions={writtenQuestions}
-            numberOf={numberOf}
-            bank={bank}
-            onClose={() => setBankDialog(false)}
-          />
-        )}
-
-        {quizDialog && ai.activeId && (
-          <ExportQuizDialog
+        {saveDialog && ai.activeId && (
+          <SaveExamDialog
             conversationId={ai.activeId}
             title={ai.activeConversation?.title ?? ''}
-            itemIds={quizDialog}
-            reviewCount={writtenQuestions.filter((question) => quizDialog.includes(question.id) && question.needsReview).length}
+            itemIds={saveDialog}
+            questions={writtenQuestions}
             numberOf={numberOf}
+            bank={bankAllowed ? bank : null}
+            canMakeQuiz={quizAccess.canWrite}
             role={quizAccess.role}
-            onClose={() => setQuizDialog(null)}
-            onExported={(as) => {
+            onClose={() => setSaveDialog(null)}
+            onShowQuestion={jumpToQuestion}
+            onSaved={(as) => {
               if (ai.activeId) void ai.markPublished(ai.activeId, as)
             }}
           />
