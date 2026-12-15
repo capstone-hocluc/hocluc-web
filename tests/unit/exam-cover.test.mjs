@@ -143,10 +143,12 @@ test('questions added to an exam by a small request keep its cover and raise its
   const { editor } = await sheet(half(items))
   cover.replaceCover(editor, half(items), 'write')
   // "Thêm 1 câu Toán": the request is now for a set, the exam on the sheet is still the exam.
-  const more = format.buildPaper(record({ questionCount: 1, subjectIds: ['toan'] }), [...items, item('e', 'P2', 2)], 'Đề')
+  // The exam holds more than a set (20 questions), as a 60-question exam does.
+  const exam = [...items, ...Array.from({ length: 17 }, (_, at) => item(`m${at}`, 'P2', at + 2))]
+  const more = format.buildPaper(record({ questionCount: 1, subjectIds: ['toan'] }), [...exam, item('e', 'P2', 20)], 'Đề')
   assert.equal(more.whole, false)
   assert.equal(cover.replaceCover(editor, more, 'write'), true)
-  assert.deepEqual(coverSays(editor), { tables: 2, total: '5 câu', parts: ['1.1. Tiếng Việt=2', '1.2. Tiếng Anh=1', 'Phần 2. Toán học=2'] })
+  assert.deepEqual(coverSays(editor), { tables: 2, total: '22 câu', parts: ['1.1. Tiếng Việt=2', '1.2. Tiếng Anh=1', 'Phần 2. Toán học=19'] })
 })
 
 test('a cover the teacher took off is not brought back by a change to the exam', async () => {
@@ -199,13 +201,23 @@ test('a set that replaces an exam leaves no cover, whichever lands first: its qu
   assert.equal(cover.replaceCover(editor, set, 'write'), false)
   assert.equal(coverSays(editor), null)
 })
-test('a set of one part is headed by its subject alone; questions over several parts keep the format\'s headings', () => {
+test('a set is headed by its subjects alone, in the order of their codes; an exam keeps the format\'s headings', () => {
   const set = format.buildPaper(record({ questionCount: 10, subjectIds: ['toan'] }), [item('a', 'P2', 1), item('b', 'P2', 2)], 'Đề')
   assert.deepEqual(set.parts.find((part) => part.id === 'P2'), {
     id: 'P2', title: 'Toán học', code: null, parentTitle: null, firstNumber: 61, targetCount: 30,
   })
   assert.equal(set.parts.find((part) => part.id === 'P1.1').title, 'Tiếng Việt')
-  const spread = format.buildPaper(record({ questionCount: 4, subjectIds: [] }), items, 'Đề')
-  assert.equal(spread.parts.find((part) => part.id === 'P1.1').code, '1.1')
-  assert.equal(spread.parts.find((part) => part.id === 'P1.1').parentTitle, 'Phần 1. Sử dụng ngôn ngữ')
+  // "10 câu Toán", then "thêm 1 câu Tiếng Anh": the set is still headed by subject.
+  const spread = format.buildPaper(record({ questionCount: 1, subjectIds: [] }), items, 'Đề')
+  assert.deepEqual(spread.parts.find((part) => part.id === 'P1.2'), {
+    id: 'P1.2', title: 'Tiếng Anh', code: null, parentTitle: null, firstNumber: 31, targetCount: 30,
+  })
+  const exam = format.buildPaper(record({ questionCount: 60, subjectIds: [] }), items, 'Đề')
+  assert.equal(exam.parts.find((part) => part.id === 'P1.1').code, '1.1')
+  assert.equal(exam.parts.find((part) => part.id === 'P1.1').parentTitle, 'Phần 1. Sử dụng ngôn ngữ')
+  // A format this screen has no part list for orders its parts by code, whatever order the questions came in.
+  const other = format.buildPaper({ ...record({ questionCount: 2 }), examFormat: 'VACT_2018' },
+    [item('x', 'P2.1', 1), item('y', 'P1.2', 1), item('z', 'P10', 1)], 'Đề')
+  assert.deepEqual(other.parts.map((part) => part.id).filter((id) => id.startsWith('P')), ['P1.2', 'P2.1', 'P10'])
+  assert.deepEqual(other.questions.map((question) => question.id), ['y', 'x', 'z'])
 })

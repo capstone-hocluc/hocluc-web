@@ -347,24 +347,20 @@ export function buildPaper(
     if (name && !partNames.has(item.sectionCode)) partNames.set(item.sectionCode, name)
   }
   const whole = wholeFormat(record?.config, items.length)
-  // A set of questions of one part ("10 câu Toán") is not the format's paper: its part is headed by the subject alone,
-  // not by the format's numbers and sections ("2.1. Toán học", "Phần 2. Toán học"). Questions over several parts keep
-  // them, as an exam that a small request added to ("Thêm 1 câu Toán") is still that exam.
-  const onePartSet = !whole && new Set(items.map((item) => item.sectionCode)).size === 1
+  // A set of questions ("10 câu Toán", then "thêm 2 câu Tiếng Anh") is not the format's paper: its parts are headed by
+  // their subject alone, not by the format's numbers and sections ("2.1. Toán học", "Phần 2. Toán học"). An exam that
+  // a small request added to ("Thêm 1 câu Toán") holds more than a set and keeps them.
+  const smallSet = !whole && items.length <= SET_MAX
   const parts = [...layoutParts(format)]
   const known = new Set(parts.map((part) => part.id))
 
-  for (const item of items) {
-    if (known.has(item.sectionCode)) continue
-    known.add(item.sectionCode)
-    parts.push({
-      id: item.sectionCode,
-      title: partNames.get(item.sectionCode) ?? item.sectionCode,
-      code: null,
-      parentTitle: null,
-      firstNumber: null,
-      targetCount: null,
-    })
+  // A format this screen has no part list for: its parts in the order of their codes (P1.2 before P2.1), not in the
+  // order their questions arrived.
+  const unlisted = [...new Set(items.map((item) => item.sectionCode))]
+    .filter((id) => !known.has(id))
+    .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+  for (const id of unlisted) {
+    parts.push({ id, title: partNames.get(id) ?? id, code: null, parentTitle: null, firstNumber: null, targetCount: null })
   }
 
   const groupMap = new Map<string, ExamPaperGroup>()
@@ -433,7 +429,7 @@ export function buildPaper(
     durationMinutes: examMinutes(record?.config),
     examFormat: format,
     whole,
-    parts: onePartSet ? parts.map(setPart) : parts,
+    parts: smallSet ? parts.map(setPart) : parts,
     groups: [...groupMap.values()],
     questions,
   }
