@@ -205,10 +205,14 @@ function App() {
         else window.location.assign(path)
         return
       }
+      const fromPathname = window.location.pathname
       if (replace) replaceCurrentHistoryEntry(state, path)
       else pushHistoryEntry(state, path)
       setAuthMode(getAuthMode())
       setCurrentPath(path.replace(/\/$/, '') || '/')
+      // A new page opens at its top, not at the scroll position of the page it came from.
+      // Query-only changes and links to a section (#...) keep their place.
+      if (!path.includes('#') && window.location.pathname !== fromPathname) window.scrollTo(0, 0)
     })
   }, [getAuthMode, pushHistoryEntry, replaceCurrentHistoryEntry])
 
