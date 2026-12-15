@@ -325,6 +325,14 @@ function examMinutes(config: Record<string, unknown> | null | undefined): number
     : FULL_MINUTES
 }
 
+// "2.1. Toán học", "Phần 2. Toán học": the format's number before a part's name.
+const FORMAT_NUMBER = /^(?:phần\s+)?\d+(?:\.\d+)*\.?\s*/i
+
+/** A part of a set of questions: its name without the format's number, and no section above it. */
+function setPart(part: ExamPaperPart): ExamPaperPart {
+  return { ...part, title: part.title.replace(FORMAT_NUMBER, '').trim() || part.title, code: null, parentTitle: null }
+}
+
 /** The draft the backend stores, as the A4 paper prints it. */
 export function buildPaper(
   record: AiExamDraftRecord | null,
@@ -338,6 +346,7 @@ export function buildPaper(
     const name = item.question.partName?.trim()
     if (name && !partNames.has(item.sectionCode)) partNames.set(item.sectionCode, name)
   }
+  const whole = wholeFormat(record?.config, items.length)
   const parts = [...layoutParts(format)]
   const known = new Set(parts.map((part) => part.id))
 
@@ -419,8 +428,10 @@ export function buildPaper(
     title: title || record?.name || 'Đề thi mới',
     durationMinutes: examMinutes(record?.config),
     examFormat: format,
-    whole: wholeFormat(record?.config, questions.length),
-    parts,
+    whole,
+    // A set of questions ("10 câu Toán") is not the format's paper: its parts are headed by their subject alone, not
+    // by the format's numbers and sections ("2.1. Toán học", "Phần 2. Toán học").
+    parts: whole ? parts : parts.map(setPart),
     groups: [...groupMap.values()],
     questions,
   }
