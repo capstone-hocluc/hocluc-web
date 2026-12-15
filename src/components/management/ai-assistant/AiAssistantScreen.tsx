@@ -1070,7 +1070,7 @@ export default function AiAssistantScreen({
               <div className="relative flex min-h-0 min-w-0 flex-1">
                 <main
                   ref={sheetScroller}
-                  className="relative min-h-0 min-w-0 flex-1 overflow-auto bg-background-gray-secondary [scrollbar-gutter:stable]"
+                  className="app-scroll relative min-h-0 min-w-0 flex-1 overflow-auto bg-background-gray-secondary [scrollbar-gutter:stable]"
                 >
                   {examDoc.mode === 'FREE' ? (
                     examDoc.loadError && examDoc.loading ? (

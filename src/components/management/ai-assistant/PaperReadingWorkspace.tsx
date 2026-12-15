@@ -294,7 +294,7 @@ export default function PaperReadingWorkspace({
                   <main
                     ref={sheetScroller}
                     aria-label={`Đề ${source.title}`}
-                    className="relative min-h-0 min-w-0 flex-1 overflow-auto bg-background-gray-secondary [scrollbar-gutter:stable]"
+                    className="app-scroll relative min-h-0 min-w-0 flex-1 overflow-auto bg-background-gray-secondary [scrollbar-gutter:stable]"
                   >
                     {error && !reading ? (
                       <div className="mx-auto max-w-[560px] px-4 py-10">
