@@ -1146,7 +1146,7 @@ test('a reused bank question shows its source and figure', async ({ page }) => {
   await expect(
     page
       .getByRole('article', { name: 'Đề thi' })
-      .getByRole('heading', { name: 'Phần 2. Toán học', exact: true })
+      .getByRole('heading', { name: 'Toán học', exact: true })
   ).toBeVisible()
   await page.screenshot({ path: '.playwright-mcp/tv/ai-assistant-figure-1440.png' })
 })
@@ -1247,7 +1247,7 @@ test('a question card shows what its check found, faults apart from warnings', a
   await expect(second.getByTitle('Model soát chọn C, đáp án A', { exact: true })).toBeVisible()
 })
 
-test('a question is saved to the bank from its card, then the rest from the header', async ({ page }) => {
+test('a question is saved to the bank from its card, then the rest from the Lưu dialog', async ({ page }) => {
   const { state } = await openCheckedExam(page, 'MANAGER', { bankSubject: 'category-1', authorSubjectIds: ['category-1'] })
   const saves = () => state.requests.filter((entry) => entry.method === 'POST' && entry.path === `${BASE}/conversations/conv-7/draft/bank`)
 
@@ -1258,18 +1258,16 @@ test('a question is saved to the bank from its card, then the rest from the head
   await expect(first.getByText('Đã lưu vào ngân hàng', { exact: true })).toBeVisible()
   await expect(first.getByRole('button', { name: 'Lưu câu 1 vào ngân hàng' })).toHaveCount(0)
 
-  await page.getByRole('banner').getByRole('button', { name: 'Lưu vào ngân hàng', exact: true }).click()
-  const dialog = page.getByRole('dialog')
-  await expect(dialog.getByRole('checkbox', { name: /^Câu 1\./ })).toBeDisabled()
-  await expect(dialog.getByText('2 câu · 1 câu đã lưu', { exact: true })).toBeVisible()
-  const second = dialog.getByRole('checkbox', { name: /^Câu 2\./ })
-  await expect(second).toBeChecked()
-  await expect(dialog.getByRole('listitem').filter({ hasText: 'Câu 2' }).getByText('Toán', { exact: true })).toBeVisible()
-  await expect(dialog.getByText('Đã giữ', { exact: true })).toBeVisible()
-  await dialog.getByRole('button', { name: 'Lưu 1 câu', exact: true }).click()
-  await expect(dialog.getByText('Đã lưu 1 câu', { exact: true })).toBeVisible()
+  // Only the bank: the question already saved is not sent again.
+  await page.getByRole('banner').getByRole('button', { name: 'Lưu', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'Lưu đề' })
+  await dialog.getByRole('radio', { name: /^Ngân hàng/ }).click()
+  await expect(dialog.getByText('1 câu được lưu vào ngân hàng câu hỏi.', { exact: true })).toBeVisible()
+  await dialog.getByRole('button', { name: 'Lưu', exact: true }).click()
+  const result = page.getByRole('dialog', { name: 'Đã lưu đề' })
+  await expect(result.getByText('Đã lưu 1 câu')).toBeVisible()
   expect(saves().at(-1)?.body).toEqual({ itemIds: ['item-2'] })
-  await dialog.getByRole('button', { name: 'Đóng', exact: true }).click()
+  await result.getByRole('button', { name: 'Đóng', exact: true }).click()
   await expect(page.locator('#exam-question-item-2').getByText('Đã lưu vào ngân hàng', { exact: true })).toBeVisible()
 })
 
@@ -1306,39 +1304,44 @@ test('the exam becomes a draft mock exam of a course, opened from the result', a
   const { state } = await openCheckedExam(page, 'MANAGER', {})
 
   await openFileMenu(page)
-  await page.getByRole('menuitem', { name: 'Thành quiz / đề thi…', exact: true }).click()
-  const dialog = page.getByRole('dialog')
+  await page.getByRole('menuitem', { name: 'Lưu…', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'Lưu đề' })
+  await expect(dialog.getByRole('radio', { name: /^Thi thử/ })).toBeChecked()
   await dialog.getByRole('button', { name: 'Khóa học' }).click()
   await page.getByRole('option', { name: 'Khóa được phân công', exact: true }).click()
-  await expect(dialog.getByText('2 câu cần kiểm tra lại; quiz được tạo ở dạng nháp.', { exact: true })).toBeVisible()
-  await dialog.getByRole('button', { name: 'Xuất 2 câu', exact: true }).click()
+  // Both questions are flagged: the exam can only be saved as a draft, and the warning leads to the first one.
+  await expect(dialog.getByRole('radio', { name: 'Mở cho học sinh ngay' })).toBeDisabled()
+  await expect(dialog.getByRole('button', { name: 'Tới câu 1', exact: true })).toBeVisible()
+  await dialog.getByRole('button', { name: 'Lưu', exact: true }).click()
 
-  await expect(dialog.getByText('Đề thi thử “Đề ôn hàm số” đã được tạo ở dạng nháp với 2 câu.')).toBeVisible()
+  const result = page.getByRole('dialog', { name: 'Đã lưu đề' })
+  await expect(result.getByText('Đã tạo, 2 câu')).toBeVisible()
+  await expect(result.getByText('Để nháp', { exact: true })).toBeVisible()
   const exported = state.requests.find((entry) => entry.method === 'POST' && entry.path === `${BASE}/conversations/conv-7/draft/quiz`)
   expect(exported?.body).toMatchObject({ type: 'EXAM', courseId: '10000000-0000-0000-0000-000000000001', title: 'Đề ôn hàm số' })
-  await expect(dialog.getByRole('link', { name: 'Mở quiz', exact: true })).toHaveAttribute(
+  await expect(result.getByRole('link', { name: 'Mở đề', exact: true })).toHaveAttribute(
     'href',
     '/console/manager/mock-exams/quiz-from-draft/edit'
   )
+  expect(state.requests.filter((entry) => entry.method === 'POST' && entry.path.endsWith('/publish'))).toEqual([])
 
-  // the exam went out as a mock exam: the list moves it from the drafts to the published ones
-  await dialog.getByRole('button', { name: 'Đóng', exact: true }).click()
-  const published = page.getByRole('list', { name: 'Đã xuất bản', exact: true })
-  await expect(published.getByRole('listitem').filter({ hasText: 'Đề ôn hàm số' })).toContainText('Đề thi thử')
+  // The saved exam moves from the drafts to the saved ones.
+  await result.getByRole('button', { name: 'Đóng', exact: true }).click()
+  const saved = page.getByRole('list', { name: 'Đã lưu', exact: true })
+  await expect(saved.getByRole('listitem').filter({ hasText: 'Đề ôn hàm số' })).toContainText('Đề thi thử')
   await expect(page.getByRole('list', { name: 'Bản nháp', exact: true }).getByText('Đề ôn hàm số')).toHaveCount(0)
 })
 
-test('staff can export a draft placement test without linking a course', async ({ page }) => {
+test('staff can save a draft placement test without linking a course', async ({ page }) => {
   const { state } = await openCheckedExam(page, 'STAFF', {})
 
   await openFileMenu(page)
-  await page.getByRole('menuitem', { name: 'Thành quiz / đề thi…', exact: true }).click()
-  const dialog = page.getByRole('dialog')
-  await dialog.getByRole('button', { name: 'Loại bài kiểm tra' }).click()
-  await page.getByRole('option', { name: 'Bài đánh giá đầu vào', exact: true }).click()
-  await dialog.getByRole('button', { name: 'Xuất 2 câu', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Lưu…', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'Lưu đề' })
+  await dialog.getByRole('radio', { name: /^Đầu vào/ }).click()
+  await dialog.getByRole('button', { name: 'Lưu', exact: true }).click()
 
-  await expect(dialog.getByRole('link', { name: 'Mở quiz', exact: true })).toHaveAttribute(
+  await expect(page.getByRole('dialog', { name: 'Đã lưu đề' }).getByRole('link', { name: 'Mở đề', exact: true })).toHaveAttribute(
     'href', '/console/staff/placements/quiz-from-draft/edit',
   )
   const exported = state.requests.find((entry) => entry.method === 'POST' && entry.path.endsWith('/draft/quiz'))
@@ -1835,7 +1838,7 @@ test('the exam list groups drafts, published exams and loaded papers, and keeps 
 
   const panel = page.getByRole('complementary', { name: 'Danh sách đề', exact: true })
   const drafts = panel.getByRole('list', { name: 'Bản nháp', exact: true })
-  const published = panel.getByRole('list', { name: 'Đã xuất bản', exact: true })
+  const published = panel.getByRole('list', { name: 'Đã lưu', exact: true })
   const papers = panel.getByRole('list', { name: 'Đề nạp vào kho', exact: true })
   await expect(drafts.getByRole('button', { name: savedExam.title, exact: true })).toHaveAttribute('aria-current', 'location')
   await expect(published.getByRole('listitem')).toHaveText([/^Đề kiểm tra đã gửi.*Word$/, /^Đề giữa kỳ đã giao.*Quiz$/])
@@ -1868,9 +1871,9 @@ test('the exam list groups drafts, published exams and loaded papers, and keeps 
   // The viewer hides the loaded papers, sorts by name and folds the drafts; the last group shown cannot be hidden.
   await panel.getByRole('button', { name: 'Tùy chỉnh danh sách', exact: true }).click()
   await page.getByRole('menuitemcheckbox', { name: 'Đề nạp vào kho', exact: true }).click()
-  await page.getByRole('menuitemcheckbox', { name: 'Đã xuất bản', exact: true }).click()
+  await page.getByRole('menuitemcheckbox', { name: 'Đã lưu', exact: true }).click()
   await expect(page.getByRole('menuitemcheckbox', { name: 'Bản nháp', exact: true })).toHaveAttribute('aria-disabled', 'true')
-  await page.getByRole('menuitemcheckbox', { name: 'Đã xuất bản', exact: true }).click()
+  await page.getByRole('menuitemcheckbox', { name: 'Đã lưu', exact: true }).click()
   await page.getByRole('menuitemradio', { name: 'Tên A–Z', exact: true }).click()
   await expect(papers).toHaveCount(0)
   await expect(published.getByRole('listitem')).toHaveText([/^Đề giữa kỳ đã giao/, /^Đề kiểm tra đã gửi/])
@@ -3762,7 +3765,9 @@ test('a shared passage holding a Markdown table is written once, as a table, und
   await expect(sheet).toContainText('Số liệu chỉ là quan sát.')
   await expect(questionLines(sheet)).toHaveText(['Câu 1. Nhóm nào đông hơn?', 'Câu 2. Hai nhóm chênh nhau bao nhiêu người?'])
   const blocks = await sheetBlocks(sheet)
-  expect(blocks).toEqual(expect.arrayContaining(['PHẦN 3. TƯ DUY KHOA HỌC', '3.2. Suy luận khoa học']))
+  // A set of questions is headed by its subject, not by the format's numbered part.
+  expect(blocks).toContain('SUY LUẬN KHOA HỌC')
+  expect(blocks).not.toContain('PHẦN 3. TƯ DUY KHOA HỌC')
   expect(blocks).not.toContain('PHẦN 2. TOÁN HỌC')
   expect(blocks).not.toContain('PHẦN 1. SỬ DỤNG NGÔN NGỮ')
 })
@@ -4255,13 +4260,12 @@ test('a quiz made from the free document takes only the questions its sheet stil
   await expect(questionLines(sheet)).toHaveCount(1)
 
   await openFileMenu(page)
-  await page.getByRole('menuitem', { name: 'Thành quiz / đề thi…', exact: true }).click()
-  const dialog = page.getByRole('dialog')
-  await dialog.getByRole('button', { name: 'Loại bài kiểm tra' }).click()
-  await page.getByRole('option', { name: 'Bài đánh giá đầu vào', exact: true }).click()
-  await dialog.getByRole('button', { name: 'Xuất 1 câu', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Lưu…', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'Lưu đề' })
+  await dialog.getByRole('radio', { name: /^Đầu vào/ }).click()
+  await dialog.getByRole('button', { name: 'Lưu', exact: true }).click()
 
-  await expect(dialog.getByRole('link', { name: 'Mở quiz', exact: true })).toBeVisible()
+  await expect(page.getByRole('dialog', { name: 'Đã lưu đề' }).getByRole('link', { name: 'Mở đề', exact: true })).toBeVisible()
   const exported = state.requests.find((entry) => entry.method === 'POST' && entry.path.endsWith('/draft/quiz'))
   expect(exported?.body).toMatchObject({ type: 'PLACEMENT', itemIds: ['item-2'] })
 })
