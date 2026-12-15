@@ -835,6 +835,11 @@ export default function AiAssistantScreen({
       setViewingId(null)
       void ai.answerReadingPermission(messageId, allow)
     },
+    reviewQuestions: writtenQuestions
+      .filter((question) => question.needsReview)
+      .map((question) => ({ id: question.id, number: numberOf.get(question.id) ?? 0 }))
+      .sort((a, b) => a.number - b.number),
+    onShowQuestion: jumpToQuestion,
   }
 
   /** The left panel: every exam and loaded paper, grouped. */
