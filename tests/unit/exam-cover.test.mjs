@@ -27,11 +27,12 @@ test('an exam over the whole format gets a cover, a set of questions gets none',
   assert.equal(whole({ questionCount: 21 }), true)
   // A few questions are a set, however many parts they fall in.
   for (const count of [1, 8, 10, 20]) assert.equal(whole({ questionCount: count, subjectIds: [] }), false, `${count} câu`)
-  // One subject is never the whole format; neither is a paper being imitated.
+  // One subject is never the whole format, nor is an imitated paper of no more questions than a set.
   assert.equal(whole({ questionCount: 'full', subjectIds: ['toan'] }), false)
   assert.equal(whole({ questionCount: 60, subjectIds: ['toan'] }), false)
   assert.equal(whole({ questionCount: 'full', bankSourceId: 'paper' }), false)
-  assert.equal(whole({ questionCount: 60, bankSourceId: 'paper' }), false)
+  // An imitated paper with no count is as long as that paper; a count past a set makes it an exam, as for any paper.
+  assert.equal(whole({ questionCount: 60, bankSourceId: 'paper' }), true)
   // A count that is not a number of questions.
   for (const count of [0, -5, '60', Number.NaN]) assert.equal(whole({ questionCount: count }), false, String(count))
   assert.equal(whole(null), false)
@@ -197,4 +198,14 @@ test('a set that replaces an exam leaves no cover, whichever lands first: its qu
   assert.equal(coverSays(editor), null)
   assert.equal(cover.replaceCover(editor, set, 'write'), false)
   assert.equal(coverSays(editor), null)
+})
+test('a set of one part is headed by its subject alone; questions over several parts keep the format\'s headings', () => {
+  const set = format.buildPaper(record({ questionCount: 10, subjectIds: ['toan'] }), [item('a', 'P2', 1), item('b', 'P2', 2)], 'Đề')
+  assert.deepEqual(set.parts.find((part) => part.id === 'P2'), {
+    id: 'P2', title: 'Toán học', code: null, parentTitle: null, firstNumber: 61, targetCount: 30,
+  })
+  assert.equal(set.parts.find((part) => part.id === 'P1.1').title, 'Tiếng Việt')
+  const spread = format.buildPaper(record({ questionCount: 4, subjectIds: [] }), items, 'Đề')
+  assert.equal(spread.parts.find((part) => part.id === 'P1.1').code, '1.1')
+  assert.equal(spread.parts.find((part) => part.id === 'P1.1').parentTitle, 'Phần 1. Sử dụng ngôn ngữ')
 })

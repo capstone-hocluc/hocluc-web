@@ -347,6 +347,10 @@ export function buildPaper(
     if (name && !partNames.has(item.sectionCode)) partNames.set(item.sectionCode, name)
   }
   const whole = wholeFormat(record?.config, items.length)
+  // A set of questions of one part ("10 câu Toán") is not the format's paper: its part is headed by the subject alone,
+  // not by the format's numbers and sections ("2.1. Toán học", "Phần 2. Toán học"). Questions over several parts keep
+  // them, as an exam that a small request added to ("Thêm 1 câu Toán") is still that exam.
+  const onePartSet = !whole && new Set(items.map((item) => item.sectionCode)).size === 1
   const parts = [...layoutParts(format)]
   const known = new Set(parts.map((part) => part.id))
 
@@ -429,9 +433,7 @@ export function buildPaper(
     durationMinutes: examMinutes(record?.config),
     examFormat: format,
     whole,
-    // A set of questions ("10 câu Toán") is not the format's paper: its parts are headed by their subject alone, not
-    // by the format's numbers and sections ("2.1. Toán học", "Phần 2. Toán học").
-    parts: whole ? parts : parts.map(setPart),
+    parts: onePartSet ? parts.map(setPart) : parts,
     groups: [...groupMap.values()],
     questions,
   }
