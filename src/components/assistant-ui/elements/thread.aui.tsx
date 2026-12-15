@@ -161,7 +161,8 @@ const messageGroupBy = (
   const path = partGroupBy(part, context);
   if (part.type === "tool-call" && path.includes("group-tool")) {
     const stage = /^stage-\d+(?=:)/.exec(part.toolCallId)?.[0];
-    if (stage) return ["group-chainOfThought", `group-reasoning:${stage}`];
+    // Within its stage, calls that follow each other still form a tool group, so a long run of them can fold.
+    if (stage) return ["group-chainOfThought", `group-reasoning:${stage}`, "group-tool"];
   }
   if (part.type !== "reasoning" || !part.id) return path;
   return path.map((key) =>
