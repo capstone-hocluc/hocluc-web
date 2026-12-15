@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { memo, useEffect, useRef } from 'react'
 import type { FeaturedTeacher } from '../../services/teacherService'
 import Icon from './Icon'
 import TeacherAvatar from './TeacherAvatar'
@@ -10,9 +10,8 @@ interface TeacherCarouselSlideProps {
   teacher: FeaturedTeacher
   open: boolean
   side: FlyoutSide
-  inView: boolean
-  onOpen: (side: FlyoutSide) => void
-  onClose: () => void
+  onOpen: (teacherId: string, side: FlyoutSide) => void
+  onClose: (teacherId: string) => void
 }
 
 // The flyout covers the next card on the right; a card in the right half of the carousel opens it to
@@ -28,13 +27,20 @@ function measureSide(slide: HTMLElement): FlyoutSide {
   return own.left + own.width / 2 <= room.left + room.width / 2 ? 'right' : 'left'
 }
 
-export default function TeacherCarouselSlide({ teacher, open, side, inView, onOpen, onClose }: TeacherCarouselSlideProps) {
+/** A pointer passing over a card on its way elsewhere does not open its courses. */
+const HOVER_OPEN_MS = 140
+
+function TeacherCarouselSlide({ teacher, open, side, onOpen, onClose }: TeacherCarouselSlideProps) {
   const ref = useRef<HTMLDivElement>(null)
   const subject = teacherPrimarySubject(teacher)
   const exp = formatExperience(teacher.yearsOfExperience)
   const flyoutId = `teacher-courses-${teacher.id}`
   const hasCourses = teacher.courses.length > 0
-  const openHere = () => ref.current && onOpen(measureSide(ref.current))
+  const hoverTimer = useRef(0)
+  const openHere = () => ref.current && onOpen(teacher.id, measureSide(ref.current))
+  const close = () => onClose(teacher.id)
+
+  useEffect(() => () => window.clearTimeout(hoverTimer.current), [])
 
   return (
     <div
@@ -42,9 +48,16 @@ export default function TeacherCarouselSlide({ teacher, open, side, inView, onOp
       className="teacher-slide"
       data-teacher-slide={teacher.id}
       data-open={open}
-      data-in-view={inView}
-      onPointerEnter={(event) => event.pointerType === 'mouse' && hasCourses && openHere()}
-      onPointerLeave={(event) => event.pointerType === 'mouse' && open && onClose()}
+      onPointerEnter={(event) => {
+        if (event.pointerType !== 'mouse' || !hasCourses) return
+        window.clearTimeout(hoverTimer.current)
+        hoverTimer.current = window.setTimeout(openHere, HOVER_OPEN_MS)
+      }}
+      onPointerLeave={(event) => {
+        if (event.pointerType !== 'mouse') return
+        window.clearTimeout(hoverTimer.current)
+        if (open) close()
+      }}
     >
       <article className="teacher-carousel-card">
         <div
@@ -80,7 +93,7 @@ export default function TeacherCarouselSlide({ teacher, open, side, inView, onOp
               onClick={(event) => {
                 // A mouse already opened it on hover, so its click keeps it open; touch and keys toggle.
                 const byMouse = (event.nativeEvent as PointerEvent).pointerType === 'mouse'
-                if (open && !byMouse) onClose()
+                if (open && !byMouse) close()
                 else openHere()
               }}
             >
@@ -97,3 +110,5 @@ export default function TeacherCarouselSlide({ teacher, open, side, inView, onOp
     </div>
   )
 }
+
+export default memo(TeacherCarouselSlide)

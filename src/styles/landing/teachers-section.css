@@ -1,6 +1,7 @@
 /* Khu vực Đội ngũ giáo viên trên landing page: băng chuyền thẻ giáo viên, mở khóa đang dạy ra bên cạnh */
 
 .landing-page .teachers-section {
+  --teacher-open-line: color-mix(in srgb, var(--blue) 35%, var(--line));
   background: var(--paper);
 }
 
@@ -13,10 +14,16 @@
   gap: 20px;
 }
 
+.landing-page .teacher-carousel-controls {
+  position: relative;
+  z-index: 1;
+}
+
 .landing-page .teacher-carousel-viewport {
   overflow: hidden;
-  margin-block: -12px -18px;
-  padding-block: 12px 18px;
+  /* Room for the cards' shadow, so the viewport edge does not cut it into a band */
+  margin-block: -16px -64px;
+  padding-block: 16px 64px;
 }
 
 .landing-page .teacher-carousel-track {
@@ -31,16 +38,6 @@
   display: flex;
   flex: 0 0 calc((100% - 48px) / 3);
   min-width: 0;
-  /* Embla moves looped slides with its own inline transform, so only the card inside is scaled. */
-  transition: opacity 520ms var(--ease);
-}
-
-.landing-page .teacher-slide[data-in-view='false'] {
-  opacity: 0.4;
-}
-
-.landing-page .teacher-slide[data-in-view='false'] .teacher-carousel-card {
-  transform: scale(0.95);
 }
 
 .landing-page .teacher-slide[data-open='true'] {
@@ -58,16 +55,34 @@
   background: var(--paper);
   box-shadow: 0 12px 30px rgba(11, 58, 130, 0.06);
   transition:
-    transform 520ms var(--ease),
     box-shadow 260ms var(--ease),
-    border-color 260ms;
+    border-color 260ms,
+    border-radius 160ms var(--ease) 300ms;
 }
 
 .landing-page .teacher-slide:hover .teacher-carousel-card,
 .landing-page .teacher-slide[data-open='true'] .teacher-carousel-card {
-  transform: translateY(-4px);
-  border-color: color-mix(in srgb, var(--blue) 35%, var(--line));
+  border-color: var(--teacher-open-line);
   box-shadow: 0 22px 44px rgba(11, 58, 130, 0.14);
+}
+
+/* Bo góc lại sau khi danh sách đã gập xong, để không hở góc lúc đang gập */
+.landing-page .teacher-slide[data-open='true'] .teacher-carousel-card {
+  transition:
+    box-shadow 260ms var(--ease),
+    border-color 260ms,
+    border-radius 120ms var(--ease);
+}
+
+/* Mở sang bên: thẻ và danh sách khóa ghép thành một tấm, bỏ bo góc ở cạnh tiếp giáp */
+.landing-page .teacher-slide[data-open='true']:has(.teacher-flyout[data-side='right']) .teacher-carousel-card {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.landing-page .teacher-slide[data-open='true']:has(.teacher-flyout[data-side='left']) .teacher-carousel-card {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
 }
 
 /* Nền sau ảnh tách nền: màu môn pha xanh thương hiệu, logo HọcLực bên phải, biểu tượng môn bên trái */
@@ -155,7 +170,8 @@
   transition: transform 320ms var(--ease);
 }
 
-.landing-page .teacher-slide:hover .teacher-carousel-portrait {
+.landing-page .teacher-slide:hover .teacher-carousel-portrait,
+.landing-page .teacher-slide[data-open='true'] .teacher-carousel-portrait {
   transform: scale(1.03);
 }
 
@@ -280,7 +296,7 @@
   bottom: 0;
   z-index: 2;
   display: flex;
-  width: calc(100% + 36px);
+  width: calc(100% + 24px);
   flex-direction: column;
   overflow: hidden;
   border: 1px solid var(--line);
@@ -296,28 +312,33 @@
 }
 
 .landing-page .teacher-flyout[data-side='right'] {
-  left: calc(100% - 12px);
-  clip-path: inset(0 100% 0 0 round 24px);
+  left: 100%;
+  border-left: 0;
+  border-radius: 0 24px 24px 0;
+  clip-path: inset(0 100% 0 0);
 }
 
 .landing-page .teacher-flyout[data-side='left'] {
-  right: calc(100% - 12px);
-  clip-path: inset(0 0 0 100% round 24px);
+  right: 100%;
+  border-right: 0;
+  border-radius: 24px 0 0 24px;
+  clip-path: inset(0 0 0 100%);
 }
 
 .landing-page .teacher-flyout[data-side='over'] {
   inset: 0;
   width: auto;
-  clip-path: inset(100% 0 0 0 round 24px);
+  clip-path: inset(100% 0 0 0);
 }
 
 .landing-page .teacher-flyout[data-open='true'] {
   opacity: 1;
   visibility: visible;
-  clip-path: inset(0 0 0 0 round 24px);
+  border-color: var(--teacher-open-line);
+  clip-path: inset(0 0 0 0);
   transition:
-    clip-path 440ms var(--ease),
-    opacity 180ms,
+    clip-path 420ms var(--ease),
+    opacity 160ms,
     visibility 0s;
 }
 
@@ -372,12 +393,26 @@
 }
 
 .landing-page .teacher-flyout-list {
+  position: relative;
   display: flex;
   flex: 1;
   flex-direction: column;
   gap: 10px;
   overflow-y: auto;
   padding: 16px;
+}
+
+/* Logo HọcLực mờ ở góc dưới, lấp khoảng trống khi giáo viên dạy ít khóa */
+.landing-page .teacher-flyout::after {
+  content: '';
+  position: absolute;
+  right: -28px;
+  bottom: -36px;
+  width: 190px;
+  height: 250px;
+  background: url('/hocluc-mark.svg') no-repeat center / contain;
+  opacity: 0.07;
+  pointer-events: none;
 }
 
 .landing-page .teacher-flyout[data-open='true'] .teacher-course-link {

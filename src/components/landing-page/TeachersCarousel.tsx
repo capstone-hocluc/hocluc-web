@@ -20,16 +20,21 @@ export default function TeachersCarousel({ teachers }: { teachers: FeaturedTeach
       : [Autoplay({ delay: PAGE_MS, stopOnInteraction: false, stopOnFocusIn: true, stopOnMouseEnter: false })]
   )
   const [emblaRef, emblaApi] = useEmblaCarousel(
-    { align: 'start', loop: true, slidesToScroll: 'auto', duration: 34, inViewThreshold: 0.6 },
+    { align: 'start', loop: true, slidesToScroll: 'auto', duration: 28 },
     plugins
   )
   const [selectedIndex, setSelectedIndex] = useState(0)
   const [snapCount, setSnapCount] = useState(() => Math.max(1, Math.ceil(teachers.length / 3)))
-  const [inView, setInView] = useState<number[]>([0, 1, 2])
   // The last card opened keeps its side after closing, so its flyout folds back the way it came.
   const [flyout, setFlyout] = useState<{ id: string; side: FlyoutSide; open: boolean } | null>(null)
   const opened = flyout?.open ? flyout : null
   const close = useCallback(() => setFlyout((prev) => (prev?.open ? { ...prev, open: false } : prev)), [])
+  // Stable, so the memoised cards do not re-render each time the page moves.
+  const openFlyout = useCallback((id: string, side: FlyoutSide) => setFlyout({ id, side, open: true }), [])
+  const closeFlyout = useCallback(
+    (id: string) => setFlyout((prev) => (prev?.id === id && prev.open ? { ...prev, open: false } : prev)),
+    []
+  )
   const [timer, setTimer] = useState({ key: 0, running: false })
   const hovering = useRef(false)
 
@@ -41,7 +46,6 @@ export default function TeachersCarousel({ teachers }: { teachers: FeaturedTeach
 
   useEffect(() => {
     if (!emblaApi) return
-    const onInView = () => setInView(emblaApi.slidesInView())
     const onSelect = () => {
       sync()
       close()
@@ -52,7 +56,6 @@ export default function TeachersCarousel({ teachers }: { teachers: FeaturedTeach
       .on('init', sync)
       .on('reInit', sync)
       .on('select', onSelect)
-      .on('slidesInView', onInView)
       .on('autoplay:timerset', onTimerSet)
       .on('autoplay:timerstopped', onTimerStopped)
     return () => {
@@ -60,7 +63,6 @@ export default function TeachersCarousel({ teachers }: { teachers: FeaturedTeach
         .off('init', sync)
         .off('reInit', sync)
         .off('select', onSelect)
-        .off('slidesInView', onInView)
         .off('autoplay:timerset', onTimerSet)
         .off('autoplay:timerstopped', onTimerStopped)
     }
@@ -109,15 +111,14 @@ export default function TeachersCarousel({ teachers }: { teachers: FeaturedTeach
     >
       <div className="teacher-carousel-viewport" ref={emblaRef}>
         <div className="teacher-carousel-track">
-          {teachers.map((teacher, index) => (
+          {teachers.map((teacher) => (
             <TeacherCarouselSlide
               key={teacher.id}
               teacher={teacher}
               open={opened?.id === teacher.id}
               side={flyout?.id === teacher.id ? flyout.side : 'right'}
-              inView={inView.includes(index)}
-              onOpen={(side) => setFlyout({ id: teacher.id, side, open: true })}
-              onClose={() => setFlyout((prev) => (prev?.id === teacher.id ? { ...prev, open: false } : prev))}
+              onOpen={openFlyout}
+              onClose={closeFlyout}
             />
           ))}
         </div>
