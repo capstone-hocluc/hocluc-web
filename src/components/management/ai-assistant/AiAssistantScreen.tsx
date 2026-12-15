@@ -22,6 +22,8 @@ import ChatBar from './ChatBar'
 import { useChatDock } from './use-chat-dock'
 import ExamPaper from './ExamPaper'
 import SaveExamDialog from './save/SaveExamDialog'
+import { savedQuizStatus } from './save/saved-quiz-status'
+import Status from '../../console/status'
 import { useDraftBank } from './use-draft-bank'
 import DocHeader from '../exam-doc/DocHeader'
 import DocSheet from '../exam-doc/DocSheet'
@@ -508,6 +510,8 @@ export default function AiAssistantScreen({
   // The questions the save takes, while its dialog is open.
   const [saveDialog, setSaveDialog] = useState<string[] | null>(null)
   const canSave = (quizAccess.canWrite || bankAllowed) && writtenQuestions.length > 0
+  // Where the quiz made from the exam stands with students, as its status is now.
+  const quizStatus = savedQuizStatus(ai.activeConversation?.savedQuizStatus)
   const { save: saveToBank } = bank
 
   /**
@@ -1018,11 +1022,18 @@ export default function AiAssistantScreen({
           onNew={startNew}
           onSave={canSave ? openSave : undefined}
           actions={
-            canSave && (
-              <Button size="sm" onClick={openSave}>
-                Lưu
-              </Button>
-            )
+            <>
+              {quizStatus && (
+                <Status tone={quizStatus.tone} className="hidden md:inline-flex">
+                  {quizStatus.label}
+                </Status>
+              )}
+              {canSave && (
+                <Button size="sm" onClick={openSave}>
+                  Lưu
+                </Button>
+              )}
+            </>
           }
         />
 
@@ -1189,8 +1200,8 @@ export default function AiAssistantScreen({
             role={quizAccess.role}
             onClose={() => setSaveDialog(null)}
             onShowQuestion={jumpToQuestion}
-            onSaved={(as) => {
-              if (ai.activeId) void ai.markPublished(ai.activeId, as)
+            onSaved={(as, opened) => {
+              if (ai.activeId) void ai.markPublished(ai.activeId, as, opened ? 'PUBLISHED' : 'DRAFT')
             }}
           />
         )}

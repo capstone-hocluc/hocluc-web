@@ -16,7 +16,7 @@ export interface SaveExamInput {
   /** The viewer may make quizzes. */
   canMakeQuiz: boolean
   /** A quiz or mock exam was made from the exam. */
-  onSaved?: (as: 'EXAM' | 'QUIZ') => void
+  onSaved?: (as: 'EXAM' | 'QUIZ', opened: boolean) => void
 }
 
 const MAX_MINUTES = 600
@@ -66,7 +66,7 @@ export function useSaveExam(input: SaveExamInput) {
         saveToBank: (ids) => bank?.save(ids) ?? Promise.resolve([]),
         open: canOpen && openNow,
       })
-      if (result.quiz.state === 'done') input.onSaved?.(use === 'EXAM' ? 'EXAM' : 'QUIZ')
+      if (result.quiz.state === 'done') input.onSaved?.(use === 'EXAM' ? 'EXAM' : 'QUIZ', result.publish.state === 'done')
       setOutcome(result)
     } finally {
       setBusy(false)

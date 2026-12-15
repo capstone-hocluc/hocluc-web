@@ -27,6 +27,7 @@ import {
   type AiExamFormat,
   type AiMessage,
   type AiPublishedAs,
+  type AiSavedQuizStatus,
   type AiRevisedItem,
   type AiConfirmRequest,
   type AiPaperImport,
@@ -1682,16 +1683,18 @@ export function useAiAssistant(
   )
 
   /**
-   * Moves the exam to the published ones at once. A file is recorded here; a quiz or mock exam was already recorded
-   * by its export, so only the list changes.
+   * Moves the exam to the saved ones at once, with the status of the quiz made from it when there is one. A file is
+   * recorded here; a quiz or mock exam was already recorded by its export, so only the list changes.
    */
   const markPublished = useCallback(
-    async (conversationId: string, as: AiPublishedAs) => {
+    async (conversationId: string, as: AiPublishedAs, savedQuizStatus?: AiSavedQuizStatus) => {
       const before = conversationsRef.current.find((conversation) => conversation.id === conversationId)
       const mark = (publishedAt: string | null, publishedAs: AiPublishedAs | null) =>
         updateConversations(
           conversationsRef.current.map((conversation) =>
-            conversation.id === conversationId ? { ...conversation, publishedAt, publishedAs } : conversation
+            conversation.id === conversationId
+              ? { ...conversation, publishedAt, publishedAs, ...(savedQuizStatus ? { savedQuizStatus } : {}) }
+              : conversation
           )
         )
       mark(new Date().toISOString(), as)

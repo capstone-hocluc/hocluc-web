@@ -21,7 +21,12 @@ export interface AiConversation {
   /** When the exam last went out through "Xuất bản"; null while it is a draft. */
   publishedAt?: string | null
   publishedAs?: AiPublishedAs | null
+  /** The status of the quiz last made from the exam, as it is now; null when there is none. */
+  savedQuizStatus?: AiSavedQuizStatus | null
 }
+
+/** A quiz made from the exam: a draft, open to students, or closed. */
+export type AiSavedQuizStatus = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED'
 
 /** How an exam went out: a course quiz, a mock exam, or a Word or PDF file. */
 export type AiPublishedAs = 'QUIZ' | 'EXAM' | 'DOCX' | 'PDF'
