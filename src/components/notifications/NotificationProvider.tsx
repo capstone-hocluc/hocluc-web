@@ -121,7 +121,10 @@ function NotificationSession({ identity, children }: { identity: string | null; 
         if (shownPage.current) void loadPage(shownPage.current.pageNumber)
       },
       onNotification: notification => {
-        if (current()) receive.current(notification)
+        if (current()) {
+          window.dispatchEvent(new CustomEvent('hl-notification', { detail: notification }))
+          receive.current(notification)
+        }
       },
       onGiveUp: () => {
         if (!current()) return

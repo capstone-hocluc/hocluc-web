@@ -12,6 +12,7 @@ export type BankIngestStage =
   | 'KEY'
   | 'STORE'
   | 'LABEL'
+  | 'SOLVE'
   | 'DONE'
 
 export type BankPartStatus = 'WAITING' | 'READING' | 'DONE'

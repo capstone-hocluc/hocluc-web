@@ -94,6 +94,7 @@ export default function BankSourceEditDialog({
             required
             disabled={busy}
             onChange={event => setTitle(event.target.value)}
+            placeholder="Nhập tên đề"
           />
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">

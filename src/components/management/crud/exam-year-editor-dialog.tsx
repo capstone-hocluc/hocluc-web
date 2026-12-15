@@ -110,6 +110,7 @@ export default function ExamYearEditorDialog({ year, onClose, onSaved }: Props) 
               onChange={(event) => setExamYear(event.target.value)}
               className={fieldControlClass}
               aria-invalid={!!fields.examYear}
+              placeholder="Ví dụ: 2027"
             />
           </Field>
           <Field label="Tên hiển thị" hint="Để trống để dùng tên mặc định.">
@@ -135,6 +136,7 @@ export default function ExamYearEditorDialog({ year, onClose, onSaved }: Props) 
             maxLength={10000}
             defaultValue={year?.note ?? ''}
             className={textareaControlClass}
+            placeholder="Nhập ghi chú"
           />
         </Field>
         {Object.entries(fields).map(([field, message]) => (

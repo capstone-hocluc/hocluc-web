@@ -27,33 +27,37 @@ const EXPECTED_MENU: Record<MenuRole, SidebarGroup[]> = {
   MANAGER: [
     { label: '', items: ['Tổng quan'] },
     { label: 'Đào tạo', items: ['Khóa học', 'Bài kiểm tra', 'Ngân hàng câu hỏi'] },
-    { label: 'Học viên & thanh toán', items: ['Học viên', 'Thanh toán'] },
-    { label: 'Vận hành', items: ['Lịch dạy', 'Giám sát hỗ trợ'] },
+    { label: 'Học viên & thanh toán', items: ['Học viên', 'Thanh toán', 'Doanh thu'] },
+    { label: 'Vận hành', items: ['Lịch dạy', 'KPI giảng viên', 'Giám sát hỗ trợ'] },
     { label: 'Hệ thống', items: ['Nhân sự & phân quyền'] },
   ],
   STAFF: [
     { label: '', items: ['Tổng quan'] },
     { label: 'Đào tạo', items: ['Khóa học', 'Bài kiểm tra', 'Ngân hàng câu hỏi'] },
     { label: 'Học viên & thanh toán', items: ['Học viên', 'Thanh toán'] },
-    { label: 'Vận hành', items: ['Lịch dạy', 'Phân công Mentor'] },
+    { label: 'Vận hành', items: ['Lịch dạy', 'KPI giảng viên', 'Phân công Mentor'] },
     { label: 'Hệ thống', items: ['Nhân sự & phân quyền'] },
   ],
   TEACHER: [
     { label: '', items: ['Tổng quan'] },
-    { label: 'Lớp học', items: ['Lịch dạy', 'Giờ rảnh'] },
+    { label: 'Lớp học', items: ['Lịch dạy', 'Chỉ số dạy'] },
     { label: 'Đào tạo', items: ['Lớp của tôi'] },
   ],
   MENTOR: [
     { label: '', items: ['Tổng quan'] },
-    { label: 'Hỗ trợ', items: ['Hỏi Mentor'] },
+    { label: 'Hỗ trợ', items: ['Hỏi Mentor', 'Học viên'] },
   ],
   // The administrator owns no classes of its own; the system is last for it too.
   ADMINISTRATOR: [
     { label: '', items: ['Tổng quan'] },
     { label: 'Đào tạo', items: ['Khóa học', 'Bài kiểm tra', 'Ngân hàng câu hỏi'] },
-    { label: 'Học viên & thanh toán', items: ['Học viên', 'Thanh toán'] },
-    { label: 'Vận hành', items: ['Phân công Mentor'] },
+    { label: 'Học viên & thanh toán', items: ['Học viên', 'Thanh toán', 'Doanh thu'] },
+    { label: 'Vận hành', items: ['Lịch dạy', 'KPI giảng viên', 'Phân công Mentor'] },
     { label: 'Hệ thống', items: ['Nhân sự & phân quyền'] },
+    {
+      label: 'Cấu hình hệ thống',
+      items: ['Ngưỡng AI', 'Giá và Star', 'Cài đặt lớp trực tuyến', 'Zoom', 'Email', 'SePay', 'Cấu hình AI'],
+    },
   ],
 }
 
@@ -71,11 +75,12 @@ const TAB_ONLY_PAGES = [
   'Khung đề thi',
   'Điểm danh',
   'Ghi danh',
-  'Sao',
+  'Star',
+  'Tuần dạy',
+  'Ca chuẩn',
+  'Chỉ tiêu',
 ]
-// "Học viên" is a real page for STAFF, MANAGER and ADMINISTRATOR; MENTOR's copy is unfinished.
 const ALSO_HIDDEN: Partial<Record<MenuRole, string[]>> = {
-  MENTOR: ['Học viên'],
   TEACHER: ['Trợ lý AI', 'Bài kiểm tra', 'Bài thi thử', 'Bài làm học viên', 'Duyệt lời giải AI'],
 }
 
@@ -125,20 +130,38 @@ test('a page deleted from the menu opens the 404 screen in place', async ({ page
   expect(new URL(page.url()).pathname).toBe('/console/staff/reports')
 })
 
-test('TEACHER: opening removed quiz, AI or assignment URLs lands on teacher home without 403 or fetches', async ({ page }) => {
+test('Removed teacher course, quiz and assignment URLs show the console 404', async ({ page }) => {
   test.setTimeout(60_000)
   const state = await installQuizFixture(page, 'TEACHER')
   await page.setViewportSize({ width: 1440, height: 900 })
 
   for (const removedPath of [
-    '/console/teacher/quizzes',
-    '/console/teacher/mock-exams',
+    '/teacher/my-courses',
+    '/teacher/mock-exams',
+    `/teacher/my-courses/${QUIZ_IDS.course}/quiz`,
+    `/teacher/my-courses/${QUIZ_IDS.course}/quiz/new`,
+    `/teacher/my-courses/${QUIZ_IDS.course}/assignments`,
+  ]) {
+    await page.goto(removedPath)
+    await expect(page).toHaveURL(`/console${removedPath}`)
+    await expect(page.getByRole('heading', { name: 'Không tìm thấy trang', exact: true })).toBeVisible()
+  }
+
+  expect(state.requests.filter((r) => r.path.startsWith('/api/v1/teacher/quizzes') || r.path.includes('/ai/'))).toEqual([])
+  expect(state.pageErrors).toEqual([])
+})
+
+test('TEACHER: attempt, AI and solution-queue URLs land on teacher home without 403 or fetches', async ({ page }) => {
+  test.setTimeout(60_000)
+  const state = await installQuizFixture(page, 'TEACHER')
+  await page.setViewportSize({ width: 1440, height: 900 })
+
+  for (const otherRolePath of [
     '/console/teacher/attempts',
     '/console/teacher/ai-assistant',
     '/console/teacher/solution-queue',
-    `/console/teacher/my-courses/${QUIZ_IDS.course}/assignments`,
   ]) {
-    await page.goto(removedPath)
+    await page.goto(otherRolePath)
     await expect(page).toHaveURL(/\/console\/teacher\/dashboard$/)
     await expect(page.getByRole('heading', { name: '403 · Không có quyền truy cập' })).toHaveCount(0)
   }
@@ -147,9 +170,17 @@ test('TEACHER: opening removed quiz, AI or assignment URLs lands on teacher home
   expect(state.pageErrors).toEqual([])
 })
 
+test('Unknown staff student and batch detail URLs show the console 404', async ({ page }) => {
+  await installQuizFixture(page, 'STAFF')
+  for (const path of ['/staff/students/missing', '/staff/batches/missing']) {
+    await page.goto(path)
+    await expect(page).toHaveURL(`/console${path}`)
+    await expect(page.getByRole('heading', { name: 'Không tìm thấy trang', exact: true })).toBeVisible()
+  }
+})
+
 for (const [role, pageKey, title] of [
   ['ADMINISTRATOR', 'audit-log', 'Nhật ký hoạt động'],
-  ['MENTOR', 'students', 'Học viên'],
 ] as const) {
   test(`${role}: unfinished ${pageKey} stays out of the menu but opens "Đang phát triển"`, async ({ page }) => {
     await installQuizFixture(page, role)

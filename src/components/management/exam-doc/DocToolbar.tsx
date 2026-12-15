@@ -138,7 +138,12 @@ function ActionItems({
  * The formatting toolbar of the exam document: one pill row of grouped controls. Groups that do not fit move,
  * from the right, into the "Thêm công cụ" menu, which also holds the less used tools (link, table, image...).
  */
-export default function DocToolbar() {
+/**
+ * `tools`: `view` over a paper that is only read keeps what still works there, printing and the zoom. `text` over a
+ * quiz typed on the sheet adds undo and the marks a question can store: bold, underline and formulas.
+ */
+export default function DocToolbar({ tools = 'all' }: { tools?: 'all' | 'view' | 'text' }) {
+  const viewOnly = tools !== 'all'
   const { editor, zoom, setZoom, openFormula } = useExamDoc()
   const state = useToolbarState(editor)
   const { rowRef, moreRef, registerGroup, visibleCount } = useToolbarOverflow(GROUP_COUNT)
@@ -374,7 +379,7 @@ export default function DocToolbar() {
   // Each group as it sits in the row...
   const rowGroups: ReactNode[] = [
     <>
-      <ActionButtons actions={history} />
+      <ActionButtons actions={tools === 'view' ? history.filter((action) => action.label === 'In') : history} />
       <ToolbarSelect
         label="Thu phóng"
         value={String(zoom)}
@@ -383,7 +388,8 @@ export default function DocToolbar() {
         onChange={(value) => setZoom(Number(value))}
         onDone={focusEditor}
         disabled={!state.ready}
-        className="ml-0.5 w-[72px]"
+        // Read only, the console's wider letters are around it: room for all of "100%".
+        className={viewOnly ? 'ml-0.5 w-20' : 'ml-0.5 w-[72px]'}
       />
     </>,
     <>
@@ -540,12 +546,20 @@ export default function DocToolbar() {
             key={index}
             ref={registerGroup}
             data-group={index}
-            className={cn('flex shrink-0 items-center gap-0.5', index >= visibleCount && 'hidden')}
+            className={cn('flex shrink-0 items-center gap-0.5', (index >= visibleCount || (viewOnly && index > 0)) && 'hidden')}
           >
             {index > 0 && <ToolbarSeparator />}
             {group}
           </div>
         ))}
+        {tools === 'text' && (
+          <div className="flex shrink-0 items-center gap-0.5">
+            <ToolbarSeparator />
+            <ActionButtons actions={marks.filter((action) => action.label !== 'Nghiêng')} />
+            <ToolbarSeparator />
+            <ActionButtons actions={formulas} />
+          </div>
+        )}
 
         <LinkPopover
           open={linkOpen}
@@ -554,7 +568,7 @@ export default function DocToolbar() {
           onApply={applyLink}
           onDone={focusEditor}
         >
-          <div ref={moreRef} className="flex shrink-0 items-center pl-1">
+          <div ref={moreRef} className={cn('flex shrink-0 items-center pl-1', viewOnly && 'hidden')}>
             <Menu.Root modal={false}>
               <Menu.Trigger asChild disabled={!state.ready}>
                 <button

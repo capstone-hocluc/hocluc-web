@@ -23,7 +23,7 @@ export const ENROLLMENT_STATUS_TONES: Record<EnrollmentStatus, StatusTone> = {
 export const ENROLLMENT_TYPE_LABELS: Record<EnrollmentType, string> = {
   SELF_ENROLLED: 'Tự ghi danh',
   ADMIN_ENROLLED: 'Ghi danh thủ công',
-  MAIN_COURSE_ENROLLED: 'Theo khóa trọn bộ',
+  MAIN_COURSE_ENROLLED: 'Theo lộ trình',
   PURCHASED: 'Mua online',
 }
 

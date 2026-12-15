@@ -1,3 +1,4 @@
+import { assistantError } from './chat/assistant-error'
 // The AI exam composer, laid out like a document editor: header with menus, formatting toolbar, the document
 // panel (the exams, templates) on the left, the A4 paper in the middle, the AI chat on the right, a status bar below.
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
@@ -27,8 +28,8 @@ import { useDraftBank } from './use-draft-bank'
 import DocHeader from '../exam-doc/DocHeader'
 import DocSheet from '../exam-doc/DocSheet'
 import DocToolbar from '../exam-doc/DocToolbar'
-import StatusBar from '../exam-doc/StatusBar'
 import TemplateLibrary from '../exam-doc/templates/TemplateLibrary'
+import ExamListTab from './exam-list-tab'
 import WorkspaceTree, { ShowExamListButton } from './WorkspaceTree'
 import { parentHeadingText, partHeadings, questionsToBlocks } from '../exam-doc/draft-to-doc'
 import { scrollToPos } from '../exam-doc/doc-outline'
@@ -37,14 +38,18 @@ import { ExamDocContext, type ExamDocContextValue } from '../exam-doc/exam-doc-c
 import { clearExam, deliveredItems, findTagged, partHeadingPlace, questionInsertPos } from '../exam-doc/exam-tags'
 import { refreshChartImages } from '../exam-doc/chart-refresh'
 import { downloadExamOnlyDocx, keyParts, removeAnswerKey, replaceAnswerKey, type KeyParts } from '../exam-doc/answer-key'
+import { replaceCover } from '../exam-doc/exam-cover'
 import { restoreSoloPassages } from '../exam-doc/solo-passages'
 import { replaceQuestionBlocks, replaceSheetRange } from '../exam-doc/replace-question'
+import { useSheetWork } from './use-sheet-work'
 import { examSheet, sheetDocument, sheetQuestion, sheetQuestions, type DraftPlace } from '../exam-doc/doc-snapshot'
 import { applySheetEdit, renumber } from '../exam-doc/sheet-edits'
 import { createValueStore, useStoreValue } from '../../../lib/value-store'
 import type { ReadingTurn } from './reading-turn'
 import type { AiRun } from '../../../hooks/useAiAssistant'
-import AiSelectionMenu from '../exam-doc/ai-selection-menu'
+import SheetQuoteBridge from './SheetQuoteBridge'
+import { sendQuotedPiece } from '../exam-doc/sheet-rewrite'
+import { cancelAiEdit, resolveAiEdit } from '../exam-doc/nodes/ai-suggestions'
 import { useWheelZoom } from '../exam-doc/use-wheel-zoom'
 import { revisedNumbers } from './revise-request'
 import { AssistantChatProvider } from './chat/AssistantChatProvider'
@@ -58,6 +63,7 @@ import type { BankSource } from '../../../services/questionBankService'
 import { useSourceActions } from '../question-bank/use-source-actions'
 import PaperReadingWorkspace from './PaperReadingWorkspace'
 import SheetWriting from './SheetWriting'
+import { useSheetReviewMarks } from './use-sheet-review-marks'
 import { useBankPapers } from './use-bank-papers'
 import { clearRequestedPaper, requestedPaper, showPaperInAddress } from './open-paper'
 
@@ -98,12 +104,15 @@ export default function AiAssistantScreen({
   backHref,
   backLabel,
   canImport = false,
+  onOpenExam,
 }: {
   onBack: () => void
   backHref: string
   backLabel?: string
   /** The viewer may load papers into the bank (the AI reads them here, as it writes an exam). */
   canImport?: boolean
+  /** Opens a mock exam of the console in its editor; with it the left panel lists them under "Đề thi". */
+  onOpenExam?: (id: string) => void
 }) {
   const bankPapers = useBankPapers(true)
   const ai = useAiAssistant(bankPapers, canImport ? (conversationId, paper) => void loadPaper(conversationId, paper) : undefined)
@@ -178,10 +187,12 @@ export default function AiAssistantScreen({
     requestConversation: ai.ensureConversation,
   })
   const editFormula = useCallback((pos: number, value: FormulaValue) => setFormula({ pos, initial: value }), [])
+  const insertFormula = useCallback(() => setFormula({ pos: null, initial: null }), [])
   const editor = useDocEditor({
     content: examDoc.loaded?.content ?? null,
     onChange: examDoc.onChange,
     onEditFormula: editFormula,
+    onInsertFormula: insertFormula,
     onPages: setPages,
   })
 
@@ -260,6 +271,9 @@ export default function AiAssistantScreen({
     // Each question's "Câu n." line marks it as written (see ExamTags): no doc attribute changes, which would draw the
     // whole sheet again for every question that lands.
     editor.view.dispatch(tr.setMeta('addToHistory', false))
+    // The cover counts the questions as they land: a whole exam gets it with its first question, and an exam that has
+    // one keeps it in step. The assistant changing the exam there is never brings back a cover the teacher took off.
+    replaceCover(editor, ai.paper, numberOnSheet.current ? 'refresh' : 'write')
     // A clear of the sheet also takes off questions of the new run that landed before it: they are written again.
   }, [ai.paper, ai.draftLoading, examDoc.loading, editor, sheetCleared, draftPlaces])
 
@@ -279,8 +293,21 @@ export default function AiAssistantScreen({
     const delivered = deliveredItems(editor.state)
     if (delivered && ai.paper.questions.some((question) => !delivered.has(question.id))) return
     keyWrittenFor.current = ai.examRunsEnded
+    // A whole exam also gets its cover (how it is taken, its structure); a set of questions gets none.
+    replaceCover(editor, ai.paper, 'write')
     replaceAnswerKey(editor, ai.paper, solutionStyle)
   }, [ai.examRunsEnded, ai.paper, ai.running, ai.draftLoading, examDoc.loading, examDoc.mode, editor, solutionStyle])
+
+  const keepSheetWork = useSheetWork({
+    conversationId: ai.activeId ?? null,
+    examRunsEnded: ai.examRunsEnded,
+    running: ai.running,
+    ready: !ai.draftLoading && !examDoc.loading,
+    hasQuestions: ai.paper.questions.length > 0,
+    paper: ai.paper,
+    sheetSettled: () => keyWrittenFor.current === ai.examRunsEnded,
+    send: (text) => void sendMessage(text),
+  })
 
   // A question the AI rewrote ("Sửa câu 2") replaces its blocks where it stands, keeping its number; an exam that has
   // an answer key gets it written again for the new answer, and the sheet shows the question.
@@ -348,6 +375,7 @@ export default function AiAssistantScreen({
   /** An exam that has an answer key gets it written again from the sheet as it is now. */
   function rewriteKey() {
     if (!editor) return
+    replaceCover(editor, ai.paper, 'refresh')
     const parts = keyParts(editor.state.doc)
     if ((parts.table || parts.guide) && replaceAnswerKey(editor, ai.paper, solutionStyle, parts)) addRunStep('Cập nhật đáp án')
   }
@@ -451,6 +479,7 @@ export default function AiAssistantScreen({
   const quizAccess = useQuizAccess()
   const bankAllowed = quizAccess.role === 'STAFF' || quizAccess.role === 'MANAGER' || quizAccess.role === 'ADMINISTRATOR'
   const writtenQuestions = useMemo(() => ai.paper.questions.filter((question) => !question.failure), [ai.paper])
+  useSheetReviewMarks(editor, writtenQuestions)
   const bankKey = ai.running ? 'running' : ai.paper.questions.map((question) => question.id).join(',')
   // Looked up once the draft is in, so opening an exam asks once (not for the empty draft, then again for its questions).
   const bank = useDraftBank(ai.draftLoading ? null : (ai.activeId ?? null), bankKey, bankAllowed)
@@ -468,6 +497,7 @@ export default function AiAssistantScreen({
   const startNow = composeAsk && replaceTotal === 0 && composeAsk.content ? composeAsk : null
   const startExam = useEffectEvent((request: Extract<AiConfirmRequest, { action: 'compose' }>) => {
     ai.dismissConfirm()
+    keepSheetWork(request.after)
     void sendMessage(request.content, 'proposal')
   })
   useEffect(() => {
@@ -636,11 +666,38 @@ export default function AiAssistantScreen({
     void sendMessage(text, true).then((sent) => giveBack(sent ? null : text))
   }
 
-  /** "Nhờ AI sửa" on a selection: the exam's conversation (made now for a new exam) asks the AI for the new words. */
-  async function rewriteSelection(request: { selection: string; context: string; instruction: string }) {
-    const id = ai.activeId ?? (await ai.ensureConversation(ai.activeConversation?.title || 'Đề thi mới'))
-    if (!id) throw new Error('Chưa mở được đề để nhờ trợ lý AI sửa.')
-    return rewriteAiSelection(id, request)
+  /**
+   * The teacher's words about the piece of the sheet they put in the chat ("Nhờ AI sửa"): the piece goes to the AI,
+   * marked on the sheet as the questions being written are, and its new words come back beside it as a suggestion to
+   * accept or turn down. The chat shows the request and says how it went; the exam's conversation is made now for a
+   * new exam. Resolves false (the words go back to the composer) when the piece is no longer on the sheet.
+   */
+  async function rewriteQuoted(instruction: string): Promise<boolean> {
+    const piece = editor ? sendQuotedPiece(editor) : null
+    if (!editor || !piece) {
+      ai.setNotice('Đoạn đã chọn không còn trên trang đề. Hãy chọn lại rồi bấm "Nhờ AI sửa".')
+      return false
+    }
+    const conversationId = ai.activeId ?? (await ai.ensureConversation(ai.activeConversation?.title || 'Đề thi mới'))
+    if (!conversationId) {
+      cancelAiEdit(editor, piece.id)
+      ai.setNotice('Chưa mở được đề để nhờ trợ lý AI sửa.')
+      return false
+    }
+    const settle = ai.addPageTurn(instruction, piece.selection, 'Đang sửa đoạn đã chọn trên trang đề…')
+    void rewriteAiSelection(conversationId, { selection: piece.selection, context: piece.context, instruction })
+      .then((replacement) => {
+        settle(
+          resolveAiEdit(editor, piece.id, { replacement, shape: piece.shape })
+            ? 'Đã sửa xong. Gợi ý hiện ngay cạnh đoạn đã chọn trên trang đề: bấm ✓ để nhận, ✕ để bỏ.'
+            : 'Đoạn đã chọn vừa bị sửa nên chưa đưa gợi ý vào. Hãy chọn lại rồi nhờ AI sửa lần nữa.'
+        )
+      })
+      .catch((error: unknown) => {
+        cancelAiEdit(editor, piece.id)
+        settle(assistantError(error))
+      })
+    return true
   }
 
   /** The answer key written again from the questions the sheet holds now, in the chosen solution style. */
@@ -699,10 +756,17 @@ export default function AiAssistantScreen({
     composerOf()?.setText(prompt)
   }
 
+  /** The bar fits any width; the panel beside the paper is a sheet on a narrow screen. */
+  const chatInline = () => chatDock === 'bottom' || window.matchMedia('(min-width: 1024px)').matches
+
   function toggleChat() {
-    // The bar fits any width; the panel beside the paper is a sheet on a narrow screen.
-    if (chatDock === 'bottom' || window.matchMedia('(min-width: 1024px)').matches) setChatOpen((open) => !open)
+    if (chatInline()) setChatOpen((open) => !open)
     else setChatSheet((open) => !open)
+  }
+
+  function openChat() {
+    if (chatInline()) setChatOpen(true)
+    else setChatSheet(true)
   }
 
   function dockBottom() {
@@ -805,6 +869,7 @@ export default function AiAssistantScreen({
       onDelete={(id) => setPendingDelete(ai.conversations.find((item) => item.id === id) ?? null)}
       outlined={outlined}
       onOutlineChange={showOutline}
+      exams={onOpenExam && <ExamListTab onOpen={onOpenExam} />}
       {...chrome}
     />
   )
@@ -836,10 +901,11 @@ export default function AiAssistantScreen({
         running={ai.running}
         loading={ai.draftLoading}
         sendBlocked={ai.mode === 'mock-exam' && !ai.settings.bankSourceId}
-        onSend={(text, attachments) => {
+        onSend={(text, attachments, quote) => {
           // The assistant works on the exam: a message sent while a paper is shown goes back to that exam.
           setViewingId(null)
-          return sendMessage(text, false, attachments)
+          // Words under a piece of the sheet say how to rewrite it.
+          return quote !== undefined ? rewriteQuoted(text) : sendMessage(text, false, attachments)
         }}
         // A question takes images and PDFs; where the assistant changes the exam, staff attach a paper for it to load.
         // Files go to a question, or to the assistant (a paper to load into the bank). With no exam open yet, attaching
@@ -934,12 +1000,7 @@ export default function AiAssistantScreen({
   return withChat(
       <ExamDocContext.Provider value={docContext}>
       <div className="flex h-dvh w-full flex-col overflow-hidden bg-background-gray-secondary_alt_2 font-sans text-text-primary">
-        <AiSelectionMenu
-          editor={editor}
-          enabled={editable}
-          onRewrite={rewriteSelection}
-          onError={showErrorToast}
-        />
+        <SheetQuoteBridge editor={editor} enabled={editable} onOpenChat={openChat} onError={showErrorToast} />
         <DocHeader
           title={ai.activeConversation?.title ?? ''}
           editable={Boolean(ai.activeConversation)}
@@ -1218,6 +1279,7 @@ export default function AiAssistantScreen({
               const request = ai.confirmRequest
               ai.dismissConfirm()
               if (request?.action === 'mock') {
+                keepSheetWork(request.after)
                 void ai.send(request.content, {
                   mode: 'mock-exam',
                   compose: { confirmed: true, agreed: true, bankSourceId: request.sourceId },
@@ -1236,9 +1298,12 @@ export default function AiAssistantScreen({
             variant="danger"
             onCancel={ai.dismissConfirm}
             onConfirm={() => {
-              const content = ai.confirmRequest?.action === 'compose' ? ai.confirmRequest.content : ''
+              const request = ai.confirmRequest?.action === 'compose' ? ai.confirmRequest : null
               ai.dismissConfirm()
-              if (content) void sendMessage(content, 'proposal')
+              if (request?.content) {
+                keepSheetWork(request.after)
+                void sendMessage(request.content, 'proposal')
+              }
             }}
           />
         )}
@@ -1274,8 +1339,6 @@ export default function AiAssistantScreen({
             }}
           />
         )}
-
-        <StatusBar />
       </div>
       </ExamDocContext.Provider>
   )

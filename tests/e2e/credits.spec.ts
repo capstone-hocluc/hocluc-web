@@ -1,3 +1,4 @@
+import { signIn } from './support/sign-in'
 import { expect, test, type Page } from '@playwright/test'
 
 /** Student credits: wallet, pack purchase hand-off, and the photo solver, against BE-shaped fixtures. */
@@ -29,9 +30,6 @@ async function install(page: Page, role = 'STUDENT') {
     adminWrites: [] as Array<{ method: string; path: string; body: unknown }>,
   }
   page.on('pageerror', (error) => state.pageErrors.push(error.message))
-  await page.addInitScript((value) => {
-    if (!localStorage.getItem('hocluc.accessToken')) localStorage.setItem('hocluc.accessToken', value)
-  }, tokenFor(role))
   await page.route('**/*', async (route) => {
     const request = route.request()
     const url = new URL(request.url())
@@ -143,15 +141,16 @@ async function install(page: Page, role = 'STUDENT') {
     state.unmatched.push(`${method} ${path}`)
     return answer(null, 404)
   })
+  await signIn(page, tokenFor(role))
   return state
 }
 
 test('wallet shows the balance, the packs and the history, and a pack opens its QR payment', async ({ page }) => {
   const state = await install(page)
   await page.goto('/student/wallet')
-  await expect(page.getByRole('heading', { name: 'Ví Sao' })).toBeVisible()
-  await expect(page.getByRole('button', { name: '42 Sao' })).toBeVisible()
-  await expect(page.getByText('12 Sao thưởng · 30 Sao đã mua')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Ví Star' })).toBeVisible()
+  await expect(page.getByRole('button', { name: '42 Star' })).toBeVisible()
+  await expect(page.getByText('12 Star thưởng · 30 Star đã mua')).toBeVisible()
   await expect(page.getByText('Tạm giữ · Hỏi mentor')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Xem thêm' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: '99.000đ' })).toBeVisible()
@@ -159,7 +158,7 @@ test('wallet shows the balance, the packs and the history, and a pack opens its 
 
   await page.getByRole('button', { name: '99.000đ' }).click()
   await expect(page).toHaveURL(new RegExp(`/orders/${ORDER}/payment$`))
-  await expect(page.getByText('Thanh toán gói Sao')).toBeVisible()
+  await expect(page.getByText('Thanh toán gói Star')).toBeVisible()
   expect(state.checkout).toHaveLength(1)
   expect(state.pageErrors).toEqual([])
 })
@@ -168,22 +167,22 @@ test('the wallet retries a failed balance load independently of the streak', asy
   const state = await install(page)
   state.balanceFailures = 1
   await page.goto('/student/wallet')
-  await expect(page.getByText('Không tải được số dư Ví Sao.')).toBeVisible()
+  await expect(page.getByText('Không tải được số dư Ví Star.')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Chuỗi 5 ngày' })).toBeVisible()
 
   state.streakFailures = 1
   await page.getByRole('button', { name: 'Thử lại', exact: true }).click()
-  await expect(page.getByText('12 Sao thưởng · 30 Sao đã mua')).toBeVisible()
-  await expect(page.getByRole('button', { name: '42 Sao' })).toBeVisible()
-  await expect(page.getByText('Không tải được số dư Ví Sao.')).toHaveCount(0)
+  await expect(page.getByText('12 Star thưởng · 30 Star đã mua')).toBeVisible()
+  await expect(page.getByRole('button', { name: '42 Star' })).toBeVisible()
+  await expect(page.getByText('Không tải được số dư Ví Star.')).toHaveCount(0)
 })
 
 test('a pack paid while the student waits lands in the wallet and the top bar counts it in', async ({ page }) => {
   const state = await install(page)
   await page.goto('/student/wallet')
-  await expect(page.getByRole('button', { name: '42 Sao' })).toBeVisible()
+  await expect(page.getByRole('button', { name: '42 Star' })).toBeVisible()
   await page.getByRole('button', { name: '99.000đ' }).click()
-  await expect(page.getByText('Thanh toán gói Sao')).toBeVisible()
+  await expect(page.getByText('Thanh toán gói Star')).toBeVisible()
 
   // The transfer arrives; the payment page checks again when the window regains focus.
   await page.clock.install()
@@ -195,10 +194,10 @@ test('a pack paid while the student waits lands in the wallet and the top bar co
   await expect(page).toHaveURL(/\/student\/wallet$/)
   const card = page.getByRole('status').filter({ hasText: 'Thanh toán thành công' })
   await expect(card).toBeVisible()
-  await expect(card).toContainText('+120 Sao')
+  await expect(card).toContainText('+120 Star')
   // While the card is up the top bar still shows the old number; the label already tells the truth.
   await expect(page.locator('[data-credit-pill] strong')).toHaveText('42')
-  await expect(page.getByRole('button', { name: '162 Sao' })).toBeVisible()
+  await expect(page.getByRole('button', { name: '162 Star' })).toBeVisible()
   await page.clock.runFor(700)
   await page.screenshot({ path: 'test-results/credits-arrival-card.png' })
   await page.clock.runFor(1250)
@@ -220,7 +219,7 @@ test('on a phone the top bar keeps the logo and the balance apart', async ({ pag
   await install(page)
   await page.goto('/student/wallet')
   const logo = page.getByRole('button', { name: 'Hocluc.com' })
-  const pill = page.getByRole('button', { name: '42 Sao' })
+  const pill = page.getByRole('button', { name: '42 Star' })
   await expect(pill).toBeVisible()
   await page.screenshot({ path: 'test-results/credits-phone-topbar.png' })
   const [a, b] = [await logo.boundingBox(), await pill.boundingBox()]
@@ -232,10 +231,10 @@ test('reopening an order that is already paid does not play the arrival again', 
   state.paid = true
   await page.goto(`/orders/${ORDER}/payment`)
   await expect(page.getByRole('heading', { name: 'Thanh toán thành công' })).toBeVisible()
-  await page.getByRole('button', { name: 'Về ví Sao' }).click()
+  await page.getByRole('button', { name: 'Về ví Star' }).click()
   await expect(page).toHaveURL(/\/student\/wallet$/)
-  await expect(page.getByRole('button', { name: '42 Sao' })).toBeVisible()
-  await expect(page.getByText('+120 Sao')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: '42 Star' })).toBeVisible()
+  await expect(page.getByText('+120 Star')).toHaveCount(0)
   expect(state.pageErrors).toEqual([])
 })
 
@@ -265,7 +264,7 @@ test('the dashboard shows the streak and buys a freeze with stars', async ({ pag
   await page.getByRole('button', { name: 'Mua đóng băng chuỗi' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Mua', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Đã đủ lượt đóng băng' })).toBeDisabled()
-  await expect(page.getByRole('button', { name: '32 Sao' })).toBeVisible()
+  await expect(page.getByRole('button', { name: '32 Star' })).toBeVisible()
   expect(state.freezeBought).toBe(1)
   expect(state.pageErrors).toEqual([])
 })
@@ -281,7 +280,7 @@ test('the learning profile manages the shared streak and freeze balance on deskt
   await streak.getByRole('button', { name: 'Mua đóng băng chuỗi' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Mua', exact: true }).click()
   await expect(streak.getByRole('button', { name: 'Đã đủ lượt đóng băng' })).toBeDisabled()
-  await expect(page.getByRole('button', { name: '32 Sao' })).toBeVisible()
+  await expect(page.getByRole('button', { name: '32 Star' })).toBeVisible()
   expect(state.freezeBought).toBe(1)
   await page.getByRole('tab', { name: 'Học tập', exact: true }).click()
   await page.getByRole('tab', { name: 'Tổng quan', exact: true }).click()
@@ -298,14 +297,14 @@ test('Student account groups profile, wallet and orders and preserves sections o
   await page.goto('/student/profile')
   const sidebar = page.getByRole('navigation', { name: 'Điều hướng học sinh' })
   await expect(sidebar.getByRole('button', { name: 'Tài khoản', exact: true })).toHaveAttribute('aria-current', 'page')
-  await expect(sidebar.getByRole('button', { name: 'Ví Sao', exact: true })).toHaveCount(0)
+  await expect(sidebar.getByRole('button', { name: 'Ví Star', exact: true })).toHaveCount(0)
   await expect(sidebar.getByRole('button', { name: 'Đơn hàng', exact: true })).toHaveCount(0)
   const account = page.getByRole('navigation', { name: 'Cài đặt tài khoản' })
-  await account.getByRole('button', { name: 'Ví Sao', exact: true }).click()
+  await account.getByRole('button', { name: 'Ví Star', exact: true }).click()
   await expect(page).toHaveURL('/student/profile?section=wallet')
-  await expect(page.getByText('12 Sao thưởng · 30 Sao đã mua')).toBeVisible()
+  await expect(page.getByText('12 Star thưởng · 30 Star đã mua')).toBeVisible()
   await page.reload()
-  await expect(account.getByRole('button', { name: 'Ví Sao', exact: true })).toHaveAttribute('aria-current', 'page')
+  await expect(account.getByRole('button', { name: 'Ví Star', exact: true })).toHaveAttribute('aria-current', 'page')
   await account.getByRole('button', { name: 'Đơn hàng', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Đơn hàng của tôi' })).toBeVisible()
   await page.getByRole('button', { name: /#HL20261105100000/ }).click()
@@ -328,8 +327,8 @@ test('Student account groups profile, wallet and orders and preserves sections o
 test('legacy Student wallet and public order-list URLs remain accessible', async ({ page }) => {
   const state = await install(page)
   await page.goto('/student/wallet')
-  await expect(page.getByRole('heading', { name: 'Ví Sao', exact: true })).toBeVisible()
-  await expect(page.getByRole('navigation', { name: 'Cài đặt tài khoản' }).getByRole('button', { name: 'Ví Sao', exact: true })).toHaveAttribute('aria-current', 'page')
+  await expect(page.getByRole('heading', { name: 'Ví Star', exact: true })).toBeVisible()
+  await expect(page.getByRole('navigation', { name: 'Cài đặt tài khoản' }).getByRole('button', { name: 'Ví Star', exact: true })).toHaveAttribute('aria-current', 'page')
   await page.goto('/orders', { waitUntil: 'domcontentloaded' })
   await expect(page.getByRole('heading', { name: 'Đơn hàng của tôi' })).toBeVisible()
   expect(state.pageErrors).toEqual([])
@@ -353,9 +352,9 @@ test('Student account orders recover from errors and display an empty list', asy
 test('an administrator switches a pack on and corrects a learner balance with a reason', async ({ page }) => {
   const state = await install(page, 'ADMINISTRATOR')
   await page.goto('/admin/credits')
-  // Sao is a tab of the payments page, which keeps the payments heading.
+  // Star is a tab of the payments page, which keeps the payments heading.
   await expect(page.getByRole('heading', { name: 'Thanh toán', exact: true })).toBeVisible()
-  await expect(page.getByRole('tab', { name: 'Sao', exact: true })).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByRole('tab', { name: 'Star', exact: true })).toHaveAttribute('aria-selected', 'true')
   await expect(page.getByText('Đã tắt')).toBeVisible()
   await page.getByRole('row', { name: /Gói 50/ }).getByRole('button', { name: 'Sửa' }).click()
   const packDialog = page.getByRole('dialog', { name: 'Sửa gói' })
@@ -378,7 +377,7 @@ test('an administrator switches a pack on and corrects a learner balance with a 
   await page.screenshot({ path: 'test-results/credits-admin.png', fullPage: true })
   await page.getByRole('button', { name: 'Điều chỉnh số dư' }).click()
   const adjust = page.getByRole('dialog', { name: 'Điều chỉnh số dư' })
-  await adjust.getByLabel('Số Sao').fill('5')
+  await adjust.getByLabel('Số Star').fill('5')
   await adjust.getByLabel('Lý do').fill('Bù lỗi hệ thống')
   await adjust.getByRole('button', { name: 'Lưu' }).click()
   await expect(adjust).toBeHidden()

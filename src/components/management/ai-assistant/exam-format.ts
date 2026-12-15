@@ -1,6 +1,5 @@
 import type {
   AiAttachment,
-  AiAgentStep,
   AiAssistantMode,
   AiChart,
   AiCheckResult,
@@ -57,6 +56,10 @@ export interface AiChatMessage {
   role: 'user' | 'assistant'
   body: string
   createdAt: string
+  /** The piece of the sheet the teacher's words are about ("Nhờ AI sửa"), formulas between $…$. */
+  quote?: string
+  /** A reply the page wrote itself (a piece of the sheet rewritten): nothing to copy or ask again. */
+  pageReply?: boolean
   mode?: AiAssistantMode
   /** One line per think/tool step of an ask reply. */
   trace?: string[]
@@ -162,6 +165,8 @@ export interface ExamPaper {
   title: string
   durationMinutes: number | null
   examFormat: AiExamFormat | string
+  /** The request was for an exam over every part of the format, in full or cut down in proportion, not for a set of questions. */
+  whole?: boolean
   parts: ExamPaperPart[]
   groups: ExamPaperGroup[]
   questions: ExamPaperQuestion[]
@@ -288,6 +293,36 @@ function soloGroupOf(item: AiDraftItem): ExamPaperGroup | null {
   return { id: soloGroupId(item.id), partId: item.sectionCode, instruction: null, passage, passageImageUrl, chart }
 }
 
+/** A request for more questions than this is for an exam; up to it, for a set. The server's short set ends at the same number. */
+const SET_MAX = 20
+const FULL_MINUTES = 150
+const FULL_QUESTIONS = 120
+
+/**
+ * Whether the request was for an exam over every part of the format, as the server composes it: no subject named and
+ * no count, the whole paper, or a count past a set of questions ("đề 60 câu" is half of every part). An exam imitating
+ * a loaded paper is as long as that paper when no count was asked, so it is an exam once it holds (`written`) more
+ * than a set.
+ */
+function wholeFormat(config: Record<string, unknown> | null | undefined, written = 0): boolean {
+  if (!config) return false
+  if (Array.isArray(config.subjectIds) && config.subjectIds.length > 0) return false
+  const count = config.questionCount
+  if (count == null || count === '' || count === 'full') return config.bankSourceId ? written > SET_MAX : true
+  return typeof count === 'number' && count > SET_MAX
+}
+
+/**
+ * The time of a full paper, and of an exam cut down from it at the same pace (60 of 120 questions: 75 minutes), as the
+ * server gives it. An exam imitating a loaded paper keeps the full time: its length is that paper's, not the count's.
+ */
+function examMinutes(config: Record<string, unknown> | null | undefined): number {
+  const count = config?.questionCount
+  return typeof count === 'number' && !config?.bankSourceId && wholeFormat(config)
+    ? Math.ceil((FULL_MINUTES * Math.min(count, FULL_QUESTIONS)) / FULL_QUESTIONS)
+    : FULL_MINUTES
+}
+
 /** The draft the backend stores, as the A4 paper prints it. */
 export function buildPaper(
   record: AiExamDraftRecord | null,
@@ -380,8 +415,9 @@ export function buildPaper(
   return {
     id: record?.id ?? 'draft',
     title: title || record?.name || 'Đề thi mới',
-    durationMinutes: 150,
+    durationMinutes: examMinutes(record?.config),
     examFormat: format,
+    whole: wholeFormat(record?.config, questions.length),
     parts,
     groups: [...groupMap.values()],
     questions,
@@ -422,20 +458,4 @@ export function emptyManualQuestion(): AiDraftQuestion {
       correct: label === 'A',
     })),
   }
-}
-
-/** The server keeps a run's ask trace as agent steps; the thread prints them as one line each. */
-export function traceLines(trace: AiAgentStep[] | string[] | null | undefined): string[] {
-  if (!trace?.length) return []
-  if (typeof trace[0] === 'string') return trace as string[]
-  return (trace as AiAgentStep[])
-    .map((step) => {
-      if (step.type === 'TOOL_CALL') return step.toolName ? `Gọi công cụ ${step.toolName}` : 'Gọi công cụ'
-      if (step.type === 'TOOL_RESULT') {
-        if (!step.toolName) return 'Nhận kết quả công cụ'
-        return step.resultSize ? `Kết quả ${step.toolName} · ${step.resultSize} ký tự` : `Kết quả ${step.toolName}`
-      }
-      return step.text?.trim() ?? ''
-    })
-    .filter(Boolean)
 }

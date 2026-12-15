@@ -1,3 +1,4 @@
+import { followUps, replyText } from './reply-text'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   ExportedMessageRepository,
@@ -6,6 +7,7 @@ import {
   type AppendMessage,
   type AttachmentAdapter,
   type CompleteAttachment,
+  type QuoteInfo,
   type ThreadMessage,
   type ThreadMessageLike,
 } from '@assistant-ui/react'
@@ -97,13 +99,14 @@ function taskTime(askedAt: number, repliedAt?: string) {
  * when the request a reply answers was sent.
  */
 function convertMessage(message: AiChatMessage, examCard: boolean, askedAt: number, permissionState: ReadingPermissionState): ThreadMessageLike {
+  const body = message.role === 'assistant' && !message.error ? replyText(message.body) : ''
   if (message.id === PROGRESS_ID) {
     return {
       id: PROGRESS_ID,
       role: 'assistant',
       status: { type: 'running' },
       metadata: { custom: { stageHeads: stageHeads(message.stages) } },
-      content: [...stepParts(message, askedAt), ...(message.body ? [{ type: 'text' as const, text: message.body }] : [])],
+      content: [...stepParts(message, askedAt), ...(body ? [{ type: 'text' as const, text: body }] : [])],
     }
   }
   const runTime = taskTime(askedAt, message.createdAt)
@@ -113,8 +116,14 @@ function convertMessage(message: AiChatMessage, examCard: boolean, askedAt: numb
       id: message.id,
       role: 'user',
       createdAt,
-      // The request the assistant proposed and the teacher agreed to is the assistant's words, said in its reply.
-      ...(message.agreed ? { metadata: { custom: { hidden: true } } } : {}),
+      metadata: {
+        custom: {
+          // The request the assistant proposed and the teacher agreed to is the assistant's words, said in its reply.
+          ...(message.agreed ? { hidden: true } : {}),
+          // The piece of the sheet the words are about, shown above them.
+          ...(message.quote ? { quote: { text: message.quote, messageId: message.id } } : {}),
+        },
+      },
       content: [{ type: 'text', text: message.body }],
       attachments: (message.attachments ?? []).map(attachedFile),
     }
@@ -137,10 +146,15 @@ function convertMessage(message: AiChatMessage, examCard: boolean, askedAt: numb
     role: 'assistant',
     createdAt,
     status: { type: 'complete', reason: 'stop' },
-    metadata: { custom: { source: message, stageHeads: stageHeads(message.stages) } },
+    metadata: {
+      // The page's own reply (a piece rewritten on the sheet) has nothing to copy or ask again.
+      custom: { source: message, stageHeads: stageHeads(message.stages), ...(message.pageReply ? { actionsHidden: true } : {}) },
+    },
     content: [
       ...stepParts(message, askedAt, runTime),
-      ...(message.body ? [{ type: 'text' as const, text: message.body }] : []),
+      ...(body || (!exam && !stoppedChip && !message.permission && !message.files?.length && (!message.subjectChoices || message.subjectChoices.answered))
+        ? [{ type: 'text' as const, text: body || 'Trợ lý chưa có câu trả lời, bạn hãy thử lại.' }]
+        : []),
       ...(message.permission?.kind === 'READING_PASSAGES' ? [{
         type: 'data-reading-permission' as const,
         data: { messageId: message.id, parts: message.permission.parts ?? [], state: permissionState } satisfies ReadingPermissionPart,
@@ -164,10 +178,11 @@ export interface AssistantChatOptions {
   /** Nothing can be sent yet (a mock exam with no paper chosen); the words can still be typed. */
   sendBlocked: boolean
   /**
-   * Sends the composer's words, with the files attached to them. Resolves false when they were not sent (the page
-   * asks first, or the request was refused): the composer then gets them back.
+   * Sends the composer's words, with the files attached to them and the words quoted above them (a piece of the sheet
+   * to rewrite). Resolves false when they were not sent (the page asks first, or the request was refused): the
+   * composer then gets them back.
    */
-  onSend: (text: string, attachments: AiAttachment[]) => Promise<boolean>
+  onSend: (text: string, attachments: AiAttachment[], quote?: string) => Promise<boolean>
   /** Stores a file the teacher attaches; only an ask question takes files, so other modes leave this out. */
   onAttach?: (file: File) => Promise<AiAttachment>
   onCancel: () => void
@@ -210,17 +225,18 @@ export function useAssistantChatRuntime({
   onEdit,
   examCard,
   stages,
+  delivered,
   answer,
   reading,
-}: AssistantChatOptions & { stages: readonly AiTraceStage[]; answer: string; reading: ReadingTurn | null }) {
+}: AssistantChatOptions & { stages: readonly AiTraceStage[]; delivered: boolean; answer: string; reading: ReadingTurn | null }) {
   // A paper being read follows the conversation; a run going on comes last.
   const reads = reading !== null
   const shown = useMemo(() => {
     const read = reads ? [READING_PLACE] : []
-    if (!running) return [...messages, ...read]
+    if (!running || delivered) return [...messages, ...read]
     const progress: AiChatMessage = { id: PROGRESS_ID, role: 'assistant', body: answer, createdAt: '', stages: [...stages] }
     return [...messages, ...read, progress]
-  }, [messages, reads, running, stages, answer])
+  }, [messages, reads, running, delivered, stages, answer])
   const repository = useMemo(
     () => branchesOf(shown, allMessages, examCard, reading, running || loading),
     [shown, allMessages, examCard, reading, running, loading]
@@ -282,7 +298,8 @@ export function useAssistantChatRuntime({
         const file = stored.current.get(attachment.id)
         return file ? [file] : []
       })
-      if (!(await onSend(text, files))) throw new MessageNotSentError()
+      const quote = (message.metadata?.custom?.quote as QuoteInfo | undefined)?.text
+      if (!(await onSend(text, files, quote))) throw new MessageNotSentError()
     },
     onEdit: async (message: AppendMessage) => {
       const text = message.content
@@ -371,7 +388,7 @@ function useFollowUps(conversationId: string | null, messages: readonly AiChatMe
   return useMemo(() => {
     if (running || !asksFollowUps(last, assistant)) return []
     const prompts = last.suggestions ?? (proposed?.id === last.id ? proposed.prompts : [])
-    return prompts.map((prompt) => ({ prompt }))
+    return followUps(prompts)
   }, [assistant, last, proposed, running])
 }
 

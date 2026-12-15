@@ -2,6 +2,11 @@
   cursor: pointer;
 }
 
+/* Typed on, a question is text to put the caret in. */
+[contenteditable='true'] [data-quiz-question] {
+  cursor: text;
+}
+
 [data-quiz-question]:focus-visible {
   outline: 2px solid var(--color-input-primary-focus-border);
   outline-offset: 2px;

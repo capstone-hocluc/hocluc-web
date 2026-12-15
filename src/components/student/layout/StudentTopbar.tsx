@@ -121,7 +121,7 @@ function StudentTopbar({
           {shown.value === null ? (
             <Skeleton className="h-4 w-8 rounded-md" />
           ) : (
-            <strong className="text-sm font-semibold tabular-nums">{shown.value.toLocaleString('vi-VN')}</strong>
+            <strong className="credit-amount text-sm font-semibold tabular-nums">{shown.value.toLocaleString('vi-VN')}</strong>
           )}
           {shown.gain && (
             <span key={shown.gain.orderId} className="credit-gain" aria-hidden="true">

@@ -2,13 +2,16 @@ import { useMemo, useState, type ReactNode } from 'react'
 import type { ColumnDef } from '@tanstack/react-table'
 import { CheckCircle2, Clock3, Eye, GraduationCap, ListChecks } from '../console/icons'
 import { IconAction, RowActions } from '../console/icon-action'
-import ListCard from '../console/list-card'
+import DataTable from '../console/data-table'
+import { FilterGroup, FilterSelect, FilterToolbar, SearchInput } from '../console/filter-toolbar'
 import ScheduleResourceState from '../console/schedule/schedule-resource-state'
-import SelectField from '../console/select-field'
 import ConsoleSheet from '../console/sheet'
 import StatCard from '../ui/StatCard'
 import Status from '../console/status'
 import { usePageResource } from '../../hooks/usePageResource'
+import { formatTimeSpent } from '../../lib/formatTimeSpent'
+import { pickedOptionIds } from '../../lib/quiz-answers'
+import { matchesSearch } from '../../lib/search'
 import {
   getTeacherAttemptReview,
   getTeacherQuizAttempts,
@@ -20,6 +23,7 @@ import {
 import Page from './screen-page'
 import { text } from './screen-columns'
 import MathText from '../ui/MathText'
+import { Skeleton } from '../tailgrids/core/skeleton'
 
 // Màn hình dùng API giáo viên (/api/v1/teacher/...): Teacher, Staff, Manager, Admin đều gọi được.
 
@@ -46,20 +50,20 @@ interface AttemptRow {
   correct: string
   duration: string
   submittedAt: string
-  passed: boolean
+  passed: boolean | null
 }
 
 const toAttemptRow = (item: TeacherAttemptRecord): AttemptRow => ({
   id: item.attemptId,
   student: item.studentName || item.studentEmail || '—',
   email: item.studentEmail ?? '—',
-  attempt: `Lần ${item.attemptNumber}`,
+  attempt: `Lần ${item.attemptNumber}${item.previousVersion ? ' · Đề trước khi sửa' : ''}`,
   status: ATTEMPT_STATUS_LABELS[item.status] ?? item.status,
   score: item.percentage === null ? '—' : `${Math.round(item.percentage)}%`,
   correct: item.totalQuestions === null ? '—' : `${item.correctCount ?? 0}/${item.totalQuestions}`,
-  duration: item.timeSpentSeconds === null ? '—' : `${Math.max(1, Math.round(item.timeSpentSeconds / 60))} phút`,
+  duration: formatTimeSpent(item.timeSpentSeconds),
   submittedAt: formatDateTime(item.submittedAt),
-  passed: item.passed,
+  passed: item.passed ?? null,
 })
 
 function AttemptReviewSheet({ row, onClose }: { row: AttemptRow | null; onClose: () => void }) {
@@ -90,7 +94,7 @@ function AttemptReviewSheet({ row, onClose }: { row: AttemptRow | null; onClose:
                   {question.imageUrl && <img src={question.imageUrl} alt="" className="mt-2 max-h-48 rounded-lg" />}
                   <ul className="mt-2 space-y-1">
                     {question.options.map((option) => {
-                      const picked = option.optionId === question.selectedOptionId
+                      const picked = pickedOptionIds(question).includes(option.optionId)
                       return (
                         <li
                           key={option.optionId}
@@ -115,7 +119,8 @@ function AttemptReviewSheet({ row, onClose }: { row: AttemptRow | null; onClose:
   )
 }
 
-function QuizAttempts({ quizId }: { quizId: string }) {
+/** One quiz's figures and its attempts table. `quizPicker` chooses the quiz and sits in the table's toolbar, beside the search. */
+function QuizAttempts({ quizId, quizPicker }: { quizId: string; quizPicker: ReactNode }) {
   const { data, status, errorMessage, reload } = usePageResource(
     async () => {
       const [attempts, stats] = await Promise.all([getTeacherQuizAttempts(quizId), getTeacherQuizStats(quizId)])
@@ -125,6 +130,11 @@ function QuizAttempts({ quizId }: { quizId: string }) {
   )
 
   const [reviewing, setReviewing] = useState<AttemptRow | null>(null)
+  const [query, setQuery] = useState('')
+  const rows = useMemo(
+    () => (data?.rows ?? []).filter((row) => matchesSearch(query, `${row.student} ${row.email}`)),
+    [data, query]
+  )
   const columns = useMemo<ColumnDef<AttemptRow>[]>(
     () => [
       {
@@ -152,8 +162,10 @@ function QuizAttempts({ quizId }: { quizId: string }) {
       {
         id: 'passed',
         header: 'Kết quả',
-        accessorFn: (row) => (row.passed ? 1 : 0),
-        cell: ({ row }) => <Status tone={row.original.passed ? 'success' : 'neutral'}>{row.original.passed ? 'Đạt' : 'Chưa đạt'}</Status>,
+        accessorFn: (row) => row.passed == null ? undefined : Number(row.passed),
+        cell: ({ row: { original: { passed } } }) => passed == null
+          ? '—'
+          : <Status tone={passed ? 'success' : 'neutral'}>{passed ? 'Đạt' : 'Chưa đạt'}</Status>,
       },
       {
         id: 'actions',
@@ -176,33 +188,42 @@ function QuizAttempts({ quizId }: { quizId: string }) {
   )
 
   const stats = data?.stats
+  // Until the figures arrive each tile holds a bar in the number's place, so the tiles keep their size.
+  const figure = (value: ReactNode) => (status === 'ready' ? value : <Skeleton className="my-1 h-6 w-12" />)
+  const percent = (value: number | null | undefined) => (value == null ? '—' : `${Math.round(value)}%`)
   return (
-    <ScheduleResourceState status={status} errorMessage={errorMessage} onRetry={reload} empty={status === 'ready' && !data?.rows.length} emptyMessage="Chưa có học viên làm bài kiểm tra này.">
-      <div className="space-y-5">
-        {stats && (
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            <StatCard label="Lượt đã chấm" value={stats.gradedAttempts} icon={ListChecks} />
-            <StatCard label="Đang làm" value={stats.inProgressAttempts} icon={Clock3} />
-            <StatCard label="Điểm trung bình" value={stats.averagePercentage === null ? '—' : `${Math.round(stats.averagePercentage)}%`} icon={GraduationCap} />
-            <StatCard label="Tỉ lệ đạt" value={stats.passRate === null ? '—' : `${Math.round(stats.passRate)}%`} icon={CheckCircle2} />
-          </div>
-        )}
-        <ListCard
-          data={data?.rows ?? []}
-          columns={columns}
-          getRowKey={(row) => row.id}
-          searchPlaceholder="Tìm học viên..."
-          searchText={(row) => `${row.student} ${row.email}`}
-        />
-        <AttemptReviewSheet row={reviewing} onClose={() => setReviewing(null)} />
-      </div>
-    </ScheduleResourceState>
+    <div className="space-y-5">
+      {status !== 'error' && status !== 'forbidden' && status !== 'not-found' && (
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <StatCard label="Lượt đã chấm" value={figure(stats?.gradedAttempts)} icon={ListChecks} />
+          <StatCard label="Đang làm" value={figure(stats?.inProgressAttempts)} icon={Clock3} />
+          <StatCard label="Điểm trung bình" value={figure(percent(stats?.averagePercentage))} icon={GraduationCap} />
+          <StatCard label="Tỉ lệ đạt" value={figure(percent(stats?.passRate))} icon={CheckCircle2} />
+        </div>
+      )}
+      <section className="overflow-hidden rounded-xl border border-card-border bg-card-background">
+        <FilterToolbar>
+          <SearchInput value={query} onChange={setQuery} placeholder="Tìm học viên..." />
+          <FilterGroup>{quizPicker}</FilterGroup>
+        </FilterToolbar>
+        <ScheduleResourceState skeleton="table" inset status={status} errorMessage={errorMessage} onRetry={reload}>
+          <DataTable
+            columns={columns}
+            data={rows}
+            getRowKey={(row) => row.id}
+            emptyMessage={data?.rows.length ? 'Không có dữ liệu phù hợp.' : 'Chưa có học viên làm bài kiểm tra này.'}
+          />
+          <div className="border-t border-card-border px-4 py-3 text-sm text-text-tertiary">{rows.length} mục</div>
+        </ScheduleResourceState>
+      </section>
+      <AttemptReviewSheet row={reviewing} onClose={() => setReviewing(null)} />
+    </div>
   )
 }
 
 /** Attempts at the teacher's quizzes; under the quiz tabs it carries the quiz pages' heading. */
 export function TeacherAttempts({ navigation }: { navigation?: ReactNode } = {}) {
-  const { data, status, errorMessage, reload } = usePageResource(async () => (await getTeacherQuizzes()).filter((quiz) => quiz.attemptCount > 0), [])
+  const { data, status, errorMessage, reload } = usePageResource(async () => (await getTeacherQuizzes()).filter((quiz) => quiz.attemptCount + (quiz.previousAttemptCount ?? 0) > 0), [])
   const [selected, setSelected] = useState('')
   const quizzes = data ?? []
   const quizId = selected || quizzes[0]?.id || ''
@@ -210,16 +231,21 @@ export function TeacherAttempts({ navigation }: { navigation?: ReactNode } = {})
   return (
     <Page title={navigation ? 'Bài kiểm tra' : 'Bài làm học viên'} navigation={navigation}>
       <ScheduleResourceState status={status} errorMessage={errorMessage} onRetry={reload} empty={status === 'ready' && quizzes.length === 0} emptyMessage="Chưa có bài kiểm tra nào có lượt làm.">
-        <div className="space-y-5">
-          <SelectField
-            ariaLabel="Chọn bài kiểm tra"
-            value={quizId}
-            onChange={setSelected}
-            options={quizzes.map((quiz) => ({ id: quiz.id, label: quiz.title }))}
-            triggerClassName="h-10 min-w-72"
+        {quizId && (
+          <QuizAttempts
+            key={quizId}
+            quizId={quizId}
+            quizPicker={
+              <FilterSelect
+                ariaLabel="Chọn bài kiểm tra"
+                value={quizId}
+                onChange={setSelected}
+                options={quizzes.map((quiz) => ({ id: quiz.id, label: quiz.title }))}
+                className="sm:w-96"
+              />
+            }
           />
-          {quizId && <QuizAttempts key={quizId} quizId={quizId} />}
-        </div>
+        )}
       </ScheduleResourceState>
     </Page>
   )

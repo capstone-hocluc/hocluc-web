@@ -64,7 +64,7 @@ test('local proxy supports the current BE cookie contract', { timeout: 60_000 },
     }] })
     await vite.listen()
     origin = `http://localhost:${vite.httpServer.address().port}`
-    browser = await chromium.launch({ channel: 'chrome' })
+    browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHROMIUM_CHANNEL || 'chrome' })
     context = await browser.newContext()
     const page = await context.newPage()
     await page.goto(`${origin}/__proxy-check`)
@@ -87,7 +87,7 @@ test('local proxy supports the current BE cookie contract', { timeout: 60_000 },
       assert.equal(requests.at(-1).host, new URL(backendOrigin).host)
     })
     await t.test('cookie-only restore rotates cookies and Bearer business requests still work', async () => {
-      await page.evaluate(() => localStorage.removeItem('hocluc.accessToken'))
+      assert.equal(await page.evaluate(() => localStorage.getItem('hocluc.accessToken')), null)
       await page.reload()
       const ready = await page.evaluate(async () => {
         const api = await import('/src/lib/api.ts')

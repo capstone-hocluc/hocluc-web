@@ -7,6 +7,7 @@ import StudentPageContainer from '../../components/student/layout/StudentPageCon
 import Button from '../../components/ui/Button'
 import Notice from '../../components/ui/Notice'
 import Skeleton from '../../components/ui/Skeleton'
+import { enterExamFullscreen } from '../../hooks/useExamFullscreen'
 import { usePageResource } from '../../hooks/usePageResource'
 import { getQuiz, startQuizAttempt, type QuizDetail } from '../../services/assessmentService'
 import { getErrorMessage } from '../../lib/errors'
@@ -20,10 +21,12 @@ interface QuizDetailPageProps {
   onBack: (quiz: QuizDetail | null) => void
   onStartAttempt: (quizId: string, attemptId: string) => void
   onOpenReview: (attemptId: string) => void
+  /** Opens an attempt by its id alone, for one that belongs to an older version of this exam. */
+  onOpenAttempt?: (attemptId: string) => void
   onOpenCompetency?: (courseId: string) => void
 }
 
-function QuizDetailPage({ quizId, onBack, onStartAttempt, onOpenReview, onOpenCompetency }: QuizDetailPageProps) {
+function QuizDetailPage({ quizId, onBack, onStartAttempt, onOpenReview, onOpenAttempt, onOpenCompetency }: QuizDetailPageProps) {
   const {
     data: quiz,
     status,
@@ -34,16 +37,20 @@ function QuizDetailPage({ quizId, onBack, onStartAttempt, onOpenReview, onOpenCo
 
   const handleContinue = () => {
     if (!quiz?.inProgressAttemptId) return
+    void enterExamFullscreen()
     onStartAttempt(quiz.id, quiz.inProgressAttemptId)
   }
 
   const handleStart = async () => {
     if (!quiz || starting) return
     setStarting(true)
+    // The quiz is taken fullscreen; only the click itself may ask for that, so before the attempt is created.
+    void enterExamFullscreen()
     try {
       const result = await startQuizAttempt(quiz.id)
       onStartAttempt(quiz.id, result.attemptId)
     } catch (error) {
+      if (document.fullscreenElement) void document.exitFullscreen().catch(() => {})
       showErrorToast(getErrorMessage(error))
     } finally {
       setStarting(false)
@@ -73,13 +80,13 @@ function QuizDetailPage({ quizId, onBack, onStartAttempt, onOpenReview, onOpenCo
             : <Button size="sm" shape="pill" onClick={handleStart} disabled={starting}>{starting ? 'Đang bắt đầu...' : 'Bắt đầu làm bài'}</Button>}</div>
           </div>
           <QuizAttemptHistory attempts={quiz.attempts} allowReview={quiz.type === 'PLACEMENT' || quiz.showAnswers} onOpenReview={onOpenReview}
-            inProgressAttemptId={quiz.inProgressAttemptId} onContinue={!quiz.locked ? handleContinue : undefined} />
+            inProgressAttemptId={quiz.inProgressAttemptId} onContinue={!quiz.locked ? handleContinue : undefined} onContinuePrevious={onOpenAttempt} />
         </section>
         <aside className={styles.scoreAside} aria-label="Điểm số bài thi">
           <div className={styles.scoreHighlight}>
           <div className={styles.scoreNote}><p>Điểm cập nhật theo lần thi chính thức có kết quả cao nhất.</p><img src="/mascot/07.png" alt="" width={148} height={112} /></div>
           <section className={styles.scoreCard}><h2>Điểm số</h2><div className={styles.scoreValue}><span>Kết quả cao nhất</span><strong>{quiz.bestPercentage == null ? '–' : quiz.bestPercentage + '%'}</strong></div>
-            {quiz.bestPercentage == null && <p className="text-xs text-text-secondary">Chưa có kết quả thi chính thức.</p>}
+            {quiz.bestPercentage == null && <p className="text-xs text-text-secondary">{quiz.attempts.some(attempt => attempt.previousVersion && attempt.status === 'GRADED' && attempt.mode !== 'PRACTICE') ? 'Chưa có kết quả trên đề đã sửa.' : 'Chưa có kết quả thi chính thức.'}</p>}
             {quiz.passed && <p className="text-sm font-semibold text-badge-success-text">Đã đạt yêu cầu</p>}
           </section>
           </div>

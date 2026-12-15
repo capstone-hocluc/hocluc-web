@@ -119,6 +119,8 @@ export interface SubjectCourse {
   description?: string
   chapterCount: number
   lessonCount: number
+  /** The administrator's course label (Thi thử, Luyện đề...); absent for none. */
+  labelName?: string | null
   /** The roadmaps (MAIN courses) that include it. */
   roadmapIds: string[]
 }
@@ -155,6 +157,7 @@ export function groupSubjectCourses(roadmaps: CourseDetail[]): SubjectGroup[] {
       title: gift.title,
       description: gift.description,
       categoryName: gift.categoryName,
+      labelName: gift.labelName,
       chapterCount: gift.chapterCount ?? 0,
       lessonCount: gift.lessonCount ?? 0,
     })

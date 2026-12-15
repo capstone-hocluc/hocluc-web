@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from 'react'
 import { ApiError } from '../lib/api'
 import { getErrorMessage } from '../lib/errors'
 
-export type ScheduleResourceStatus = 'idle' | 'loading' | 'ready' | 'error' | 'forbidden' | 'not-found'
+export type ScheduleResourceStatus =
+  'idle' | 'loading' | 'ready' | 'error' | 'forbidden' | 'not-found'
 
 interface StoredResource<T> {
   key: string | null
@@ -12,7 +13,11 @@ interface StoredResource<T> {
 }
 
 /** A keyed page resource: changing course/date hides old rows and ignores late responses. */
-export function useScheduleResource<T>(key: string | null, load: () => Promise<T>) {
+export function useScheduleResource<T>(
+  key: string | null,
+  load: () => Promise<T>,
+  mapError?: (error: unknown) => string
+) {
   const [reloadKey, setReloadKey] = useState(0)
   const [stored, setStored] = useState<StoredResource<T> & { reloadKey: number }>({
     key: null,
@@ -31,15 +36,21 @@ export function useScheduleResource<T>(key: string | null, load: () => Promise<T
       })
       .catch((error) => {
         if (cancelled) return
-        if (error instanceof ApiError && error.status === 403) {
+        if (!mapError && error instanceof ApiError && error.status === 403) {
           setStored({ key, reloadKey, data: null, status: 'forbidden', errorMessage: '' })
           return
         }
-        if (error instanceof ApiError && error.status === 404) {
+        if (!mapError && error instanceof ApiError && error.status === 404) {
           setStored({ key, reloadKey, data: null, status: 'not-found', errorMessage: '' })
           return
         }
-        setStored({ key, reloadKey, data: null, status: 'error', errorMessage: getErrorMessage(error) })
+        setStored({
+          key,
+          reloadKey,
+          data: null,
+          status: 'error',
+          errorMessage: (mapError ?? getErrorMessage)(error),
+        })
       })
     return () => {
       cancelled = true

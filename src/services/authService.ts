@@ -81,8 +81,10 @@ export async function registerStudent(payload: RegisterStudentRequest) {
   return request('/api/v1/auth/student-register', { method: 'POST', body: payload })
 }
 
+// A confirmed code signs the new student in: the server answers with tokens like a login.
 export async function confirmRegistration(payload: ConfirmRegistrationRequest) {
-  return request('/api/v1/auth/confirm', { method: 'POST', body: payload })
+  return authenticate('/api/v1/auth/confirm', payload,
+    'Xác nhận thành công nhưng chưa đăng nhập được. Vui lòng đăng nhập lại.')
 }
 
 export function confirmAccount(payload: ConfirmRegistrationRequest) {

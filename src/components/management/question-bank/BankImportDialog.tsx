@@ -188,7 +188,7 @@ export default function BankImportDialog({
         )}
         {confirming && (
           <Notice tone="warning">
-            AI sẽ đọc toàn bộ đề và Jev gán nhãn từng câu, việc này tốn token. Đề được xếp hàng và xử lý nền.
+            AI sẽ đọc toàn bộ đề và Jev thêm nhãn từng câu, việc này tốn token. Đề được xếp hàng và xử lý nền.
           </Notice>
         )}
         {error && <Notice tone="danger">{error}</Notice>}

@@ -161,7 +161,7 @@ const COPY: Record<string, ErrorCodeCopy> = {
     support: 'Đối chiếu kết luận với bằng chứng và giới hạn của thí nghiệm.',
   },
   'SR.E.VIEW': {
-    diagnostic: 'Gán nhầm ý kiến hoặc bằng chứng của giả thuyết này sang giả thuyết khác.',
+    diagnostic: 'Nhầm lẫn ý kiến hoặc bằng chứng giữa các giả thuyết.',
     support: 'Ghi riêng từng giả thuyết và đối chiếu luận điểm, bằng chứng theo từng cột.',
   },
   'SR.E.TIME': {

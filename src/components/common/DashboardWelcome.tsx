@@ -57,7 +57,7 @@ const ACTIONS: Record<PersonnelRole, string[]> = {
   ADMINISTRATOR: ['users', 'learners', 'courses', 'orders'],
   MANAGER: ['courses', 'schedules', 'enrollments'],
   STAFF: ['learners', 'enrollments', 'orders', 'schedules'],
-  TEACHER: ['schedule', 'availability', 'courses'],
+  TEACHER: ['schedule', 'live-booking', 'courses'],
   MENTOR: ['chat'],
 }
 
@@ -69,7 +69,7 @@ const ACTION_DESCRIPTIONS: Record<string, string> = {
   schedules: 'Sắp xếp các buổi học',
   schedule: 'Các buổi dạy của bạn',
   enrollments: 'Đăng ký và quyền học tập',
-  availability: 'Cập nhật thời gian có thể dạy',
+  'live-booking': 'Đặt buổi giải đáp theo chỉ tiêu của bạn',
   chat: 'Trao đổi cùng học viên',
 }
 

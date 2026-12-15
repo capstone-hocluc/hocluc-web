@@ -1,12 +1,16 @@
 import { Command } from 'cmdk'
 import { useEffect, useRef, useState } from 'react'
-import { ChevronDown, Search, X } from './icons'
+import { Check, ChevronDown, Search, X } from './icons'
 import { fieldControlClass } from './form-field'
 import { cn } from '../../lib/cn'
 
 export interface SearchSelectOption {
   id: string
   label: string
+  /** What the field shows once this option is picked, when that differs from its line in the list. */
+  selectedLabel?: string
+  /** Highlights an existing association independently of the value being picked. */
+  marked?: boolean
 }
 
 export interface SearchSelectPage {
@@ -158,7 +162,7 @@ export default function SearchSelectField({
     busyMoreRef.current = false
     setBusyMore(false)
     // The trigger label is derived from the current value, so a form reset clears it too.
-    setPicked({ id: option.id, label: option.label })
+    setPicked({ id: option.id, label: option.selectedLabel ?? option.label })
     setOpen(false)
     setTerm('')
     onChange(option.id)
@@ -173,7 +177,7 @@ export default function SearchSelectField({
   }
 
   if (!open) {
-    const label = picked && picked.id === value ? picked.label : value ? selectedLabel ?? '' : ''
+    const label = picked && picked.id === value ? picked.label : value ? (selectedLabel ?? '') : ''
     return (
       <button
         type="button"
@@ -231,7 +235,9 @@ export default function SearchSelectField({
           </Command.Empty>
         )}
         {!failed && stale && (
-          <Command.Empty className="px-3 py-2 text-sm text-text-tertiary">Đang tìm...</Command.Empty>
+          <Command.Empty className="px-3 py-2 text-sm text-text-tertiary">
+            Đang tìm...
+          </Command.Empty>
         )}
         {!failed && !stale && options.length === 0 && (
           <Command.Empty className="px-3 py-2 text-sm text-text-tertiary">
@@ -241,10 +247,15 @@ export default function SearchSelectField({
         {options.map((option) => (
           <Command.Item
             key={option.id}
+            // Field wraps this picker in a label. Cancel its native activation so it
+            // doesn't click the newly rendered trigger and reopen the list after choosing.
+            onClickCapture={(event) => event.preventDefault()}
             onSelect={() => choose(option)}
-            className="cursor-pointer rounded-md px-3 py-2 text-sm text-text-primary data-[selected=true]:bg-background-gray-primary"
+            data-picked={option.marked || option.id === value ? 'true' : undefined}
+            className="flex cursor-pointer items-center justify-between gap-2 rounded-md px-3 py-2 text-sm text-text-primary data-[selected=true]:bg-background-gray-primary data-[picked=true]:bg-primary/10 data-[picked=true]:text-primary data-[picked=true]:data-[selected=true]:bg-primary/15"
           >
-            {option.label}
+            <span>{option.label}</span>
+            {(option.marked || option.id === value) && <Check size={16} className="shrink-0" aria-hidden="true" />}
           </Command.Item>
         ))}
         {!stale && !loaded?.last && (

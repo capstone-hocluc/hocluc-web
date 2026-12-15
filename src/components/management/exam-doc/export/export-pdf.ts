@@ -279,7 +279,7 @@ function cleanCopy(copy: HTMLElement, selected: HTMLElement | null) {
   // Placed over the text (absolutely): taking them out moves nothing.
   copy.querySelectorAll('.ProseMirror-gapcursor, .column-resize-handle').forEach((element) => element.remove())
   // Selection marks, the empty sheet's placeholder and the AI's suggestion marks come from classes.
-  for (const name of ['ProseMirror-selectednode', 'selectedCell', 'is-editor-empty', 'ai-suggest-old', 'ai-pending']) {
+  for (const name of ['ProseMirror-selectednode', 'selectedCell', 'is-editor-empty', 'ai-suggest-old', 'ai-quoted', 'ai-pending']) {
     copy.querySelectorAll(`.${name}`).forEach((element) => element.classList.remove(name))
   }
   if (selected) {

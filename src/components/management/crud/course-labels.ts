@@ -1,8 +1,14 @@
 import type { CourseReviewState, CourseStatus, CourseType } from '../../../services/courseAdminService'
 import type { StatusTone } from '../../console/status'
+/** The two ways a course is sold; each admin-made course kind picks one. */
 export const COURSE_TYPE_LABELS: Record<CourseType, string> = {
-  MAIN: 'Trọn bộ',
-  SECTION: 'Khóa nhỏ',
+  MAIN: 'Lộ trình theo đợt thi',
+  SECTION: 'Khóa lẻ',
+}
+
+/** What people call a course's kind: its admin-made kind, or the selling way for a course without one. */
+export function courseKindName(course: { courseType: CourseType; labelName?: string | null }): string {
+  return course.labelName || COURSE_TYPE_LABELS[course.courseType]
 }
 export const REVIEW_STATE_LABELS: Record<CourseReviewState, string> = {
   NONE: 'Chưa gửi duyệt',

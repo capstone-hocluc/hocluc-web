@@ -33,6 +33,7 @@ import CourseSectionsPanel from './course-sections-panel'
 import { assignSectionPhase } from '../../../services/courseAdminService'
 import CourseInstructorsPanel from './course-instructors-panel'
 import CourseReviewsPanel from './course-reviews-panel'
+import CourseStudentsPanel from '../../course-students/CourseStudentsPanel'
 import CourseContentPanel from './course-content-panel'
 import CourseOutcomesPanel from './course-outcomes-panel'
 import ContentSectionsPanel from './content-sections-panel'
@@ -40,10 +41,11 @@ import CourseCover from './course-cover'
 import CourseRejectDialog from './course-reject-dialog'
 import CourseStepper from './course-stepper'
 import { courseSteps, firstBlocker, type CourseStep, type CourseStepTab } from './course-steps'
+import { useCourseLessonReadiness } from './use-course-lesson-readiness'
 import {
   COURSE_STATUS_LABELS,
   COURSE_STATUS_TONES,
-  COURSE_TYPE_LABELS,
+  courseKindName,
   REVIEW_STATE_LABELS,
   REVIEW_STATE_TONES,
   type CourseMutation,
@@ -68,7 +70,7 @@ function courseStatusLine(
       ? null
       : {
           tone: 'neutral',
-          body: 'Khóa đang bán. Muốn chỉnh sửa nội dung, hãy lưu trữ khóa trước rồi gửi duyệt lại.',
+          body: 'Khóa đang bán. Muốn sửa thông tin khóa, hãy lưu trữ khóa trước rồi gửi duyệt lại.',
         }
   }
   if (waiting) {
@@ -131,9 +133,12 @@ export default function CourseDetailScreen({
   const sectionsResource = useScheduleResource(`content-sections:${id}`, () =>
     getContentSections(id)
   )
-  const [tab, setTab] = useState<CourseStepTab | 'instructors' | 'reviews'>(initialTab)
+  const [tab, setTab] = useState<CourseStepTab | 'instructors' | 'students' | 'reviews'>(initialTab)
+  const [overviewTab, setOverviewTab] = useState('info')
   // Teachers teach; moderating what students wrote is for staff, managers and administrators.
   const canModerateReviews = profile?.role !== undefined && profile.role !== 'TEACHER'
+  // Staff, managers and administrators see who studies every course; teachers read their own classes elsewhere.
+  const canSeeStudents = canModerateReviews
   const [chapters, setChapters] = useState<ChapterAdmin[] | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -143,15 +148,25 @@ export default function CourseDetailScreen({
   const [rejecting, setRejecting] = useState(false)
 
   const course = resource.data
-  const onChapters = useCallback((items: ChapterAdmin[]) => setChapters(items), [])
   const reloadContent = useCallback(() => sectionsResource.reload(), [sectionsResource])
+  function refreshImportedContent() {
+    setChapters(null)
+    reloadContent()
+    resource.reload()
+  }
   // Backend field when present (it knows per-subject reviewers); otherwise the roles that always review.
   const canReview =
     course?.canReview ?? (profile?.role === 'ADMINISTRATOR' || profile?.role === 'MANAGER')
+  const hasRoadmapCourses = course?.courseType === 'MAIN' && course.sections.length > 0
+  const hasLessons = useCourseLessonReadiness(
+    course && course.status !== 'PUBLISHED' && (!readOnly || canReview) && !hasRoadmapCourses
+      ? chapters
+      : null
+  )
 
   const steps = useMemo(
-    () => (course ? courseSteps(course, chapters, canReview) : []),
-    [course, chapters, canReview]
+    () => (course ? courseSteps(course, hasLessons, canReview) : []),
+    [course, hasLessons, canReview]
   )
   const blocker = firstBlocker(steps)
 
@@ -302,7 +317,7 @@ export default function CourseDetailScreen({
                   className="min-w-0 flex-1"
                   title={course.title}
                   subtitle={[
-                    COURSE_TYPE_LABELS[course.courseType],
+                    courseKindName(course),
                     course.categoryName ?? 'Chưa phân loại',
                     course.paid
                       ? `${new Intl.NumberFormat('vi-VN').format(course.price ?? 0)} đ`
@@ -362,13 +377,18 @@ export default function CourseDetailScreen({
               <ConsoleTabsList aria-label="Nội dung khóa học">
                 <ConsoleTabsTrigger value="overview">Tổng quan</ConsoleTabsTrigger>
                 <ConsoleTabsTrigger value="content">Nội dung</ConsoleTabsTrigger>
-                {isMain && <ConsoleTabsTrigger value="gifts">Khóa tặng kèm</ConsoleTabsTrigger>}
+                {isMain && (
+                  <ConsoleTabsTrigger value="gifts">Khóa trong lộ trình</ConsoleTabsTrigger>
+                )}
                 <ConsoleTabsTrigger value="instructors">Giảng viên</ConsoleTabsTrigger>
-                {canModerateReviews && <ConsoleTabsTrigger value="reviews">Đánh giá</ConsoleTabsTrigger>}
+                {canSeeStudents && <ConsoleTabsTrigger value="students">Học viên</ConsoleTabsTrigger>}
+                {canModerateReviews && (
+                  <ConsoleTabsTrigger value="reviews">Đánh giá</ConsoleTabsTrigger>
+                )}
               </ConsoleTabsList>
 
               <ConsoleTabsContent value="overview">
-                <ConsoleTabs defaultValue="info" className="flex flex-col">
+                <ConsoleTabs value={overviewTab} onValueChange={setOverviewTab} className="flex flex-col">
                   <ConsoleSubTabsList aria-label="Tổng quan khóa học">
                     <ConsoleSubTabsTrigger value="info">Thông tin khóa</ConsoleSubTabsTrigger>
                     <ConsoleSubTabsTrigger value="outcomes">
@@ -391,16 +411,15 @@ export default function CourseDetailScreen({
                             <dt className="text-text-tertiary">Đợt thi</dt>
                             <dd className="mt-1 font-medium text-text-primary">
                               {course.examSession
-                                ? examSessionLabel(course.examSession)
+                                ? (course.examSessions?.length
+                                    ? course.examSessions
+                                    : [course.examSession]
+                                  ).map((session) => (
+                                    <span key={session.id} className="block">
+                                      {examSessionLabel(session)}
+                                    </span>
+                                  ))
                                 : formatExamDate(course.examSessionDate)}
-                            </dd>
-                          </div>
-                        )}
-                        {course.accessMode === 'DAYS_FROM_PURCHASE' && (
-                          <div>
-                            <dt className="text-text-tertiary">Hạn dùng</dt>
-                            <dd className="mt-1 font-medium text-text-primary">
-                              {course.accessDays} ngày kể từ khi mua
                             </dd>
                           </div>
                         )}
@@ -418,7 +437,11 @@ export default function CourseDetailScreen({
                     </Panel>
                   </ConsoleTabsContent>
                   <ConsoleTabsContent value="outcomes">
-                    <CourseOutcomesPanel courseId={course.id} readOnly={readOnly} />
+                    <CourseOutcomesPanel
+                      courseId={course.id}
+                      readOnly={readOnly}
+                      onImported={refreshImportedContent}
+                    />
                   </ConsoleTabsContent>
                 </ConsoleTabs>
               </ConsoleTabsContent>
@@ -457,10 +480,11 @@ export default function CourseDetailScreen({
                   categoryId={course.categoryId}
                   readOnly={readOnly}
                   title="Chương và bài học"
-                  publishedByDefault={course.status !== 'DRAFT'}
+                  isOnSale={course.status === 'PUBLISHED'}
                   sections={sectionsResource.data ?? []}
-                  onChapters={onChapters}
+                  onChapters={setChapters}
                   onChange={reloadContent}
+                  onImported={refreshImportedContent}
                 />
               </ConsoleTabsContent>
 
@@ -488,6 +512,13 @@ export default function CourseDetailScreen({
                   remove={remove}
                 />
               </ConsoleTabsContent>
+
+              {canSeeStudents && (
+                <ConsoleTabsContent value="students">
+                  {/* Loaded only once opened, like the reviews. */}
+                  {tab === 'students' && <CourseStudentsPanel scope="admin" courseId={course.id} />}
+                </ConsoleTabsContent>
+              )}
 
               {canModerateReviews && (
                 <ConsoleTabsContent value="reviews">

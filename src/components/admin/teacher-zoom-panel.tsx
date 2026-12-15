@@ -41,6 +41,10 @@ export default function TeacherZoomPanel({ userId }: { userId: string }) {
       )
     }
 
+    if (account.videoSdk) {
+      return <p className="m-0 text-sm text-text-primary">Dạy trong phòng HocLuc, chưa kết nối Zoom riêng.</p>
+    }
+
     return (
       <div className="flex flex-col gap-2">
         <Notice tone="warning">Chưa kết nối Zoom.</Notice>
@@ -55,6 +59,12 @@ export default function TeacherZoomPanel({ userId }: { userId: string }) {
     <dl className="m-0 grid grid-cols-[120px_minmax(0,1fr)] gap-x-3 gap-y-2 text-sm">
       <dt className="text-text-tertiary">Trạng thái</dt>
       <dd className="m-0 font-medium text-text-primary">Đã kết nối</dd>
+      {account.videoSdk && (
+        <>
+          <dt className="text-text-tertiary">Dạy bằng</dt>
+          <dd className="m-0 text-text-primary">{account.useForClasses ? 'Zoom riêng' : 'Phòng HocLuc'}</dd>
+        </>
+      )}
       <dt className="text-text-tertiary">Email Zoom</dt>
       <dd className="m-0 break-all text-text-primary">{account.zoomEmail || '—'}</dd>
       {planLabel && (

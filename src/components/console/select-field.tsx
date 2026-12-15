@@ -9,6 +9,10 @@ import {
   SelectValue,
 } from '../tailgrids/core/select'
 import { cn } from '../../lib/cn'
+import SelectSearchContent from './select-search-content'
+
+/** Past this many options the menu gets a search box. */
+const SEARCH_FROM = 8
 
 export interface SelectOption {
   id: string
@@ -31,6 +35,10 @@ interface SelectFieldProps {
   placeholder?: string
   className?: string
   triggerClassName?: string
+  valueClassName?: string
+  searchable?: boolean
+  menuClassName?: string
+  itemClassName?: string
 }
 
 // NextAdmin single select over a plain option list.
@@ -50,6 +58,10 @@ export default function SelectField({
   placeholder,
   className,
   triggerClassName,
+  valueClassName,
+  searchable = true,
+  menuClassName,
+  itemClassName,
 }: SelectFieldProps) {
   const [portalContainer, setPortalContainer] = useState<Element>()
   const captureTrigger = useCallback((trigger: HTMLButtonElement | null) => {
@@ -59,6 +71,17 @@ export default function SelectField({
       setPortalContainer(trigger.closest('dialog, [data-select-portal]') ?? undefined)
     }
   }, [])
+
+  const items = options.map((option) => (
+    <SelectItem
+      key={option.id}
+      id={option.id}
+      textValue={option.label}
+      className={cn('min-h-9 py-2 pr-8 pl-2', itemClassName)}
+    >
+      {option.label}
+    </SelectItem>
+  ))
 
   return (
     <Select
@@ -87,25 +110,20 @@ export default function SelectField({
           triggerClassName
         )}
       >
-        <SelectValue />
+        <SelectValue className={valueClassName} />
         <SelectIndicator />
       </SelectTrigger>
-      <SelectContent
-        data-hocluc-select-menu=""
-        UNSTABLE_portalContainer={portalContainer}
-        className="z-[100] max-h-72 shadow-lg"
-      >
-        {options.map((option) => (
-          <SelectItem
-            key={option.id}
-            id={option.id}
-            textValue={option.label}
-            className="min-h-9 py-2 pr-8 pl-2"
-          >
-            {option.label}
-          </SelectItem>
-        ))}
-      </SelectContent>
+      {searchable && options.length > SEARCH_FROM ? (
+        <SelectSearchContent portalContainer={portalContainer}>{items}</SelectSearchContent>
+      ) : (
+        <SelectContent
+          data-hocluc-select-menu=""
+          UNSTABLE_portalContainer={portalContainer}
+          className={cn('z-[100] max-h-72 shadow-lg', menuClassName)}
+        >
+          {items}
+        </SelectContent>
+      )}
       {required && <SelectErrorMessage>Vui lòng chọn một giá trị.</SelectErrorMessage>}
     </Select>
   )

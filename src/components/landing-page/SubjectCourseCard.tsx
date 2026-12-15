@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { CourseDetail } from '../../services/courseService'
 import type { SubjectCourse, SubjectStyle } from './course-subjects'
+import CourseLabelChip from './CourseLabelChip'
 import Icon from './Icon'
 import LandingLink from './LandingLink'
 import { formatCoursePrice } from './landing-course-format'
@@ -59,6 +60,7 @@ export default function SubjectCourseCard({ course, subject, detail }: SubjectCo
       </div>
 
       <div className="flex flex-1 flex-col gap-3 p-5">
+        {course.labelName && <CourseLabelChip name={course.labelName} />}
         <h3 className="text-[1.0625rem]! leading-snug!">
           <LandingLink
             href={href}
@@ -71,7 +73,7 @@ export default function SubjectCourseCard({ course, subject, detail }: SubjectCo
         <ul className="flex flex-wrap gap-x-3 gap-y-1 text-xs font-semibold text-(--muted)">
           {course.lessonCount > 0 && <li>{course.lessonCount} bài học</li>}
           {course.chapterCount > 0 && <li>{course.chapterCount} chương</li>}
-          <li>Có trong {course.roadmapIds.length} lộ trình</li>
+          {course.roadmapIds.length > 0 && <li>Có trong {course.roadmapIds.length} lộ trình</li>}
         </ul>
         <div className="mt-auto flex items-end justify-between gap-3 border-t border-(--line) pt-4">
           <div className="min-h-11">

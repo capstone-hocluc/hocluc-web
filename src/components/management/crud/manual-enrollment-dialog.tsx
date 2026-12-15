@@ -100,7 +100,7 @@ export default function ManualEnrollmentDialog({
             }
           />
         </Picker>
-        <Picker label="Khóa học" hint="Khóa trọn bộ mở cả lộ trình; khóa nhỏ chỉ mở chính nó.">
+        <Picker label="Khóa học" hint="Lộ trình mở cả các khóa bên trong; khóa lẻ chỉ mở chính nó.">
           <SearchSelectField
             ariaLabel="Khóa học"
             value={courseId}

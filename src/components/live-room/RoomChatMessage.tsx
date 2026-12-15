@@ -1,10 +1,15 @@
 import { ChatAvatar } from '../console/chat-presentation'
 import { cn } from '../../lib/cn'
-import { useRoomChat } from '../../hooks/useRoomChat'
+export interface RoomChatEntry {
+  id: string
+  text: string
+  sender: string
+  senderId?: number
+  outgoing?: boolean
+  time: number
+}
 
-type Message = ReturnType<typeof useRoomChat>['messages'][number]
-
-export default function RoomChatMessage({ message, outgoing }: { message: Message; outgoing: boolean }) {
+export default function RoomChatMessage({ message, outgoing }: { message: RoomChatEntry; outgoing: boolean }) {
   const time = new Date(message.time).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
   return (
     <article className={cn('flex items-end gap-2', outgoing && 'flex-row-reverse')}>

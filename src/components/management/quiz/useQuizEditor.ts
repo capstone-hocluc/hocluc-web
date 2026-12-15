@@ -1,12 +1,14 @@
-import { useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { ApiError } from '../../../lib/api'
 import { isCourseQuizType } from '../../../lib/quiz-types'
 import { useQuizAccess } from '../../../hooks/useQuizAccess'
 import { AmbiguousTeacherQuestionSaveError, getTeacherQuiz, publishTeacherQuiz, updateTeacherQuiz, type TeacherQuizEditor } from '../../../services/teacherQuizService'
 import { arrayMove } from '../crud/use-drag-reorder'
 import type { DraftQuestion, DraftSection } from './exam-draft'
-import { isExamLocked, validateExamSettings, type ExamSettings } from './exam-settings'
+import { useEditorLayout } from './editor-layout'
+import { examSavePayload, isExamLocked, validateExam, withKindDefaults, type AssessmentType, type ExamSettings } from './exam-settings'
 import { describePublishProblems } from './publish-problems'
+import { isAnswerable } from '../../../lib/quiz-answers'
 import { quizPublishConfirmation } from './quiz-publish-confirmation'
 import { createDraftQuestion, createDraftSection, createUnassignedSection, quizEditorSections, recoverQuizDraft, sectionStructureIsSupported } from './quiz-editor-draft'
 import { courseQuizFieldErrors, quizEditorSettingsOf, quizEditorUpdatePayload } from './quiz-editor-settings'
@@ -30,8 +32,13 @@ export function useQuizEditor(initial: TeacherQuizEditor, onSaved: (message: str
   const access = useQuizAccess()
   const [original, setOriginal] = useState(initial)
   const [baseline, setBaseline] = useState(() => editorBaseline(initial))
+  const [loadedFrom, setLoadedFrom] = useState(initial)
+  // Saves the quiz's sheet (see QuizDocSheet), when its questions are written on it; resolves to the quiz as saved.
+  const sheetFlush = useRef<(() => Promise<TeacherQuizEditor | null>) | null>(null)
+  const attachSheet = useCallback((flush: (() => Promise<TeacherQuizEditor | null>) | null) => {
+    sheetFlush.current = flush
+  }, [])
   const quiz = original.quiz
-  const placement = quiz.type === 'PLACEMENT'
   const courseQuiz = isCourseQuizType(quiz.type)
   const [settings, setSettings] = useState(baseline.settings)
   const [sections, setSections] = useState(baseline.sections)
@@ -39,24 +46,47 @@ export function useQuizEditor(initial: TeacherQuizEditor, onSaved: (message: str
     ? sections[0]?.questions[0]?.clientId ?? null : null)
   const [focusQuestion, setFocusQuestion] = useState(courseQuiz && initial.questions.length === 0)
   const [settingsOpen, setSettingsOpen] = useState(false)
-  const [chatOpen, setChatOpen] = useState(false)
-  const [chatMounted, setChatMounted] = useState(false)
+  const [layout] = useEditorLayout()
+  // As in the AI exam workspace, the assistant rests beside the sheet of a draft on a wide screen: a question or the
+  // settings take its place while they are open, and it comes back when they close, until the author closes it.
+  // It rests only where it sits beside the sheet: over a lesson or chapter quiz kept in the console it would cover the page.
+  const besideSheet = !courseQuiz || layout === 'workspace'
+  const [chatResting, setChatResting] = useState(() => access.canWrite && initial.quiz.status === 'DRAFT' && !isExamLocked(initial.quiz)
+    && window.matchMedia('(min-width: 1280px)').matches && besideSheet)
+  const [chatOpen, setChatOpen] = useState(chatResting && selectedId === null)
+  const [chatMounted, setChatMounted] = useState(chatResting)
+  const [restedBeside, setRestedBeside] = useState(besideSheet)
+  if (restedBeside !== besideSheet) {
+    setRestedBeside(besideSheet)
+    // Moved into the console while the editor is open: the assistant stops resting, as it would now cover the page.
+    if (!besideSheet) {
+      setChatOpen(false)
+      setChatResting(false)
+    }
+  }
   const [error, setError] = useState('')
   const [saving, setBusy] = useState(false)
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<QuizFieldError, string>>>({})
   const [ambiguousQuestionSave, setAmbiguousQuestionSave] = useState(false)
   const [publishConfirmOpen, setPublishConfirmOpen] = useState(false)
+  // Which kind of exam it is; a draft nobody sat can still become the other kind, from its settings.
+  const savedKind: AssessmentType = initial.quiz.type === 'EXAM' ? 'EXAM' : 'PLACEMENT'
+  const [kind, setKind] = useState(savedKind)
+  const [heldForSavedKind, setHeldForSavedKind] = useState<Pick<ExamSettings, 'practiceAllowed' | 'duration'> | null>(null)
   // Append only reloads a clean form, so the new snapshot is also the new baseline.
-  if (baseline.snapshot !== initial) {
+  if (loadedFrom !== initial) {
+    setLoadedFrom(initial)
     const next = editorBaseline(initial)
     setBaseline(next)
     setOriginal(initial)
     setSettings(next.settings)
     setSections(next.sections)
+    setKind(savedKind)
+    setHeldForSavedKind(null)
   }
   const busy = saving || refreshBlocked
   const { structureReadOnly } = baseline
-  const hasUnsavedChanges = JSON.stringify({ settings, sections }) !== baseline.signature
+  const hasUnsavedChanges = JSON.stringify({ settings, sections }) !== baseline.signature || (!courseQuiz && kind !== savedKind)
   const settingsLocked = isExamLocked(quiz)
   const published = quiz.status !== 'DRAFT'
   const canEditContent = access.canWrite && !settingsLocked && !published && !ambiguousQuestionSave
@@ -68,29 +98,36 @@ export function useQuizEditor(initial: TeacherQuizEditor, onSaved: (message: str
   const importBlockedReason = appendBlockedReason || (structureReadOnly ? 'Cấu trúc bài này đang ở chế độ chỉ xem.' : '')
 
   function selectPaperItem(id: string, focus = false) {
-    if (!placement) {
-      setSettingsOpen(false)
-      setChatOpen(false)
-    }
+    setSettingsOpen(false)
+    setChatOpen(false)
     setSelectedId(id)
     setFocusQuestion(focus)
   }
 
+  /** The settings open in a dialog over the editor: the question or the assistant beside the sheet stays as it is. */
   function showSettings(open: boolean) {
-    if (open) {
-      if (!placement) setSelectedId(null)
-      setChatOpen(false)
-    }
     setSettingsOpen(open)
   }
 
   function toggleChat() {
     if (!chatOpen) {
-      if (!placement) setSelectedId(null)
+      setSelectedId(null)
       setSettingsOpen(false)
       setChatMounted(true)
     }
     setChatOpen(!chatOpen)
+    setChatResting(!chatOpen)
+  }
+
+  /** Closes the question beside the sheet; the assistant returns if it was resting there. */
+  function closePanel() {
+    setSelectedId(null)
+    if (chatResting && canEditContent) setChatOpen(true)
+  }
+
+  function closeChat() {
+    setChatOpen(false)
+    setChatResting(false)
   }
 
   function updateSettings<K extends keyof ExamSettings>(key: K, value: ExamSettings[K]) {
@@ -188,11 +225,22 @@ export function useQuizEditor(initial: TeacherQuizEditor, onSaved: (message: str
     if (entry) moveQuestion(entry.section.clientId, id, direction)
   }
 
-  function validateSave(publish: boolean): boolean {
+  /**
+   * The sheet saved its questions: they are the quiz's now, for the question list, the checks before publishing and the
+   * assistant. What is typed in the settings stays as it is.
+   */
+  function adoptSaved(saved: TeacherQuizEditor) {
+    const next = editorBaseline(saved)
+    setOriginal(saved)
+    setBaseline((current) => ({ ...next, settings: current.settings, signature: JSON.stringify({ settings: current.settings, sections: next.sections }) }))
+    setSections(next.sections)
+  }
+
+  function validateSave(publish: boolean, current = sections, saved = original): boolean {
     const settingsErrors = courseQuiz ? courseQuizFieldErrors(settings) : {}
     const settingsError = courseQuiz
       ? Object.values(settingsErrors)[0]
-      : validateExamSettings(settings, placement, quiz)
+      : validateExam(settings, kind, quiz)
     if (settingsError) {
       setFieldErrors(settingsErrors)
       setError(courseQuiz ? 'Vui lòng kiểm tra các trường được đánh dấu.' : settingsError)
@@ -201,7 +249,7 @@ export function useQuizEditor(initial: TeacherQuizEditor, onSaved: (message: str
     }
 
     if (canEditContent) {
-      const problem = quizQuestionProblem(sections, original, { publish, placement, courseQuiz, fixedStructure: structureReadOnly })
+      const problem = quizQuestionProblem(current, saved, { publish, courseQuiz, fixedStructure: structureReadOnly })
       if (problem.message) {
         setFieldErrors({})
         setError(problem.message)
@@ -213,20 +261,36 @@ export function useQuizEditor(initial: TeacherQuizEditor, onSaved: (message: str
     return true
   }
 
+  /** Saves the form and, with `publish`, sends the quiz out. */
   async function save(publish: boolean) {
     if (!access.canWrite || busy || published || ambiguousQuestionSave || (publish && settingsLocked)) return
-    if (!validateSave(publish)) return
+    // Written on the sheet, the questions are saved with it: what is still typed but unsaved goes first.
+    let fromSheet: TeacherQuizEditor | null = null
+    if (canEditContent && sheetFlush.current) {
+      setBusy(true)
+      try {
+        fromSheet = await sheetFlush.current()
+      } finally {
+        setBusy(false)
+      }
+      if (!fromSheet) {
+        setError('Trang đề chưa lưu được. Xem thông báo dưới trang giấy rồi thử lại.')
+        return
+      }
+    }
+    if (!(fromSheet ? validateSave(publish, editorBaseline(fromSheet).sections, fromSheet) : validateSave(publish))) return
 
     setBusy(true)
     setError('')
     setFieldErrors({})
     const before = original
     try {
-      await updateTeacherQuiz(quiz.id, quizEditorUpdatePayload(settings, quiz.type, settingsLocked))
-      if (canEditContent) await saveQuizQuestions(before, sections, canEditQuestions, setSections)
+      await updateTeacherQuiz(quiz.id, courseQuiz ? quizEditorUpdatePayload(settings, quiz.type, settingsLocked)
+        : settingsLocked ? { title: settings.title.trim(), description: settings.description.trim() } : examSavePayload(settings, kind, quiz))
+      if (canEditContent && !fromSheet) await saveQuizQuestions(before, sections, canEditQuestions, setSections)
       if (publish) await publishTeacherQuiz(quiz.id)
       setOriginal(await getTeacherQuiz(quiz.id))
-      const label = courseQuiz ? 'quiz' : placement ? 'bài đánh giá đầu vào' : 'đề thi thử'
+      const label = courseQuiz ? 'quiz' : kind === 'PLACEMENT' ? 'đề đánh giá đầu vào' : 'đề thi thử'
       onSaved(publish ? `Đã lưu và xuất bản ${label}.` : `Đã lưu thay đổi ${label}.`)
     } catch (saveError) {
       if (saveError instanceof AmbiguousTeacherQuestionSaveError) {
@@ -256,12 +320,23 @@ export function useQuizEditor(initial: TeacherQuizEditor, onSaved: (message: str
     }
   }
 
-  const publishConfirmation = quizPublishConfirmation(quiz)
+  // A copy sent to another kind or course is published as a quiz of its own, so it replaces nothing.
+  const targetChanged = !courseQuiz && (kind !== savedKind || (Boolean(settings.courseId) && settings.courseId !== quiz.courseId))
+  const publishConfirmation = targetChanged ? null : quizPublishConfirmation(quiz)
 
+  /** Publishing stops to ask only when the quiz takes the place of one learners are using. */
   function requestPublish() {
     if (!access.canWrite || busy || published || ambiguousQuestionSave || settingsLocked) return
-    if (!validateSave(true)) return
+    // Written on the sheet, the checks run in save, once the sheet is saved.
+    if (!sheetFlush.current && !validateSave(true)) return
+    const unanswerable = !courseQuiz && kind === 'PLACEMENT' ? numbered.find(({ question }) => !isAnswerable(question.questionType)) : undefined
+    if (unanswerable) {
+      setError('Đề đánh giá đầu vào chưa nhận câu tự luận hay trả lời ngắn. Đổi loại câu hỏi, hoặc đổi loại đề thành thi thử trong Thiết lập.')
+      selectPaperItem(unanswerable.question.clientId)
+      return
+    }
     if (publishConfirmation) {
+      setError('')
       setPublishConfirmOpen(true)
       return
     }
@@ -276,16 +351,34 @@ export function useQuizEditor(initial: TeacherQuizEditor, onSaved: (message: str
     }
   }
 
+  function updateKind(next: AssessmentType) {
+    if (next === kind) return
+    setKind(next)
+    const defaults = withKindDefaults(settings, next)
+    if (next !== savedKind) {
+      setHeldForSavedKind({ practiceAllowed: settings.practiceAllowed, duration: settings.duration })
+      setSettings(defaults)
+      return
+    }
+    // Back on the saved kind, what picking the other kind changed returns to what the form held before.
+    const held = heldForSavedKind ?? baseline.settings
+    setSettings({
+      ...defaults,
+      practiceAllowed: held.practiceAllowed,
+      duration: defaults.duration === settings.duration ? settings.duration : held.duration,
+    })
+  }
+
   function cancelPublish() {
     if (!busy) setPublishConfirmOpen(false)
   }
 
   return {
-    quiz, placement, courseQuiz, settings, sections, numbered, selectedId, setSelectedId, focusQuestion, settingsOpen, showSettings,
-    chatOpen, chatMounted, setChatOpen, toggleChat, error, busy, setBusy, fieldErrors, ambiguousQuestionSave,
-    settingsLocked, published, canEditContent, canEditQuestions, importBlockedReason, appendBlockedReason,
+    quiz, courseQuiz, kind, updateKind, settings, sections, numbered, selectedId, setSelectedId, focusQuestion, settingsOpen, showSettings,
+    chatOpen, chatMounted, closeChat, closePanel, toggleChat, error, busy, setBusy, fieldErrors, ambiguousQuestionSave,
+    settingsLocked, published, canEditContent, canEditQuestions, hasUnsavedChanges, importBlockedReason, appendBlockedReason,
     publishConfirmation, publishConfirmOpen, requestPublish, confirmPublish, cancelPublish,
     selectPaperItem, updateSettings, updateSection, updateQuestion, addSection, addQuestion, deleteQuestion,
-    moveSection, removeSection, moveQuestion, reorderQuestion, shiftQuestion, save,
+    moveSection, removeSection, moveQuestion, reorderQuestion, shiftQuestion, save, adoptSaved, attachSheet,
   }
 }

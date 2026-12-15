@@ -1,3 +1,4 @@
+import { signIn } from './support/sign-in'
 import { expect, type Page } from '@playwright/test'
 import type { UserRole } from '../../src/services/userService'
 import type { TeacherQuizRecord, TeacherQuizQuestion, TeacherQuizType, TeacherQuizSection } from '../../src/services/teacherQuizService'
@@ -42,7 +43,7 @@ const question = (): TeacherQuizQuestion => ({
 /** Browser tests with BE-shaped, fail-closed fixtures; never a live BE authorization test. */
 export async function installQuizFixture(page: Page, role: UserRole, { authenticated = true, trackLessonProgress = false } = {}) {
   const state = {
-    role, deniedQuiz: '', denyNextWrite: false, denyNextOrder: false, nextQuestion: 2,
+    role, sessionToken: quizToken(role), deniedQuiz: '', denyNextWrite: false, denyNextOrder: false, nextQuestion: 2,
     denyWriteStatus: 403, denyWriteMessage: 'Không có quyền ghi quiz.',
     requests: [] as Array<{ method: string; path: string; query: string; body: Record<string, unknown>; role: string }>,
     unmatched: [] as string[], pageErrors: [] as string[],
@@ -71,9 +72,6 @@ export async function installQuizFixture(page: Page, role: UserRole, { authentic
     return [{ ...state.quizzes[0], type: 'LESSON', locked, lockReason: locked ? 'LESSON_NOT_COMPLETED' : null }]
   }
   page.on('pageerror', error => state.pageErrors.push(error.message))
-  if (authenticated) await page.addInitScript((token) => {
-    if (!localStorage.getItem('hocluc.accessToken')) localStorage.setItem('hocluc.accessToken', token)
-  }, quizToken(role))
   await page.route('**/*', async route => {
     const request = route.request(), url = new URL(request.url()), path = url.pathname
     if (!path.startsWith('/api/')) {
@@ -113,6 +111,7 @@ export async function installQuizFixture(page: Page, role: UserRole, { authentic
     if (path === '/api/v1/notifications/unread-count') return answer({ unread: 0 })
     // No live notifications here: an empty answer stops the bell from following them.
     if (path === '/api/v1/notifications/stream') return route.fulfill({ status: 204 })
+    if (path === '/api/v1/availability-rounds/mine' && method === 'GET') return answer([])
     if (path === '/api/v1/live-classes' && method === 'GET') return answer([])
     if (path === '/api/v1/teacher/zoom' && method === 'GET') {
       return answer({ connected: false, zoomEmail: null, planType: null, zoomEnabled: false, status: null, lastError: null })
@@ -312,20 +311,47 @@ export async function installQuizFixture(page: Page, role: UserRole, { authentic
     if (match?.[2] === 'labels' && method === 'GET') {
       return answer({ labels: [], patterns: [], status: null, progress: null })
     }
+    // The assistant rests beside a draft's sheet and lists its conversations: none here.
+    if (path === '/api/v1/ai-assistant/conversations' && method === 'GET') {
+      return answer({ content: [], pageNumber: 0, pageSize: 20, totalElements: 0, totalPages: 0, last: true })
+    }
     state.unmatched.push(`${method} ${path}`)
     return answer(null, 501, 'Fixture has no handler')
   })
+  if (authenticated) await signIn(page, () => state.sessionToken)
   return state
 }
 
 /** Waits until a quiz editor has loaded its quiz: its top bar then offers the settings. */
 export async function waitForEditor(page: Page) {
-  await expect(page.getByRole('button', { name: 'Thiết lập', exact: true })).toBeVisible()
+  await expect(page.getByRole('menubar').getByRole('menuitem', { name: 'Tệp', exact: true })).toBeVisible()
 }
 
-/** Every quiz editor keeps its settings in a side panel; open it before touching a setting. */
+/**
+ * An item of the editor's menus (Tệp, Xem, Công cụ), with its menu opened: saving, publishing, the settings and the
+ * tools are there, as in the AI exam workspace. Close the menu with `closeEditorMenu` when the item is only read.
+ */
+export async function editorMenuItem(page: Page, menu: 'Tệp' | 'Xem' | 'Công cụ', name: string | RegExp) {
+  const trigger = page.getByRole('menubar').getByRole('menuitem', { name: menu, exact: true })
+  if (await trigger.getAttribute('aria-expanded') !== 'true') await trigger.click()
+  return page.getByRole('menu').getByRole('menuitem', { name, exact: true })
+}
+
+export async function closeEditorMenu(page: Page) {
+  await page.keyboard.press('Escape')
+}
+
+export async function saveEditor(page: Page) {
+  await (await editorMenuItem(page, 'Tệp', 'Lưu thay đổi')).click()
+}
+
+export async function publishEditor(page: Page) {
+  await (await editorMenuItem(page, 'Tệp', 'Lưu và xuất bản')).click()
+}
+
+/** Every quiz editor keeps its settings in a dialog, opened from the Công cụ menu; open it before touching a setting. */
 export async function openEditorSettings(page: Page) {
-  await page.getByRole('button', { name: 'Thiết lập', exact: true }).click()
+  await (await editorMenuItem(page, 'Công cụ', 'Thiết lập…')).click()
 }
 
 /**

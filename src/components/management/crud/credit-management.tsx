@@ -186,19 +186,19 @@ function PackDialog({ pack, onClose, onSaved }: { pack: CreditPack | null; onClo
         {error && <Notice tone="danger">{error}</Notice>}
         <div className="grid grid-cols-2 gap-4">
           <Field label="Mã">
-            <input name="code" required maxLength={50} pattern="[A-Za-z0-9_-]+" defaultValue={pack?.code} className={fieldControlClass} />
+            <input name="code" required maxLength={50} pattern="[A-Za-z0-9_-]+" defaultValue={pack?.code} className={fieldControlClass} placeholder="Ví dụ: GOI_100" />
           </Field>
           <Field label="Tên">
-            <input name="name" required maxLength={200} defaultValue={pack?.name} className={fieldControlClass} />
+            <input name="name" required maxLength={200} defaultValue={pack?.name} className={fieldControlClass} placeholder="Nhập tên gói" />
           </Field>
           <Field label={`Số ${CREDIT_UNIT}`}>
-            <input name="credits" type="number" required min={1} max={1000000} defaultValue={pack?.credits} className={fieldControlClass} />
+            <input name="credits" type="number" required min={1} max={1000000} defaultValue={pack?.credits} className={fieldControlClass} placeholder="Ví dụ: 100" />
           </Field>
           <Field label="Giá (VNĐ)">
-            <input name="price" type="number" required min={1000} step={1000} defaultValue={pack?.price} className={fieldControlClass} />
+            <input name="price" type="number" required min={1000} step={1000} defaultValue={pack?.price} className={fieldControlClass} placeholder="Ví dụ: 50000" />
           </Field>
           <Field label="Thứ tự hiển thị">
-            <input name="displayOrder" type="number" defaultValue={pack?.displayOrder ?? 0} className={fieldControlClass} />
+            <input name="displayOrder" type="number" defaultValue={pack?.displayOrder ?? 0} className={fieldControlClass} placeholder="Ví dụ: 1" />
           </Field>
         </div>
         <label className="flex items-center gap-2 text-sm text-text-primary">
@@ -397,7 +397,7 @@ function AdjustDialog({ studentId, onClose, onDone }: { studentId: string; onClo
         {error && <Notice tone="danger">{error}</Notice>}
         <div className="grid grid-cols-2 gap-4">
           <Field label={`Số ${CREDIT_UNIT}`} hint="Số âm để trừ.">
-            <input name="amount" type="number" required step={1} className={fieldControlClass} />
+            <input name="amount" type="number" required step={1} className={fieldControlClass} placeholder="Ví dụ: 50" />
           </Field>
           <Field label="Loại">
             <select name="bucket" defaultValue="BONUS" className={fieldControlClass}>
@@ -407,7 +407,7 @@ function AdjustDialog({ studentId, onClose, onDone }: { studentId: string; onClo
           </Field>
         </div>
         <Field label="Lý do">
-          <input name="reason" required maxLength={500} className={fieldControlClass} />
+          <input name="reason" required maxLength={500} className={fieldControlClass} placeholder="Nhập lý do" />
         </Field>
       </div>
     </ConsoleDialog>
@@ -470,10 +470,10 @@ function GrantDialog({ onClose, onDone }: { onClose: () => void; onDone: () => v
         ) : (
           <div className="grid grid-cols-2 gap-4">
             <Field label={`Số ${CREDIT_UNIT} mỗi người`}>
-              <input name="amount" type="number" required min={1} max={10000} defaultValue={50} className={fieldControlClass} />
+              <input name="amount" type="number" required min={1} max={10000} defaultValue={50} className={fieldControlClass} placeholder="Ví dụ: 50" />
             </Field>
             <Field label="Hiệu lực (ngày)">
-              <input name="validDays" type="number" required min={1} max={3650} defaultValue={180} className={fieldControlClass} />
+              <input name="validDays" type="number" required min={1} max={3650} defaultValue={180} className={fieldControlClass} placeholder="Ví dụ: 180" />
             </Field>
           </div>
         )}

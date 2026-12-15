@@ -1,33 +1,56 @@
-import { FilterToolbar } from '../../components/console/filter-toolbar'
+import { useState } from 'react'
+import { ConsoleTabs, ConsoleTabsContent, ConsoleTabsList, ConsoleTabsTrigger } from '../../components/console/tabs'
+import TeacherAvailabilityRegistration from '../../components/teacher/TeacherAvailabilityRegistration'
 import Notice from '../../components/console/notice'
+import TeacherScheduleMakeups from '../../components/teacher/booking/TeacherScheduleMakeups'
 import TeacherPageHeader from '../../components/teacher/TeacherPageHeader'
 import TeacherNextClassCard from '../../components/teacher/TeacherNextClassCard'
 import TeacherTodoPanel from '../../components/teacher/TeacherTodoPanel'
 import TeacherZoomCard from '../../components/teacher/TeacherZoomCard'
 import TeacherClassDetailDialog from '../../components/teacher/TeacherClassDetailDialog'
+import TeacherMoveClassDialog from '../../components/teacher/TeacherMoveClassDialog'
+import TeacherCancelClassDialog from '../../components/teacher/TeacherCancelClassDialog'
 import ScheduleResourceState from '../../components/console/schedule/schedule-resource-state'
 import WeekNavigator from '../../components/console/schedule/week-navigator'
 import LiveScheduleSkeleton from '../../components/console/schedule/live-schedule-skeleton'
 import LiveWeekGrid from '../../components/console/schedule/live-week-grid'
+import LiveClassListView from '../../components/console/schedule/live-class-list-view'
+import ScheduleViewToggle from '../../components/console/schedule/schedule-view-toggle'
 import LiveClassContentDialog from '../../components/console/schedule/live-class-content-dialog'
+import { FilterToolbar } from '../../components/console/filter-toolbar'
 import { useTeacherSchedule } from '../../hooks/useTeacherSchedule'
 import { formatWeekRangeLabel } from '../../lib/liveScheduleFormat'
+import { teacherNeedsZoom, type ConsoleLiveClass } from '../../services/liveClassService'
 
 export default function TeacherSchedulePage() {
   const t = useTeacherSchedule()
+  const [view, setView] = useState<'week' | 'list'>('list')
   const weekLabel = formatWeekRangeLabel(t.weekStart)
-  const zoomMissing = Boolean(t.zoomAccount?.zoomEnabled && !t.zoomAccount?.connected)
+  const zoomMissing = teacherNeedsZoom(t.zoomAccount)
+  const startLabelOf = (liveClass: ConsoleLiveClass) =>
+    t.canOpenClass(liveClass) ? 'Vào dạy' : t.openFromText(liveClass)
 
   return (
     <div className="space-y-5">
       <TeacherPageHeader title="Lịch dạy" />
+      <ConsoleTabs defaultValue={new URLSearchParams(window.location.search).has('availabilityRound') ? 'availability' : 'teaching'}>
+        <ConsoleTabsList aria-label="Lịch giảng viên">
+          <ConsoleTabsTrigger value="teaching">Lịch dạy</ConsoleTabsTrigger>
+          <ConsoleTabsTrigger value="availability">Đăng ký lịch rảnh</ConsoleTabsTrigger>
+        </ConsoleTabsList>
+        <ConsoleTabsContent value="availability"><TeacherAvailabilityRegistration /></ConsoleTabsContent>
+        <ConsoleTabsContent value="teaching">
 
       {t.notice && <Notice tone="info">{t.notice}</Notice>}
 
       {t.status === 'loading' ? (
         <LiveScheduleSkeleton variant="teacher" />
       ) : (
-        <ScheduleResourceState status={t.status} errorMessage={t.errorMessage || 'Không tải được lịch dạy.'} onRetry={t.reloadAll}>
+        <ScheduleResourceState
+          status={t.status}
+          errorMessage={t.errorMessage || 'Không tải được lịch dạy.'}
+          onRetry={t.reloadAll}
+        >
           {t.errorMessage && <Notice tone="danger">{t.errorMessage}</Notice>}
 
           {t.nextClass && (
@@ -35,6 +58,8 @@ export default function TeacherSchedulePage() {
               liveClass={t.nextClass}
               nowMs={t.nowMs}
               busy={t.busy}
+              canStart={t.canOpenClass(t.nextClass)}
+              startLabel={startLabelOf(t.nextClass)}
               zoomMissing={zoomMissing}
               onOpenContent={() => t.setContentTarget(t.nextClass)}
               onStart={() => void t.handleStart(t.nextClass!)}
@@ -49,10 +74,10 @@ export default function TeacherSchedulePage() {
                   label={weekLabel}
                   onPrev={t.goPrevWeek}
                   onNext={t.goNextWeek}
-                  onThisWeek={t.goThisWeek}
                 />
+                <ScheduleViewToggle view={view} onChange={setView} />
               </FilterToolbar>
-              <LiveWeekGrid
+              {view === 'week' ? <LiveWeekGrid
                 bare
                 weekStart={t.weekStart}
                 classes={t.weekClasses}
@@ -60,7 +85,7 @@ export default function TeacherSchedulePage() {
                 onSelect={(item) => t.setSelectedClass(item)}
                 mode="teacher"
                 showLegend={false}
-              />
+              /> : <LiveClassListView classes={t.weekClasses} selectedId={t.selectedClass?.id} onSelect={t.setSelectedClass} />}
             </section>
             <div className="flex w-full shrink-0 flex-col gap-5 lg:w-[320px]">
               <TeacherZoomCard
@@ -69,6 +94,7 @@ export default function TeacherSchedulePage() {
                 busy={t.zoomBusy}
                 onConnect={() => void t.handleConnectZoom()}
                 onDisconnect={() => void t.handleDisconnectZoom()}
+                onUseForClasses={(use) => void t.handleZoomForClasses(use)}
               />
               <TeacherTodoPanel
                 todos={t.todos}
@@ -79,11 +105,19 @@ export default function TeacherSchedulePage() {
         </ScheduleResourceState>
       )}
 
+      <TeacherScheduleMakeups onBooked={t.reloadAll} />
+
       {t.selectedClass && (
         <TeacherClassDetailDialog
           liveClass={t.selectedClass}
           nowMs={t.nowMs}
           busy={t.busy}
+          canStart={t.canOpenClass(t.selectedClass)}
+          startLabel={startLabelOf(t.selectedClass)}
+          canMove={t.canMoveClass(t.selectedClass)}
+          canCancel={t.canCancelClass(t.selectedClass)}
+          moveDeadlineText={t.moveDeadlineText(t.selectedClass)}
+          makeupDays={t.makeupDays}
           onClose={() => t.setSelectedClass(null)}
           onStart={() => void t.handleStart(t.selectedClass!)}
           onEnd={() => void t.handleEnd(t.selectedClass!)}
@@ -92,6 +126,39 @@ export default function TeacherSchedulePage() {
             t.setSelectedClass(null)
             t.setContentTarget(target)
           }}
+          onMove={() => {
+            const target = t.selectedClass
+            t.setSelectedClass(null)
+            if (target) t.openMove(target)
+          }}
+          onCancel={() => {
+            const target = t.selectedClass
+            t.setSelectedClass(null)
+            if (target) t.openCancel(target)
+          }}
+        />
+      )}
+
+      {t.moveTarget && t.rules && (
+        <TeacherMoveClassDialog
+          liveClass={t.moveTarget}
+          rules={t.rules}
+          busy={t.busy}
+          errorMessage={t.moveError}
+          onClose={t.closeMove}
+          onSubmit={t.runMove}
+        />
+      )}
+
+      {t.cancelTarget && (
+        <TeacherCancelClassDialog
+          liveClass={t.cancelTarget}
+          late={t.isLateCancel(t.cancelTarget)}
+          makeupDays={t.makeupDays}
+          busy={t.busy}
+          errorMessage={t.cancelError}
+          onClose={t.closeCancel}
+          onSubmit={t.runCancel}
         />
       )}
 
@@ -105,6 +172,8 @@ export default function TeacherSchedulePage() {
           }}
         />
       )}
+        </ConsoleTabsContent>
+      </ConsoleTabs>
     </div>
   )
 }

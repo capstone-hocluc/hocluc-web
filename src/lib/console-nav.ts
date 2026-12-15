@@ -2,10 +2,11 @@ import type { UserRole } from '../services/userService'
 import {
   BookOpen,
   BookOpenCheck,
+  BarChart3,
   CalendarDays,
+  CalendarPlus,
   ClipboardCheck,
   ClipboardList,
-  Clock3,
   FileQuestion,
   GraduationCap,
   Layers3,
@@ -13,9 +14,14 @@ import {
   ListTree,
   MailQuestion,
   ShoppingCart,
+  Sliders,
   Sparkles,
+  Star,
+  Target,
+  TrendingUp,
   UserCog,
   UserRound,
+  Video,
 } from '../components/console/icons'
 import type { NavEntry, NavIcon, NavSection } from '../components/console/layout/nav-types'
 import { SOLUTION_QUEUE } from '../data/console-mock'
@@ -27,7 +33,15 @@ import { can, type Permission } from './permissions'
 // sidebar from here and the router refuses pages that are not listed for the role.
 // Like permissions.ts this is display logic only: the backend's @PreAuthorize rules decide.
 
-export type NavGroupId = 'overview' | 'operations' | 'classes' | 'learners' | 'training' | 'support' | 'system'
+export type NavGroupId =
+  | 'overview'
+  | 'operations'
+  | 'classes'
+  | 'learners'
+  | 'training'
+  | 'support'
+  | 'system'
+  | 'settings'
 
 export type NavBadgeKey = 'solutionQueue' | 'mentorAsk'
 
@@ -67,6 +81,7 @@ const GROUP_LABELS: Record<NavGroupId, string | null> = {
   training: 'Đào tạo',
   support: 'Hỗ trợ',
   system: 'Hệ thống',
+  settings: 'Cấu hình hệ thống',
 }
 
 // From the work a role does every day down to what it opens now and then: the courses, tests and question bank first,
@@ -80,6 +95,7 @@ const GROUP_ORDER: NavGroupId[] = [
   'operations',
   'support',
   'system',
+  'settings',
 ]
 
 // Within a group, entries keep this order: the most used first. A host precedes its tabs.
@@ -92,7 +108,17 @@ const CONSOLE_NAV: ConsoleNavItem[] = [
     group: 'operations',
     permission: 'SCHEDULE_READ',
     writePermission: 'SCHEDULE_WRITE',
-    roles: ['STAFF', 'MANAGER'],
+    roles: ['STAFF', 'MANAGER', 'ADMINISTRATOR'],
+  },
+  // The weekly live program on the scheduling screen replaced the claim board, the slot templates and
+  // the quota screen in the live flow. Their routes still resolve; the menu no longer links to them.
+  {
+    page: 'live-kpi',
+    label: 'KPI giảng viên',
+    icon: BarChart3,
+    group: 'operations',
+    permission: 'SCHEDULE_READ',
+    roles: ['STAFF', 'MANAGER', 'ADMINISTRATOR'],
   },
   {
     page: 'chat-queue',
@@ -121,9 +147,18 @@ const CONSOLE_NAV: ConsoleNavItem[] = [
     roles: ['TEACHER'],
   },
   {
-    page: 'availability',
-    label: 'Giờ rảnh',
-    icon: Clock3,
+    page: 'live-booking',
+    tabOf: 'schedule',
+    label: 'Nhận ca',
+    icon: CalendarPlus,
+    group: 'classes',
+    permission: 'COURSE_READ',
+    roles: ['TEACHER'],
+  },
+  {
+    page: 'kpi',
+    label: 'Chỉ số dạy',
+    icon: BarChart3,
     group: 'classes',
     permission: 'COURSE_READ',
     roles: ['TEACHER'],
@@ -157,10 +192,19 @@ const CONSOLE_NAV: ConsoleNavItem[] = [
     writePermission: 'ORDER_WRITE',
   },
   {
+    // Money in only: paid course and Star-pack orders. Staff reads orders but never revenue totals.
+    page: 'revenue',
+    label: 'Doanh thu',
+    icon: TrendingUp,
+    group: 'learners',
+    permission: 'ORDER_READ',
+    roles: ['ADMINISTRATOR', 'MANAGER'],
+  },
+  {
     page: 'credits',
     tabOf: 'orders',
-    label: 'Sao',
-    tabLabel: 'Sao',
+    label: 'Star',
+    tabLabel: 'Star',
     icon: Sparkles,
     group: 'learners',
     permission: 'ORDER_READ',
@@ -177,11 +221,31 @@ const CONSOLE_NAV: ConsoleNavItem[] = [
     writePermission: 'COURSE_WRITE',
   },
   {
+    page: 'learning-goals',
+    label: 'Trường và ngành',
+    icon: GraduationCap,
+    group: 'training',
+    permission: 'USER_MANAGE',
+    writePermission: 'USER_MANAGE',
+    roles: ['ADMINISTRATOR'],
+  },
+  {
     // The old subject page is the merged course screen itself, so it has no tab of its own.
     page: 'categories',
     tabOf: 'courses',
     label: 'Môn học',
     icon: Layers3,
+    group: 'training',
+    permission: 'COURSE_READ',
+    writePermission: 'COURSE_WRITE',
+    roles: ['ADMINISTRATOR', 'STAFF', 'MANAGER'],
+  },
+  {
+    page: 'video-library',
+    tabOf: 'courses',
+    label: 'Thư viện video',
+    tabLabel: 'Thư viện video',
+    icon: Video,
     group: 'training',
     permission: 'COURSE_READ',
     writePermission: 'COURSE_WRITE',
@@ -199,6 +263,28 @@ const CONSOLE_NAV: ConsoleNavItem[] = [
     roles: ['ADMINISTRATOR', 'STAFF', 'MANAGER'],
   },
   {
+    page: 'course-labels',
+    tabOf: 'courses',
+    label: 'Loại khóa',
+    tabLabel: 'Loại khóa',
+    icon: Layers3,
+    group: 'training',
+    permission: 'COURSE_READ',
+    writePermission: 'COURSE_WRITE',
+    roles: ['ADMINISTRATOR'],
+  },
+  {
+    page: 'course-tracks',
+    tabOf: 'courses',
+    label: 'Hướng lộ trình',
+    tabLabel: 'Hướng lộ trình',
+    icon: Target,
+    group: 'training',
+    permission: 'COURSE_READ',
+    writePermission: 'COURSE_WRITE',
+    roles: ['ADMINISTRATOR'],
+  },
+  {
     page: 'quizzes',
     label: 'Bài kiểm tra',
     tabLabel: 'Bài học / chương',
@@ -208,10 +294,10 @@ const CONSOLE_NAV: ConsoleNavItem[] = [
     writePermission: 'QUIZ_WRITE',
   },
   {
+    // Old addresses only: placement tests are listed with the mock exams, so this page has no tab of its own.
     page: 'placements',
     tabOf: 'quizzes',
-    label: 'Đánh giá đầu vào',
-    tabLabel: 'Đánh giá đầu vào',
+    label: 'Đề thi',
     icon: ClipboardCheck,
     group: 'training',
     permission: 'QUIZ_WRITE',
@@ -221,8 +307,8 @@ const CONSOLE_NAV: ConsoleNavItem[] = [
   {
     page: 'mock-exams',
     tabOf: 'quizzes',
-    label: 'Bài thi thử',
-    tabLabel: 'Thi thử',
+    label: 'Đề thi',
+    tabLabel: 'Đề thi',
     icon: ClipboardCheck,
     group: 'training',
     permission: 'QUIZ_READ',
@@ -293,7 +379,6 @@ const CONSOLE_NAV: ConsoleNavItem[] = [
     group: 'support',
     permission: 'REVIEW_QUEUE_HANDLE',
     roles: ['MENTOR'],
-    soon: true,
   },
   {
     page: 'users',
@@ -302,6 +387,55 @@ const CONSOLE_NAV: ConsoleNavItem[] = [
     group: 'system',
     permission: ['USER_MANAGE', 'USER_READ'],
     writePermission: 'USER_MANAGE',
+  },
+  {
+    page: 'confidence-settings',
+    label: 'Ngưỡng AI',
+    icon: Sliders,
+    group: 'settings',
+    roles: ['ADMINISTRATOR'],
+  },
+  {
+    page: 'credit-settings',
+    label: 'Giá và Star',
+    icon: Star,
+    group: 'settings',
+    roles: ['ADMINISTRATOR'],
+  },
+  {
+    page: 'live-class-settings',
+    label: 'Cài đặt lớp trực tuyến',
+    icon: Video,
+    group: 'settings',
+    roles: ['ADMINISTRATOR'],
+  },
+  {
+    page: 'zoom-settings',
+    label: 'Zoom',
+    icon: CalendarDays,
+    group: 'settings',
+    roles: ['ADMINISTRATOR'],
+  },
+  {
+    page: 'email-settings',
+    label: 'Email',
+    icon: MailQuestion,
+    group: 'settings',
+    roles: ['ADMINISTRATOR'],
+  },
+  {
+    page: 'sepay-settings',
+    label: 'SePay',
+    icon: ShoppingCart,
+    group: 'settings',
+    roles: ['ADMINISTRATOR'],
+  },
+  {
+    page: 'ai-settings',
+    label: 'Cấu hình AI',
+    icon: Sparkles,
+    group: 'settings',
+    roles: ['ADMINISTRATOR'],
   },
   {
     page: 'audit-log',
@@ -320,7 +454,10 @@ function allows(role: UserRole, item: ConsoleNavItem) {
 
 /** Feature flags and unfinished pages decide what is offered; a hidden page keeps its own gate. */
 function isOffered(item: ConsoleNavItem) {
-  return (!item.featureFlag || isFeatureEnabled(item.featureFlag)) && (!item.soon || isFeatureEnabled('unfinishedPages'))
+  return (
+    (!item.featureFlag || isFeatureEnabled(item.featureFlag)) &&
+    (!item.soon || isFeatureEnabled('unfinishedPages'))
+  )
 }
 
 /** The entry a role reaches a page through, ignoring feature flags (a hidden page keeps its own gate). */
@@ -365,7 +502,11 @@ export interface PageTab {
 export function pageTabs(role: UserRole, page: string): PageTab[] {
   const host = sidebarPage(role, page)
   const tabs = CONSOLE_NAV.filter(
-    (item) => (item.page === host || item.tabOf === host) && item.tabLabel && allows(role, item) && isOffered(item)
+    (item) =>
+      (item.page === host || item.tabOf === host) &&
+      item.tabLabel &&
+      allows(role, item) &&
+      isOffered(item)
   )
   return tabs.length > 1 ? tabs.map((item) => ({ page: item.page, label: item.tabLabel! })) : []
 }
@@ -373,7 +514,9 @@ export function pageTabs(role: UserRole, page: string): PageTab[] {
 /** A page as a shortcut elsewhere (the dashboard), also when the sidebar reaches it through a tab. */
 export function findNavEntry(role: UserRole, page: string): NavEntry | null {
   const item = findNavItem(role, page)
-  return item && isOffered(item) ? { key: item.page, title: navLabel(role, item), icon: item.icon } : null
+  return item && isOffered(item)
+    ? { key: item.page, title: navLabel(role, item), icon: item.icon }
+    : null
 }
 
 export interface ConsoleNavGroup {
@@ -384,13 +527,11 @@ export interface ConsoleNavGroup {
 
 export function buildNav(role: UserRole): ConsoleNavGroup[] {
   const visible = CONSOLE_NAV.filter((item) => !item.tabOf && allows(role, item) && isOffered(item))
-  return GROUP_ORDER
-    .map((id) => ({
-      id,
-      label: GROUP_LABELS[id],
-      items: visible.filter((item) => item.group === id),
-    }))
-    .filter((group) => group.items.length > 0)
+  return GROUP_ORDER.map((id) => ({
+    id,
+    label: GROUP_LABELS[id],
+    items: visible.filter((item) => item.group === id),
+  })).filter((group) => group.items.length > 0)
 }
 
 /** Pending counts shown next to menu entries. Only queues that have data behind them get a number. */

@@ -133,6 +133,7 @@ function FigureDialog({ initial, figure, onCancel, onSave, onDelete }: ChartFigu
           spellCheck={false}
           onChange={(event) => setTitle(event.currentTarget.value)}
           className={fieldControlClass}
+          placeholder="Nhập tiêu đề"
         />
       </Field>
       <Slider

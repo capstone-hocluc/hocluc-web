@@ -50,15 +50,16 @@ export interface LiveReading {
 const LOG_KEPT = 60
 
 export const STAGE_LABELS: Record<BankIngestStage, string> = {
-  QUEUED: 'Hàng chờ',
+  QUEUED: 'Đang chờ',
   STRUCTURE: 'Đọc cấu trúc đề',
   QUESTIONS: 'Đọc câu hỏi',
-  KEY_TABLE: 'Đọc bảng đáp án trong đề',
-  REVIEW: 'Gemini soát và Luna đọc lại',
+  KEY_TABLE: 'Đọc bảng đáp án',
+  REVIEW: 'Soát lại',
   FIGURES: 'Cắt hình',
   KEY: 'Ghép đáp án',
-  STORE: 'Lưu và lọc câu trùng',
-  LABEL: 'Gán nhãn bằng Jev',
+  STORE: 'Lưu câu hỏi',
+  LABEL: 'Thêm nhãn',
+  SOLVE: 'AI giải đề',
   DONE: 'Xong',
 }
 
@@ -166,7 +167,7 @@ export function applyEvent(state: LiveReading, event: BankStreamEvent): LiveRead
         checking: checking ?? null,
         rewriting: rewriting ?? null,
         log: first
-          ? note(state, 'Gemini bắt đầu soát từng câu')
+          ? note(state, 'Bắt đầu soát lại')
           : newPerson
             ? note(state, `${needsPerson} câu chờ người duyệt bản đọc`, 'warning')
             : state.log,
@@ -178,7 +179,7 @@ export function applyEvent(state: LiveReading, event: BankStreamEvent): LiveRead
         ...state,
         labelled: event.data.labelled,
         labelTotal: event.data.labelTotal,
-        log: first ? note(state, `Jev gán nhãn ${event.data.labelTotal} câu`) : state.log,
+        log: first ? note(state, `Trợ lý phân loại thêm nhãn ${event.data.labelTotal} câu`) : state.log,
       }
     }
     case 'end': {

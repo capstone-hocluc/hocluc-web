@@ -24,3 +24,8 @@ export function roleHome(role: UserRole) {
 
 export const PERSONNEL_ROLES: readonly UserRole[] = ['ADMINISTRATOR', 'MANAGER', 'STAFF', 'TEACHER', 'MENTOR']
 
+/** The roles a viewer may give: a manager runs every account below administrator, as the backend enforces. */
+export function grantableRoles(viewerRole: UserRole | undefined): readonly UserRole[] {
+  return viewerRole === 'MANAGER' ? PERSONNEL_ROLES.filter((role) => role !== 'ADMINISTRATOR') : PERSONNEL_ROLES
+}
+

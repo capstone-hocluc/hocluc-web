@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { saveAnswer, submitAttempt, type QuizAttemptDetail } from '../services/assessmentService'
+import { saveAnswer, submitAttempt, type QuizAttemptDetail, type QuizQuestion, type SaveQuizAnswerRequest } from '../services/assessmentService'
+import { isMultipleChoice, pickedOptionIds } from '../lib/quiz-answers'
 import { accessTokenIdentity } from '../lib/api'
 import { getErrorMessage } from '../lib/errors'
 import { showErrorToast } from '../lib/toastBus'
@@ -12,7 +13,8 @@ import { showErrorToast } from '../lib/toastBus'
 export function useAttemptSession(onSubmitted: (attemptId: string) => void) {
   const [attempt, setAttempt] = useState<QuizAttemptDetail | null>(null)
   const [currentIndex, setCurrentIndex] = useState(0)
-  const [selectedAnswers, setSelectedAnswers] = useState<Record<string, string>>({})
+  // Options picked per question (one for a single-answer question); a question with none picked is left out.
+  const [selectedAnswers, setSelectedAnswers] = useState<Record<string, string[]>>({})
   const [savingQuestionIds, setSavingQuestionIds] = useState<Set<string>>(new Set())
   const [failedQuestionIds, setFailedQuestionIds] = useState<Set<string>>(new Set())
   const [showSubmitDialog, setShowSubmitDialog] = useState(false)
@@ -23,7 +25,7 @@ export function useAttemptSession(onSubmitted: (attemptId: string) => void) {
   const expiredRef = useRef(false)
   const mountedRef = useRef(false)
   const pendingSavesRef = useRef<Map<string, Promise<void>>>(new Map())
-  const failedAnswersRef = useRef<Map<string, string>>(new Map())
+  const failedAnswersRef = useRef<Map<string, SaveQuizAnswerRequest>>(new Map())
 
   useEffect(() => {
     mountedRef.current = true
@@ -32,9 +34,10 @@ export function useAttemptSession(onSubmitted: (attemptId: string) => void) {
 
   const hydrate = (attemptData: QuizAttemptDetail) => {
     setAttempt(attemptData)
-    const restored: Record<string, string> = {}
+    const restored: Record<string, string[]> = {}
     attemptData.answers.forEach((answer) => {
-      if (answer.selectedOptionId) restored[answer.questionId] = answer.selectedOptionId
+      const picked = pickedOptionIds(answer)
+      if (picked.length) restored[answer.questionId] = picked
     })
     setSelectedAnswers(restored)
     setCurrentIndex(0)
@@ -44,7 +47,8 @@ export function useAttemptSession(onSubmitted: (attemptId: string) => void) {
   const isActive = attempt?.status === 'IN_PROGRESS' && !expired
   const inputsDisabled = !isActive || submitting
 
-  const queueAnswer = (attemptId: string, questionId: string, optionId: string) => {
+  const queueAnswer = (attemptId: string, payload: SaveQuizAnswerRequest) => {
+    const { questionId } = payload
     const identity = accessTokenIdentity()
     const pending = pendingSavesRef.current
     failedAnswersRef.current.delete(questionId)
@@ -55,11 +59,11 @@ export function useAttemptSession(onSubmitted: (attemptId: string) => void) {
     const savePromise = (pending.get(questionId) ?? Promise.resolve())
       .then(async () => {
         if (pending.get(questionId) !== savePromise || accessTokenIdentity() !== identity) return
-        await saveAnswer(attemptId, { questionId, selectedOptionId: optionId })
+        await saveAnswer(attemptId, payload)
       })
       .catch((error) => {
         if (pending.get(questionId) !== savePromise || accessTokenIdentity() !== identity) return
-        failedAnswersRef.current.set(questionId, optionId)
+        failedAnswersRef.current.set(questionId, payload)
         if (!mountedRef.current) return
         setFailedQuestionIds(new Set(failedAnswersRef.current.keys()))
         showErrorToast(getErrorMessage(error))
@@ -77,17 +81,27 @@ export function useAttemptSession(onSubmitted: (attemptId: string) => void) {
     pending.set(questionId, savePromise)
   }
 
-  const selectOption = (questionId: string, optionId: string) => {
+  // A multiple-answer question sends every option still ticked, so unticking the last one saves it as unanswered.
+  const chooseOptions = (question: Pick<QuizQuestion, 'id' | 'questionType'>, optionIds: string[]) => {
     if (!attempt || inputsDisabled || submitInFlightRef.current || expiredRef.current) return
-    if (selectedAnswers[questionId] === optionId && !failedAnswersRef.current.has(questionId)) return
-    setSelectedAnswers((prev) => ({ ...prev, [questionId]: optionId }))
-    queueAnswer(attempt.attemptId, questionId, optionId)
+    const current = selectedAnswers[question.id] ?? []
+    const unchanged = current.length === optionIds.length && current.every((id) => optionIds.includes(id))
+    if (unchanged && !failedAnswersRef.current.has(question.id)) return
+    setSelectedAnswers((prev) => {
+      const next = { ...prev }
+      if (optionIds.length) next[question.id] = optionIds
+      else delete next[question.id]
+      return next
+    })
+    queueAnswer(attempt.attemptId, isMultipleChoice(question.questionType)
+      ? { questionId: question.id, selectedOptionIds: optionIds }
+      : { questionId: question.id, selectedOptionId: optionIds[0] ?? null })
   }
 
   const retryFailedAnswers = () => {
     if (!attempt || inputsDisabled || submitInFlightRef.current || expiredRef.current) return
-    for (const [questionId, optionId] of Array.from(failedAnswersRef.current.entries())) {
-      queueAnswer(attempt.attemptId, questionId, optionId)
+    for (const payload of Array.from(failedAnswersRef.current.values())) {
+      queueAnswer(attempt.attemptId, payload)
     }
   }
 
@@ -144,7 +158,7 @@ export function useAttemptSession(onSubmitted: (attemptId: string) => void) {
     submitting,
     showSubmitDialog,
     setShowSubmitDialog,
-    selectOption,
+    chooseOptions,
     retryFailedAnswers,
     retryExpiredSubmit: performSubmit,
     handleExpire,

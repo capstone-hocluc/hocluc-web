@@ -2,6 +2,7 @@ import { CONSOLE_LOGIN_PATH, isConsolePath } from './console-routes'
 import { purchaseLoginPath, safePurchaseReturnTo } from './purchaseSession'
 import { loginPathFor } from './auth-return-to'
 import { clearPendingAuthEmails } from './auth-email'
+import { withFallbackAuthLock } from './auth-session-lock'
 export const API_BASE_URL =
   import.meta.env.DEV && import.meta.env.VITE_DEV_API_PROXY === 'true'
     ? window.location.origin
@@ -16,9 +17,18 @@ const SESSION_GENERATION_KEY = 'hocluc.sessionGeneration'
 const SESSION_REVISION_KEY = 'hocluc.sessionRevision'
 const COOKIE_SESSION_BLOCKED_KEY = 'hocluc.cookieSessionBlocked'
 const REFRESH_PATH = '/api/v1/auth/refresh'
+let accessTokenInMemory: string | null = null
+localStorage.removeItem(ACCESS_TOKEN_KEY)
+localStorage.removeItem(REFRESH_TOKEN_KEY)
+window.addEventListener('storage', event => {
+  if (event.key === SESSION_GENERATION_KEY) {
+    accessTokenInMemory = null
+    authEpoch++
+    window.dispatchEvent(new Event(AUTH_TOKENS_EVENT))
+  }
+})
 let refreshPromise: Promise<string | null> | null = null
 let restorePromise: Promise<string | null> | null = null
-let authQueue: Promise<unknown> = Promise.resolve()
 let authEpoch = 0
 export const AUTH_TOKENS_EVENT = 'hocluc:tokens-changed'
 
@@ -28,9 +38,7 @@ export async function withAuthSessionLock<T>(operation: () => Promise<T>): Promi
   if (typeof navigator !== 'undefined' && navigator.locks) {
     return await navigator.locks.request('hocluc-token-refresh', operation)
   }
-  const queued = authQueue.then(operation, operation)
-  authQueue = queued.catch(() => undefined)
-  return queued
+  return withFallbackAuthLock(operation)
 }
 
 export function authSessionStamp() {
@@ -288,7 +296,7 @@ export async function requestBlob(
 }
 
 export function getAccessToken() {
-  return localStorage.getItem(ACCESS_TOKEN_KEY)
+  return accessTokenInMemory
 }
 
 export function setTokens({
@@ -302,7 +310,7 @@ export function setTokens({
     if (replaceSession || (previousIdentity && tokenIdentity(accessToken) !== previousIdentity)) {
       localStorage.setItem(SESSION_GENERATION_KEY, crypto.randomUUID())
     }
-    localStorage.setItem(ACCESS_TOKEN_KEY, accessToken)
+    accessTokenInMemory = accessToken
     localStorage.setItem(SESSION_REVISION_KEY, crypto.randomUUID())
     localStorage.removeItem(COOKIE_SESSION_BLOCKED_KEY)
   }
@@ -314,6 +322,7 @@ export function setTokens({
 export function clearTokens() {
   authEpoch++
   clearPendingAuthEmails()
+  accessTokenInMemory = null
   localStorage.removeItem(ACCESS_TOKEN_KEY)
   localStorage.removeItem(REFRESH_TOKEN_KEY)
   localStorage.setItem(COOKIE_SESSION_BLOCKED_KEY, '1')
@@ -401,7 +410,12 @@ export function restoreCookieSession(): Promise<string | null> {
   if (!restorePromise) {
     restorePromise = ensureFreshAccessToken(false, false).catch(error => {
       if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
-        clearTokens()
+        if (getAccessToken() || localStorage.getItem(SESSION_REVISION_KEY)) {
+          clearTokens()
+        } else {
+          // A guest's first cookie check must leave in-flight public requests valid.
+          localStorage.setItem(COOKIE_SESSION_BLOCKED_KEY, '1')
+        }
         return null
       }
       if (error instanceof ApiError && error.status === 409) return getAccessToken()
@@ -432,12 +446,9 @@ export async function ensureFreshAccessToken(
   if (token && !force && (expiresAt === null || expiresAt > Date.now() + 60_000)) return token
   if (!refreshPromise) {
     const generation = localStorage.getItem(SESSION_GENERATION_KEY)
-    const revision = localStorage.getItem(SESSION_REVISION_KEY)
     const run = async () => {
       if (generation !== localStorage.getItem(SESSION_GENERATION_KEY))
         throw new ApiError('Phiên đăng nhập đã thay đổi.', 409)
-      // A sibling tab may have rotated the cookie while we waited for the lock.
-      if (revision !== localStorage.getItem(SESSION_REVISION_KEY) && getAccessToken()) return getAccessToken()
       if (!getAccessToken() && localStorage.getItem(COOKIE_SESSION_BLOCKED_KEY)) return null
       return rotateCookieAccessToken()
     }

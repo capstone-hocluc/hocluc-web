@@ -48,7 +48,7 @@ export default function StatusPage({ tone, icon: Icon, code, title, description,
   )
 }
 
-/** A console URL that matches no screen at all. */
+/** A URL that matches no screen. */
 export function NotFoundStatusPage({ onHome }: { onHome: () => void }) {
   return (
     <StatusPage
@@ -60,7 +60,7 @@ export function NotFoundStatusPage({ onHome }: { onHome: () => void }) {
       actions={
         <Button onClick={onHome}>
           <ArrowLeft size={18} aria-hidden />
-          Về trang đăng nhập
+          Về trang chủ
         </Button>
       }
     />
@@ -104,7 +104,7 @@ export function MaintenanceStatusPage({ onRetry }: { onRetry: () => void }) {
 }
 
 /** The signed-in account has no role allowed in this part of the console. */
-export function NoAccessStatusPage({ onExit }: { onExit: () => void }) {
+export function NoAccessStatusPage({ onExit, onHome }: { onExit: () => void; onHome: () => void }) {
   return (
     <StatusPage
       tone="danger"
@@ -113,9 +113,10 @@ export function NoAccessStatusPage({ onExit }: { onExit: () => void }) {
       title="Bạn không có quyền truy cập"
       description="Tài khoản hiện tại không được phép mở khu vực quản lý này."
       actions={
-        <Button variant="danger" onClick={onExit}>
-          Đăng xuất
-        </Button>
+        <>
+          <Button onClick={onHome}>Về khu vực của tôi</Button>
+          <Button variant="danger" onClick={onExit}>Đăng xuất</Button>
+        </>
       }
     />
   )

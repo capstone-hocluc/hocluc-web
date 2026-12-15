@@ -11,8 +11,9 @@ import { Checkbox } from '../tailgrids/core/checkbox'
 import { Skeleton } from '../tailgrids/core/skeleton'
 import Notice from '../console/notice'
 import { useScheduleResource } from '../../hooks/useScheduleResource'
-import { PERSONNEL_ROLES } from '../../lib/role-home'
-import { subjectRows } from '../../lib/subject-rows'
+import { grantableRoles } from '../../lib/role-home'
+import { useCurrentUser } from '../../hooks/useCurrentUser'
+import { mainSubjects } from '../../lib/subject-rows'
 import { getCategories } from '../../services/categoryService'
 import { ROLE_LABELS, getErrorMessage } from './user-labels'
 
@@ -42,12 +43,13 @@ interface UserCreateDialogProps {
 }
 
 function UserCreateDialog({ open, accountType, onClose, onCreated }: UserCreateDialogProps) {
+  const { profile: viewer } = useCurrentUser()
   const [form, setForm] = useState<CreateUserForm>(() => emptyForm(accountType))
   const [mentorSubjects, setMentorSubjects] = useState<string[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const mentor = form.role === 'MENTOR'
-  const subjects = useScheduleResource(open && mentor ? 'create-user:subjects' : null, async () => subjectRows(await getCategories()))
+  const subjects = useScheduleResource(open && mentor ? 'create-user:subjects' : null, async () => mainSubjects(await getCategories()))
 
   const set = <K extends keyof CreateUserForm>(key: K, value: CreateUserForm[K]) =>
     setForm((current) => ({ ...current, [key]: value }))
@@ -113,44 +115,45 @@ function UserCreateDialog({ open, accountType, onClose, onCreated }: UserCreateD
         <div className="grid gap-4 sm:grid-cols-2">
           <TextField className="gap-2" required autoComplete="family-name" value={form.lastName} onChange={(v) => set('lastName', v)}>
             <Label>Họ</Label>
-            <Input className="w-full" />
+            <Input className="w-full" placeholder="Nhập họ" />
           </TextField>
           <TextField className="gap-2" required autoComplete="given-name" value={form.firstName} onChange={(v) => set('firstName', v)}>
             <Label>Tên</Label>
-            <Input className="w-full" />
+            <Input className="w-full" placeholder="Nhập tên" />
           </TextField>
           <TextField className="gap-2" required type="email" autoComplete="username" value={form.email} onChange={(v) => set('email', v)}>
             <Label>Email</Label>
-            <Input className="w-full" />
+            <Input className="w-full" placeholder="ten@email.com" />
           </TextField>
           <TextField className="gap-2" required type="password" autoComplete="new-password" value={form.password} onChange={(v) => set('password', v)}>
             <Label>Mật khẩu</Label>
-            <Input className="w-full" />
+            <Input className="w-full" placeholder="Nhập mật khẩu" />
           </TextField>
           <TextField className="gap-2" autoComplete="nickname" value={form.displayName} onChange={(v) => set('displayName', v)}>
             <Label>Tên hiển thị</Label>
-            <Input className="w-full" />
+            <Input className="w-full" placeholder="Nhập tên hiển thị" />
           </TextField>
           <TextField className="gap-2" type="tel" autoComplete="tel" value={form.phone} onChange={(v) => set('phone', v)}>
             <Label>Số điện thoại</Label>
-            <Input className="w-full" />
+            <Input className="w-full" placeholder="Ví dụ: 0912345678" />
           </TextField>
         </div>
 
         {form.role === 'STUDENT' ? (
           <p className="text-sm text-text-tertiary">Học sinh chỉ có vai trò Học viên.</p>
         ) : (
-          <SelectField ariaLabel="Vai trò" options={PERSONNEL_ROLES.map((role) => ({ id: role, label: ROLE_LABELS[role] }))}
+          <SelectField ariaLabel="Vai trò" options={grantableRoles(viewer?.role).map((role) => ({ id: role, label: ROLE_LABELS[role] }))}
             value={form.role} disabled={loading} onChange={(value) => set('role', value as UserRole)} />
         )}
 
         {mentor && (
           <fieldset disabled={loading} className="flex flex-col gap-2">
             <legend className="mb-2 text-sm font-medium text-text-primary">Chuyên môn</legend>
+            <p className="text-sm text-text-secondary">Chọn môn chính để bao gồm tất cả môn con.</p>
             {subjects.status === 'ready' && subjects.data ? (
               <div className="grid max-h-56 content-start gap-2 overflow-y-auto rounded-lg border border-card-border p-3">
-                {subjects.data.map(({ category, child }) => (
-                  <Checkbox key={category.id} className={child ? 'pl-6' : undefined}
+                {subjects.data.map((category) => (
+                  <Checkbox key={category.id}
                     isSelected={mentorSubjects.includes(category.id)} isDisabled={loading}
                     onChange={(checked) => setMentorSubjects((current) =>
                       checked ? [...current, category.id] : current.filter((id) => id !== category.id))}>

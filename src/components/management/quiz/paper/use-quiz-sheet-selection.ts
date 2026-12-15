@@ -12,7 +12,8 @@ export function paperQuestionId(target: EventTarget | null) {
     : null
 }
 
-export function useQuizSheetSelection(editor: Editor | null, enabled: boolean, selectedId: string | null) {
+/** `typed`: the sheet takes typing, so a question's line is text to put the caret in, not a button. */
+export function useQuizSheetSelection(editor: Editor | null, enabled: boolean, selectedId: string | null, typed = false) {
   useEffect(() => {
     if (!editor || !enabled) return
     editor.registerPlugin(new Plugin({
@@ -38,7 +39,7 @@ export function useQuizSheetSelection(editor: Editor | null, enabled: boolean, s
             const active = questionId === selected
             const attrs: Record<string, string> = { 'data-quiz-question': questionId }
             if (active) attrs['data-quiz-selected'] = ''
-            if (anchor) {
+            if (anchor && !typed) {
               attrs.role = 'button'
               attrs.tabindex = '0'
               if (active) attrs['aria-current'] = 'true'
@@ -52,7 +53,7 @@ export function useQuizSheetSelection(editor: Editor | null, enabled: boolean, s
     return () => {
       if (!editor.isDestroyed) editor.unregisterPlugin(selection)
     }
-  }, [editor, enabled])
+  }, [editor, enabled, typed])
 
   useEffect(() => {
     if (!editor || !enabled) return
@@ -61,5 +62,5 @@ export function useQuizSheetSelection(editor: Editor | null, enabled: boolean, s
       editor.view.dom.querySelector('[data-exam-item][data-quiz-selected]')
         ?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
     }
-  }, [editor, enabled, selectedId])
+  }, [editor, enabled, selectedId, typed])
 }

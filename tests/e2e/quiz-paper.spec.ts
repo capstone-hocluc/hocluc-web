@@ -9,7 +9,7 @@ const question = (id: string, sequence: number, text: string, options: ReturnTyp
 })
 
 test('a quiz is read on the A4 sheets of the exam workspace or as a dense list, answers beside the questions', async ({ page }) => {
-  const state = await installQuizFixture(page, 'TEACHER')
+  const state = await installQuizFixture(page, 'STAFF')
   await page.route(`**/api/v1/teacher/quizzes/${QUIZ_IDS.quiz}`, async route => {
     if (route.request().method() !== 'GET') return route.fallback()
     return route.fulfill({
@@ -35,13 +35,16 @@ test('a quiz is read on the A4 sheets of the exam workspace or as a dense list, 
       },
     })
   })
-  await page.goto('/console/teacher/quizzes')
-  await page.getByRole('button', { name: 'Xem nội dung', exact: true }).click()
+  await page.goto('/console/staff/quizzes')
+  const viewQuiz = page.getByRole('row', { name: /Quiz được giao/ }).getByRole('button', { name: 'Xem nội dung', exact: true })
+  await viewQuiz.click()
 
   // The sheets come first: the title, time, part, shared passage and numbered questions as the assistant lays them out.
   await expect(page.getByRole('tab', { name: 'Giấy A4', exact: true })).toHaveAttribute('aria-selected', 'true')
   const sheet = page.getByLabel('Đề Quiz được giao (chỉ đọc)')
   await expect(sheet.getByRole('heading', { name: 'QUIZ ĐƯỢC GIAO' })).toBeVisible()
+  // Read here, never typed on.
+  await expect(sheet).toHaveAttribute('contenteditable', 'false')
   await expect(sheet.getByText('Thời gian làm bài: 150 phút')).toBeVisible()
   await expect(sheet.getByRole('heading', { name: 'PHẦN 2. TOÁN HỌC' })).toBeVisible()
   await expect(sheet.getByText('Dựa vào thông tin dưới đây để trả lời câu 2')).toBeVisible()
@@ -57,26 +60,26 @@ test('a quiz is read on the A4 sheets of the exam workspace or as a dense list, 
   await listTab.click()
   expect(await listTab.evaluate(element => getComputedStyle(element).outlineStyle)).toBe('none')
 
-  // The list: the question and its options on the left, the answer and its explanation on the right.
+  // The list: each question, its options with the right one marked, then its explanation underneath.
   const list = page.getByRole('list', { name: 'Câu hỏi và lời giải' })
   await expect(list.getByText('Phần 2. Toán học')).toBeVisible()
   const first = list.getByRole('listitem', { name: 'Câu 1' })
-  await expect(first.getByText('Đáp án: A')).toBeVisible()
-  await expect(first.getByText(/^Vì/)).toBeVisible()
+  await expect(first.getByText('(đáp án đúng)')).toHaveCount(1)
+  await expect(first.getByText(/Vì/)).toBeVisible()
   await expect(list.getByText('Dựa vào thông tin dưới đây để trả lời câu 2')).toBeVisible()
   const second = list.getByRole('listitem', { name: 'Câu 2' })
   await expect(second.getByText('Cần rà soát: Kiểm tra lại số liệu')).toBeVisible()
-  const [question1, answer1] = await Promise.all([
+  const [question1, explanation1] = await Promise.all([
     first.getByText(/^Giải phương trình/).boundingBox(),
-    first.getByText('Đáp án: A').boundingBox(),
+    first.getByText(/Vì/).boundingBox(),
   ])
-  expect(answer1!.x).toBeGreaterThan(question1!.x + question1!.width)
+  expect(explanation1!.y).toBeGreaterThan(question1!.y + question1!.height)
   // The sheets are not built while the list is shown.
   await expect(page.locator('.exam-doc-sheet')).toHaveCount(0)
 
   // The choice is kept for the next quiz opened.
   await page.getByRole('button', { name: 'Quay lại danh sách' }).click()
-  await page.getByRole('button', { name: 'Xem nội dung', exact: true }).click()
+  await viewQuiz.click()
   await expect(page.getByRole('tab', { name: 'Danh sách', exact: true })).toHaveAttribute('aria-selected', 'true')
   await expect(page.getByRole('list', { name: 'Câu hỏi và lời giải' })).toBeVisible()
   expect(state.unmatched).toEqual([]); expect(state.pageErrors).toEqual([])

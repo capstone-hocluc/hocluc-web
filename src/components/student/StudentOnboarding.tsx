@@ -7,6 +7,8 @@ import { getProfileSubjects, updateStudentProfile, type ProfileSubject, type Sub
 import { getErrorMessage } from '../../lib/errors'
 import styles from './onboarding/LearningProfileForm.module.css'
 import { formatExamLabel } from '../../lib/courseFormat'
+import LearningGoalFields from './learning-profile/LearningGoalFields'
+import PlacementTestPrompt from './learning-profile/placement-plan/PlacementTestPrompt'
 
 const inputClass = 'mt-2 min-h-11 w-full rounded-xl border border-line bg-surface-input px-3 text-text-heading focus-visible:outline-2 focus-visible:outline-focus-ring aria-invalid:border-danger'
 const groups = [
@@ -19,10 +21,9 @@ interface Props {
   onClose: () => void
   onComplete: () => void
   restoreFocus: HTMLElement | null
-  continueToAssessment?: boolean
 }
 
-export default function StudentOnboarding({ onClose, onComplete, restoreFocus, continueToAssessment = true }: Props) {
+export default function StudentOnboarding({ onClose, onComplete, restoreFocus }: Props) {
   const { profile, applyStudentProfile } = useCurrentUser()
   const saved = profile?.studentProfile
   const [step, setStep] = useState(1)
@@ -32,6 +33,9 @@ export default function StudentOnboarding({ onClose, onComplete, restoreFocus, c
   const [score, setScore] = useState(saved?.targetScore == null ? '' : String(saved.targetScore))
   const [university, setUniversity] = useState(saved?.targetUniversity ?? '')
   const [major, setMajor] = useState(saved?.targetMajor ?? '')
+  const [universityId, setUniversityId] = useState<string | null>(saved?.targetUniversityId ?? null)
+  const [majorId, setMajorId] = useState<string | null>(saved?.targetMajorId ?? null)
+  const [goalsChanged, setGoalsChanged] = useState(false)
   const [subjects, setSubjects] = useState<Record<string, SubjectLevel>>(() => Object.fromEntries(
     (saved?.subjectAssessments ?? []).map((item) => [item.categoryId, item.level])
   ))
@@ -64,12 +68,12 @@ export default function StudentOnboarding({ onClose, onComplete, restoreFocus, c
     if (scrollBody.current) scrollBody.current.scrollTop = 0
   }, [step])
 
-  const save = async (state: 'DEFERRED' | 'COMPLETED' | 'EDIT') => {
-    if (busy.current) return
+  const save = async (state: 'DEFERRED' | 'COMPLETED' | 'EDIT'): Promise<boolean> => {
+    if (busy.current) return false
     if (state !== 'DEFERRED' && (scoreError || universityError || majorError)) {
       setStep(1)
       heading.current?.focus()
-      return
+      return false
     }
     busy.current = true
     setSaving(true)
@@ -78,12 +82,13 @@ export default function StudentOnboarding({ onClose, onComplete, restoreFocus, c
     try {
       const response = await updateStudentProfile({
         firstName: profile?.firstName, lastName: profile?.lastName,
-        displayName: profile?.displayName, phone: profile?.phone,
-        avatarUrl: profile?.avatarUrl, bio: profile?.bio,
+        // No avatarUrl: the server keeps the photo, and the signed link it hands out is longer than it accepts back.
+        displayName: profile?.displayName, phone: profile?.phone, bio: profile?.bio,
         targetExam: 'VNUHCM_DGNL',
         ...(scoreError ? {} : { targetScore: score === '' ? null : Number(score) }),
-        ...(universityError ? {} : { targetUniversity: university.trim() }),
-        ...(majorError ? {} : { targetMajor: major.trim() }),
+        ...(goalsChanged && !universityError && !majorError ? {
+          targetUniversity: university.trim(), targetMajor: major.trim(), targetUniversityId: universityId, targetMajorId: majorId,
+        } : {}),
         subjectAssessments: Object.entries(subjects).map(([categoryId, level]) => ({ categoryId, level })),
         onboardingState: state === 'EDIT' ? undefined : state,
       })
@@ -91,8 +96,10 @@ export default function StudentOnboarding({ onClose, onComplete, restoreFocus, c
       if (profile) applyStudentProfile(profile.id, response.data)
       if (state === 'COMPLETED') onComplete()
       else onClose()
+      return true
     } catch (error) {
       setFailure(getErrorMessage(error) || 'Chưa lưu được hồ sơ. Câu trả lời của bạn vẫn được giữ lại.')
+      return false
     } finally {
       busy.current = false
       setSaving(false)
@@ -102,6 +109,13 @@ export default function StudentOnboarding({ onClose, onComplete, restoreFocus, c
     if (busy.current) return
     if (completed) onClose()
     else void save('DEFERRED')
+  }
+  // The placement test opens on its own page. What is on the form is saved first (as an edit
+  // once the profile is complete, as a draft before that), and the page changes only once saved.
+  const openPlacement = async (path: string) => {
+    if (await save(completed ? 'EDIT' : 'DEFERRED')) {
+      window.dispatchEvent(new CustomEvent('hl-navigate', { detail: { path } }))
+    }
   }
 
   return (
@@ -151,16 +165,9 @@ export default function StudentOnboarding({ onClose, onComplete, restoreFocus, c
                   </div>
                   {scoreError && <p id="learning-score-error" role="alert" className="mt-2 text-sm text-danger">{scoreError}</p>}
                 </div>
-                <div className="grid gap-4 sm:grid-cols-2">
-                <label className="min-w-0 text-sm font-semibold">Trường đại học mục tiêu
-                  <input className={inputClass} value={university} placeholder="Nhập tên trường (không bắt buộc)" aria-invalid={!!universityError} aria-describedby={universityError ? 'learning-university-error' : undefined} onChange={(event) => setUniversity(event.target.value)} />
-                  {universityError && <span id="learning-university-error" className="mt-2 block text-danger">{universityError}</span>}
-                </label>
-                <label className="min-w-0 text-sm font-semibold">Ngành học mục tiêu
-                  <input className={inputClass} value={major} placeholder="Nhập tên ngành (không bắt buộc)" aria-invalid={!!majorError} aria-describedby={majorError ? 'learning-major-error' : undefined} onChange={(event) => setMajor(event.target.value)} />
-                  {majorError && <span id="learning-major-error" className="mt-2 block text-danger">{majorError}</span>}
-                </label>
-                </div>
+                <LearningGoalFields disabled={saving} value={{ universityId, majorId, university, major }} onChange={next => {
+                  setUniversityId(next.universityId); setMajorId(next.majorId); setUniversity(next.university); setMajor(next.major); setGoalsChanged(true)
+                }} />
               </div>
             ) : (
               <div className="flex flex-col gap-3">
@@ -168,6 +175,7 @@ export default function StudentOnboarding({ onClose, onComplete, restoreFocus, c
                 {categoryLoading && <p role="status">Đang tải môn học…</p>}
                 {categoryError && <div role="alert">Không thể tải môn học. Các lựa chọn đã lưu vẫn được giữ.<Button appearance="outline" onClick={loadCategories}>Thử tải lại</Button></div>}
                 {!categoryLoading && !categoryError && categories.length === 0 && <p>Chưa có môn học để lựa chọn.</p>}
+                <PlacementTestPrompt onOpen={(path) => void openPlacement(path)} />
                 {groups.map((group) => {
                   const items = group.names.flatMap((name) => categories.filter((item) => item.name === name))
                   if (!items.length) return null
@@ -198,7 +206,7 @@ export default function StudentOnboarding({ onClose, onComplete, restoreFocus, c
                 <Button disabled={saving} className="whitespace-normal" onClick={() => {
                   if (step === 1) { if (!scoreError && !universityError && !majorError) setStep(2) }
                   else void save('COMPLETED')
-                }}>{saving ? 'Đang lưu…' : step === 1 ? 'Tiếp tục' : continueToAssessment ? 'Lưu và đến bài đánh giá' : 'Lưu mục tiêu'}</Button>
+                }}>{saving ? 'Đang lưu…' : step === 1 ? 'Tiếp tục' : 'Lưu mục tiêu'}</Button>
               </div>
             </div>
           </footer>

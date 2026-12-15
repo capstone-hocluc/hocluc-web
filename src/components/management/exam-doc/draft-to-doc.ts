@@ -1,5 +1,6 @@
 import type { JSONContent } from '@tiptap/react'
 import { hasMarkTags, MarkReader, splitText as split } from '../../ui/math-split'
+import { pipeTablePieces } from '../../ui/pipe-tables'
 import {
   questionNumbers,
   type ExamPaper,
@@ -61,6 +62,39 @@ function markBlock(node: JSONContent): JSONContent {
   return { ...node, content: content.map(markBlock) }
 }
 
+const BRACKET_FORMULA = /(?<!\\)\\\[([\s\S]+?)(?<!\\)\\\]|(?<!\\)\\\(([\s\S]+?)(?<!\\)\\\)/g
+
+/**
+ * A sheet saved while `\(…\)` and `\[…\]` were not read as formulas still holds them as text (a question the AI wrote
+ * with them): each becomes the formula it stands for. A sheet without them comes back as it is.
+ */
+export function bracketFormulas(doc: JSONContent): JSONContent {
+  return /\\\\[([]/.test(JSON.stringify(doc)) ? formulaBlock(doc) : doc
+}
+
+function formulaBlock(node: JSONContent): JSONContent {
+  if (!node.content) return node
+  const content = node.content.flatMap((child): JSONContent[] => {
+    if (child.type !== 'text' || !child.text) return [formulaBlock(child)]
+    const out: JSONContent[] = []
+    const text = child.text
+    let last = 0
+    for (const found of text.matchAll(BRACKET_FORMULA)) {
+      // The first group is the display form, the second the inline one.
+      const formula = (found[1] ?? found[2] ?? '').trim()
+      const display = found[1] !== undefined
+      if (!formula) continue
+      if (found.index > last) out.push({ ...child, text: text.slice(last, found.index) })
+      out.push({ type: 'math', attrs: { latex: formula, display } })
+      last = found.index + found[0].length
+    }
+    if (last === 0) return [child]
+    if (last < text.length) out.push({ ...child, text: text.slice(last) })
+    return out
+  })
+  return { ...node, content }
+}
+
 const paragraph = (content: JSONContent[], attrs?: Record<string, unknown>): JSONContent => ({
   type: 'paragraph',
   ...(attrs ? { attrs } : {}),
@@ -74,28 +108,6 @@ const heading = (level: 1 | 2 | 3, text: string, attrs: Record<string, unknown> 
 })
 
 const image = (src: string | null, alt: string): JSONContent[] => (src ? [{ type: 'image', attrs: { src, alt } }] : [])
-
-const TABLE_ROW = /^\s*\|.*\|\s*$/
-const TABLE_RULE = /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$/
-
-/** The cells of a `| a | b |` row; a `|` inside a `$…$` formula (an absolute value) does not split a cell. */
-function tableCells(row: string): string[] {
-  const inner = row.trim().replace(/^\|/, '').replace(/\|$/, '')
-  const cells: string[] = []
-  let current = ''
-  let inMath = false
-  for (const char of inner) {
-    if (char === '$') inMath = !inMath
-    if (char === '|' && !inMath) {
-      cells.push(current.trim())
-      current = ''
-    } else {
-      current += char
-    }
-  }
-  cells.push(current.trim())
-  return cells
-}
 
 function tableBlock(header: string[], body: string[][]): JSONContent {
   const width = header.length
@@ -114,29 +126,8 @@ function tableBlock(header: string[], body: string[][]): JSONContent {
  * between them stays one paragraph each, with its line breaks.
  */
 export function textBlocks(text: string): JSONContent[] {
-  const blocks: JSONContent[] = []
-  let lines: string[] = []
-  const flush = () => {
-    const kept = lines.join('\n').replace(/^\s*\n|\n\s*$/g, '')
-    if (kept.trim()) blocks.push(paragraph(inlineContent(kept)))
-    lines = []
-  }
-  const rows = text.split('\n')
-  for (let index = 0; index < rows.length; index++) {
-    if (TABLE_ROW.test(rows[index]) && TABLE_RULE.test(rows[index + 1] ?? '')) {
-      flush()
-      const header = tableCells(rows[index])
-      const body: string[][] = []
-      index += 2
-      while (index < rows.length && TABLE_ROW.test(rows[index])) body.push(tableCells(rows[index++]))
-      index--
-      blocks.push(tableBlock(header, body))
-      continue
-    }
-    lines.push(rows[index])
-  }
-  flush()
-  return blocks
+  return pipeTablePieces(text).map((piece) =>
+    piece.kind === 'table' ? tableBlock(piece.header, piece.body) : paragraph(inlineContent(piece.text)))
 }
 
 /**

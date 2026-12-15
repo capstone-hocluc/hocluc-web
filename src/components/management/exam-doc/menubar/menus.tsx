@@ -213,17 +213,25 @@ interface ViewMenuProps {
   onToggleChat: () => void
 }
 
+/** How large the sheet is shown. */
+export function ZoomMenuSub() {
+  const { zoom, setZoom } = useExamDoc()
+  return (
+    <MenuSub label="Thu phóng" icon={SearchPlus} value={percent(zoom)}>
+      <MenuRadioGroup value={String(zoom)} onValueChange={(value) => setZoom(Number(value))}>
+        {ZOOM_LEVELS.map((level) => (
+          <MenuRadioItem key={level} label={percent(level)} value={String(level)} />
+        ))}
+      </MenuRadioGroup>
+    </MenuSub>
+  )
+}
+
 export function ViewMenu({ outlineOpen, onToggleOutline, chatOpen, onToggleChat }: ViewMenuProps) {
-  const { zoom, setZoom, showRuler, setShowRuler } = useExamDoc()
+  const { showRuler, setShowRuler } = useExamDoc()
   return (
     <>
-      <MenuSub label="Thu phóng" icon={SearchPlus} value={percent(zoom)}>
-        <MenuRadioGroup value={String(zoom)} onValueChange={(value) => setZoom(Number(value))}>
-          {ZOOM_LEVELS.map((level) => (
-            <MenuRadioItem key={level} label={percent(level)} value={String(level)} />
-          ))}
-        </MenuRadioGroup>
-      </MenuSub>
+      <ZoomMenuSub />
       <MenuSeparator />
       <MenuCheckboxItem
         label="Hiện thước kẻ"

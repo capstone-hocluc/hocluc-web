@@ -23,6 +23,8 @@ export interface StudentProfile {
   academicTrack?: string
   targetUniversity?: string
   targetMajor?: string
+  targetUniversityId?: string | null
+  targetMajorId?: string | null
   targetExam?: string
   targetExamYear?: number
   targetScore?: number | null
@@ -150,6 +152,8 @@ export interface UpdateStudentProfileRequest {
   academicTrack?: string
   targetUniversity?: string
   targetMajor?: string
+  targetUniversityId?: string | null
+  targetMajorId?: string | null
   targetExam?: string
   targetExamYear?: number
   targetScore?: number | null

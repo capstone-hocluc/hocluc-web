@@ -12,6 +12,7 @@ import RoomControlsSkeleton from '../components/live-room/RoomControlsSkeleton'
 import RoomHeader from '../components/live-room/RoomHeader'
 import RoomSidePanel, { type RoomTab } from '../components/live-room/RoomSidePanel'
 import RoomSidePanelSkeleton from '../components/live-room/RoomSidePanelSkeleton'
+import VideoSdkRoom from '../components/live-room/VideoSdkRoom'
 import '../components/live-room/zoom-overrides.css'
 import { useActiveSpeakers } from '../hooks/useActiveSpeakers'
 import { useRoomChat } from '../hooks/useRoomChat'
@@ -38,6 +39,7 @@ const roomErrors: Record<string, string> = {
   COURSE_NOT_PURCHASED: 'Bạn chưa mua khóa học này.',
   LIVE_CLASS_NOT_OPEN_YET: 'Phòng học chưa mở. Bạn có thể vào lớp từ 15 phút trước giờ bắt đầu.',
   LIVE_CLASS_STATUS_INVALID: 'Buổi học không còn mở. Hãy kiểm tra lại lịch học.',
+  ZOOM_VIDEO_SDK_NOT_CONFIGURED: 'Phòng học trong HocLuc chưa được bật trên máy chủ. Hãy báo quản trị viên.',
 }
 
 function openZoom(url: string) {
@@ -64,7 +66,9 @@ export default function LiveRoomPage({ liveClassId, teacher = false, onLeave }: 
     onLeaveRef.current = onLeave
   }, [onLeave])
   const room = result && 'room' in result ? result.room : null
-  const { rootRef, stageRef, mobile, status: meetingStatus, client, endZoomMeeting, setView } = useZoomMeeting(room)
+  // A room inside HocLuc runs on Zoom's Video SDK; only a teacher's own Zoom meeting loads the Meeting SDK.
+  const videoRoom = room?.provider === 'ZOOM_VIDEO_SDK' ? room : null
+  const { rootRef, stageRef, mobile, status: meetingStatus, client, endZoomMeeting, setView } = useZoomMeeting(videoRoom ? null : room)
   const participants = useClassParticipants(client)
   const { fullscreen, toggleFullscreen, elapsed } = useRoomDisplay(meetingStatus === 'ready')
   // The side panel starts open where there is room beside the video: the class list for teachers, chat for students.
@@ -150,6 +154,10 @@ export default function LiveRoomPage({ liveClassId, teacher = false, onLeave }: 
 
   const showTab = (tab: RoomTab) => { if (tab === 'chat') chat.clearUnread(); setPanel(tab) }
   const toggleTab = (tab: RoomTab) => { if (panel === tab) setPanel(null); else showTab(tab) }
+
+  if (videoRoom) {
+    return <VideoSdkRoom room={videoRoom} liveClassId={liveClassId} teacher={teacher} onLeave={onLeave} onRetry={() => { setResult(null); setAttempt((value) => value + 1) }} />
+  }
 
   return (
     <main className="flex h-dvh flex-col overflow-hidden bg-background-gray-secondary">

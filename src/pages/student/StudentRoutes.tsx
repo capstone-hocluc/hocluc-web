@@ -8,13 +8,10 @@ import ResourceState from '../../components/student/common/ResourceState'
 import StudentChatPage from './StudentChatPage'
 import StudentAiSolvePage from './StudentAiSolvePage'
 import ChatFeatureGate from '../../components/chat-feature-gate'
-import MascotState from '../../components/common/MascotState'
+import StudentRoadmapPage from './StudentRoadmapPage'
 import StudentDashboard from './StudentDashboard'
 import MyCourses from './MyCourses'
 import StudentAssessments from './StudentAssessments'
-import CourseDetail from './CourseDetail'
-import LearningActivity from './LearningActivity'
-import VideoLearningPage from './VideoLearningPage'
 import LearningProfile from './LearningProfile'
 import AccountProfile, { type AccountSection } from './AccountProfile'
 import CourseStudyPage from '../course/CourseStudyPage'
@@ -64,11 +61,13 @@ function StudentRoutes({
   const studyCourseId: unknown = window.history.state?.lessonStudyCourseId
   const isProfileReturn = typeof returnPath === 'string' &&
     (returnPath === studentRoutes.learningProfile() || returnPath.startsWith(`${studentRoutes.learningProfile()}?`))
-  const quizReturnTo = typeof returnPath === 'string' && (returnPath.startsWith('/student/courses/') || isProfileReturn || returnPath === '/free-exams' || isStudentAssessmentsPath(returnPath))
+  const quizReturnTo = typeof returnPath === 'string' && (returnPath.startsWith('/student/courses/') || isProfileReturn || returnPath === studentRoutes.roadmap() || returnPath === '/free-exams' || isStudentAssessmentsPath(returnPath))
     ? returnPath : new URLSearchParams(window.location.search).get('from') === 'free-exams' ? '/free-exams' : undefined
   const lessonStudyCourseId = typeof studyCourseId === 'string' ? studyCourseId : undefined
   // An old address shows its new page in its place, so Back does not land on it and get sent forward again.
-  const redirect = useCallback((path: string) => navigate(path, {}, { replace: true }), [navigate])
+  // It keeps where the learner came from, so the page it lands on still leads back there.
+  const redirect = useCallback((path: string) => navigate(path, { quizReturnTo, lessonStudyCourseId }, { replace: true }),
+    [navigate, quizReturnTo, lessonStudyCourseId])
   const navigateQuiz = (path: string, returnTo = quizReturnTo) =>
     navigate(path, { quizReturnTo: returnTo, lessonStudyCourseId })
   const tutorOrigin: unknown = window.history.state?.tutorReturnTo
@@ -115,12 +114,17 @@ function StudentRoutes({
       case 'tutor':
         return <StudentAiSolvePage onOpenWallet={() => navigate(studentRoutes.wallet())}
           onBack={() => navigate(tutorReturnTo, { lessonStudyCourseId })} />
-      // Listed in the sidebar, not built yet.
       case 'roadmap':
         return (
-          <MascotState
-            title="Lộ trình của tôi đang phát triển"
-            message="Tính năng này đã có trong kế hoạch và sẽ sớm ra mắt."
+          <StudentRoadmapPage
+            onOpenLesson={(courseId, lessonId) =>
+              navigate(studentRoutes.lesson(courseId, lessonId), { lessonStudyCourseId: courseId })
+            }
+            onOpenQuiz={(quizId) =>
+              navigateQuiz(studentRoutes.quiz(quizId), studentRoutes.roadmap())
+            }
+            onOpenCourses={() => navigate('/courses')}
+            onOpenPlacement={() => navigate(studentRoutes.assessments('free'))}
           />
         )
       case 'learning-profile':
@@ -177,38 +181,6 @@ function StudentRoutes({
             onOpenTutor={() => openTutor()}
           />
         )
-      case 'course-detail':
-        return (
-          <CourseDetail
-            courseId={route.courseId}
-            onBack={() => navigate(studentRoutes.courses())}
-            onOpenActivity={(courseId, type, activityId) =>
-              navigate(studentRoutes.activity(courseId, type, activityId))
-            }
-          />
-        )
-      case 'activity':
-        if (route.activityType === 'lessons') {
-          return (
-            <VideoLearningPage
-              courseId={route.courseId}
-              activityId={route.activityId}
-              onBackCourse={() => navigate(studentRoutes.courseDetail(route.courseId))}
-              onCourses={() => navigate(studentRoutes.courses())}
-              onNavigateActivity={(courseId, type, activityId) =>
-                navigate(studentRoutes.activity(courseId, type, activityId))
-              }
-            />
-          )
-        }
-        return (
-          <LearningActivity
-            courseId={route.courseId}
-            routeType={route.activityType}
-            activityId={route.activityId}
-            onBack={() => navigate(studentRoutes.courseDetail(route.courseId))}
-          />
-        )
       case 'quiz':
         return (
           <QuizDetailPage
@@ -219,6 +191,7 @@ function StudentRoutes({
               navigateQuiz(studentRoutes.quizAttempt(quizId, attemptId))
             }
             onOpenReview={(attemptId) => navigateQuiz(studentRoutes.attemptReview(attemptId))}
+            onOpenAttempt={(attemptId) => navigateQuiz(studentRoutes.placementAttempt(attemptId))}
             onOpenCompetency={(courseId) => navigate(`/student/learning-profile?tab=learning&courseId=${encodeURIComponent(courseId)}`)}
           />
         )

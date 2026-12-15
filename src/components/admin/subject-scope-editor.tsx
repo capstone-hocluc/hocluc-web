@@ -5,7 +5,7 @@ import { Checkbox } from '../tailgrids/core/checkbox'
 import { Skeleton } from '../tailgrids/core/skeleton'
 import { useScheduleResource } from '../../hooks/useScheduleResource'
 import { getErrorMessage } from '../../lib/errors'
-import { subjectRows } from '../../lib/subject-rows'
+import { mainSubjects, subjectFamilyIds, subjectRows } from '../../lib/subject-rows'
 import { getCategories } from '../../services/categoryService'
 import {
   CAPABILITY_LABELS,
@@ -26,7 +26,9 @@ export default function SubjectScopeEditor({ userId, role }: { userId: string; r
     const granted = scopes.scopes
       .filter((scope) => role !== 'TEACHER' || scope.capability !== 'AUTHOR')
       .map((scope) => key(scope.categoryId, scope.capability))
-    return { granted, rows: subjectRows(categories) }
+    const rootsOnly = role === 'TEACHER' || role === 'MENTOR'
+    const rows = rootsOnly ? mainSubjects(categories).map((category) => ({ category, child: false })) : subjectRows(categories)
+    return { granted, rows: rows.map((row) => ({ ...row, familyIds: rootsOnly ? subjectFamilyIds(categories, row.category.id) : [row.category.id] })) }
   })
   const [draft, setDraft] = useState<string[] | null>(null)
   const [saving, setSaving] = useState(false)
@@ -73,6 +75,7 @@ export default function SubjectScopeEditor({ userId, role }: { userId: string; r
   return (
     <fieldset disabled={saving} className="flex min-w-0 flex-col gap-3">
       <legend className="sr-only">Chuyên môn</legend>
+      {(role === 'TEACHER' || role === 'MENTOR') && <p className="text-sm text-text-secondary">Chọn môn chính để bao gồm tất cả môn con. Môn được chọn một phần đang có quyền ở một số môn con.</p>}
       <div className="overflow-x-auto rounded-lg border border-card-border">
         <table className="w-full text-sm">
           <thead className="bg-background-gray-secondary text-left text-xs text-text-tertiary">
@@ -86,24 +89,29 @@ export default function SubjectScopeEditor({ userId, role }: { userId: string; r
             </tr>
           </thead>
           <tbody className="divide-y divide-card-border">
-            {resource.data.rows.map(({ category, child }) => (
+            {resource.data.rows.map(({ category, child, familyIds }) => (
               <tr key={category.id}>
                 <th scope="row" className={`px-3 py-2 text-left font-medium text-text-primary ${child ? 'pl-8' : ''}`}>
                   {category.name}
                 </th>
                 {capabilities.map((capability) => {
                   const id = key(category.id, capability)
+                  const family = familyIds.map((categoryId) => key(categoryId, capability))
+                  const partial = !current.includes(id) && family.some((item) => current.includes(item))
                   return (
                     <td key={capability} className="px-3 py-2">
                       <div className="flex justify-center">
                         <Checkbox
                           aria-label={`${CAPABILITY_LABELS[capability]} · ${category.name}`}
                           isSelected={current.includes(id)}
+                          isIndeterminate={partial}
                           isDisabled={saving}
                           onChange={(checked) =>
-                            setDraft(checked ? [...current, id] : current.filter((item) => item !== id))
+                            setDraft(checked ? [...current.filter((item) => !family.includes(item)), id] : current.filter((item) => !family.includes(item)))
                           }
-                        />
+                        >
+                          {partial && <span className="text-xs text-text-tertiary">Một số môn con</span>}
+                        </Checkbox>
                       </div>
                     </td>
                   )

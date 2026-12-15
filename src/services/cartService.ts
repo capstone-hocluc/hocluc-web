@@ -3,7 +3,7 @@ import { request } from '../lib/api'
 export interface CartItem {
   courseId: string
   title: string
-  track?: string
+  trackName?: string | null
   startDate?: string
   endDate?: string
   price?: number

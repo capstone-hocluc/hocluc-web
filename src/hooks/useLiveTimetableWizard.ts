@@ -6,8 +6,10 @@ import {
   getTeachableSubjects,
   getTeacherZoomAccount,
   previewLiveTimetable,
+  teacherNeedsZoom,
   zoomErrorMessage,
   type LiveTimetablePreviewSession,
+  type LiveTimetableResponse,
   type LiveTimetableSlot,
 } from '../services/liveClassService'
 import { getTeacherAvailability } from '../services/teacherAvailabilityService'
@@ -15,6 +17,7 @@ import type { Course } from '../services/courseService'
 import type { UserSummary } from '../services/userService'
 import type { WizardEditableSession } from '../components/console/schedule/wizard-step-preview'
 import { addLocalDays, localDateTimeToInstant, localToday } from '../lib/scheduling'
+import { isClock } from '../components/console/schedule/clock-options'
 import { getErrorMessage } from '../lib/errors'
 
 interface Params {
@@ -22,7 +25,7 @@ interface Params {
   courses: Course[]
   teachers: UserSummary[]
   initialCourseId?: string
-  onCreated: () => void
+  onCreated: (result: LiveTimetableResponse) => void
 }
 
 function formatTeacherLabel(t?: UserSummary): string {
@@ -42,8 +45,7 @@ export function useLiveTimetableWizard({
   const [selectedCourseId, setSelectedCourseId] = useState(initialCourseId || courses[0]?.id || '')
   const [selectedTeacherId, setSelectedTeacherId] = useState(teachers[0]?.id || '')
   const [selectedSubjectId, setSelectedSubjectId] = useState('')
-  const [startDate, setStartDate] = useState(localToday)
-  const [endDate, setEndDate] = useState(() => addLocalDays(localToday(), 28))
+  const [dateSelection, setDateSelection] = useState<{ courseId: string; start: string; end: string } | null>(null)
   const [slots, setSlots] = useState<LiveTimetableSlot[]>([
     { dayOfWeek: 'MONDAY', startTime: '19:30', endTime: '21:30' },
   ])
@@ -55,6 +57,14 @@ export function useLiveTimetableWizard({
 
   const courseId = selectedCourseId || initialCourseId || courses[0]?.id || ''
   const teacherId = selectedTeacherId || teachers[0]?.id || ''
+  const course = courses.find((item) => item.id === courseId)
+  const courseStart = course?.startDate ?? ''
+  const courseEnd = course?.endDate ?? ''
+  const earliestDate = courseStart && courseStart > localToday() ? courseStart : localToday()
+  const startDate = dateSelection?.courseId === courseId ? dateSelection.start : courseStart ? earliestDate : ''
+  const endDate = dateSelection?.courseId === courseId ? dateSelection.end : courseEnd
+  const setStartDate = (start: string) => setDateSelection({ courseId, start, end: endDate })
+  const setEndDate = (end: string) => setDateSelection({ courseId, start: startDate, end })
 
   const subjectsResource = useScheduleResource(
     open && courseId && teacherId ? `wizard-teachable:${courseId}:${teacherId}` : null,
@@ -94,7 +104,7 @@ export function useLiveTimetableWizard({
   const selectedTeacher = teachers.find((t) => t.id === teacherId)
   const teacherName = formatTeacherLabel(selectedTeacher)
   const subjectName = subjects.find((s) => s.id === subjectId)?.name ?? ''
-  const zoomMissing = Boolean(zoomResource.data?.zoomEnabled && !zoomResource.data?.connected)
+  const zoomMissing = teacherNeedsZoom(zoomResource.data)
 
   const teachingLoadLabel = useMemo(() => {
     const list = teacherClassesResource.data ?? []
@@ -110,6 +120,14 @@ export function useLiveTimetableWizard({
     }
     if (!courseId || !teacherId) {
       setErrorMessage('Vui lòng chọn khóa học và giảng viên.')
+      return
+    }
+    if (!courseStart || !courseEnd) {
+      setErrorMessage('Khóa học chưa có ngày bắt đầu hoặc kết thúc. Vui lòng cập nhật thông tin khóa học.')
+      return
+    }
+    if (courseEnd < earliestDate) {
+      setErrorMessage('Khóa học đã kết thúc, không thể tạo lịch mới.')
       return
     }
     if (!subjectId) {
@@ -140,7 +158,11 @@ export function useLiveTimetableWizard({
       setErrorMessage('Ngày kết thúc phải bằng hoặc sau ngày bắt đầu.')
       return
     }
-    if (!slots.length || slots.some((s) => !s.startTime || !s.endTime || s.startTime >= s.endTime)) {
+    if (startDate < earliestDate || endDate > courseEnd) {
+      setErrorMessage('Khoảng xếp lịch phải từ hôm nay và nằm trong thời gian khóa học.')
+      return
+    }
+    if (!slots.length || slots.some((s) => !isClock(s.startTime) || !isClock(s.endTime) || s.startTime >= s.endTime)) {
       setErrorMessage('Mỗi khung giờ cần có giờ kết thúc sau giờ bắt đầu.')
       return
     }
@@ -218,6 +240,10 @@ export function useLiveTimetableWizard({
   }
 
   const updateSessionTime = async (rowKey: string, date: string, start: string, end: string) => {
+    if (date < earliestDate || date > courseEnd) {
+      setErrorMessage('Ngày học phải từ hôm nay và nằm trong thời gian khóa học.')
+      return
+    }
     const next = previewSessions.map((row) =>
       row.rowKey === rowKey ? { ...row, date, start, end, included: true } : row
     )
@@ -236,7 +262,7 @@ export function useLiveTimetableWizard({
     setErrorMessage('')
     try {
       let num = 0
-      await createLiveTimetable(courseId, {
+      const result = await createLiveTimetable(courseId, {
         teacherId,
         subjectId,
         title: title.trim(),
@@ -254,7 +280,7 @@ export function useLiveTimetableWizard({
           }
         }),
       })
-      onCreated()
+      onCreated(result)
     } catch (error) {
       setErrorMessage(zoomErrorMessage(error, getErrorMessage(error)))
     } finally {
@@ -286,6 +312,9 @@ export function useLiveTimetableWizard({
     setStartDate,
     endDate,
     setEndDate,
+    courseStart,
+    courseEnd,
+    earliestDate,
     slots,
     setSlots,
     previewSessions,

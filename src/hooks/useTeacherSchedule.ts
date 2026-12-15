@@ -7,19 +7,39 @@ import {
   endLiveClass,
   getLiveClassesInRange,
   getMyTeacherZoom,
+  setMyZoomForClasses,
   startLiveClass,
   zoomCallbackErrorMessage,
   zoomErrorMessage,
   type ConsoleLiveClass,
 } from '../services/liveClassService'
-import { addLocalDays, localDateTimeToInstant, localToday, startOfLocalWeek } from '../lib/scheduling'
+import {
+  addLocalDays,
+  localDateTimeToInstant,
+  localToday,
+  startOfLocalWeek,
+} from '../lib/scheduling'
+import { dateKeyOfInstant, formatClockFromInstant, formatDdMmYyyy } from '../lib/liveScheduleFormat'
 import { getErrorMessage } from '../lib/errors'
 import { ApiError } from '../lib/api'
 import { teacherLiveRoomPath } from '../lib/console-routes'
+import { getLiveClassRules } from '../services/liveBookingService'
+import {
+  bookingErrorMessage,
+  cancelTeacherLiveSession,
+  updateTeacherLiveSession,
+  type UpdateTeacherLiveSessionRequest,
+} from '../services/liveQuotaService'
 
 export interface TeacherTodoItem {
   kind: 'content'
   liveClass: ConsoleLiveClass
+}
+
+/** "HH:mm dd/MM/yyyy" — how a deadline is spelled out to a teacher. */
+function deadlineLabel(instantMs: number) {
+  const iso = new Date(instantMs).toISOString()
+  return `${formatClockFromInstant(iso)} ${formatDdMmYyyy(dateKeyOfInstant(iso))}`
 }
 
 export function useTeacherSchedule() {
@@ -28,6 +48,8 @@ export function useTeacherSchedule() {
   const [nowMs, setNowMs] = useState(() => Date.now())
   const [selectedClass, setSelectedClass] = useState<ConsoleLiveClass | null>(null)
   const [contentTarget, setContentTarget] = useState<ConsoleLiveClass | null>(null)
+  const [moveTarget, setMoveTarget] = useState<ConsoleLiveClass | null>(null)
+  const [cancelTarget, setCancelTarget] = useState<ConsoleLiveClass | null>(null)
   const [busy, setBusy] = useState(false)
   const [zoomBusy, setZoomBusy] = useState(false)
   const [initialZoomFeedback] = useState(() => {
@@ -42,6 +64,8 @@ export function useTeacherSchedule() {
   })
   const [errorMessage, setErrorMessage] = useState(initialZoomFeedback.error)
   const [notice, setNotice] = useState(initialZoomFeedback.notice)
+  const [moveError, setMoveError] = useState('')
+  const [cancelError, setCancelError] = useState('')
 
   useEffect(() => {
     const id = window.setInterval(() => setNowMs(Date.now()), 30_000)
@@ -91,6 +115,46 @@ export function useTeacherSchedule() {
     () => getMyTeacherZoom()
   )
 
+  const rulesResource = useScheduleResource(
+    profile?.id ? 'teacher-live-rules' : null,
+    getLiveClassRules
+  )
+  const rules = rulesResource.data
+  const leadMs = (rules?.bookingLeadDays ?? 0) * 86_400_000
+  const openMs = (rules?.openBeforeMinutes ?? 0) * 60_000
+
+  /** A SCHEDULED class of the teacher's own can still be moved while the lead time holds. */
+  const moveDeadlineMs = (liveClass: ConsoleLiveClass) => Date.parse(liveClass.startTime) - leadMs
+  const canMoveClass = (liveClass: ConsoleLiveClass) =>
+    liveClass.published !== false &&
+    liveClass.status === 'SCHEDULED' &&
+    nowMs <= moveDeadlineMs(liveClass)
+  const moveDeadlineText = (liveClass: ConsoleLiveClass) =>
+    `Chỉ dời được đến ${deadlineLabel(moveDeadlineMs(liveClass))}.`
+  /** True when cancelling now already counts as an absence. */
+  const isLateCancel = (liveClass: ConsoleLiveClass) => {
+    const startMs = Date.parse(liveClass.startTime)
+    if (nowMs <= startMs - leadMs) return false
+    const minBookings = rules?.minBookings ?? 0
+    if (minBookings <= 0) return true
+    // A class that could not have gone ahead anyway — booking closed, too few seats held — is not an absence.
+    const bookingClosed = nowMs >= startMs - (rules?.bookingCloseMinutes ?? 0) * 60_000
+    if (!bookingClosed) return true
+    return (liveClass.bookedCount ?? liveClass.admittedCount ?? 0) >= minBookings
+  }
+  /** The backend refuses a cancel once the class has started. */
+  const canCancelClass = (liveClass: ConsoleLiveClass) =>
+    liveClass.published !== false &&
+    liveClass.status === 'SCHEDULED' &&
+    nowMs < Date.parse(liveClass.startTime)
+  const canOpenClass = (liveClass: ConsoleLiveClass) =>
+    liveClass.published !== false &&
+    (liveClass.status === 'LIVE' || liveClass.status === 'SCHEDULED') &&
+    nowMs >= Date.parse(liveClass.startTime) - openMs &&
+    nowMs <= Date.parse(liveClass.endTime)
+  const openFromText = (liveClass: ConsoleLiveClass) =>
+    `Mở lớp từ ${formatClockFromInstant(new Date(Date.parse(liveClass.startTime) - openMs).toISOString())}`
+
   useEffect(() => {
     if (window.location.hash === '#teacher-zoom-card') {
       document.getElementById('teacher-zoom-card')?.scrollIntoView({ block: 'center' })
@@ -101,7 +165,8 @@ export function useTeacherSchedule() {
 
   const nextClass = useMemo(() => {
     const candidates = summaryClasses.filter((c) => {
-      if (c.status === 'CANCELLED' || c.status === 'COMPLETED') return false
+      if (c.published === false || c.status === 'CANCELLED' || c.status === 'COMPLETED')
+        return false
       return c.status === 'LIVE' || Date.parse(c.endTime) >= nowMs
     })
     candidates.sort((a, b) => Date.parse(a.startTime) - Date.parse(b.startTime))
@@ -156,18 +221,42 @@ export function useTeacherSchedule() {
     }
   }
 
+  const handleZoomForClasses = async (use: boolean) => {
+    if (zoomBusy) return
+    setZoomBusy(true)
+    setErrorMessage('')
+    try {
+      await setMyZoomForClasses(use)
+      setNotice(
+        use
+          ? 'Buổi học xếp từ nay sẽ mở bằng Zoom của bạn.'
+          : 'Buổi học xếp từ nay sẽ mở trong phòng HocLuc.'
+      )
+      zoomResource.reload()
+    } catch (error) {
+      setErrorMessage(zoomErrorMessage(error, getErrorMessage(error)))
+    } finally {
+      setZoomBusy(false)
+    }
+  }
+
   const handleStart = async (liveClass: ConsoleLiveClass) => {
     setBusy(true)
     setErrorMessage('')
     try {
       await startLiveClass(liveClass.id)
-      window.dispatchEvent(new CustomEvent('hl-navigate', { detail: { path: teacherLiveRoomPath(liveClass.id) } }))
+      window.dispatchEvent(
+        new CustomEvent('hl-navigate', { detail: { path: teacherLiveRoomPath(liveClass.id) } })
+      )
     } catch (error) {
       if (error instanceof ApiError && error.code === 'ZOOM_RECONNECT_REQUIRED') {
         setSelectedClass(null)
         setErrorMessage('Kết nối Zoom đã hết hạn. Hãy kết nối lại ở mục Tài khoản Zoom.')
         zoomResource.reload()
         document.getElementById('teacher-zoom-card')?.scrollIntoView({ block: 'center' })
+      } else if (error instanceof ApiError && error.code === 'LIVE_CLASS_TOO_EARLY') {
+        setSelectedClass(null)
+        setErrorMessage(`Chưa đến giờ mở lớp. ${openFromText(liveClass)}.`)
       } else {
         setErrorMessage(getErrorMessage(error))
       }
@@ -191,11 +280,63 @@ export function useTeacherSchedule() {
     }
   }
 
+  const runMove = async (body: UpdateTeacherLiveSessionRequest) => {
+    if (!moveTarget) return
+    setBusy(true)
+    setMoveError('')
+    try {
+      await updateTeacherLiveSession(moveTarget.id, body)
+      setMoveTarget(null)
+      setNotice('Đã dời buổi học. Học viên giữ chỗ đã được trả Star.')
+      reloadAll()
+    } catch (error) {
+      setMoveError(bookingErrorMessage(error, getErrorMessage(error)))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const runCancel = async (reason: string) => {
+    if (!cancelTarget) return
+    setBusy(true)
+    setCancelError('')
+    try {
+      await cancelTeacherLiveSession(cancelTarget.id, reason)
+      setCancelTarget(null)
+      setNotice('Đã hủy buổi học.')
+      reloadAll()
+    } catch (error) {
+      setCancelError(bookingErrorMessage(error, getErrorMessage(error)))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const openMove = (liveClass: ConsoleLiveClass) => {
+    setMoveError('')
+    setMoveTarget(liveClass)
+  }
+  const closeMove = () => {
+    setMoveError('')
+    setMoveTarget(null)
+  }
+  const openCancel = (liveClass: ConsoleLiveClass) => {
+    setCancelError('')
+    setCancelTarget(liveClass)
+  }
+  const closeCancel = () => {
+    setCancelError('')
+    setCancelTarget(null)
+  }
+
   return {
     weekStart,
     nowMs,
     weekClasses: weekResource.data ?? [],
-    status: weekResource.status === 'loading' || summaryResource.status === 'loading' ? ('loading' as const) : weekResource.status,
+    status:
+      weekResource.status === 'loading' || summaryResource.status === 'loading'
+        ? ('loading' as const)
+        : weekResource.status,
     errorMessage: errorMessage || weekResource.errorMessage,
     notice,
     nextClass,
@@ -210,6 +351,7 @@ export function useTeacherSchedule() {
     zoomBusy,
     handleConnectZoom,
     handleDisconnectZoom,
+    handleZoomForClasses,
     goPrevWeek: () => {
       setAnchorDate(addLocalDays(weekStart, -7))
       setSelectedClass(null)
@@ -224,6 +366,24 @@ export function useTeacherSchedule() {
     },
     handleStart,
     handleEnd,
+    rules,
+    moveTarget,
+    openMove,
+    closeMove,
+    moveError,
+    cancelTarget,
+    openCancel,
+    closeCancel,
+    cancelError,
+    canMoveClass,
+    canCancelClass,
+    moveDeadlineText,
+    isLateCancel,
+    canOpenClass,
+    openFromText,
+    makeupDays: rules?.makeupDays ?? 0,
+    runMove: (body: UpdateTeacherLiveSessionRequest) => void runMove(body),
+    runCancel: (reason: string) => void runCancel(reason),
     reloadAll,
   }
 }

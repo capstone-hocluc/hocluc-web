@@ -18,9 +18,10 @@ import { TooltipProvider } from '@/components/assistant-ui/ui/tooltip'
 import { StageGroup } from './chat/stage-group'
 import { RunStepsGroup } from './chat/RunStepsGroup'
 import { StageNote } from './chat/stage-note'
+import { StepList } from './chat/StepList'
 import { StepCall } from './chat/step-call'
 
-const BAR_PARTS = { ReasoningGroup: StageGroup, ChainOfThought: RunStepsGroup, Reasoning: StageNote, ToolFallback: StepCall }
+const BAR_PARTS = { ReasoningGroup: StageGroup, ChainOfThought: RunStepsGroup, Reasoning: StageNote, ToolGroup: StepList, ToolFallback: StepCall }
 import Composer from './Composer'
 
 const ICON_BUTTON =
@@ -230,7 +231,6 @@ export default function ChatBar({
               notice={notice}
               onDismissNotice={onDismissNotice}
               settings={settings}
-              onSettingsChange={onSettingsChange}
               papers={papers}
               papersLoading={papersLoading}
               papersError={papersError}

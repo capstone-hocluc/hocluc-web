@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import ClockSelect from './clock-select'
+import { isClock } from './clock-options'
 import DateField from '../date-field'
 import Button from '../button'
 import Notice from '../notice'
@@ -66,7 +67,7 @@ export default function WizardStepPreview({
 
   const applyEdit = async () => {
     if (!editingKey) return
-    if (!editDate || !editStart || !editEnd || editStart >= editEnd) {
+    if (!editDate || !isClock(editStart) || !isClock(editEnd) || editStart >= editEnd) {
       setEditError('Giờ kết thúc phải sau giờ bắt đầu.')
       return
     }
@@ -117,7 +118,7 @@ export default function WizardStepPreview({
               <TableHead scope="col" className="w-11 px-3 py-3">
                 <span className="sr-only">Tạo buổi này</span>
               </TableHead>
-              {['Buổi', 'Ngày', 'Giờ', 'Kiểm tra'].map((label) => (
+              {['Buổi', 'Ngày', 'Giờ', 'Giảng viên', 'Kiểm tra'].map((label) => (
                 <TableHead key={label} scope="col" className="px-3 py-3 text-xs font-semibold whitespace-nowrap text-text-secondary">
                   {label}
                 </TableHead>
@@ -191,6 +192,7 @@ export default function WizardStepPreview({
                       `${session.start.slice(0, 5)} – ${session.end.slice(0, 5)}`
                     )}
                   </TableCell>
+                  <TableCell className="px-3 py-2 whitespace-nowrap">{teacherName}</TableCell>
                   <TableCell className="px-3 py-2">
                     {!session.included ? (
                       <Status>Bỏ qua</Status>
@@ -213,11 +215,11 @@ export default function WizardStepPreview({
                           Hủy
                         </Button>
                       </div>
-                    ) : (hasWarn || hasBlock || !session.included) ? (
+                    ) : (
                       <Button size="sm" appearance="outline" disabled={previewBusy} onClick={() => openEdit(session)}>
                         Đổi giờ
                       </Button>
-                    ) : null}
+                    )}
                   </TableCell>
                 </TableRow>
               )

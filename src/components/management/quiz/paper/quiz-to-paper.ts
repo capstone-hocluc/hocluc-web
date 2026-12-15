@@ -3,17 +3,17 @@ import type { DraftSection } from '../exam-draft'
 import type { ExamPaper, ExamPaperPart, ExamPaperQuestion } from '../../ai-assistant/exam-format'
 
 /** The part that holds the questions of no section: it prints no heading. */
-const LOOSE_PART = 'loose'
+export const LOOSE_PART = 'loose'
 
 function part(id: string, title: string, parentTitle: string | null): ExamPaperPart {
   return { id, title, code: null, parentTitle, firstNumber: null, targetCount: null }
 }
 
-type PaperQuestionSource = Pick<TeacherQuizQuestion,
+export type PaperQuestionSource = Pick<TeacherQuizQuestion,
   'id' | 'groupId' | 'sequence' | 'questionText' | 'options' | 'explanation' | 'imageUrl' | 'needsReview' | 'reviewNote'
 >
 
-function paperQuestion(question: PaperQuestionSource, partId: string, number: number): ExamPaperQuestion {
+export function paperQuestion(question: PaperQuestionSource, partId: string, number: number): ExamPaperQuestion {
   return {
     id: question.id,
     partId,

@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import Status from '../../console/status'
 import type { CourseAdmin } from '../../../services/courseAdminService'
 import CourseCover from './course-cover'
-import { COURSE_TYPE_LABELS, courseDisplayStatus } from './course-labels'
+import { courseDisplayStatus, courseKindName } from './course-labels'
 import { formatExamDate } from './exam-year-labels'
 
 const vnd = new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND', maximumFractionDigits: 0 })
@@ -38,7 +38,7 @@ export default function CourseCard({ course, showSubject, onOpen, actions }: Pro
       <div className="flex flex-1 flex-col gap-2 px-4 pt-3 pb-4">
         <div className="flex min-w-0 items-center justify-between gap-2">
           <p className="flex min-w-0 items-center gap-1.5 text-xs text-text-tertiary">
-            <span className="shrink-0">{COURSE_TYPE_LABELS[course.courseType]}</span>
+            <span className="shrink-0">{courseKindName(course)}</span>
             {showSubject && (
               <>
                 <span aria-hidden="true">·</span>

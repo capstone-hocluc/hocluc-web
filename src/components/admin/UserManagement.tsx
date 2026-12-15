@@ -34,6 +34,7 @@ import RoleBadge from '../console/role-badge'
 import ConfirmDialog from '../console/confirm-dialog'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../tailgrids/core/dropdown'
 import { Pagination } from '../tailgrids/core/pagination'
+import { Avatar, AvatarFallback, AvatarImage } from '../tailgrids/core/avatar'
 import UserCreateDialog from './user-create-dialog'
 import UserDetailDialog from './user-detail-dialog'
 import {
@@ -41,6 +42,7 @@ import {
   STATUS_LABELS,
   formatDate,
   getErrorMessage,
+  getInitials,
   getStatusTone,
   getUserName,
 } from './user-labels'
@@ -231,7 +233,18 @@ function UserManagement({ audience, title, navigation, readOnly = false, canCrea
         id: 'name',
         header: 'Tên',
         accessorFn: (user) => getUserName(user),
-        cell: ({ row }) => <span className="font-medium whitespace-nowrap">{getUserName(row.original)}</span>,
+        cell: ({ row }) => {
+          const name = getUserName(row.original)
+          return (
+            <div className="flex min-w-0 items-center gap-3">
+              <Avatar size="sm">
+                {row.original.avatarUrl && <AvatarImage src={row.original.avatarUrl} alt={name} />}
+                <AvatarFallback>{getInitials(row.original)}</AvatarFallback>
+              </Avatar>
+              <span className="truncate font-medium">{name}</span>
+            </div>
+          )
+        },
       },
       {
         id: 'email',

@@ -1,7 +1,6 @@
 /** Types for the hocluc-api PR #13 scheduling contract. Keep API resources and IDs distinct. */
 
 export type ScheduleStatus = 'SCHEDULED' | 'ONGOING' | 'COMPLETED' | 'CANCELLED'
-export type AttendanceStatus = 'PRESENT' | 'ABSENT' | 'LATE' | 'EXCUSED'
 export type MeetingProvider = 'ZOOM' | 'GOOGLE_MEET' | 'MICROSOFT_TEAMS' | 'OTHER'
 export type DayOfWeek =
   | 'MONDAY'
@@ -223,30 +222,6 @@ export interface TimetableProposalResponse {
 /** PR #13 confirm body contains schedules and does not accept proposalId/idempotency keys. */
 export interface ConfirmTimetableProposalRequest {
   schedules: CreateRecurringClassRequest[]
-}
-
-export interface AttendanceResponse {
-  id: string
-  scheduleId: string
-  studentId: string
-  studentName: string
-  studentEmail: string
-  status: AttendanceStatus
-  joinedAt?: string | null
-  leftAt?: string | null
-  attendanceMinutes?: number | null
-  createdAt?: string
-  updatedAt?: string
-}
-
-export interface StudentAttendanceItem {
-  studentId: string
-  status: AttendanceStatus
-  attendanceMinutes?: number
-}
-
-export interface BatchAttendanceRequest {
-  attendances: StudentAttendanceItem[]
 }
 
 export interface CourseAttendanceSummaryResponse {

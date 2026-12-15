@@ -14,17 +14,6 @@ export const courseDay = (value?: string) => {
   return date ? courseDate.format(date) : null
 }
 
-// How long a buyer keeps the course; null when the backend does not say.
-function accessLength(course: CourseDetail): string | null {
-  if (course.accessMode === 'DAYS_FROM_PURCHASE' && course.accessDays) {
-    return `${course.accessDays} ngày từ khi mua`
-  }
-  if (course.accessMode === 'FIXED_END_DATE') {
-    return courseDay(course.endDate) ? `Đến hết ${courseDay(course.endDate)}` : 'Không giới hạn'
-  }
-  return null
-}
-
 // The facts the course page's hero lists, in the order a bundle shows them. The study time the
 // author entered wins over the hours a description's fact line states.
 export function courseFacts(
@@ -39,7 +28,8 @@ export function courseFacts(
   }
 ): CourseFact[] {
   const facts: CourseFact[] = []
-  if (view.bundle) facts.push({ key: 'includes', label: 'Gồm', value: `${view.giftCount} khóa học` })
+  if (view.bundle)
+    facts.push({ key: 'includes', label: 'Gồm', value: `${view.giftCount} khóa học` })
   const start = courseDay(course.startDate)
   if (start) {
     const end = courseDay(course.endDate)
@@ -53,20 +43,26 @@ export function courseFacts(
   const exam = courseDay(course.examSessionDate)
   if (exam) {
     const session = course.examSession
+    const all = course.examSessions?.length ? course.examSessions : session ? [session] : []
+    const sittingText = (s: NonNullable<typeof session>) =>
+      `${s.name} · ${courseDay(s.examStartDate)}${s.dateConfirmed ? '' : ' (dự kiến)'}`
     facts.push({
       key: 'exam',
       label: 'Ngày thi',
-      value: `${session ? `${session.name} · ` : ''}${exam}${session && !session.dateConfirmed ? ' (dự kiến)' : ''}`,
+      value: all.length ? all.map(sittingText).join(', ') : exam,
     })
   }
   const minutes = course.estimatedDurationMinutes || (view.hours ? Math.round(view.hours * 60) : 0)
-  if (minutes) facts.push({ key: 'duration', label: 'Thời lượng', value: formatDuration(minutes * 60) })
-  const access = accessLength(course)
-  if (access) facts.push({ key: 'access', label: 'Hạn dùng', value: access })
+  if (minutes)
+    facts.push({ key: 'duration', label: 'Thời lượng', value: formatDuration(minutes * 60) })
+  // A bought course is the buyer's for good.
+  facts.push({ key: 'access', label: 'Hạn dùng', value: 'Vĩnh viễn' })
   if (view.giftCount > 0 && !view.bundle) {
     facts.push({ key: 'gifts', label: 'Khóa đi kèm', value: `${view.giftCount} khóa` })
   }
-  if (view.chapterCount > 0) facts.push({ key: 'chapters', label: 'Chương', value: `${view.chapterCount} chương` })
-  if (view.lessonCount > 0) facts.push({ key: 'lessons', label: 'Bài học', value: `${view.lessonCount} bài` })
+  if (view.chapterCount > 0)
+    facts.push({ key: 'chapters', label: 'Chương', value: `${view.chapterCount} chương` })
+  if (view.lessonCount > 0)
+    facts.push({ key: 'lessons', label: 'Bài học', value: `${view.lessonCount} bài` })
   return facts
 }

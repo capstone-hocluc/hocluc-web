@@ -2,9 +2,8 @@ import { useRef, useState, type KeyboardEvent } from 'react'
 import { cn } from '../../../lib/cn'
 import { fieldControlClass, textareaControlClass } from '../../console/form-field'
 import FormulaDialog, { type FormulaValue } from './FormulaDialog'
-
-// Mirrors the delimiters MathText renders: `$$…$$` is a display formula, `$…$` an inline one.
-const FORMULA = /(?<!\\)\$\$([\s\S]+?)\$\$|(?<!\\)\$(?=[^\s$])((?:\\.|[^$\\\n])*?)(?<=\S)\$/g
+// The delimiters MathText renders: `$$…$$` and `\[…\]` are display formulas, `$…$` and `\(…\)` inline ones.
+import { FORMULA, formulaOf } from '../math-split'
 
 type Control = HTMLInputElement | HTMLTextAreaElement
 
@@ -20,12 +19,8 @@ function formulaAt(text: string, position: number) {
     const start = match.index ?? 0
     const end = start + match[0].length
     if (position >= start && position <= end) {
-      return {
-        start,
-        end,
-        body: match[1] ?? match[2] ?? '',
-        display: match[1] !== undefined,
-      }
+      const { formula, display } = formulaOf(match)
+      return { start, end, body: formula, display }
     }
   }
   return null
@@ -41,6 +36,12 @@ interface FormulaTextareaProps {
   multiline?: boolean
   className?: string
   rows?: number
+  maxLength?: number
+  required?: boolean
+  /** Runs after Ctrl+M has had its turn, e.g. Enter to send a chat message. */
+  onKeyDown?: (event: KeyboardEvent<Control>) => void
+  /** Leave out the console field look, for a page with its own (the student chat). */
+  unstyled?: boolean
 }
 
 /** The authoring field with a Σ button: inserts a formula at the caret and edits `$…$` in place. */
@@ -53,6 +54,10 @@ export default function FormulaTextarea({
   multiline = true,
   className,
   rows,
+  maxLength,
+  required,
+  onKeyDown,
+  unstyled = false,
 }: FormulaTextareaProps) {
   const control = useRef<Control | null>(null)
   const [target, setTarget] = useState<Target | null>(null)
@@ -94,13 +99,17 @@ export default function FormulaTextarea({
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'm') {
       event.preventDefault()
       openAtCaret()
+      return
     }
+    onKeyDown?.(event)
   }
 
   const shared = {
     value,
     placeholder,
     disabled,
+    maxLength,
+    required,
     onKeyDown: handleKeyDown,
   }
 
@@ -112,7 +121,7 @@ export default function FormulaTextarea({
           ref={(element) => { control.current = element }}
           aria-label={ariaLabel}
           rows={rows}
-          className={cn(textareaControlClass, 'pr-10', className)}
+          className={cn(!unstyled && textareaControlClass, 'pr-10', className)}
           onChange={(event) => onValueChange(event.target.value)}
         />
       ) : (
@@ -120,14 +129,14 @@ export default function FormulaTextarea({
           {...shared}
           ref={(element) => { control.current = element }}
           aria-label={ariaLabel}
-          className={cn(fieldControlClass, 'pr-10', className)}
+          className={cn(!unstyled && fieldControlClass, 'pr-10', className)}
           onChange={(event) => onValueChange(event.target.value)}
         />
       )}
       <button
         type="button"
         aria-label="Chèn công thức"
-        title="Chèn công thức"
+        title="Chèn công thức (Ctrl+M)"
         disabled={disabled}
         className={cn(
           'absolute right-1.5 grid size-7 cursor-pointer place-items-center rounded-md text-text-tertiary transition-colors hover:bg-background-gray-secondary hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-50',

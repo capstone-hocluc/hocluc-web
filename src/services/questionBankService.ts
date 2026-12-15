@@ -3,7 +3,7 @@ import type { TeacherQuestionType } from './teacherQuizService'
 import type { ExtractedGroup, ExtractedQuestion, ExtractedSection, QuestionReviewStatus } from './aiExtractionService'
 import type { BankIngestStage } from './bankReadingStream'
 
-export const BANK_ANSWER_SOURCES = ['PUBLISHED_KEY', 'REFERENCE_KEY', 'NONE'] as const
+export const BANK_ANSWER_SOURCES = ['PUBLISHED_KEY', 'REFERENCE_KEY', 'AI_SOLVED', 'TEACHER', 'NONE'] as const
 export type BankAnswerSource = (typeof BANK_ANSWER_SOURCES)[number]
 export type BankLabelSource = 'JEV' | 'MANUAL'
 export type BankIngestStatus = 'PENDING' | 'RUNNING' | 'DONE' | 'FAILED'
@@ -104,6 +104,13 @@ export interface BankPatternChoice {
   partCode: string | null
   /** The subject of the master data the pattern belongs to. */
   categoryId: string | null
+  /** That subject and the subjects above it: a question of any of them may take the pattern. */
+  subjectIds?: string[]
+}
+
+/** Whether a question of the subject may take the pattern: its own subject's patterns and those of the subjects under it. */
+export function patternFitsSubject(pattern: BankPatternChoice, subjectId: string) {
+  return pattern.subjectIds?.includes(subjectId) ?? pattern.categoryId === subjectId
 }
 
 export interface BankStats {
@@ -220,6 +227,8 @@ export interface BankSource {
   duplicateCount: number
   needsReviewCount: number
   unlabelledCount: number
+  /** Questions with options and none marked correct: what the AI can still solve. Absent from an older server. */
+  unansweredCount?: number
   /** When the paper was loaded; a paper still being read has no `finishedAt` yet. */
   createdAt: string
   /** When its reading last began (a paper read again starts over); absent from an older server. */
@@ -227,6 +236,7 @@ export interface BankSource {
   finishedAt: string | null
   /** Its files are kept: a failed paper can be read again without uploading them. */
   retryable: boolean
+  hasExamFile?: boolean
 }
 
 export interface BankPaperUpload {
@@ -284,6 +294,14 @@ export function getBankPaperPage(sourceId: string, page: number): Promise<Blob> 
 export interface BankLabelling {
   ready: boolean
   reason: string | null
+  /** Jev is labelling the questions written or imported by hand. */
+  running: boolean
+}
+
+/** What one ask to label everything queued: questions written by hand, and papers labelled again. */
+export interface BankLabelRun {
+  questions: number
+  papers: number
 }
 
 export async function getBankLabelling(): Promise<BankLabelling> {
@@ -291,9 +309,35 @@ export async function getBankLabelling(): Promise<BankLabelling> {
 }
 
 /** Has Jev label a finished paper's unlabelled questions (its own tokens only, the paper is not read again). */
+/** Has Jev label every question without a label, of one subject or of all. STAFF and above; costs tokens. */
+export async function labelUnlabelledBankQuestions(subject?: string): Promise<BankLabelRun> {
+  const query = subject ? `?subject=${encodeURIComponent(subject)}` : ''
+  return requireData(
+    await request<BankLabelRun>(`${BASE}/questions/label${query}`, { auth: true, method: 'POST' })
+  )
+}
+
 export async function labelBankSource(sourceId: string): Promise<BankSource> {
   return requireData(
     await request<BankSource>(`${BASE}/sources/${encodeURIComponent(sourceId)}/label`, { auth: true, method: 'POST' })
+  )
+}
+
+/** Has the AI solve the paper's questions without an answer, each with a short solution, for a teacher to confirm. */
+export async function solveBankSource(sourceId: string): Promise<BankSource> {
+  return requireData(
+    await request<BankSource>(`${BASE}/sources/${encodeURIComponent(sourceId)}/solve`, { auth: true, method: 'POST' })
+  )
+}
+
+/** The teacher picks the one correct option of a question not approved yet. */
+export async function pickBankAnswer(id: string, label: string): Promise<BankQuestionDetail> {
+  return requireData(
+    await request<BankQuestionDetail>(`${BASE}/questions/${encodeURIComponent(id)}/answer`, {
+      auth: true,
+      method: 'PUT',
+      body: { label },
+    })
   )
 }
 
@@ -302,6 +346,36 @@ export async function retryBankSource(sourceId: string): Promise<BankSource> {
   return requireData(
     await request<BankSource>(`${BASE}/sources/${encodeURIComponent(sourceId)}/retry`, { auth: true, method: 'POST' })
   )
+}
+
+export type BankKeySource = Extract<BankAnswerSource, 'PUBLISHED_KEY' | 'REFERENCE_KEY'>
+
+export interface BankKeyResult {
+  matchedCount: number
+  changedNumbers: number[]
+  skippedNumbers: number[]
+  unmatchedNumbers: number[]
+}
+
+function keyForm(key: File | null, answerSource: BankKeySource) {
+  const body = new FormData()
+  if (key) {
+    body.set('key', key)
+    body.set('answerSource', answerSource)
+  }
+  return body
+}
+
+export async function uploadBankAnswerKey(id: string, key: File, answerSource: BankKeySource): Promise<BankKeyResult> {
+  return requireData(await request<BankKeyResult>(BASE + '/sources/' + encodeURIComponent(id) + '/answer-key', {
+    auth: true, method: 'POST', body: keyForm(key, answerSource), timeoutMs: 120_000,
+  }))
+}
+
+export async function rereadBankPaper(id: string, key: File | null, answerSource: BankKeySource): Promise<BankSource> {
+  return requireData(await request<BankSource>(BASE + '/sources/' + encodeURIComponent(id) + '/reread', {
+    auth: true, method: 'POST', body: keyForm(key, answerSource), timeoutMs: 120_000,
+  }))
 }
 
 /** Queues one paper for the AI to read; it costs tokens. STAFF and above. Follow it through getBankSources. */

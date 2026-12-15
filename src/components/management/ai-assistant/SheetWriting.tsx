@@ -5,10 +5,11 @@ import { cn } from '../../../lib/cn'
 import { useStoreValue } from '../../../lib/value-store'
 import { liveDraftKey } from '../exam-doc/nodes/live-draft-widget'
 import { useFollowWriting } from '../exam-doc/use-follow-writing'
+import { useRevealedDraft } from './use-revealed-draft'
 
 /**
- * What the AI is writing, on the sheet: the question it is writing shows where it will land, word by word, until the
- * checked question replaces it (only a decoration changes: nothing is saved and nothing goes into undo). While the AI
+ * What the AI is writing, on the sheet: the question it is writing shows where it will land, word by word at a steady
+ * pace (see useRevealedDraft), until the checked question replaces it (only a decoration changes: nothing is saved and nothing goes into undo). While the AI
  * writes the sheet follows it; the teacher scrolling lets go, and a button picks it up again.
  *
  * It reads the run on its own, so the words arriving re-render this and not the screen around it.
@@ -28,7 +29,7 @@ export default function SheetWriting({
   /** The chat bar covers the bottom of the sheet: the button sits above it. */
   raised: boolean
 }) {
-  const writing = useStoreValue(run, runWritingOf)
+  const writing = useRevealedDraft(useStoreValue(run, runWritingOf))
   const lastItemId = useStoreValue(run, runLastItemOf)
 
   useEffect(() => {

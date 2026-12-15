@@ -209,6 +209,7 @@ function SolutionCard({ request }: { request: SolveRequest }) {
     return (
       <Notice tone="warning">
         {solution?.answer ?? 'Không đọc được đề trong ảnh. Hãy chụp lại rõ hơn.'}
+        {request.creditStatus === 'RELEASED' && ` Bạn đã được hoàn lại ${CREDIT_UNIT}.`}
       </Notice>
     )
   }

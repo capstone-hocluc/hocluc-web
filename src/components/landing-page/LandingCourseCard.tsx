@@ -3,6 +3,7 @@ import type { Course } from '../../services/courseService'
 import { fitFor, prepWeeks } from '../course-catalog/roadmap-compare'
 import { formatExamLabel } from '../../lib/courseFormat'
 import { Star3D } from '../course/reviews/RatingStars'
+import CourseLabelChip from './CourseLabelChip'
 import Icon from './Icon'
 import LandingLink from './LandingLink'
 import { courseDate, formatCoursePrice, parseCourseDate } from './landing-course-format'
@@ -43,6 +44,7 @@ export default function LandingCourseCard({ course, preview = false }: { course:
     <article className="landing-course">
       <CourseCover course={course} />
       <div className="course-info">
+        {course.labelName && <CourseLabelChip name={course.labelName} />}
         <h3>{preview ? course.title : <LandingLink href={href}>{course.title}</LandingLink>}</h3>
         {summary && <p className="course-description">{summary}</p>}
         {date && <p className="course-date">Khai giảng {courseDate.format(date)}</p>}

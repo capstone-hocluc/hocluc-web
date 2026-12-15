@@ -1,4 +1,4 @@
-import type { LiveTimetableSlot } from '../services/liveClassService'
+import type { ConsoleLiveClass, LiveTimetableSlot } from '../services/liveClassService'
 import type { AvailabilityExceptionResponse, AvailabilitySlot, DayOfWeek } from '../types/scheduling'
 import { addLocalDays, localDateKeyForInstant, SCHEDULING_TIMEZONE } from './scheduling'
 
@@ -184,4 +184,48 @@ export function computeProjectedSessions(
 
 export function dateKeyOfInstant(instantIso: string): string {
   return localDateKeyForInstant(instantIso, SCHEDULING_TIMEZONE)
+}
+
+/** A deadline or an opening moment, as "HH:mm dd/MM". */
+export function formatClockAndDayMonth(instantIso: string): string {
+  return `${formatClockFromInstant(instantIso)} ${formatDdMm(dateKeyOfInstant(instantIso))}`
+}
+
+/** The clock time the room opens, openBeforeMinutes ahead of the scheduled start. */
+export function liveRoomOpensClock(startIso: string, openBeforeMinutes: number): string {
+  const opensAt = Date.parse(startIso) - openBeforeMinutes * 60_000
+  return formatClockFromInstant(Number.isFinite(opensAt) ? new Date(opensAt).toISOString() : startIso)
+}
+
+export const LIVE_CLASS_STATUS_LABELS: Record<string, string> = {
+  SCHEDULED: 'Đã lên lịch',
+  LIVE: 'Đang diễn ra',
+  COMPLETED: 'Đã kết thúc',
+  CANCELLED: 'Đã hủy',
+  TEACHER_ABSENT: 'Giảng viên vắng',
+}
+
+export function liveClassStatusLabel(status: string): string {
+  return LIVE_CLASS_STATUS_LABELS[status] ?? 'Chưa rõ trạng thái'
+}
+
+/**
+ * A seat the student still holds. The server decides it as `admitted`, which also knows that an old
+ * stateless seat was refunded; the seat state is only the fallback for a response without it.
+ */
+export function holdsLiveSeat(liveClass: Pick<ConsoleLiveClass, 'seat' | 'admitted'>): boolean {
+  if (liveClass.admitted != null) return liveClass.admitted
+  const state = liveClass.seat?.state
+  return liveClass.seat != null && (state === 'HELD' || state === 'CAPTURED' || state == null)
+}
+
+/** A booked seat can be given up until cancelBookingUntil; after that its Star stay charged. */
+export function canCancelLiveBooking(
+  liveClass: Pick<ConsoleLiveClass, 'seat' | 'cancelBookingUntil'>,
+  nowMs = Date.now()
+): boolean {
+  const seat = liveClass.seat
+  if (!seat || seat.kind !== 'BOOKED' || seat.state !== 'HELD') return false
+  const until = liveClass.cancelBookingUntil ? Date.parse(liveClass.cancelBookingUntil) : Number.NaN
+  return Number.isFinite(until) && nowMs <= until
 }

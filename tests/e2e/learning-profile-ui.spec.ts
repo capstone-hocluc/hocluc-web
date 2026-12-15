@@ -3,6 +3,7 @@ import { installQuizFixture, QUIZ_IDS } from './quiz-permissions-fixture'
 import type { StudentProfile } from '../../src/services/userService'
 import type { CourseExamSummary, CourseStudyLiveClass } from '../../src/services/courseService'
 import type { LessonDetail, LessonProgress, UpdateLessonProgressRequest } from '../../src/services/lessonService'
+import type { PlacementPlan } from '../../src/services/placementPlanService'
 
 // The practice panel on the same tab reads its free exam's history; the course analytics never ask for it.
 const FREE_EXAM_ID = 'placement-qa'
@@ -96,6 +97,21 @@ test('Lesson workspace lists chapters and videos, saves the selected video and k
   await expect.poll(() => page.locator('video').evaluate((video: HTMLVideoElement) => video.currentTime)).toBe(21)
   await page.locator('video').evaluate(video => { video.dispatchEvent(new Event('timeupdate')); video.dispatchEvent(new Event('pause')) })
   await expect.poll(() => writes.some(write => write.videoId === 'video-two' && write.watchDurationSeconds === 21)).toBe(true)
+  await page.locator('video').evaluate((video: HTMLVideoElement) => {
+    Object.defineProperty(video, 'currentTime', { configurable: true, value: 28 })
+    video.dispatchEvent(new Event('timeupdate'))
+    window.dispatchEvent(new Event('pagehide'))
+    window.dispatchEvent(new Event('pagehide'))
+  })
+  await expect.poll(() => writes.filter(write => write.videoId === 'video-two' && write.watchDurationSeconds === 28).length).toBe(1)
+  await page.locator('video').evaluate((video: HTMLVideoElement) => {
+    Object.defineProperty(video, 'currentTime', { configurable: true, value: 30 })
+    video.dispatchEvent(new Event('timeupdate'))
+    Object.defineProperty(document, 'hidden', { configurable: true, value: true })
+    document.dispatchEvent(new Event('visibilitychange'))
+    Object.defineProperty(document, 'hidden', { configurable: true, value: false })
+  })
+  await expect.poll(() => writes.filter(write => write.videoId === 'video-two' && write.watchDurationSeconds === 30).length).toBe(1)
   expect(streams).toContain('video-two')
   await page.screenshot({ path: testInfo.outputPath('lesson-workspace-video.png'), fullPage: true })
   await page.getByRole('button', { name: 'Ẩn danh sách bài học', exact: true }).click()
@@ -236,7 +252,7 @@ test('Course live cards respect joinability, timezone, recordings, filters and p
   await expect(cards.nth(0).getByRole('button', { name: /^Bắt đầu / })).toBeDisabled()
   await expect(cards.nth(1).getByRole('button', { name: 'Tham gia', exact: true })).toBeEnabled()
   await expect(cards.nth(2).getByRole('button', { name: /^Bắt đầu / })).toBeDisabled()
-  await expect(cards.nth(3).getByRole('button', { name: 'Tham gia · 2 Sao', exact: true })).toBeEnabled()
+  await expect(cards.nth(3).getByRole('button', { name: 'Tham gia · 2 Star', exact: true })).toBeEnabled()
   await expect(cards.nth(4).getByRole('button', { name: 'Tham gia', exact: true })).toBeEnabled()
   await expect(cards.nth(5).getByRole('link', { name: 'Xem bản ghi', exact: true })).toHaveAttribute('href', 'https://example.invalid/recording')
   await page.screenshot({ path: testInfo.outputPath('course-live-cards-desktop.png'), fullPage: true })
@@ -752,6 +768,18 @@ test('Overview shows aggregated competency and learning shows the subject breakd
   await expect(page.getByRole('list', { name: 'Kết quả theo lĩnh vực' })).toContainText('33.33%')
 })
 
+test('The old course address opens the study page and Back returns to My courses', async ({ page }) => {
+  await installQuizFixture(page, 'STUDENT')
+  await page.goto('/student/courses')
+  await page.goto(`/student/courses/${QUIZ_IDS.course}`)
+
+  await expect(page).toHaveURL(`/student/courses/${QUIZ_IDS.course}/study`)
+  await expect(page.getByRole('heading', { name: 'Khóa học Student', exact: true })).toBeVisible()
+
+  await page.goBack()
+  await expect(page).toHaveURL('/student/courses')
+})
+
 test('My courses links to the catalog and AI returns to its course or lesson after reload', async ({ page }, testInfo) => {
   const state = await installQuizFixture(page, 'STUDENT', { trackLessonProgress: true })
   await page.route((url) => url.pathname === '/api/v1/courses/my', (route) => route.fulfill({ json: { success: true, data: [
@@ -897,8 +925,86 @@ async function installProfile(page: Page) {
         { categoryId: 'english', categoryName: 'Tiếng Anh', correctCount: 2, totalCount: 2, percentage: 100 }], exams: [], pendingExams: [],
     } },
   }))
+  await page.route(url => url.pathname === '/api/v1/learning/placement-plan/me', route => route.fulfill({ json: { success: true, data: {
+    status: 'NOT_TAKEN', result: null, steps: [], bundles: [], separateTotal: 0, currency: 'VND',
+    placementQuiz: { quizId: 'placement-qa', title: 'Bài kiểm tra đầu vào QA', durationMinutes: 60, attemptsUsed: 0, maxAttempts: 2, locked: false, lockReason: null, inProgressAttemptId: null },
+  } } }))
   return state
 }
+
+const readyPlan: PlacementPlan = {
+  status: 'READY', currency: 'VND', separateTotal: 550000,
+  placementQuiz: { quizId: 'placement-qa', title: 'Bài kiểm tra đầu vào QA', durationMinutes: 60, attemptsUsed: 2, maxAttempts: 2, locked: true, lockReason: 'NO_ATTEMPTS_LEFT', inProgressAttemptId: null },
+  result: { resultId: 'result-qa', quizId: 'placement-qa', quizTitle: 'Bài kiểm tra đầu vào QA', takenAt: '2026-12-10T03:00:00Z', overallPercentage: 45,
+    level: 'BEGINNER', autoSubmitted: true, subjects: [
+      { categoryId: 'math', categoryName: 'Toán học', correctCount: 3, totalCount: 10, percentage: 30, level: 'BEGINNER', needsWork: true, fewQuestions: false },
+      { categoryId: 'english', categoryName: 'Tiếng Anh', correctCount: 1, totalCount: 2, percentage: 50, level: 'INTERMEDIATE', needsWork: true, fewQuestions: true },
+      { categoryId: 'logic', categoryName: 'Logic', correctCount: 9, totalCount: 10, percentage: 90, level: 'ADVANCED', needsWork: false, fewQuestions: false },
+    ] },
+  steps: [
+    { order: 1, categoryId: 'math', categoryName: 'Toán học', percentage: 30, status: 'TO_BUY', alternatives: [],
+      course: { courseId: 'math-course', title: 'Toán nền tảng QA', imageUrl: null, categoryId: 'math', categoryName: 'Toán học', price: 300000, owned: false, purchasable: true, broaderSubject: false, matchedWeakSkillNames: ['Hàm số'] } },
+    { order: 2, categoryId: 'english', categoryName: 'Tiếng Anh', percentage: 50, status: 'TO_BUY', alternatives: [],
+      course: { courseId: 'english-course', title: 'Anh nền tảng QA', imageUrl: null, categoryId: 'english', categoryName: 'Tiếng Anh', price: 250000, owned: false, purchasable: true, broaderSubject: false, matchedWeakSkillNames: [] } },
+  ],
+  bundles: [
+    { courseId: 'pack-cheap', title: 'Gói nền tảng QA', imageUrl: null, courseType: 'MAIN', price: 450000, separatePrice: 550000, difference: -100000, recommended: true,
+      covers: [{ categoryId: 'math', categoryName: 'Toán học', courseId: 'math-course', courseTitle: 'Toán nền tảng QA', price: 300000, replacesChosenCourse: false },
+        { categoryId: 'english', categoryName: 'Tiếng Anh', courseId: 'english-course', courseTitle: 'Anh nền tảng QA', price: 250000, replacesChosenCourse: false }],
+      extraCourseTitles: [], ownedCourseTitles: [], notSoldSeparatelyTitles: [] },
+    { courseId: 'pack-dear', title: 'Gói lớn QA', imageUrl: null, courseType: 'MAIN', price: 500000, separatePrice: 300000, difference: 200000, recommended: false,
+      covers: [{ categoryId: 'math', categoryName: 'Toán học', courseId: 'math-course', courseTitle: 'Toán nền tảng QA', price: 300000, replacesChosenCourse: false }],
+      extraCourseTitles: ['Hóa học QA'], ownedCourseTitles: [], notSoldSeparatelyTitles: [] },
+  ],
+}
+
+test('Learning profile builds a child-course roadmap from the placement result and compares bundles honestly', async ({ page }, testInfo) => {
+  await installProfile(page)
+  await page.route(url => url.pathname === '/api/v1/learning/placement-plan/me', route => route.fulfill({ json: { success: true, data: readyPlan } }))
+  const added: string[] = []
+  await page.route(url => url.pathname === '/api/v1/cart/items', route => {
+    added.push((route.request().postDataJSON() as { courseId: string }).courseId)
+    return route.fulfill({ json: { success: true, data: { items: [], itemCount: 1, totalAmount: 450000, currency: 'VND' } } })
+  })
+  await page.route(url => url.pathname === '/api/v1/cart', route => route.fulfill({ json: { success: true, data: { items: [], itemCount: 0, totalAmount: 0, currency: 'VND' } } }))
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  await page.goto(profilePath)
+  const panel = page.getByRole('region', { name: 'Lộ trình từ bài kiểm tra đầu vào', exact: true })
+  await expect(panel.getByRole('button', { name: 'Đã hết lượt làm bài' })).toBeDisabled()
+  await expect(panel.getByText('Bài được nộp khi hết giờ, câu chưa làm tính là sai.')).toBeVisible()
+  await expect(panel.getByRole('list', { name: 'Kết quả theo môn' })).toContainText('Tiếng Anh · 50% (1/2, ít câu)')
+  const steps = panel.getByRole('list', { name: 'Thứ tự học đề xuất' }).getByRole('listitem')
+  await expect(steps).toHaveCount(2)
+  await expect(steps.first()).toContainText('Toán học · 30%')
+  await expect(steps.first()).toContainText('300.000 ₫')
+  const cheap = panel.getByRole('article', { name: 'Gói nền tảng QA' })
+  await expect(cheap).toContainText('Gợi ý')
+  await expect(cheap).toContainText('Rẻ hơn 100.000 ₫ so với mua lẻ các khóa này')
+  const dear = panel.getByRole('article', { name: 'Gói lớn QA' })
+  await expect(dear).toContainText('Đắt hơn 200.000 ₫ so với mua lẻ các khóa này')
+  await expect(dear).toContainText('Kèm thêm: Hóa học QA')
+  await expect(dear).not.toContainText('Rẻ hơn')
+  await panel.screenshot({ path: testInfo.outputPath('placement-plan-desktop.png') })
+  await cheap.getByRole('button', { name: 'Thêm gói vào giỏ' }).click()
+  await expect(page).toHaveURL(/\/cart$/)
+  expect(added).toEqual(['pack-cheap'])
+})
+
+test('Learning profile offers the placement test, and the self-assessment step offers it too', async ({ page }) => {
+  const state = await installProfile(page)
+  await page.goto(profilePath)
+  const panel = page.getByRole('region', { name: 'Lộ trình từ bài kiểm tra đầu vào', exact: true })
+  await expect(panel.getByText('Đã làm 0/2 lượt', { exact: false })).toBeVisible()
+  await page.getByRole('button', { name: 'Chỉnh sửa mục tiêu', exact: true }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('button', { name: 'Tiếp tục', exact: true }).click()
+  const entry = dialog.getByRole('region', { name: 'Bài kiểm tra đầu vào', exact: true })
+  await expect(entry.getByRole('button', { name: 'Làm bài kiểm tra đầu vào' })).toBeEnabled()
+  await entry.getByRole('button', { name: 'Làm bài kiểm tra đầu vào' }).click()
+  await expect(page).toHaveURL(/\/student\/assessments\/quizzes\/placement-qa$/)
+  // the dialog's draft is saved before the page changes
+  expect(state.writes).toHaveLength(1)
+})
 
 test('Learning profile uses real categories and progress and restores the selected tab', async ({ page }, testInfo) => {
   await installProfile(page)
@@ -993,6 +1099,28 @@ test('Learning profile saves goals without leaving the page, persists them after
   await page.screenshot({ path: testInfo.outputPath('competency-mobile.png'), fullPage: true })
 })
 
+test('Finishing the goals the dashboard asks for opens the learning profile, not the exam list', async ({ page }, testInfo) => {
+  const state = await installProfile(page)
+  state.student.onboardingState = 'NOT_SHOWN'
+  await page.goto('/student/dashboard', { waitUntil: 'domcontentloaded' })
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('button', { name: 'Tiếp tục', exact: true }).click()
+  await expect(dialog.getByRole('button', { name: 'Lưu và đến bài đánh giá' })).toHaveCount(0)
+  await page.screenshot({ path: testInfo.outputPath('goals-dialog.png') })
+  await dialog.getByRole('button', { name: 'Lưu mục tiêu', exact: true }).click()
+  await expect(dialog).toBeHidden()
+  await expect(page).toHaveURL(profilePath)
+  expect(state.writes[0]).toMatchObject({ onboardingState: 'COMPLETED' })
+  await page.screenshot({ path: testInfo.outputPath('after-goals.png') })
+})
+
+test('A new student signing in lands on the learning profile and is asked for their goals there', async ({ page }) => {
+  const state = await installProfile(page)
+  state.student.onboardingState = 'NOT_SHOWN'
+  await page.goto(profilePath, { waitUntil: 'domcontentloaded' })
+  await expect(page.getByRole('dialog').getByRole('button', { name: 'Tiếp tục', exact: true })).toBeVisible()
+})
+
 test('Learning profile gives useful empty course and analytics states without requesting roadmap', async ({ page }) => {
   const state = await installProfile(page)
   const requests: string[] = []
@@ -1062,7 +1190,9 @@ test('Learning profile distinguishes history failures from absent published test
 })
 
 test('Learning profile tabs stay below the header while scrolling and reveal the next panel on desktop and mobile', async ({ page }, testInfo) => {
-  await installProfile(page)
+  // a finished profile: the reminder to finish one would move the tabs further down
+  const state = await installProfile(page)
+  state.student.onboardingState = 'COMPLETED'
   for (const viewport of [{ width: 1280, height: 600 }, { width: 390, height: 700 }]) {
     await page.setViewportSize(viewport)
     await page.goto(`${profilePath}?tab=learning`, { waitUntil: 'domcontentloaded' })

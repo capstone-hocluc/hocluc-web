@@ -1,3 +1,4 @@
+import { signIn } from './support/sign-in'
 import type { Page } from '@playwright/test'
 import type { Category } from '../../src/services/categoryService'
 import type { CourseAdmin } from '../../src/services/courseAdminService'
@@ -336,10 +337,6 @@ export async function installCrudFixture(
   ]
   state.classSessions = seededSessions
   state.recurringClasses = [recurringSeries({ sessions: seededSessions })]
-  await page.addInitScript(() => {
-    localStorage.setItem('hocluc.accessToken', 'local-fixture-token-not-a-real-credential')
-    localStorage.removeItem('hocluc.refreshToken')
-  })
   // A fail-closed network boundary, including if a developer accidentally changes the API origin.
   await page.route('**/*', async (route) => {
     const request = route.request()
@@ -357,6 +354,7 @@ export async function installCrudFixture(
     const method = request.method()
     const body = request.postData() ? JSON.parse(request.postData()!) : {}
     const path = url.pathname
+    if (method === 'GET' && (path === '/api/v1/availability-rounds' || path === '/api/v1/availability-rounds/mine')) return route.fulfill({ json: { success: true, status: 200, data: [] } })
     state.requests.push({ path, method, body })
     // Model the dangerous case: mutation committed, response lost, not merely a rejected request.
     const loseResponse = method !== 'GET' && state.failNext === 'network'
@@ -417,6 +415,8 @@ export async function installCrudFixture(
         totalPages: 1,
         last: true,
       })
+    // The course screens read course labels for their filters; none are needed here.
+    if (path === '/api/v1/course-labels' && method === 'GET') return answer([])
     if (path === '/api/v1/categories') {
       if (method === 'GET') {
         const gate = state.categoryReadGate
@@ -836,6 +836,7 @@ export async function installCrudFixture(
       }
     }
     // ── console scheduling: course calendar, recurring series, class sessions, recordings ──
+    if (path === '/api/v1/live-classes' && method === 'GET') return answer([])
     if (path === '/api/v1/courses/main')
       return answer([{ id: IDS.main, title: 'MAIN Toán', courseType: 'MAIN' }])
     if (path.startsWith('/api/v1/courses/')) {
@@ -907,5 +908,6 @@ export async function installCrudFixture(
     state.unmatchedRequests.push(`${method} ${request.url()}`)
     return answer(null, 501, `Unexpected fixture route: ${method} ${path}`)
   })
+  await signIn(page, 'local-fixture-token-not-a-real-credential')
   return state
 }

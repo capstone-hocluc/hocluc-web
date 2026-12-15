@@ -4,30 +4,24 @@ import type { CourseQuizType } from '../../../lib/quiz-types'
 import { getQuizChapterLessons, getQuizCourseChapters, getQuizCourses } from '../../../services/quizCourseService'
 import { getResourceErrorMessage } from './quiz-form-errors'
 
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const FAILED = ['error', 'forbidden', 'not-found']
 
 /**
  * Where a new course quiz goes: its type, then a course, a chapter and (except for a chapter quiz) a lesson.
- * A course in the route is picked to start with; a choice that no longer fits its parent is dropped.
+ * A choice that no longer fits its parent is dropped.
  */
-export function useQuizTarget(routeCourse: string) {
-  const routeCourseId = UUID_PATTERN.test(routeCourse) ? routeCourse : ''
+export function useQuizTarget() {
   const [type, setType] = useState<CourseQuizType>('QUICK')
-  const [courseId, setCourseId] = useState<string | null>(null)
+  const [courseId, setCourseId] = useState('')
   const [chapterId, setChapterId] = useState('')
   const [lessonId, setLessonId] = useState('')
 
   const courses = usePageResource(() => getQuizCourses(), [])
-  const activeCourseId = courseId ?? routeCourseId
   const courseDetail = usePageResource(
-    () => activeCourseId ? getQuizCourseChapters(activeCourseId) : Promise.resolve(null), [activeCourseId])
-  const activeCourse = courseDetail.status === 'ready' && courseDetail.data?.id === activeCourseId ? courseDetail.data : null
+    () => courseId ? getQuizCourseChapters(courseId) : Promise.resolve(null), [courseId])
+  const activeCourse = courseDetail.status === 'ready' && courseDetail.data?.id === courseId ? courseDetail.data : null
 
   const courseOptions = (courses.data ?? []).map((item) => ({ id: item.id, label: item.title }))
-  if (routeCourseId && activeCourseId === routeCourseId && activeCourse && !courseOptions.some((option) => option.id === routeCourseId)) {
-    courseOptions.unshift({ id: routeCourseId, label: activeCourse.title })
-  }
   const chapters = activeCourse?.chapters ?? []
   const effectiveChapterId = chapters.some((chapter) => chapter.id === chapterId) ? chapterId : ''
   const needsLesson = type !== 'CHAPTER'
@@ -39,11 +33,11 @@ export function useQuizTarget(routeCourse: string) {
   return {
     type,
     needsLesson,
-    complete: Boolean(activeCourseId && effectiveChapterId && (!needsLesson || effectiveLessonId)),
+    complete: Boolean(courseId && effectiveChapterId && (!needsLesson || effectiveLessonId)),
     /** The part of the create request that says where the quiz goes. */
     target: needsLesson ? { lessonId: effectiveLessonId } : { chapterId: effectiveChapterId },
     course: {
-      id: activeCourseId,
+      id: courseId,
       options: courseOptions,
       loading: courses.status === 'loading',
       failed: FAILED.includes(courses.status),
@@ -54,8 +48,8 @@ export function useQuizTarget(routeCourse: string) {
     chapter: {
       id: effectiveChapterId,
       options: chapters.map((chapter) => ({ id: chapter.id, label: chapter.title })),
-      loading: Boolean(activeCourseId && !activeCourse && !FAILED.includes(courseDetail.status)),
-      failed: Boolean(activeCourseId && FAILED.includes(courseDetail.status)),
+      loading: Boolean(courseId && !activeCourse && !FAILED.includes(courseDetail.status)),
+      failed: Boolean(courseId && FAILED.includes(courseDetail.status)),
       error: getResourceErrorMessage(courseDetail.status, courseDetail.errorMessage, 'chương'),
       reload: courseDetail.reload,
     },

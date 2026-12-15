@@ -9,7 +9,6 @@ import {
   type BankSource,
 } from '../../../services/questionBankService'
 import { examRoundLabel } from './exam-rounds'
-import Button from '../../console/button'
 import ConfirmDialog from '../../console/confirm-dialog'
 import DataTable from '../../console/data-table'
 import { Eye, ListTree, Pencil, RefreshCw, Sparkles, Trash2 } from '../../console/icons'
@@ -18,6 +17,8 @@ import Notice from '../../console/notice'
 import ScheduleResourceState from '../../console/schedule/schedule-resource-state'
 import Status, { type StatusTone } from '../../console/status'
 import type { ScheduleResourceStatus } from '../../../hooks/useScheduleResource'
+import BankPaperKeyActions from './BankPaperKeyActions'
+import BankPaperKeyDialog from './BankPaperKeyDialog'
 import BankSourceEditDialog from './BankSourceEditDialog'
 import { failureText } from './question-bank-labels'
 import { useSourceActions } from './use-source-actions'
@@ -42,13 +43,10 @@ const busy = (source: BankSource) => source.status === 'PENDING' || source.statu
 export default function BankSourcesPanel({
   readOnly,
   onFinished,
-  onOpenAssistant,
   onOpenPaper,
 }: {
   readOnly: boolean
   onFinished: () => void
-  /** Papers are loaded in the AI workspace; given when the viewer can open it. */
-  onOpenAssistant?: () => void
   /** Opens a paper in the AI workspace, where it is shown as it is read. */
   onOpenPaper?: (id: string) => void
 }) {
@@ -56,11 +54,12 @@ export default function BankSourcesPanel({
   const [status, setStatus] = useState<ScheduleResourceStatus>('loading')
   const [errorMessage, setErrorMessage] = useState('')
   const [queued, setQueued] = useState<BankSource | null>(null)
+  const [keyTarget, setKeyTarget] = useState<{ source: BankSource; reread: boolean } | null>(null)
   const [editing, setEditing] = useState<BankSource | null>(null)
   const [removing, setRemoving] = useState<BankSource | null>(null)
   const [removeBusy, setRemoveBusy] = useState(false)
   const [tick, setTick] = useState(0)
-  const { labelling, refreshLabelling, askLabelling, loadAgain, actionError, setActionError, dialogs } = useSourceActions(
+  const { labelling, refreshLabelling, askLabelling, askSolving, loadAgain, actionError, setActionError, dialogs } = useSourceActions(
     (source) => {
       setQueued(source)
       setTick((current) => current + 1)
@@ -155,8 +154,14 @@ export default function BankSourcesPanel({
         cell: ({ row }) => number.format(row.original.needsReviewCount),
       },
       {
+        id: 'unanswered',
+        header: 'Chưa có đáp án',
+        enableSorting: false,
+        cell: ({ row }) => number.format(row.original.unansweredCount ?? 0),
+      },
+      {
         id: 'unlabelled',
-        header: 'Chưa gán nhãn',
+        header: 'Chưa thêm nhãn',
         enableSorting: false,
         cell: ({ row }) => number.format(row.original.unlabelledCount),
       },
@@ -177,7 +182,17 @@ export default function BankSourcesPanel({
               <IconAction label="Nạp lại" icon={RefreshCw} hover="info" onClick={() => loadAgain(row.original)} />
             )}
             {!readOnly && row.original.status === 'DONE' && row.original.unlabelledCount > 0 && (
-              <IconAction label="Gán nhãn" icon={ListTree} hover="success" onClick={() => askLabelling(row.original)} />
+              <IconAction label="Thêm nhãn" icon={ListTree} hover="success" onClick={() => askLabelling(row.original)} />
+            )}
+            {!readOnly && row.original.status === 'DONE' && (row.original.unansweredCount ?? 0) > 0 && (
+              <IconAction label="AI giải đề" icon={Sparkles} hover="info" onClick={() => askSolving(row.original)} />
+            )}
+            {!readOnly && row.original.status === 'DONE' && (
+              <BankPaperKeyActions
+                source={row.original}
+                onKey={() => setKeyTarget({ source: row.original, reread: false })}
+                onReread={() => setKeyTarget({ source: row.original, reread: true })}
+              />
             )}
             {!readOnly && (
               <IconAction label="Sửa thông tin" icon={Pencil} hover="info" onClick={() => setEditing(row.original)} />
@@ -192,7 +207,7 @@ export default function BankSourcesPanel({
         ),
       },
     ],
-    [readOnly, askLabelling, loadAgain, askRemoving, onOpenPaper]
+    [readOnly, askLabelling, askSolving, loadAgain, askRemoving, onOpenPaper]
   )
 
 
@@ -221,14 +236,6 @@ export default function BankSourcesPanel({
       )}
       {actionError && <Notice tone="danger">{actionError}</Notice>}
       {unlabelled && labelling && !labelling.ready && <Notice tone="warning">{labelling.reason}</Notice>}
-      {!readOnly && onOpenAssistant && (
-        <div className="flex justify-end">
-          <Button onClick={onOpenAssistant}>
-            <Sparkles size={17} />
-            Nạp đề trong Trợ lý AI
-          </Button>
-        </div>
-      )}
       <section className="overflow-hidden rounded-xl border border-card-border bg-card-background">
         <ScheduleResourceState
           skeleton="table"
@@ -249,6 +256,24 @@ export default function BankSourcesPanel({
           />
         </ScheduleResourceState>
       </section>
+
+      {keyTarget && (
+        <BankPaperKeyDialog
+          source={keyTarget.source}
+          reread={keyTarget.reread}
+          onClose={() => setKeyTarget(null)}
+          onApplied={() => {
+            refresh()
+            finished.current()
+          }}
+          onQueued={source => {
+            active.current.add(source.id)
+            setQueued(source)
+            setKeyTarget(null)
+            refresh()
+          }}
+        />
+      )}
 
       {editing && (
         <BankSourceEditDialog

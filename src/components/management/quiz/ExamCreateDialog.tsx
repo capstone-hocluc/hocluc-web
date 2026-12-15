@@ -1,39 +1,41 @@
 import { useRef, useState } from 'react'
 import { useCurrentUser } from '../../../hooks/useCurrentUser'
-import { usePageResource } from '../../../hooks/usePageResource'
-import type { CourseAdmin } from '../../../services/courseAdminService'
-import { getQuizCourses } from '../../../services/quizCourseService'
 import { createTeacherQuiz, getTeacherQuizzes, type TeacherQuizRecord } from '../../../services/teacherQuizService'
 import Button from '../../console/button'
 import ConsoleDialog from '../../console/dialog'
-import DropdownField from '../../console/dropdown-field'
 import { fieldControlClass, textareaControlClass } from '../../console/form-field'
 import Notice from '../../console/notice'
+import ExamKindFields from './ExamKindFields'
+import ExamFreeForAllField from './ExamFreeForAllField'
 import ExamRuleFields from './ExamRuleFields'
-import ExamScheduleFields from './ExamScheduleFields'
-import MoreSettings from './MoreSettings'
+import QuizTargetFields from './QuizTargetFields'
+import { useQuizTarget } from './use-quiz-target'
 import { findPendingExamCreateCandidates, pendingExamCreate, type PendingExamCreate } from './exam-create'
-import { examCreatePayload, examSettingsOf, validateExamSettings, type AssessmentType, type ExamSettings } from './exam-settings'
+import { examCreatePayload, examSettingsOf, validateExam, withKindDefaults, type AssessmentType, type ExamSettings } from './exam-settings'
 import { formatApiError, isAmbiguousCreateFailure } from './quiz-form-errors'
 
 /**
- * Makes a mock exam or placement draft from its main settings, then hands it to the question editor. A request with
- * no clear answer is never sent again from here: the list is searched for its result instead.
+ * Makes an exam draft, a mock exam of a course or a placement test as the author chooses here, with the rules of that
+ * kind, then hands it to the question editor. A request with no clear answer is never sent
+ * again from here: the list is searched for its result instead.
  */
-export default function ExamCreateDialog({ assessmentType, onClose, onCreated }: {
-  assessmentType: AssessmentType
+export default function ExamCreateDialog({ onClose, onCreated }: {
   onClose: () => void
   onCreated: (quiz: TeacherQuizRecord) => void
 }) {
-  const placement = assessmentType === 'PLACEMENT'
   const { profile: currentUser } = useCurrentUser()
-  const [settings, setSettings] = useState<ExamSettings>(() => examSettingsOf(null, placement))
+  const [type, setType] = useState<AssessmentType | null>(null)
+  const [settings, setSettings] = useState<ExamSettings>(() => examSettingsOf(null, true))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [ambiguous, setAmbiguous] = useState(false)
   const pendingRef = useRef<PendingExamCreate | null>(null)
-  const courses = usePageResource(() => placement ? Promise.resolve([] as CourseAdmin[]) : getQuizCourses('MAIN'), [placement])
-  const coursesFailed = ['error', 'forbidden', 'not-found'].includes(courses.status)
+  const target = useQuizTarget()
+  const [inLesson, setInLesson] = useState(false)
+  // A mock exam in a lesson takes that lesson's course; one on a main course as a whole has no lesson.
+  const placed: ExamSettings = type === 'EXAM' && inLesson
+    ? { ...settings, courseId: target.course.id, lessonId: target.lesson.id }
+    : { ...settings, lessonId: '' }
 
   const update = <K extends keyof ExamSettings>(key: K, value: ExamSettings[K]) => {
     setSettings((current) => ({ ...current, [key]: value }))
@@ -42,15 +44,17 @@ export default function ExamCreateDialog({ assessmentType, onClose, onCreated }:
 
   const create = async () => {
     if (busy || ambiguous) return
-    const problem = validateExamSettings(settings, placement, null)
-    if (problem) { setError(problem); return }
+    const problem = type === 'EXAM' && inLesson && !target.complete
+      ? 'Chọn khóa học, chương và bài học cho đề thi thử.'
+      : validateExam(placed, type, null)
+    if (problem || !type) { setError(problem); return }
     setBusy(true)
     setError('')
     try {
-      pendingRef.current = pendingExamCreate(assessmentType, settings, await getTeacherQuizzes(), currentUser?.id ?? null)
+      pendingRef.current = pendingExamCreate(type, placed, await getTeacherQuizzes(), currentUser?.id ?? null)
       let created: TeacherQuizRecord
       try {
-        created = await createTeacherQuiz(examCreatePayload(settings, assessmentType))
+        created = await createTeacherQuiz(examCreatePayload(placed, type))
       } catch (creationError) {
         if (!isAmbiguousCreateFailure(creationError)) throw creationError
         setAmbiguous(true)
@@ -85,7 +89,7 @@ export default function ExamCreateDialog({ assessmentType, onClose, onCreated }:
 
   return (
     <ConsoleDialog open onClose={onClose} dismissable={!busy} maxWidth={640}
-      title={placement ? 'Tạo đánh giá đầu vào' : 'Tạo đề thi thử'}
+      title="Tạo đề"
       onSubmit={() => void (ambiguous ? checkPendingCreate() : create())}
       footer={<>
         <Button appearance="outline" onClick={onClose} disabled={busy}>{ambiguous ? 'Đóng' : 'Hủy'}</Button>
@@ -94,40 +98,28 @@ export default function ExamCreateDialog({ assessmentType, onClose, onCreated }:
         </Button>
       </>}>
       <div className="flex flex-col gap-4">
+        <ExamKindFields type={type} courseId={settings.courseId} disabled={busy || ambiguous}
+          onTypeChange={(next) => { setType(next); setSettings((current) => withKindDefaults(current, next)); setError('') }}
+          onCourseChange={(courseId) => update('courseId', courseId)}
+          lessonPlace={{
+            inLesson,
+            onChange: (next) => { setInLesson(next); setError('') },
+            fields: <QuizTargetFields target={target} disabled={busy || ambiguous} invalid={false} onChange={() => setError('')} />,
+          }} />
         <label className="flex flex-col gap-1.5 text-sm font-medium text-text-primary">
-          {placement ? 'Tên bài đánh giá đầu vào' : 'Tên đề thi thử'}
+          Tên đề
           <input className={fieldControlClass} value={settings.title} maxLength={500} autoFocus disabled={busy || ambiguous}
-            placeholder={placement ? 'Ví dụ: Đánh giá năng lực đầu vào' : 'Ví dụ: Đề thi thử V-ACT số 02'}
+            placeholder="Ví dụ: Đề thi thử V-ACT số 02"
             onChange={(event) => update('title', event.target.value)} />
         </label>
-        {placement ? (
-          <label className="flex flex-col gap-1.5 text-sm font-medium text-text-primary">
-            Mô tả
-            <textarea className={textareaControlClass} value={settings.description} disabled={busy || ambiguous}
-              onChange={(event) => update('description', event.target.value)} />
-          </label>
-        ) : (
-          <div className="flex flex-col gap-1.5 text-sm font-medium text-text-primary">
-            <span>Khóa học chính</span>
-            <DropdownField ariaLabel="Khóa học chính" placeholder="Chọn khóa học chính"
-              options={(courses.data ?? []).map((course) => ({ id: course.id, label: course.title }))}
-              value={settings.courseId || null} onChange={(value) => update('courseId', value ?? '')}
-              isSearchable isLoading={courses.status === 'loading'} isError={coursesFailed}
-              errorMessage={courses.errorMessage || 'Không thể tải danh sách khóa học chính.'}
-              emptyMessage="Không tìm thấy khóa học chính." mobileTouchTargets isDisabled={busy || ambiguous} />
-            {coursesFailed && (
-              <span className="flex flex-wrap items-center gap-2 text-xs font-normal text-badge-error-text" role="alert">
-                Không tải được danh sách khóa học chính.
-                <Button appearance="ghost" size="sm" onClick={courses.reload}>Thử tải lại</Button>
-              </span>
-            )}
-          </div>
-        )}
-        <ExamRuleFields settings={settings} onChange={update} placement={placement} disabled={busy || ambiguous} />
-        {!placement && (
-          <MoreSettings label="Thêm thiết lập (lịch, đáp án…)">
-            <ExamScheduleFields settings={settings} onChange={update} disabled={busy || ambiguous} />
-          </MoreSettings>
+        <label className="flex flex-col gap-1.5 text-sm font-medium text-text-primary">
+          Mô tả
+          <textarea className={textareaControlClass} value={settings.description} disabled={busy || ambiguous}
+            onChange={(event) => update('description', event.target.value)} placeholder="Nhập mô tả ngắn" />
+        </label>
+        {type && <ExamRuleFields settings={settings} onChange={update} placement={type === 'PLACEMENT'} disabled={busy || ambiguous} />}
+        {type === 'EXAM' && (
+          <ExamFreeForAllField checked={settings.freeForAll} onChange={(checked) => update('freeForAll', checked)} disabled={busy || ambiguous} />
         )}
         {error && <Notice tone={ambiguous ? 'warning' : 'danger'} role="alert">{error}</Notice>}
       </div>

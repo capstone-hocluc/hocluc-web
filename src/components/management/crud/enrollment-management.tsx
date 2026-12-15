@@ -89,7 +89,7 @@ export default function EnrollmentManagement({
             </span>
             <span className="mt-1 block text-xs text-text-tertiary">
               {COURSE_TYPE_LABELS[row.original.courseType]}
-              {row.original.mainCourseId ? ' · thuộc khóa trọn bộ' : ''}
+              {row.original.mainCourseId ? ' · thuộc lộ trình' : ''}
             </span>
           </div>
         ),

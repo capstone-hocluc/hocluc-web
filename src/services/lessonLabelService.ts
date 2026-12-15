@@ -1,6 +1,5 @@
 import { request } from '../lib/api'
 import type {
-  AcceptSkillSuggestionsResult,
   CourseSkillSuggestions,
   FindLessonsByLabelQuery,
   LessonLabelsRequest,
@@ -102,13 +101,6 @@ export async function startSkillSuggestions(courseId: string): Promise<SkillSugg
   }))
 }
 
-/** One lesson at once (a single AI call); returns its pending suggestions. */
-export async function startLessonSkillSuggestions(lessonId: string): Promise<LessonSkillSuggestion[]> {
-  return data(await request<LessonSkillSuggestion[]>(`${path(lessonId)}/skill-suggestions/run`, {
-    auth: true, method: 'POST',
-  }))
-}
-
 /** Adds the skill to the lesson's skills, keeping the others and the main one. */
 export async function acceptSkillSuggestion(suggestionId: string): Promise<LessonSkillSuggestion> {
   return data(await request<LessonSkillSuggestion>(`${suggestion(suggestionId)}/accept`, {
@@ -119,15 +111,5 @@ export async function acceptSkillSuggestion(suggestionId: string): Promise<Lesso
 export async function rejectSkillSuggestion(suggestionId: string): Promise<LessonSkillSuggestion> {
   return data(await request<LessonSkillSuggestion>(`${suggestion(suggestionId)}/reject`, {
     auth: true, method: 'POST',
-  }))
-}
-
-/** Accepts every pending suggestion of the course at least `minConfidence` (0..1) likely. */
-export async function acceptSkillSuggestionsAbove(
-  courseId: string,
-  minConfidence: number
-): Promise<AcceptSkillSuggestionsResult> {
-  return data(await request<AcceptSkillSuggestionsResult>(`${courseSuggestions(courseId)}/accept`, {
-    auth: true, method: 'POST', body: { minConfidence },
   }))
 }

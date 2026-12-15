@@ -1,4 +1,4 @@
-import type { CreateTeacherQuizRequest, TeacherQuizRecord } from '../../../services/teacherQuizService'
+import type { CreateTeacherQuizRequest, TeacherQuizRecord, UpdateTeacherQuizRequest } from '../../../services/teacherQuizService'
 
 export type AssessmentType = 'EXAM' | 'PLACEMENT'
 
@@ -7,6 +7,8 @@ export interface ExamSettings {
   description: string
   title: string
   courseId: string
+  /** A mock exam placed in one lesson, of any course; '' for one on a main course as a whole. */
+  lessonId: string
   duration: string
   maxAttempts: string
   passingPercentage: string
@@ -14,6 +16,8 @@ export interface ExamSettings {
   availableUntil: string
   showAnswers: boolean
   practiceAllowed: boolean
+  /** A mock exam also listed on the public free mock exam page, open to every student. */
+  freeForAll: boolean
 }
 
 export function examSettingsOf(quiz: TeacherQuizRecord | null, placement: boolean): ExamSettings {
@@ -21,6 +25,7 @@ export function examSettingsOf(quiz: TeacherQuizRecord | null, placement: boolea
     description: quiz?.description ?? '',
     title: quiz?.title ?? '',
     courseId: quiz?.courseId ?? '',
+    lessonId: quiz?.lessonId ?? '',
     duration: String(quiz?.durationMinutes ?? (placement ? 30 : 120)),
     maxAttempts: String(quiz?.maxAttempts ?? 1),
     passingPercentage: String(quiz?.passingPercentage ?? 60),
@@ -28,6 +33,7 @@ export function examSettingsOf(quiz: TeacherQuizRecord | null, placement: boolea
     availableUntil: toDateTimeLocal(quiz?.availableUntil),
     showAnswers: quiz?.showAnswers ?? false,
     practiceAllowed: quiz?.practiceAllowed ?? !placement,
+    freeForAll: quiz?.freeForAll ?? false,
   }
 }
 
@@ -37,11 +43,13 @@ export function examSettingsOf(quiz: TeacherQuizRecord | null, placement: boolea
  */
 export function validateExamSettings(settings: ExamSettings, placement: boolean, saved: TeacherQuizRecord | null) {
   if (!settings.title.trim()) return 'Nhập tên đề thi trước khi lưu.'
-  if (!placement && !saved && !settings.courseId) return 'Chọn khóa học chính cho đề thi.'
+  if (!placement && !saved && !settings.courseId && !settings.lessonId) return 'Chọn khóa học chính cho đề thi.'
   const duration = Number(settings.duration)
   if (!Number.isInteger(duration) || duration < 1 || duration > 600) return 'Thời gian làm bài phải từ 1 đến 600 phút.'
   const attempts = Number(settings.maxAttempts)
   if (!Number.isInteger(attempts) || attempts < 1 || attempts > 999) return 'Số lượt làm tối đa phải từ 1 đến 999.'
+  // A placement test has no pass mark and is always open: its settings show neither, so neither is checked or sent.
+  if (placement) return ''
   const passingText = settings.passingPercentage.trim()
   const passing = Number(passingText)
   const passingDecimalDigits = passingText.split('.')[1]?.length ?? 0
@@ -68,9 +76,10 @@ function examRules(settings: ExamSettings, placement: boolean) {
       passingPercentage: Number(settings.passingPercentage),
       showAnswers: settings.showAnswers,
       practiceAllowed: settings.practiceAllowed,
+      freeForAll: settings.freeForAll,
+      ...(fromDateTimeLocal(settings.availableFrom) ? { availableFrom: fromDateTimeLocal(settings.availableFrom) } : {}),
+      ...(fromDateTimeLocal(settings.availableUntil) ? { availableUntil: fromDateTimeLocal(settings.availableUntil) } : {}),
     } : {}),
-    ...(fromDateTimeLocal(settings.availableFrom) ? { availableFrom: fromDateTimeLocal(settings.availableFrom) } : {}),
-    ...(fromDateTimeLocal(settings.availableUntil) ? { availableUntil: fromDateTimeLocal(settings.availableUntil) } : {}),
   }
 }
 
@@ -78,8 +87,9 @@ export function examCreatePayload(settings: ExamSettings, type: AssessmentType):
   const placement = type === 'PLACEMENT'
   return {
     type,
-    ...(placement ? { description: settings.description.trim() } : { courseId: settings.courseId }),
+    ...(settings.lessonId ? { lessonId: settings.lessonId } : settings.courseId ? { courseId: settings.courseId } : {}),
     title: settings.title.trim(),
+    description: settings.description.trim(),
     ...examRules(settings, placement),
   }
 }
@@ -91,6 +101,31 @@ export function examUpdatePayload(settings: ExamSettings, placement: boolean, lo
     ...(placement ? { description: settings.description.trim() } : {}),
     ...(locked ? {} : examRules(settings, placement)),
   }
+}
+
+/** The first thing wrong with an exam of that kind, or '' when it can be saved. `saved` is null for a new exam. */
+export function validateExam(settings: ExamSettings, type: AssessmentType | null, saved: TeacherQuizRecord | null) {
+  if (!type) return 'Chọn loại đề.'
+  if (type === 'EXAM' && !settings.courseId && !settings.lessonId) return 'Chọn khóa học chính hoặc bài học cho đề thi thử.'
+  return validateExamSettings(settings, type === 'PLACEMENT', saved)
+}
+
+/** What saving a draft nobody sat sends: its name, the rules of its kind, and its kind or course when they changed. */
+export function examSavePayload(settings: ExamSettings, type: AssessmentType, saved: TeacherQuizRecord): UpdateTeacherQuizRequest {
+  return {
+    ...(type !== saved.type ? { type } : {}),
+    ...(settings.courseId && settings.courseId !== saved.courseId ? { courseId: settings.courseId } : {}),
+    title: settings.title.trim(),
+    description: settings.description.trim(),
+    ...examRules(settings, type === 'PLACEMENT'),
+  }
+}
+
+/** The settings a kind starts from when the author picks it: its usual time, and practice for a mock exam only. */
+export function withKindDefaults(settings: ExamSettings, type: AssessmentType): ExamSettings {
+  const usual = { EXAM: '120', PLACEMENT: '30' }
+  const other = type === 'EXAM' ? usual.PLACEMENT : usual.EXAM
+  return { ...settings, practiceAllowed: type === 'EXAM', freeForAll: type === 'EXAM' && settings.freeForAll, duration: settings.duration === other ? usual[type] : settings.duration }
 }
 
 export function toDateTimeLocal(value: string | null | undefined) {

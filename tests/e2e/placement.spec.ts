@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
-import { closeEditorSettings, installQuizFixture, openEditorSettings, QUIZ_IDS, quizToken } from './quiz-permissions-fixture'
+import { closeEditorSettings, installQuizFixture, openEditorSettings, publishEditor, QUIZ_IDS, quizToken, saveEditor } from './quiz-permissions-fixture'
 import type { TeacherQuizRecord } from '../../src/services/teacherQuizService'
 
 const createdId = '50000000-0000-0000-0000-000000000004'
@@ -68,20 +68,6 @@ for (const [role, area] of [['STAFF', 'staff'], ['MANAGER', 'manager'], ['ADMINI
   })
 }
 
-test('Teacher assessment tabs keep assigned read scope and deny placement direct URLs', async ({ page }) => {
-  const state = await installQuizFixture(page, 'TEACHER')
-  await page.goto('/console/teacher/quizzes')
-  await expect(page.getByRole('tab')).toHaveCount(3)
-  await expect(page.getByRole('tab', { name: 'Đánh giá đầu vào', exact: true })).toHaveCount(0)
-  await expect(page.getByRole('tab', { name: 'Bài làm học viên', exact: true })).toBeVisible()
-  await page.getByRole('tab', { name: 'Thi thử', exact: true }).click()
-  await expect(page).toHaveURL(/\/console\/teacher\/mock-exams$/)
-  await expect(page.getByRole('button', { name: 'Tạo đề thi thử', exact: true })).toHaveCount(0)
-  await page.goto('/console/teacher/placements')
-  await expect(page.getByRole('heading', { name: '403 · Không có quyền truy cập', exact: true })).toBeVisible()
-  expect(state.requests.filter(request => request.method !== 'GET')).toEqual([])
-  expect(state.unmatched).toEqual([]); expect(state.pageErrors).toEqual([])
-})
 function seedPlacement(base: TeacherQuizRecord, id: string, title: string, createdAt: string): TeacherQuizRecord {
   return { ...base, id, title, type: 'PLACEMENT', courseId: null, courseTitle: null, chapterId: null, chapterTitle: null,
     lessonId: null, lessonTitle: null, passingPercentage: null, status: 'PUBLISHED', createdAt }
@@ -99,12 +85,12 @@ async function createPlacement(page: Page, area: string) {
   await page.getByRole('button', { name: 'Sửa', exact: true }).click()
   await page.getByRole('textbox', { name: 'Nội dung câu hỏi', exact: true }).fill('2 + 2 bằng bao nhiêu?')
   for (const [index, letter] of ['A','B','C','D'].entries()) {
-    await page.getByPlaceholder('Lựa chọn ' + letter, { exact: true }).fill(String(index + 4))
+    await page.getByRole('textbox', { name: 'Lựa chọn ' + letter, exact: true }).fill(String(index + 4))
   }
   await page.getByLabel('Đánh dấu lựa chọn A là đáp án đúng', { exact: true }).check()
   await page.getByRole('button', { name: /Môn cho câu 1 trong Phần 1$/ }).click()
   await page.getByRole('option', { name: 'Toán', exact: true }).click()
-  await page.getByRole('button', { name: 'Lưu và xuất bản', exact: true }).click()
+  await publishEditor(page)
   // back on the list, where the published paper is shown in the free catalog
   await expect(page.getByText('Hiển thị trong đề thi miễn phí', { exact: true })).toBeVisible()
 }
@@ -135,10 +121,7 @@ test('Staff publication appears in the free catalog and starts the selected pape
   test.setTimeout(60_000)
   const state = await installQuizFixture(page, 'STAFF')
   await createPlacement(page, 'staff')
-  await page.evaluate(token => {
-    localStorage.setItem('hocluc.accessToken', token)
-    window.dispatchEvent(new Event('hocluc:tokens-changed'))
-  }, quizToken('STUDENT'))
+  state.sessionToken = quizToken('STUDENT')
   await page.goto('/free-exams')
   await expect(page.getByRole('heading', { name: 'Đầu vào QA', exact: true })).toBeVisible()
   await page.getByRole('link', { name: 'Làm bài miễn phí' }).click()
@@ -148,12 +131,15 @@ test('Staff publication appears in the free catalog and starts the selected pape
   expect(state.requests.some(request => request.path === '/api/v1/assessments/placement')).toBe(false)
 })
 
-for (const [role, area] of [['TEACHER','teacher'],['MENTOR','mentor']] as const) {
-  test(`${role}: placement menu and direct authoring URLs are denied`, async ({ page }) => {
+for (const [role, area, heading] of [
+  ['TEACHER', 'teacher', 'Không tìm thấy trang'],
+  ['MENTOR', 'mentor', '403 · Không có quyền truy cập'],
+] as const) {
+  test(`${role}: placement menu is hidden and direct URLs show the console error`, async ({ page }) => {
     const state = await installQuizFixture(page, role)
     for (const suffix of ['', '/new', `/${createdId}/edit`]) {
       await page.goto(`/console/${area}/placements${suffix}`)
-      await expect(page.getByRole('heading', { name: '403 · Không có quyền truy cập', exact: true })).toBeVisible()
+      await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible()
       await expect(page.getByRole('button', { name: 'Đánh giá đầu vào', exact: true })).toHaveCount(0)
     }
     expect(state.requests.some(r => r.path.startsWith('/api/v1/teacher/'))).toBe(false)
@@ -209,7 +195,7 @@ test('existing placement with attempts only saves mutable metadata and keeps que
   await page.getByLabel('Tên bài đánh giá đầu vào', { exact: true }).fill('Đổi tên')
   await page.getByLabel('Mô tả', { exact: true }).fill('Mô tả mới')
   await closeEditorSettings(page)
-  await page.getByRole('button', { name: 'Lưu thay đổi', exact: true }).click()
+  await saveEditor(page)
   await expect(page.getByRole('heading', { name: 'Đổi tên', exact: true })).toBeVisible()
   const writes = state.requests.filter(r => r.method !== 'GET')
   expect(writes).toHaveLength(1)

@@ -236,6 +236,7 @@ export default function CourseReviewsPanel({ courseId }: { courseId: string }) {
             maxLength={500}
             onChange={(event) => setReason(event.target.value)}
             required
+            placeholder="Nhập lý do"
           />
         </Field>
       </ConsoleDialog>

@@ -9,7 +9,8 @@ import TeacherCourses from './TeacherCourses'
 import TeacherDashboardOverview from './TeacherDashboardOverview'
 
 const TeacherSchedulePage = lazy(() => import('../../pages/teacher/TeacherSchedulePage'))
-const TeacherAvailabilityPage = lazy(() => import('../../pages/teacher/TeacherAvailabilityPage'))
+const TeacherLiveBookingPage = lazy(() => import('../../pages/teacher/TeacherLiveBookingPage'))
+const TeacherKpiPage = lazy(() => import('../../pages/teacher/TeacherKpiPage'))
 
 interface TeacherDashboardProps {
   page?: string
@@ -26,10 +27,11 @@ function TeacherDashboard({
   onLogout,
   logoutLoading = false,
 }: TeacherDashboardProps) {
-  const linkedCourseId = page === 'courses' ? new URLSearchParams(window.location.search).get('courseId') : null
+  const linkedCourseId =
+    page === 'courses' ? new URLSearchParams(window.location.search).get('courseId') : null
   const [view, setView] = useState(page)
-  const [selectedCourse, setSelectedCourse] = useState<Pick<CourseAdmin, 'id' | 'title'> | null>(() =>
-    linkedCourseId ? { id: linkedCourseId, title: 'Khóa học' } : null
+  const [selectedCourse, setSelectedCourse] = useState<Pick<CourseAdmin, 'id' | 'title'> | null>(
+    () => (linkedCourseId ? { id: linkedCourseId, title: 'Khóa học' } : null)
   )
 
   const activePage = onNavigate ? page : view
@@ -77,9 +79,13 @@ function TeacherDashboard({
           <Suspense fallback={<SchedulingPageFallback title="Lịch dạy" />}>
             <TeacherSchedulePage />
           </Suspense>
-        ) : activePage === 'availability' ? (
-          <Suspense fallback={<SchedulingPageFallback title="Giờ rảnh" />}>
-            <TeacherAvailabilityPage />
+        ) : activePage === 'live-booking' ? (
+          <Suspense fallback={<SchedulingPageFallback title="Nhận ca" />}>
+            <TeacherLiveBookingPage />
+          </Suspense>
+        ) : activePage === 'kpi' ? (
+          <Suspense fallback={<SchedulingPageFallback title="Chỉ số dạy" />}>
+            <TeacherKpiPage />
           </Suspense>
         ) : activePage === 'profile' ? (
           <ProfilePage />

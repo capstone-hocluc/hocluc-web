@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import ConsoleDialog from '../dialog'
 import ClockSelect from './clock-select'
+import { isClock } from './clock-options'
 import DateField from '../date-field'
 import Notice from '../notice'
 import Button from '../button'
@@ -30,8 +31,8 @@ export default function RescheduleLiveClassDialog({
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    if (!dateKey || !startClock || !endClock || startClock >= endClock) {
-      setLocalError('Giờ kết thúc phải sau giờ bắt đầu.')
+    if (!dateKey || !isClock(startClock) || !isClock(endClock) || startClock >= endClock) {
+      setLocalError('Nhập giờ hợp lệ theo dạng HH:mm; giờ kết thúc phải sau giờ bắt đầu.')
       return
     }
     setLocalError('')

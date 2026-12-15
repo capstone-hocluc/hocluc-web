@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { Fragment, type ReactNode } from 'react'
 import {
   type ColumnDef,
   type RowData,
@@ -35,7 +35,13 @@ interface DataTableProps<T extends RowData> {
   onRowClick?: (row: T) => void
   emptyMessage?: ReactNode
   getRowKey: (row: T) => string
+  /** Extra classes for one row, such as a tint for a row that needs attention. */
+  getRowClassName?: (row: T) => string | undefined
+  /** Content shown in a full-width row right under a row, such as its details; nothing when it returns null. */
+  renderExpanded?: (row: T) => ReactNode
   meta?: TableOptions<T>['meta']
+  /** Loading rows use the same column layout and cell padding as the loaded table. */
+  skeletonCells?: ReactNode[]
 }
 
 function DataTable<T extends RowData>({
@@ -44,7 +50,10 @@ function DataTable<T extends RowData>({
   onRowClick,
   emptyMessage,
   getRowKey,
+  getRowClassName,
+  renderExpanded,
   meta,
+  skeletonCells,
 }: DataTableProps<T>) {
   const table = useReactTable({
     data,
@@ -67,7 +76,9 @@ function DataTable<T extends RowData>({
                 <TableHead
                   key={header.id}
                   scope="col"
-                  aria-sort={sorted === 'asc' ? 'ascending' : sorted === 'desc' ? 'descending' : undefined}
+                  aria-sort={
+                    sorted === 'asc' ? 'ascending' : sorted === 'desc' ? 'descending' : undefined
+                  }
                   className={cn(
                     'px-4 py-3 text-xs font-semibold whitespace-nowrap text-text-secondary',
                     header.column.columnDef.meta?.className
@@ -80,7 +91,10 @@ function DataTable<T extends RowData>({
                       className="flex cursor-pointer items-center gap-1.5 outline-none focus-visible:text-text-primary"
                     >
                       {flexRender(header.column.columnDef.header, header.getContext())}
-                      <ChevronBothDirection className={sorted ? 'size-4 text-text-primary' : 'size-4'} aria-hidden="true" />
+                      <ChevronBothDirection
+                        className={sorted ? 'size-4 text-text-primary' : 'size-4'}
+                        aria-hidden="true"
+                      />
                     </button>
                   ) : (
                     flexRender(header.column.columnDef.header, header.getContext())
@@ -91,30 +105,56 @@ function DataTable<T extends RowData>({
           </TableRow>
         ))}
       </TableHeader>
-      <TableBody>
-        {table.getRowModel().rows.map((row) => (
-          <TableRow
-            key={row.id}
-            className={cn(
-              'transition-colors focus-within:bg-background-gray-primary hover:bg-background-gray-primary [&>td]:align-middle',
-              onRowClick && 'cursor-pointer'
-            )}
-            onClick={onRowClick ? () => onRowClick(row.original) : undefined}
-          >
-            {row.getVisibleCells().map((cell) => (
-              <TableCell
-                key={cell.id}
+      <TableBody aria-busy={skeletonCells ? true : undefined}>
+        {skeletonCells &&
+          [0, 1, 2, 3].map((index) => (
+            <TableRow key={index} aria-hidden="true">
+              {table.getVisibleLeafColumns().map((column, cellIndex) => (
+                <TableCell key={column.id} className={cn('px-4 py-3.5', column.columnDef.meta?.className)}>
+                  {skeletonCells[cellIndex]}
+                </TableCell>
+              ))}
+            </TableRow>
+          ))}
+        {table.getRowModel().rows.map((row) => {
+          const expanded = renderExpanded?.(row.original)
+          return (
+            <Fragment key={row.id}>
+              <TableRow
                 className={cn(
-                  'px-4 py-3.5 align-middle text-sm leading-5 font-normal text-text-primary',
-                  cell.column.columnDef.meta?.className
+                  'transition-colors focus-within:bg-background-gray-primary hover:bg-background-gray-primary [&>td]:align-middle',
+                  onRowClick && 'cursor-pointer',
+                  getRowClassName?.(row.original)
                 )}
+                onClick={onRowClick ? () => onRowClick(row.original) : undefined}
               >
-                {flexRender(cell.column.columnDef.cell, cell.getContext())}
-              </TableCell>
-            ))}
-          </TableRow>
-        ))}
-        {!data.length && (
+                {row.getVisibleCells().map((cell) => (
+                  <TableCell
+                    key={cell.id}
+                    className={cn(
+                      'px-4 py-3.5 align-middle text-sm leading-5 font-normal text-text-primary',
+                      cell.column.columnDef.meta?.className
+                    )}
+                  >
+                    {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                  </TableCell>
+                ))}
+              </TableRow>
+              {expanded && (
+                <TableRow>
+                  <TableCell
+                    colSpan={columnCount}
+                    className="p-0 text-sm font-normal whitespace-normal text-text-primary"
+                  >
+                    {/* Zero intrinsic width: the details fit the columns instead of widening them. */}
+                    <div className="w-0 min-w-full">{expanded}</div>
+                  </TableCell>
+                </TableRow>
+              )}
+            </Fragment>
+          )
+        })}
+        {!data.length && !skeletonCells && (
           <TableRow>
             <TableCell colSpan={columnCount} className="py-7 text-center text-text-subtle">
               {emptyMessage}

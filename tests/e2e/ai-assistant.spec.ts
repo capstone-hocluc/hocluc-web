@@ -254,7 +254,7 @@ const reviseStream = (target: { itemId?: string; number: number }) =>
 
 const askStream = [
   ['tool', { tool: 'tra-cuu', arguments: { query: 'đạo hàm' } }],
-  ['error', { message: 'Máy chủ không xử lý được câu hỏi.' }],
+  ['error', { message: 'OpenAI-style API HTTP 400' }],
 ] as [string, unknown][]
 
 interface AiFixtureOptions {
@@ -295,6 +295,10 @@ interface AiFixtureOptions {
   agentEnd?: Record<string, unknown>
   /** The questions the assistant's run adds to the draft. */
   agentItems?: DraftItem[]
+  /** What the server understood each compose request to ask for (the first run is 1), kept on the draft as its config. */
+  draftConfig?: (run: number) => Record<string, unknown>
+  /** An endless compose run has written this many of its questions so far. */
+  writtenSoFar?: number
 }
 
 /** The running test's fixture; after the test every request must have had a handler and the page must not have thrown. */
@@ -310,6 +314,9 @@ test.afterEach(() => {
 
 /** Opens every folded step of the run in the chat: the reasoning of each stage and the tools it called. */
 async function openRunSteps(page: Page) {
+  for (const summary of await page.locator('details[data-slot="aui_chain-of-thought"]:not([open]) > summary').all()) {
+    await summary.click()
+  }
   const triggers = page.locator('[data-slot="reasoning-trigger"], [data-slot="tool-group-trigger"]')
   for (let index = 0; index < (await triggers.count()); index++) {
     const trigger = triggers.nth(index)
@@ -610,7 +617,7 @@ async function installAiFixture(page: Page, role: UserRole = 'MANAGER', options:
         mode: body.mode,
         content: body.content,
         // As the server marks a request the assistant proposed, sent once the teacher agreed.
-        ...(body.config?.confirmed && body.config?.agreed ? { agreed: true } : {}),
+        ...((body.config as { confirmed?: boolean; agreed?: boolean } | undefined)?.confirmed && (body.config as { agreed?: boolean } | undefined)?.agreed ? { agreed: true } : {}),
         createdAt: stamp,
       })
       if (state.mode !== 'ask') {
@@ -628,7 +635,8 @@ async function installAiFixture(page: Page, role: UserRole = 'MANAGER', options:
         state.cancelled = false
         state.composeGoing = state.endless
         state.composeRuns++
-        state.drafts.set(conversationId, { draft: draft.draft, items: seededItems(conversationId, state.composeRuns) })
+        const asked = options.draftConfig?.(state.composeRuns)
+        state.drafts.set(conversationId, { draft: asked ? { ...draft.draft, config: asked } : draft.draft, items: seededItems(conversationId, state.composeRuns) })
       }
       state.messages.set(conversationId, messages)
       return reply({ messageId, jobId: 'job-1' })
@@ -683,7 +691,13 @@ async function installAiFixture(page: Page, role: UserRole = 'MANAGER', options:
               : options.queued
                 ? sse(['stage', { stage: 'queue', status: 'running', ahead: 2, summary: 'Trước bạn còn 2 đề' }])
               : state.endless
-                ? sse(['tool', { tool: 'soan-cau-hoi', arguments: { section: 'P2' } }])
+                ? sse(
+                    ['tool', { tool: 'soan-cau-hoi', arguments: { section: 'P2' } }],
+                    ...seededItems(conversationId, state.composeRuns).slice(0, options.writtenSoFar ?? 0).map((entry): [string, unknown] => [
+                      'item',
+                      { stage: 'write', status: 'saved', itemId: entry.id, section: entry.sectionCode, position: entry.position, source: 'AI', question: entry.question, check: entry.checkResult },
+                    ])
+                  )
                 : state.mode === 'revise' && state.revised
                   ? reviseStream(state.revised)
                   : state.mode === 'agent'
@@ -881,14 +895,11 @@ const documentSaves = (state: AiFixtureState, conversationId: string) =>
 async function openAssistant(page: Page) {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/console/manager/ai-assistant')
+  // Wait for the restored session and lazy editor before checking its controls.
+  await expect(docEditor(page)).toHaveAttribute('contenteditable', 'true', { timeout: 15_000 })
   await expect(page.getByRole('complementary', { name: 'Trợ lý AI' })).toBeVisible()
-  // The compose settings sit behind the "Tùy chọn" chip; its title sums them up, with no subject in it.
-  await expect(page.getByRole('button', { name: 'Tùy chọn', exact: true })).toHaveAttribute(
-    'title',
-    '5 câu · VACT 2025 · Dùng lại 20% · Lời giải đầy đủ'
-  )
-  // The new exam's sheet takes edits once its document is ready; a click before that would not place the caret.
-  await expect(docEditor(page)).toHaveAttribute('contenteditable', 'true')
+  // The composer has no settings chip: the request's words and the bank decide the format, reuse and solutions.
+  await expect(page.getByRole('button', { name: 'Tùy chọn', exact: true })).toHaveCount(0)
 }
 
 async function sendCompose(page: Page, text = 'Soạn 2 câu đại số cơ bản') {
@@ -980,7 +991,7 @@ test('a teacher opens loaded papers in the workspace but cannot load one', async
   const panel = page.getByRole('complementary', { name: 'Danh sách đề' })
   await panel.getByRole('list', { name: 'Đề của tôi', exact: true }).getByRole('button', { name: 'Đề mẫu 2021', exact: true }).click()
   await expect(readingSheet(page)).toContainText('Câu 1. Giải x + 1 = 3')
-  await expect(page.getByRole('button', { name: 'Gán nhãn', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Thêm nhãn', exact: true })).toHaveCount(0)
 })
 
 test('the question bank opens the assistant, whose compose settings ask for no subject, and its back control returns to the bank', async ({ page }) => {
@@ -994,9 +1005,9 @@ test('the question bank opens the assistant, whose compose settings ask for no s
 
   await expect(page).toHaveURL(/\/console\/manager\/ai-assistant$/)
   await expect(page.getByRole('complementary', { name: 'Trợ lý AI' })).toBeVisible()
-  await page.getByRole('button', { name: 'Tùy chọn', exact: true }).click()
-  // The request names the subject ("10 câu Toán"); the settings have no subject to pick.
-  await expect(page.getByText('Định dạng đề', { exact: true })).toBeVisible()
+  // The request names the subject ("10 câu Toán") and the settings: there is nothing to pick beside the composer.
+  await expect(page.getByRole('button', { name: 'Tùy chọn', exact: true })).toHaveCount(0)
+  await expect(page.getByText('Định dạng đề', { exact: true })).toHaveCount(0)
   await expect(page.getByText('Môn học', { exact: true })).toHaveCount(0)
   await expect(page.getByRole('textbox', { name: 'Tin nhắn cho trợ lý AI' })).toHaveAttribute('placeholder', /Soạn 10 câu Toán/)
   await expect(page.getByRole('textbox', { name: 'Tên đề thi' })).toBeDisabled()
@@ -1055,9 +1066,8 @@ test('a compose run streams its stages and items into the paper', async ({ page 
   await page.getByRole('button', { name: 'Gửi tin nhắn' }).click()
 
   await expect(page.getByRole('button', { name: 'Dừng tạo câu trả lời' })).toBeVisible()
-  await expect(page.getByText('Khảo sát ngân hàng câu hỏi')).toBeVisible()
   await expect(page.getByText('Đã thêm 2 câu vào đề')).toBeVisible({ timeout: 15_000 })
-  // Each stage folds to one line; opening the steps shows the questions it went through.
+  await expect(page.getByText('Các bước thực hiện')).toBeVisible()
   await openRunSteps(page)
   await expect(page.getByText('Soạn câu 2/2', { exact: true })).toBeVisible()
   await expect(page.getByText('Mình đã soạn xong 2 câu cho phần Toán học.')).toBeVisible()
@@ -1081,9 +1091,13 @@ test('a compose run streams its stages and items into the paper', async ({ page 
   expect(sent?.body).toMatchObject({
     content: 'Soạn 2 câu đại số cơ bản',
     mode: 'compose',
-    config: { examFormat: 'VACT_2025', questionCount: 5, bankRatio: 0.2, solutionStyle: 'full' },
+    config: { questionCount: 5, instruction: 'Soạn 2 câu đại số cơ bản' },
   })
+  // The server reads the subject, format, reuse share and solution style from the words and the bank.
   expect(sent?.body).not.toHaveProperty('config.subjectId')
+  expect(sent?.body).not.toHaveProperty('config.examFormat')
+  expect(sent?.body).not.toHaveProperty('config.bankRatio')
+  expect(sent?.body).not.toHaveProperty('config.solutionStyle')
 })
 
 test('an AI-written question shows its pattern by name', async ({ page }) => {
@@ -1375,7 +1389,7 @@ test('a teacher composing another exam elsewhere is told so instead of starting 
   await page.getByRole('textbox', { name: 'Tin nhắn cho trợ lý AI' }).fill('Soạn 2 câu đại số cơ bản')
   await page.getByRole('button', { name: 'Gửi tin nhắn' }).click()
 
-  await expect(page.getByText('Bạn đang có một đề khác đang soạn. Đợi đề đó xong hoặc dừng nó rồi soạn tiếp.').first()).toBeVisible({ timeout: 15_000 })
+  await expect(page.getByText('Bạn đang có một đề khác đang soạn, hãy đợi hoặc dừng đề đó rồi thử lại.').first()).toBeVisible({ timeout: 15_000 })
   await expect(page.getByRole('button', { name: 'Dừng tạo câu trả lời' })).toHaveCount(0)
 })
 
@@ -1410,7 +1424,8 @@ test('an ask run that fails shows the error inside the thread', async ({ page })
   await page.getByRole('button', { name: 'Gửi tin nhắn' }).click()
 
   await expect(replyError(page)).toBeVisible({ timeout: 15_000 })
-  await expect(page.getByText('Máy chủ không xử lý được câu hỏi.')).toBeVisible()
+  await expect(replyError(page)).toContainText('Trợ lý AI tạm thời không khả dụng')
+  await expect(page.getByText(/OpenAI-style/)).toHaveCount(0)
   expect(state.requests.find((entry) => entry.method === 'POST' && entry.path.endsWith('/messages'))?.body)
     .toMatchObject({ content: 'Đạo hàm là gì?', mode: 'ask' })
 })
@@ -1536,7 +1551,7 @@ test('opening a saved conversation loads its messages, title and paper', async (
   await expect(page.getByRole('textbox', { name: 'Tên đề thi' })).toHaveValue('')
 })
 
-test('a reopened reply shows each step of its run and how long each took', async ({ page }, testInfo) => {
+test('a reopened reply shows its steps folded without timers', async ({ page }, testInfo) => {
   const saved: Conversation = { id: 'conv-9', title: 'Đề đã lưu', subjectId: 'category-1', mode: 'compose', createdAt: stamp, updatedAt: stamp }
   const start = Date.parse(stamp)
   const at = (seconds: number) => start + seconds * 1000
@@ -1550,7 +1565,7 @@ test('a reopened reply shows each step of its run and how long each took', async
           conversationId: 'conv-9',
           role: 'ASSISTANT',
           mode: 'compose',
-          content: 'Mình đã soạn xong 2 câu, đề nằm ở trang bên cạnh.',
+          content: 'Mình đã soạn xong 2 câu, đề nằm ở trang bên cạnh.\n\n$x$ và \\(y\\)\n\n$$' + 'a+'.repeat(60) + 'b$$\n\n\\[z\\]',
           createdAt: new Date(at(95)).toISOString(),
           // The steps the server kept with the reply, each at the time it was written.
           steps: [
@@ -1578,17 +1593,18 @@ test('a reopened reply shows each step of its run and how long each took', async
 
   const chat = page.getByRole('complementary', { name: 'Trợ lý AI', exact: true })
   await expect(chat.getByText('Mình đã soạn xong 2 câu, đề nằm ở trang bên cạnh.')).toBeVisible()
+  await expect(chat.locator('.aui-md .katex')).toHaveCount(4)
+  await expect(chat.locator('.aui-md .katex-display')).toHaveCount(2)
+  expect(await chat.locator('.aui-md').first().evaluate((node) => node.scrollWidth <= node.clientWidth + 1)).toBe(true)
   await expect(chat.getByText(/^Đã làm trong/)).toHaveCount(0)
   await expect(chat.locator('[data-slot="tool-group-trigger"]')).toHaveCount(0)
-  // Each stage heads a disclosure of its own and takes its share of the task, from where the stage before it stopped
-  // (the plan, told only once done, from the end of the survey) until it stopped, the last until the reply: they add
-  // up to the task.
+  await expect(chat.getByText('Các bước thực hiện')).toBeVisible()
+  await expect(chat.locator('[data-slot="reasoning-trigger-label"]').first()).toBeHidden()
   await expect(chat.locator('[data-slot="reasoning-trigger-label"]')).toHaveText([
-    'Khảo sát ngân hàng câu hỏi · 6,5 giây',
-    'Lập ma trận đề · 2,5 giây',
-    'Soạn câu hỏi · 1 phút 26 giây',
+    'Khảo sát ngân hàng câu hỏi',
+    'Lập ma trận đề',
+    'Soạn câu hỏi',
   ])
-  // Each call runs until the next step of its stage.
   await openRunSteps(page)
   // Under its title a stage says what it found, without its title again.
   await expect(chat.getByText('Sẽ soạn 2 câu đạo hàm.')).toBeVisible()
@@ -1602,9 +1618,9 @@ test('a reopened reply shows each step of its run and how long each took', async
   await expect(calls.nth(0)).toContainText('Tìm câu mẫu trong ngân hàng')
   // Each step leads with the icon of what it did.
   await expect(calls.nth(0).locator('svg')).toHaveCount(1)
-  await expect(calls.nth(0).locator('[data-slot="run-step-duration"]')).toHaveText('4,5 giây')
+  await expect(calls.nth(0).locator('[data-slot="run-step-duration"]')).toHaveCount(0)
   await expect(calls.nth(1)).toContainText('Kiểm tra lại câu')
-  await expect(calls.nth(1).locator('[data-slot="run-step-duration"]')).toHaveText('10 giây')
+  await expect(calls.nth(1).locator('[data-slot="run-step-duration"]')).toHaveCount(0)
   // The question the run was at has no time: the server tells of a question once it is saved, not when it is begun.
   await expect(calls.nth(2)).toContainText('Soạn câu 2/2')
   await expect(calls.nth(2).locator('[data-slot="run-step-duration"]')).toHaveCount(0)
@@ -2002,6 +2018,115 @@ test('a compose run in the free document writes each question under its own part
   await expect(lines).toHaveCount(2)
 })
 
+const EXAM_OF_60 = { examFormat: 'VACT_2025', questionCount: 60, subjectIds: [] }
+const SET_OF_10 = { examFormat: 'VACT_2025', questionCount: 10, subjectIds: ['subject-1'] }
+const coverHeading = (sheet: Locator) => sheet.getByText('CẤU TRÚC BÀI THI', { exact: true })
+
+async function replaceExam(page: Page, text: string) {
+  await page.getByRole('textbox', { name: 'Tin nhắn cho trợ lý AI' }).fill(text)
+  await page.getByRole('button', { name: 'Gửi tin nhắn' }).click()
+  await page.getByRole('dialog', { name: 'Soạn đề mới thay đề hiện tại?' }).getByRole('button', { name: 'Thay đề' }).click()
+}
+
+test('an exam of 60 questions gets its cover counting the questions written, and a set that replaces it has none', async ({ page }) => {
+  const { state } = await installAiFixture(page, 'MANAGER', { draftConfig: (run) => (run === 1 ? EXAM_OF_60 : SET_OF_10) })
+  await openAssistant(page)
+  const sheet = docEditor(page)
+  await sendCompose(page, 'Soạn đề 60 câu')
+
+  // How the exam is taken, timed at the full paper's pace, then its structure: the questions each part holds so far.
+  await expect.poll(() => tableRowsOf(sheet, 'Tổng số câu hỏi:')).toEqual([
+    ['Thời gian làm bài:', '75 phút (không kể thời gian phát đề)'],
+    ['Tổng số câu hỏi:', '2 câu'],
+    ['Dạng câu hỏi:', 'Trắc nghiệm 4 lựa chọn (Chỉ có duy nhất 1 phương án đúng)'],
+    ['Cách làm bài:', 'Làm bài trên phiếu trả lời trắc nghiệm'],
+  ])
+  expect(await tableRowsOf(sheet, 'Nội dung')).toEqual([
+    ['Nội dung', 'Số câu'],
+    ['Phần 2. Toán học', '2'],
+  ])
+  // One cover, above the first part, in place of the time line; the questions follow as before.
+  await expect(coverHeading(sheet)).toHaveCount(1)
+  const blocks = await sheetBlocks(sheet)
+  expect(blocks.indexOf('CẤU TRÚC BÀI THI')).toBeLessThan(blocks.indexOf('PHẦN 2. TOÁN HỌC'))
+  expect(blocks.filter((block) => block.startsWith('Thời gian làm bài: '))).toEqual([])
+  await expect(questionLines(sheet)).toHaveCount(2)
+  await expect.poll(() => savedBlocks(documentSaves(state, 'conv-1').at(-1))).toEqual(expect.arrayContaining(['CẤU TRÚC BÀI THI']))
+
+  // A set of ten questions takes the exam's place: its cover leaves with it.
+  await replaceExam(page, 'Soạn 10 câu Toán')
+  await expect(questionLines(sheet)).toHaveText(['Câu 1. Tính diện tích hình vuông cạnh 2.', 'Câu 2. Tính chu vi hình tròn bán kính 2.'])
+  await expect(page.getByText('Đã thêm 2 câu vào đề')).toHaveCount(2, { timeout: 15_000 })
+  await expect(coverHeading(sheet)).toHaveCount(0)
+  await expect(sheet.locator('table').filter({ hasText: 'Tổng số câu hỏi:' })).toHaveCount(0)
+})
+
+test('the cover is on the sheet while the exam is still being written, counting the questions written so far', async ({ page }) => {
+  await installAiFixture(page, 'MANAGER', { endless: true, writtenSoFar: 1, draftConfig: () => EXAM_OF_60 })
+  await openAssistant(page)
+  const sheet = docEditor(page)
+  await page.getByRole('textbox', { name: 'Tin nhắn cho trợ lý AI' }).fill('Soạn đề 60 câu')
+  await page.getByRole('button', { name: 'Gửi tin nhắn' }).click()
+
+  await expect(questionLines(sheet)).toHaveText(['Câu 1. Tính giá trị của biểu thức x cộng 1.'])
+  await expect.poll(() => tableRowsOf(sheet, 'Nội dung')).toEqual([
+    ['Nội dung', 'Số câu'],
+    ['Phần 2. Toán học', '1'],
+  ])
+  expect((await tableRowsOf(sheet, 'Tổng số câu hỏi:'))[1]).toEqual(['Tổng số câu hỏi:', '1 câu'])
+  // The run has not ended: no answer key yet, and it can still be stopped.
+  await expect(page.getByRole('button', { name: 'Dừng tạo câu trả lời' })).toBeVisible()
+  await expect(sheet.getByRole('heading', { name: 'BẢNG ĐÁP ÁN', exact: true })).toHaveCount(0)
+})
+
+test('an exam of 120 questions that follows a loaded paper gets its cover too', async ({ page }) => {
+  // A mock exam follows a loaded paper; asked for 120 questions it is a whole exam all the same.
+  const followsPaper = { examFormat: 'VACT_2025', questionCount: 120, subjectIds: [], bankSourceId: 'source-vact', bankRatio: 0.2 }
+  await installAiFixture(page, 'MANAGER', { draftConfig: () => followsPaper })
+  await openAssistant(page)
+  const sheet = docEditor(page)
+  await sendCompose(page, 'Soạn đề đánh giá năng lực đủ 120 câu, lấy lại 20% câu từ đề cũ')
+
+  await expect(coverHeading(sheet)).toHaveCount(1)
+  await expect.poll(() => tableRowsOf(sheet, 'Tổng số câu hỏi:')).toEqual([
+    ['Thời gian làm bài:', '150 phút (không kể thời gian phát đề)'],
+    ['Tổng số câu hỏi:', '2 câu'],
+    ['Dạng câu hỏi:', 'Trắc nghiệm 4 lựa chọn (Chỉ có duy nhất 1 phương án đúng)'],
+    ['Cách làm bài:', 'Làm bài trên phiếu trả lời trắc nghiệm'],
+  ])
+})
+
+test('a set of 10 questions is written without a cover while it is going', async ({ page }) => {
+  await installAiFixture(page, 'MANAGER', { endless: true, writtenSoFar: 1, draftConfig: () => SET_OF_10 })
+  await openAssistant(page)
+  const sheet = docEditor(page)
+  await page.getByRole('textbox', { name: 'Tin nhắn cho trợ lý AI' }).fill('Soạn 10 câu Toán')
+  await page.getByRole('button', { name: 'Gửi tin nhắn' }).click()
+
+  await expect(questionLines(sheet)).toHaveText(['Câu 1. Tính giá trị của biểu thức x cộng 1.'])
+  await expect(page.getByRole('button', { name: 'Dừng tạo câu trả lời' })).toBeVisible()
+  await expect(coverHeading(sheet)).toHaveCount(0)
+})
+
+test('a set of 10 questions gets no cover, and the exam of 60 that replaces it gets one', async ({ page }) => {
+  await installAiFixture(page, 'MANAGER', { draftConfig: (run) => (run === 1 ? SET_OF_10 : EXAM_OF_60) })
+  await openAssistant(page)
+  const sheet = docEditor(page)
+  await sendCompose(page, 'Soạn 10 câu Toán')
+  // The answer key is the last thing a finished run writes: by then a cover would be there.
+  await expect.poll(() => afterEndLine(sheet)).toContain('BẢNG ĐÁP ÁN')
+  await expect(coverHeading(sheet)).toHaveCount(0)
+  await expect(sheet.locator('table').filter({ hasText: 'Tổng số câu hỏi:' })).toHaveCount(0)
+
+  await replaceExam(page, 'Soạn đề 60 câu')
+  await expect(questionLines(sheet)).toHaveText(['Câu 1. Tính diện tích hình vuông cạnh 2.', 'Câu 2. Tính chu vi hình tròn bán kính 2.'])
+  await expect(coverHeading(sheet)).toHaveCount(1)
+  await expect.poll(() => tableRowsOf(sheet, 'Nội dung')).toEqual([
+    ['Nội dung', 'Số câu'],
+    ['Phần 2. Toán học', '2'],
+  ])
+})
+
 /** The non-empty blocks of a sheet after its "--- HẾT ---" line. */
 async function afterEndLine(sheet: Locator) {
   const blocks = await sheetBlocks(sheet)
@@ -2111,22 +2236,17 @@ test('the key names the questions the check judged easier or harder than asked, 
   ])
 })
 
-test('a short solution style is asked for and shown, and the key is written again without doubling', async ({ page }) => {
-  const { state } = await installAiFixture(page)
+test('a short solution style the server read from the words is shown, and the key is written again without doubling', async ({ page }) => {
+  // The words ask for short solutions; the server keeps that in the draft's config, which the page reads back.
+  const { state } = await installAiFixture(page, 'MANAGER', {
+    draftConfig: () => ({ examFormat: 'VACT_2025', questionCount: 5, bankRatio: 0.2, solutionStyle: 'short' }),
+  })
   await openAssistant(page)
   const sheet = docEditor(page)
-  await page.getByRole('button', { name: 'Tùy chọn', exact: true }).click()
-  await page.getByRole('dialog', { name: 'Tùy chọn' }).getByRole('button', { name: /Lời giải/ }).click()
-  await page.getByRole('option', { name: 'Gọn', exact: true }).click()
-  await page.keyboard.press('Escape')
-  await expect(page.getByRole('button', { name: 'Tùy chọn', exact: true })).toHaveAttribute(
-    'title',
-    '5 câu · VACT 2025 · Dùng lại 20% · Lời giải gọn'
-  )
-  await sendCompose(page)
+  await sendCompose(page, 'Soạn 2 câu đại số cơ bản, lời giải gọn')
 
   const sent = state.requests.find((entry) => entry.method === 'POST' && entry.path === `${BASE}/conversations/conv-1/messages`)
-  expect(sent?.body).toMatchObject({ config: { solutionStyle: 'short' } })
+  expect(sent?.body).not.toHaveProperty('config.solutionStyle')
   const short = ['HƯỚNG DẪN GIẢI', 'Câu 1. Chọn A.', 'Vì vậy chọn A.', 'Câu 2. Chọn A.', 'Vì vậy chọn A.']
   await expect.poll(async () => (await afterEndLine(sheet)).slice(3)).toEqual(short)
 
@@ -2134,14 +2254,6 @@ test('a short solution style is asked for and shown, and the key is written agai
   await page.getByRole('button', { name: 'Cập nhật đáp án', exact: true }).click()
   await expect.poll(async () => (await afterEndLine(sheet)).slice(3)).toEqual(short)
   await expect(sheet.getByRole('heading', { name: 'BẢNG ĐÁP ÁN', exact: true })).toHaveCount(1)
-
-  // A teacher who wants the full guide after all picks it and asks again.
-  await page.getByRole('button', { name: 'Tùy chọn', exact: true }).click()
-  await page.getByRole('dialog', { name: 'Tùy chọn' }).getByRole('button', { name: /Lời giải/ }).click()
-  await page.getByRole('option', { name: 'Đầy đủ', exact: true }).click()
-  await page.keyboard.press('Escape')
-  await page.getByRole('button', { name: 'Cập nhật đáp án', exact: true }).click()
-  await expect.poll(async () => (await afterEndLine(sheet)).slice(3)).toEqual(['HƯỚNG DẪN GIẢI', ...FULL_GUIDE(1), ...FULL_GUIDE(2)])
   await expect(sheet.getByRole('heading', { name: 'HƯỚNG DẪN GIẢI', exact: true })).toHaveCount(1)
 })
 
@@ -2390,6 +2502,8 @@ const assistantOnExam = (events: [string, unknown][], end: Record<string, unknow
 })
 
 test('a paper the teacher asks the assistant to load from the chat is loaded at once, its reading pinned in the chat', async ({ page }) => {
+  // The reload restores the cookie session and mounts the editor a second time.
+  test.setTimeout(60_000)
   const exam = { key: `ai-assistant/${savedExam.id}/de-2025.pdf`, name: 'de-2025.pdf', contentType: 'application/pdf', size: 8 }
   const { state, bank } = await installAiFixture(page, 'MANAGER', assistantOnExam(
     [['tool', { tool: 'import_paper', arguments: { year: 2025 } }]],
@@ -2788,6 +2902,38 @@ test('a new exam the assistant starts on an empty exam goes at once, with the re
   expect(messagePosts(state)[2]?.body).toMatchObject({ mode: 'compose', content: 'soạn cho tôi 3 câu toán dễ' })
 })
 
+test('a new exam the assistant starts after a mock exam was open goes as a new exam, not as a mock of a loaded paper', async ({ page }) => {
+  const request = 'Soạn 1 đề đánh giá năng lực đầy đủ các phần, đủ 120 câu, tỉ lệ lấy lại câu từ đề cũ khoảng 20%'
+  // The exam opened first was last sent as a mock exam. With the assistant on the composer shows no mode to pick, so
+  // that mode must not decide what the next exam becomes.
+  const mock: Conversation = { id: 'conv-9', title: 'Đề mô phỏng cũ', subjectId: null, mode: 'mock-exam', createdAt: stamp, updatedAt: stamp }
+  const { state } = await installAiFixture(page, 'MANAGER', {
+    conversations: [mock],
+    composeAgent: true,
+    messages: {
+      'conv-9': [
+        { id: 'm1', conversationId: 'conv-9', role: 'USER', mode: 'mock-exam', content: 'Soạn đề mô phỏng theo đề Đề VACT 2025', createdAt: stamp },
+        { id: 'm2', conversationId: 'conv-9', role: 'ASSISTANT', mode: 'mock-exam', content: 'Mình đã soạn xong đề mô phỏng.', createdAt: stamp },
+      ],
+    },
+    agentEvents: [['tool', { tool: 'compose_exam', arguments: { request } }]],
+    agentEnd: { status: 'DONE', reply: `Mình bắt đầu soạn đề: ${request}`, confirm: { action: 'compose', total: 0, kept: 0, content: request } },
+  })
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/console/manager/ai-assistant')
+  const chat = page.getByRole('complementary', { name: 'Trợ lý AI', exact: true })
+  await expect(chat.getByText('Mình đã soạn xong đề mô phỏng.')).toBeVisible({ timeout: 15_000 })
+
+  await chat.getByRole('button', { name: 'Cuộc trò chuyện mới', exact: true }).click()
+  await chat.getByRole('textbox', { name: 'Tin nhắn cho trợ lý AI' }).fill('soạn 1 đề đầy đủ các phần, lấy lại 20% đề cũ, đủ 120 câu')
+  await chat.getByRole('button', { name: 'Gửi tin nhắn' }).click()
+
+  await expect.poll(() => messagePosts(state).length, { timeout: 15_000 }).toBe(2)
+  const agreed = messagePosts(state)[1]?.body as { mode: string; content: string; config: Record<string, unknown> }
+  expect(agreed).toMatchObject({ mode: 'compose', content: request, config: { confirmed: true, agreed: true } })
+  expect(agreed.config.bankSourceId).toBeUndefined()
+})
+
 test('a mock exam the assistant proposes starts from the paper it named once the teacher agrees', async ({ page }) => {
   const content = 'Soạn đề mô phỏng theo đề Đề VACT 2025'
   const { state } = await installAiFixture(page, 'MANAGER', assistantOnExam(
@@ -2946,28 +3092,14 @@ test('a new conversation starts from the default settings, not from the exam it 
   })
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/console/manager/ai-assistant?c=conv-1')
-  const chip = page.getByRole('button', { name: 'Tùy chọn', exact: true })
-  await expect(chip).toHaveAttribute('title', /^30 câu/)
+  await expect(page.getByRole('textbox', { name: 'Tên đề thi' })).toHaveValue('Đề cũ')
 
   await page.getByRole('complementary', { name: 'Trợ lý AI', exact: true }).getByRole('button', { name: 'Cuộc trò chuyện mới', exact: true }).click()
-  await expect(chip).toHaveAttribute('title', /^5 câu/)
 
   await page.getByRole('textbox', { name: 'Tin nhắn cho trợ lý AI' }).fill('Soạn đề đại số')
   await page.getByRole('button', { name: 'Gửi tin nhắn' }).click()
   await expect.poll(() => messagePosts(state).length).toBeGreaterThan(0)
   expect(messagePosts(state).at(-1)?.body).toMatchObject({ config: { questionCount: 5 } })
-})
-
-test('the settings menu closes when a message is sent', async ({ page }) => {
-  await installAiFixture(page, 'MANAGER', { endless: true })
-  await openAssistant(page)
-
-  await page.getByRole('button', { name: 'Tùy chọn', exact: true }).click()
-  await expect(page.getByRole('dialog', { name: 'Tùy chọn' })).toBeVisible()
-  await page.getByRole('textbox', { name: 'Tin nhắn cho trợ lý AI' }).fill('Soạn đề kiểm tra')
-  await page.getByRole('textbox', { name: 'Tin nhắn cho trợ lý AI' }).press('Enter')
-
-  await expect(page.getByRole('dialog', { name: 'Tùy chọn' })).toHaveCount(0)
 })
 
 test('a failed send leaves no empty exam behind and can be tried again', async ({ page }) => {
@@ -3095,16 +3227,10 @@ test('stopping a revise of the new exam keeps the new exam, not the one replaced
   await expect(page.getByText(CONFLICT_NOTICE)).toHaveCount(0)
 })
 
-test('the plan step tells what it changed, and the config chip follows the count the words ask for', async ({ page }) => {
+test('the plan step tells what it changed', async ({ page }) => {
   await installAiFixture(page, 'MANAGER', { planNotes: ['Đề tối đa 120 câu; yêu cầu 500 câu được rút về 120.'] })
   await openAssistant(page)
-  const chip = page.getByRole('button', { name: 'Tùy chọn', exact: true })
   const input = page.getByRole('textbox', { name: 'Tin nhắn cho trợ lý AI' })
-
-  await input.fill('Soạn 10 câu Toán')
-  await expect(chip).toHaveAttribute('title', '10 câu · VACT 2025 · Dùng lại 20% · Lời giải đầy đủ')
-  await input.fill('Sửa câu 2 cho khó hơn')
-  await expect(chip).toHaveAttribute('title', '5 câu · VACT 2025 · Dùng lại 20% · Lời giải đầy đủ')
 
   await input.fill('Soạn 2 câu đại số cơ bản')
   await page.getByRole('button', { name: 'Gửi tin nhắn' }).click()
@@ -3116,7 +3242,7 @@ test('the plan step tells what it changed, and the config chip follows the count
   await expect(page.getByText(/\d+ ô|· mô phỏng|P2 ·/)).toHaveCount(0)
 })
 
-test('a reload opens the exam named in the address, with the config it was last asked with', async ({ page }) => {
+test('a reload opens the exam named in the address', async ({ page }) => {
   const older: Conversation = { id: 'conv-1', title: 'Đề cũ', subjectId: null, mode: 'compose', createdAt: stamp, updatedAt: stamp }
   const newest: Conversation = { id: 'conv-2', title: 'Đề mới nhất', subjectId: null, mode: 'compose', createdAt: stamp, updatedAt: stamp }
   await installAiFixture(page, 'MANAGER', {
@@ -3135,10 +3261,6 @@ test('a reload opens the exam named in the address, with the config it was last 
   await page.goto('/console/manager/ai-assistant?c=conv-1')
 
   await expect(page.getByRole('textbox', { name: 'Tên đề thi' })).toHaveValue('Đề cũ')
-  await expect(page.getByRole('button', { name: 'Tùy chọn', exact: true })).toHaveAttribute(
-    'title',
-    '10 câu · VACT 2018 · Dùng lại 40% · Lời giải gọn'
-  )
   expect(new URL(page.url()).searchParams.get('c')).toBe('conv-1')
 
   await page.getByRole('list', { name: 'Đề của tôi', exact: true }).getByRole('button', { name: 'Đề mới nhất' }).click()
@@ -3186,12 +3308,18 @@ test('"Sửa câu 2" on a question the teacher typed sends its words from the sh
   await expect(questionLines(sheet).nth(1)).not.toHaveAttribute('data-exam-item', /.+/)
 })
 
-/** Selects the whole line of question 4 and asks "Nhờ AI sửa" to change its numbers. */
-async function askToRewriteQuestion4(page: Page) {
+/** Selects the whole line of question 4 and puts it in the chat with "Nhờ AI sửa". */
+async function quoteQuestion4(page: Page) {
   await caretAtEndOf(page, EXAM_STEMS[3])
   await page.keyboard.press('Shift+Home')
   await page.getByRole('button', { name: 'Nhờ AI sửa', exact: true }).click()
-  await page.getByRole('textbox', { name: 'Yêu cầu sửa đoạn đã chọn' }).fill('đổi số liệu')
+  await expect(page.getByRole('textbox', { name: 'Tin nhắn cho trợ lý AI' })).toBeFocused()
+}
+
+/** Puts the whole line of question 4 in the chat with "Nhờ AI sửa" and asks there to change its numbers. */
+async function askToRewriteQuestion4(page: Page) {
+  await quoteQuestion4(page)
+  await page.keyboard.type('đổi số liệu')
   await page.keyboard.press('Enter')
 }
 
@@ -3199,6 +3327,23 @@ async function askToRewriteQuestion4(page: Page) {
 async function marked(sheet: Locator, selector: string) {
   return (await sheet.locator(selector).allTextContents()).join('')
 }
+
+test('"Nhờ AI sửa" puts the selection in the chat, marked on the sheet until the teacher drops it', async ({ page }) => {
+  const { state } = await installAiFixture(page, 'MANAGER', { conversations: [savedExam], documents: { 'conv-9': examDocument() } })
+  await openSavedExam(page)
+  const sheet = docEditor(page)
+
+  await quoteQuestion4(page)
+  // No box of its own beside the sheet: the selection waits in the chat's message box, marked on the sheet.
+  await expect(page.getByRole('textbox', { name: 'Yêu cầu sửa đoạn đã chọn' })).toHaveCount(0)
+  await expect(page.locator('.aui-composer-root')).toContainText(`Câu 4. ${EXAM_STEMS[3]}`)
+  await expect.poll(() => marked(sheet, '.ai-quoted')).toBe(`Câu 4. ${EXAM_STEMS[3]}`)
+
+  await page.getByRole('button', { name: 'Bỏ đoạn đã chọn khỏi tin nhắn' }).click()
+  await expect(page.locator('.aui-composer-root')).not.toContainText(EXAM_STEMS[3])
+  await expect(sheet.locator('.ai-quoted')).toHaveCount(0)
+  expect(state.requests.some((entry) => entry.path.endsWith('/rewrite'))).toBe(false)
+})
 
 test('"Nhờ AI sửa" shows the rewrite as a suggestion; accepting puts it in place and Ctrl+Z takes it back', async ({ page }) => {
   const { state } = await installAiFixture(page, 'MANAGER', { conversations: [savedExam], documents: { 'conv-9': examDocument() } })
@@ -3208,6 +3353,11 @@ test('"Nhờ AI sửa" shows the rewrite as a suggestion; accepting puts it in p
 
   await askToRewriteQuestion4(page)
 
+  // The chat keeps the request under the piece it is about, and says where the answer went.
+  const thread = page.locator('[data-role="user"]').last()
+  await expect(thread).toContainText(line)
+  await expect(thread).toContainText('đổi số liệu')
+  await expect(page.getByText('Đã sửa xong. Gợi ý hiện ngay cạnh đoạn đã chọn', { exact: false })).toBeVisible()
   // Shown beside the old words, which stay in the document until the teacher accepts.
   const suggestion = sheet.locator('[data-ai-suggestion]')
   await expect(suggestion).toContainText('có bao nhiêu nghiệm?')
@@ -3250,6 +3400,11 @@ test('the piece sent to "Nhờ AI sửa" follows edits made elsewhere while the 
 
   await askToRewriteQuestion4(page)
   await expect.poll(() => marked(sheet, '.ai-pending')).toContain(EXAM_STEMS[3])
+  // Marked as the questions being written are: the same box, under the piece.
+  const writing = sheet.locator('[data-ai-pending]')
+  await expect(writing).toHaveText('Trợ lý AI đang sửa đoạn này…')
+  await expect(writing).toHaveClass(/border-dashed/)
+  await expect(page.getByText('Đang sửa đoạn đã chọn trên trang đề…')).toBeVisible()
   // Words typed in question 1 move question 4 down the document.
   await caretAtEndOf(page, EXAM_STEMS[0])
   await page.keyboard.type(' (thêm)')
@@ -3271,14 +3426,28 @@ test('editing inside the piece sent to "Nhờ AI sửa" drops its suggestion', a
 
   await askToRewriteQuestion4(page)
   await expect.poll(() => marked(sheet, '.ai-pending')).toContain(EXAM_STEMS[3])
-  await caretAtEndOf(page, EXAM_STEMS[3])
-  await page.keyboard.press('ArrowLeft')
+  // Into the marked words themselves: the box under them takes no caret.
+  await sheet.locator('.ai-pending').last().click()
   await page.keyboard.type('x')
   answer()
 
-  await expect(page.getByText('Đoạn đã chọn vừa bị sửa nên chưa hiện gợi ý của AI.', { exact: false })).toBeVisible()
+  await expect(page.getByText('Đoạn đã chọn vừa bị sửa nên chưa đưa gợi ý vào.', { exact: false })).toBeVisible()
   await expect(sheet.locator('[data-ai-suggestion]')).toHaveCount(0)
   await expect(sheet.locator('.ai-pending')).toHaveCount(0)
+})
+
+test('a formula a model wrote between \\( \\) shows typeset on the sheet', async ({ page }) => {
+  const stem = 'Cho số phức \\(z\\) thỏa mãn \\((1+i)z=2i\\). Môđun của \\(z\\) bằng'
+  const content = tiptapDoc(heading(1, 'ĐỀ KIỂM TRA TOÁN 12'), paragraph(run('Câu 1. ', 'bold'), run(stem)), paragraph(run('--- HẾT ---', 'bold')))
+  await installAiFixture(page, 'MANAGER', {
+    conversations: [savedExam],
+    documents: { 'conv-9': { mode: 'FREE', content, version: 3, updatedAt: stamp } },
+  })
+  await openSavedDocument(page, 'Môđun của')
+  const line = docEditor(page).locator(':scope > p', { hasText: 'Môđun của' })
+
+  await expect(line.locator('[data-math]')).toHaveCount(3)
+  await expect(line).not.toContainText('\\(')
 })
 
 test('a question in ask mode carries the exam on the sheet, its outline and every question', async ({ page }) => {
@@ -3614,15 +3783,11 @@ test('a run still going when the exam is opened is followed again, from right be
   const stop = page.getByRole('button', { name: 'Dừng tạo câu trả lời' })
   await expect(stop).toBeVisible({ timeout: 15_000 })
   await expect(page.getByRole('button', { name: 'Khảo sát ngân hàng câu hỏi' })).toBeVisible()
-  // The stages keep their original times after reconnecting.
   await expect(page.getByText(/^Đang làm · /)).toHaveCount(0)
-  await expect(page.locator('[data-slot="reasoning-trigger-label"]').first()).toHaveText('Khảo sát ngân hàng câu hỏi · 1 phút 5 giây')
-  // The stage being written goes on with its calls after it in the thread: its title shimmers and its time counts up.
+  await expect(page.locator('[data-slot="reasoning-trigger-label"]').first()).toHaveText('Khảo sát ngân hàng câu hỏi')
   const writing = page.locator('[data-slot="reasoning-trigger-label"]').filter({ hasText: /^Soạn câu hỏi/ })
-  await expect(writing).toHaveText(/^Soạn câu hỏi · \d+ giây$/)
+  await expect(writing).toHaveText('Soạn câu hỏi')
   await expect(writing).toHaveClass(/shimmer/)
-  const counted = (await writing.textContent()) ?? ''
-  await expect(writing).not.toHaveText(counted, { timeout: 5_000 })
   // The running stage stays folded: under its title one line says what it is doing now, and opening it trades that
   // line for every step.
   const writingStage = page.locator('[data-stage-disclosure]').filter({ has: writing })
@@ -3633,7 +3798,7 @@ test('a run still going when the exam is opened is followed again, from right be
   await openRunSteps(page)
   await expect(activity).toHaveCount(0)
   const search = page.locator('[data-slot="run-step"]').filter({ hasText: 'Tìm câu mẫu trong ngân hàng' })
-  await expect(search.locator('[data-slot="run-step-duration"]')).toHaveText('1 phút')
+  await expect(search.locator('[data-slot="run-step-duration"]')).toHaveCount(0)
   await expect(page.getByText('Soạn câu 2/2', { exact: true })).toBeVisible()
   await expect(page.getByText(/excludeIds|patternCode/)).toHaveCount(0)
   // The question being written shows word by word on the sheet (and as one line in the chat), never in the saved document.
@@ -4289,9 +4454,7 @@ test('content longer than one sheet flows onto a second A4 sheet', async ({ page
     },
   })
   await openSavedDocument(page, 'Dòng 36 của đề.')
-  const counter = page.getByText(/^\d+ trang · \d+ từ$/)
   const sheets = page.locator('.exam-doc-page')
-  await expect(counter).toHaveText(/^1 trang · /)
   await expect(sheets).toHaveCount(1)
 
   await caretAtEndOf(page, 'Dòng 36 của đề.')
@@ -4299,7 +4462,6 @@ test('content longer than one sheet flows onto a second A4 sheet', async ({ page
     await page.keyboard.press('Enter')
     await page.keyboard.type(`Dòng ${number} của đề.`)
   }
-  await expect(counter).toHaveText(/^2 trang · /)
   await expect(sheets).toHaveCount(2)
   const second = await rectOf(sheets.nth(1))
   const last = await rectOf(docEditor(page).locator(':scope > p', { hasText: 'Dòng 44 của đề.' }))
@@ -5049,7 +5211,7 @@ test.describe('PDF from the server', () => {
       // No error is shown, and the person stays signed in on the same page
       await expect(page.getByText('Không tạo được tệp PDF')).toHaveCount(0)
       expect(page.url()).toBe(before)
-      expect(await page.evaluate(() => localStorage.getItem('hocluc.accessToken'))).toBeTruthy()
+      expect(await page.evaluate(async () => { const path = '/src/lib/api.ts'; return (await import(path)).getAccessToken() })).toBeTruthy()
     })
   }
 
@@ -5067,4 +5229,53 @@ test.describe('PDF from the server', () => {
     // The key's page break went with it: nothing after the end line starts a new sheet
     expect(bodies[0].html).not.toContain('exam-page-break')
   })
+})
+
+test('the words being written never straddle two sheets: they move to the next sheet as a whole', async ({ page }) => {
+  test.setTimeout(150_000)
+  await installAiFixture(page, 'MANAGER', {
+    conversations: [savedExam],
+    // No end line: the words are the last thing on the sheet, with no block after them that a page break could push.
+    documents: { 'conv-9': { ...examDocument(), content: { ...examContent, content: examContent.content.slice(0, -1) } } },
+    messages: {
+      'conv-9': [{ id: 'user-1', conversationId: 'conv-9', role: 'USER', mode: 'compose', content: 'Soạn đề ĐGNL đầy đủ', createdAt: new Date(Date.now() - 95_000).toISOString() }],
+    },
+    runningAfter: '41',
+  })
+  await openSavedExam(page)
+  const live = docEditor(page).locator('[data-live-draft]')
+  await expect(live).toContainText('Tập nghiệm của phương trình')
+
+  /** The sheet the live words start on, and whether they stay inside that sheet's text area. */
+  const placement = () =>
+    docEditor(page).evaluate((root) => {
+      const box = root.querySelector(':scope > [data-live-draft]')
+      if (!(box instanceof HTMLElement)) return null
+      const zoom = root instanceof HTMLElement && root.offsetWidth > 0 ? root.getBoundingClientRect().width / root.offsetWidth : 1
+      const mm = 96 / 25.4
+      const pitch = 297 * mm + 24
+      const textHeight = (297 - 40) * mm
+      const top = (box.getBoundingClientRect().top - root.getBoundingClientRect().top) / zoom
+      const bottom = top + box.getBoundingClientRect().height / zoom
+      // Rounding puts a block up to a pixel or two off the sheet's edge.
+      const slack = 2
+      const sheet = Math.floor((top + slack) / pitch)
+      const gaps = Array.from(root.children).filter((c) => c.classList.contains('exam-doc-page-gap')).map((g) => ({ at: Math.round((g.getBoundingClientRect().top - root.getBoundingClientRect().top) / zoom), h: Math.round(g.getBoundingClientRect().height / zoom), next: (g.nextElementSibling?.getAttribute('data-live-draft') !== null ? 'LIVE' : (g.nextElementSibling?.textContent ?? '').slice(0, 20)) }))
+      return { sheet, top: Math.round(top), bottom: Math.round(bottom), gaps, inside: top >= sheet * pitch - slack && bottom <= sheet * pitch + textHeight + slack }
+    })
+
+  // Lines added above push the words down the sheet until they cross onto the next one.
+  await caretAtEndOf(page, EXAM_STEMS[0])
+  const first = await placement()
+  expect(first).not.toBeNull()
+  let moved = false
+  for (let step = 0; step < 45 && !moved; step++) {
+    await page.keyboard.press('Enter')
+    // The live words re-measure at most every 900 ms.
+    await page.waitForTimeout(1_100)
+    const now = await placement()
+    expect(now?.inside, `step ${step}: the live words cross a sheet edge ${JSON.stringify(now)}`).toBe(true)
+    moved = (now?.sheet ?? 0) > (first?.sheet ?? 0)
+  }
+  expect(moved, 'the live words reached the next sheet').toBe(true)
 })

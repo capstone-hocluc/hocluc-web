@@ -1,25 +1,12 @@
 import { useState, type ReactNode } from 'react'
 import { Plus, X } from '../../console/icons'
 import Button from '../../console/button'
-import DropdownField from '../../console/dropdown-field'
 import { Checkbox } from '../../tailgrids/core/checkbox'
 import { RadioGroup, RadioGroupMark } from '../../ui/RadioGroup'
 import { cn } from '../../../lib/cn'
-import FormulaTextarea from '../../ui/math/FormulaTextarea'
-import MathText from '../../ui/MathText'
-import { CHOICE_TYPES, QUESTION_TYPE_OPTIONS, type QuestionDraft } from './question-draft'
-
-const DIFFICULTY_OPTIONS = [
-  { id: 'DE', label: 'Dễ' },
-  { id: 'TB', label: 'Trung bình' },
-  { id: 'KHO', label: 'Khó' },
-]
-
-/** What a text with a formula looks like once set; nothing is shown for plain text. */
-function FormulaPreview({ text }: { text: string }) {
-  if (!text.includes('$')) return null
-  return <p className="m-0 rounded-lg bg-background-gray-secondary px-3 py-2 text-sm leading-6 whitespace-pre-wrap break-words text-text-primary"><MathText>{text}</MathText></p>
-}
+import QuestionTextEditor from './question-text-editor'
+import { CHOICE_TYPES, type QuestionDraft } from './question-draft'
+import QuestionClassificationFields from './QuestionClassificationFields'
 
 /** Shared content fields; callers can keep their own layout and append context-specific fields. */
 export default function QuestionEditor({
@@ -67,16 +54,14 @@ export default function QuestionEditor({
           )}
         <span className="grid size-6 shrink-0 place-items-center rounded-md bg-badge-blue-background text-xs font-medium text-primary">{letter}</span>
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-          <FormulaTextarea
+          <QuestionTextEditor
             multiline={false}
             ariaLabel={'Lựa chọn ' + letter}
-            className="min-w-0"
             value={option.text}
             onValueChange={(text) => onChange({ options: value.options.map((item, index) => index === optionIndex ? { ...item, text } : item) })}
             placeholder={'Lựa chọn ' + letter}
             disabled={disabled || busy}
           />
-          <FormulaPreview text={option.text} />
         </div>
         {!disabled && value.options.length > 2 && (
           <button
@@ -93,55 +78,34 @@ export default function QuestionEditor({
 
   return (
     <>
-      <label className="flex flex-col gap-1.5 text-sm font-medium text-text-primary">
+      <div className="flex flex-col gap-1.5 text-sm font-medium text-text-primary">
         Nội dung câu hỏi
-        <FormulaTextarea
+        <QuestionTextEditor
           ariaLabel="Nội dung câu hỏi"
-          className="min-h-11! resize-none field-sizing-content"
           value={value.questionText}
           onValueChange={(questionText) => onChange({ questionText })}
           placeholder="Nhập nội dung câu hỏi"
           disabled={disabled || busy}
         />
-        <FormulaPreview text={value.questionText} />
-      </label>
+      </div>
 
       {(showType || showCategory || showDifficulty) && (
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      {showType && (
-        <label className="flex flex-col gap-1.5 text-sm font-medium text-text-primary">
-          Loại câu hỏi
-          <DropdownField ariaLabel="Loại câu hỏi" options={QUESTION_TYPE_OPTIONS} value={value.questionType}
-            isDisabled={disabled || busy} onChange={(next) => {
-              const type = QUESTION_TYPE_OPTIONS.find((option) => option.id === next)?.id
-              if (type === 'SINGLE_CHOICE') {
-                const firstCorrect = value.options.findIndex((option) => option.correct)
-                onChange({ questionType: type, options: value.options.map((option, index) => ({ ...option, correct: index === firstCorrect })) })
-              } else if (type) onChange({ questionType: type })
-            }} />
-        </label>
-      )}
-
-      {showCategory && (
-        <label className="flex flex-col gap-1.5 text-sm font-medium text-text-primary">
-          {categoryLabel}
-          <DropdownField ariaLabel={categoryAriaLabel}
-            options={categoryOptions.some((option) => option.id === value.categoryId) || !value.categoryId ? categoryOptions : [...categoryOptions, { id: value.categoryId, label: 'Môn đã gắn' }]}
-            value={value.categoryId} placeholder={categoryPlaceholder}
-            isLoading={categoriesLoading} emptyMessage="Chưa có môn khả dụng."
-            isDisabled={disabled || busy || !categoriesReady}
-            onChange={(value) => onChange({ categoryId: value })} />
-        </label>
-      )}
-
-      {showDifficulty && (
-        <label className="flex flex-col gap-1.5 text-sm font-medium text-text-primary">
-          Độ khó
-          <DropdownField ariaLabel="Độ khó" options={DIFFICULTY_OPTIONS} value={value.difficulty}
-            placeholder="Chọn độ khó" isDisabled={disabled || busy}
-            onChange={(difficulty) => onChange({ difficulty })} />
-        </label>
-      )}
+      <QuestionClassificationFields
+        value={value}
+        onChange={onChange}
+        disabled={disabled}
+        busy={busy}
+        categoryOptions={categoryOptions}
+        categoriesReady={categoriesReady}
+        categoriesLoading={categoriesLoading}
+        showCategory={showCategory}
+        showType={showType}
+        showDifficulty={showDifficulty}
+        categoryAriaLabel={categoryAriaLabel}
+        categoryLabel={categoryLabel}
+        categoryPlaceholder={categoryPlaceholder}
+      />
       </div>
       )}
 
@@ -167,18 +131,16 @@ export default function QuestionEditor({
             ) : <div className="flex flex-col gap-1">{optionRows}</div>}
           </div>
           {explaining ? (
-            <label className="flex flex-col gap-1.5 text-sm font-medium text-text-primary">
+            <div className="flex flex-col gap-1.5 text-sm font-medium text-text-primary">
               Giải thích
-              <FormulaTextarea
+              <QuestionTextEditor
                 ariaLabel="Giải thích"
-                className="min-h-11! resize-none field-sizing-content"
                 value={value.explanation}
                 onValueChange={(explanation) => onChange({ explanation })}
                 placeholder="Giải thích vì sao đáp án này đúng"
                 disabled={disabled || busy}
               />
-              <FormulaPreview text={value.explanation} />
-            </label>
+            </div>
           ) : !disabled && (
             <Button appearance="ghost" size="sm" className="self-start" onClick={() => setExplaining(true)} disabled={busy}>
               <Plus size={14} />Thêm giải thích
@@ -186,16 +148,16 @@ export default function QuestionEditor({
           )}
         </>
       ) : (
-        <label className="flex flex-col gap-1.5 text-sm font-medium text-text-primary">
+        <div className="flex flex-col gap-1.5 text-sm font-medium text-text-primary">
           Đáp án / hướng dẫn chấm
-          <FormulaTextarea
+          <QuestionTextEditor
             ariaLabel="Đáp án / hướng dẫn chấm"
             value={value.explanation}
             onValueChange={(explanation) => onChange({ explanation })}
             placeholder="Nhập đáp án gợi ý hoặc tiêu chí chấm điểm"
             disabled={disabled || busy}
           />
-        </label>
+        </div>
       )}
 
       {value.imageUrl && (

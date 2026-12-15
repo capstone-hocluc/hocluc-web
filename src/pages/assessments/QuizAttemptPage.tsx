@@ -1,4 +1,5 @@
 import AttemptWorkspace from '../../components/assessment/AttemptWorkspace'
+import BackLink from '../../components/student/common/BackLink'
 import ResourceState from '../../components/student/common/ResourceState'
 import StudentPageContainer from '../../components/student/layout/StudentPageContainer'
 import Skeleton from '../../components/ui/Skeleton'
@@ -33,19 +34,24 @@ function QuizAttemptPage({ quizId, attemptId, onExit, onSubmitted }: QuizAttempt
     { onLoaded: ({ attempt }) => session.hydrate(attempt) }
   )
 
-  const backToQuiz = () => onExit(quizId)
+  // An attempt on an exam that was replaced leaves to the exam now in use, as its review does.
+  const backToQuiz = () => onExit(data?.quiz.replacedByQuizId ?? quizId)
 
   return (
     <StudentPageContainer width="fluid" className={styles.page}>
+      {/* The attempt page has no sidebar, so a load that hangs or fails still needs a way out. */}
+      {(status === 'loading' || status === 'error') && <BackLink onClick={backToQuiz}>Quay lại bài kiểm tra</BackLink>}
       <ResourceState
         status={status}
         errorMessage={errorMessage}
         onRetry={reload}
         loading={
-          <>
-            <Skeleton className="h-80 rounded-xl" />
-            <Skeleton className="h-[220px] rounded-xl" />
-          </>
+          <div className={styles.attemptGrid}>
+            <Skeleton className="h-72 rounded-2xl" />
+            <div className={`${styles.questions} ${styles.desk}`}>
+              <Skeleton className="mx-auto h-[720px] w-full max-w-[210mm] rounded-none" />
+            </div>
+          </div>
         }
         forbidden={{
           title: getAssessmentLockMessage(null),
@@ -65,6 +71,8 @@ function QuizAttemptPage({ quizId, attemptId, onExit, onSubmitted }: QuizAttempt
           session={session}
           title={data.quiz.title}
           questions={bySequence(questionsInAttempt(data.quiz.questions, data.attempt))}
+          sections={data.quiz.sections}
+          groups={data.quiz.groups}
           onExit={backToQuiz}
           onViewResult={() => session.attempt && onSubmitted(session.attempt.attemptId)}
         />

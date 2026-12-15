@@ -1,18 +1,22 @@
 import { request } from '../lib/api'
 import type { ExamSessionSummary } from './examYearService'
+import type { ConsoleLiveClass } from './liveClassService'
 
 export interface Course {
   id: string
   title: string
   description?: string
-  track?: string
+  trackName?: string | null
   /** MAIN for a whole roadmap, SECTION for one part of it bought on its own. */
   courseType?: string
+  /** The administrator's course label (Thi thử, Luyện đề...), shown on the card. */
+  labelName?: string | null
   startDate?: string
   endDate?: string
   examSessionDate?: string
   /** The exam sitting (Đợt 1/2 of an exam year) it prepares for; absent on SECTION courses. */
   examSession?: ExamSessionSummary | null
+  examSessions?: ExamSessionSummary[]
   imageUrl?: string
   price?: number
   targetExam?: string
@@ -25,6 +29,10 @@ export interface Course {
   /** Average stars over visible reviews (one decimal); null while the course has none. */
   averageRating?: number | null
   reviewCount?: number
+  matchedWeakSkillCount?: number | null
+  totalWeakSkillCount?: number | null
+  matchedWeakSkillNames?: string[] | null
+  recommendationReason?: string | null
 }
 
 export interface MyCourseEnrollment {
@@ -102,6 +110,7 @@ export interface GiftCourse {
   description?: string
   categoryId?: string
   categoryName?: string
+  labelName?: string | null
   chapterCount: number
   lessonCount: number
   completedLessonCount: number
@@ -124,21 +133,20 @@ export interface CourseDetail {
   description?: string
   shortIntroduction?: string
   imageUrl?: string
+  labelName?: string | null
   videoUrl?: string
-  track?: string
+  trackName?: string | null
   startDate?: string
   endDate?: string
   examSessionDate?: string
   /** The exam sitting (Đợt 1/2 of an exam year) it prepares for; absent on SECTION courses. */
   examSession?: ExamSessionSummary | null
+  examSessions?: ExamSessionSummary[]
   targetExam?: string
   paid?: boolean
   price?: number
   /** Study time the author states, in minutes. */
   estimatedDurationMinutes?: number | null
-  /** FIXED_END_DATE: study until endDate (open-ended without one); DAYS_FROM_PURCHASE: accessDays from paying. */
-  accessMode?: 'FIXED_END_DATE' | 'DAYS_FROM_PURCHASE' | null
-  accessDays?: number | null
   purchased?: boolean
   inCart?: boolean
   phaseCount?: number
@@ -259,30 +267,21 @@ export interface CourseStudyPhase {
   sections: CourseStudySection[]
 }
 
-export interface CourseStudyLiveClass {
-  id: string
-  title: string
-  description?: string | null
-  startTime: string
-  endTime: string
-  timezone?: string | null
-  status: string
+/** A live class on a study page: the seat and settlement fields plus the curriculum extras. */
+export interface CourseStudyLiveClass extends ConsoleLiveClass {
   provider?: string | null
-  instructorName?: string | null
-  teacherName?: string | null
   type?: 'COURSE' | 'OVERALL_PRACTICE' | string | null
   seriesName?: string | null
   dayNumber?: number | null
   lessonId?: string | null
   lessonTitle?: string | null
-  meetingUrl?: string | null
-  recordingUrl?: string | null
-  recordings?: { id: string; recordingUrl: string; recordingType?: string | null; fileType?: string | null }[]
+  recordings?: {
+    id: string
+    recordingUrl: string
+    recordingType?: string | null
+    fileType?: string | null
+  }[]
   joinable: boolean
-  joinPrice?: number
-  admitted?: boolean
-  admittedCount?: number
-  refunded?: boolean
 }
 
 export interface CourseStudy {
@@ -290,7 +289,7 @@ export interface CourseStudy {
   title: string
   /** MAIN for a roadmap study page, SECTION for one part bought on its own. */
   courseType?: string | null
-  track?: string | null
+  trackName?: string | null
   startDate?: string | null
   endDate?: string | null
   totalLessons: number
@@ -327,6 +326,16 @@ export interface CourseLiveClasses {
   next: CourseStudyLiveClass | null
   upcoming: CourseStudyLiveClass[]
   past: CourseStudyLiveClass[]
+  /** The course's phases, in sequence order. */
+  phases: CourseLivePhase[]
+  /** The first phase with published lessons the student has not finished; null when there is none. */
+  currentPhaseId: string | null
+}
+
+export interface CourseLivePhase {
+  id: string
+  name: string
+  sequence: number
 }
 
 export async function getCourseLiveClasses(courseId: string): Promise<CourseLiveClasses> {
@@ -341,13 +350,14 @@ export async function getCourseLiveClasses(courseId: string): Promise<CourseLive
 export interface LiveClassRecording {
   id: string
   status?: string | null
+  urlExpiresAt?: string | null
   recordingUrl?: string | null
 }
 
-export async function getLiveClassRecordings(liveClassId: string): Promise<LiveClassRecording[]> {
+export async function getLiveClassRecordings(liveClassId: string, signal?: AbortSignal): Promise<LiveClassRecording[]> {
   const response = await request<LiveClassRecording[]>(
     `/api/v1/live-classes/${encodeURIComponent(liveClassId)}/recordings`,
-    { auth: true }
+    { auth: true, guardIdentity: true, signal }
   )
   return response.data ?? []
 }
@@ -364,6 +374,7 @@ export interface SectionOrderItem {
   title: string
   phaseName: string | null
   sequence: number
+  weakSkillCount?: number | null
 }
 
 export interface EnrollmentPlan {

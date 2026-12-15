@@ -16,6 +16,7 @@ import { modeOf } from './composer-modes'
 import { StageGroup } from './chat/stage-group'
 import { RunStepsGroup } from './chat/RunStepsGroup'
 import { StageNote } from './chat/stage-note'
+import { StepList } from './chat/StepList'
 import { StepCall } from './chat/step-call'
 import StarterSuggestions from './StarterSuggestions'
 import type { AiChatMessage } from './exam-format'
@@ -32,7 +33,6 @@ type PanelParts = Pick<
   ChatPanelProps,
   'mode' | 'onModeChange' | 'settings' | 'onSettingsChange' | 'papers' | 'papersLoading' | 'papersError' | 'onReloadPapers'
 > & {
-  countFromPrompt?: boolean
   greeting: string
   pending: boolean
   notice: string | null
@@ -59,19 +59,10 @@ function Welcome() {
   )
 }
 
-/** The mode menu and the settings chip, beside the composer's attach button. */
+/** The mode menu, beside the composer's attach button. */
 function Chips() {
-  const { mode, onModeChange, settings, onSettingsChange, papersError, countFromPrompt } = usePanelParts()
-  return (
-    <ComposerChips
-      mode={mode}
-      onModeChange={onModeChange}
-      settings={settings}
-      onSettingsChange={onSettingsChange}
-      papersError={papersError}
-      countFromPrompt={countFromPrompt}
-    />
-  )
+  const { mode, onModeChange } = usePanelParts()
+  return <ComposerChips mode={mode} onModeChange={onModeChange} />
 }
 
 /** Over the composer: a send the server refused, and the paper a mock exam is built from. */
@@ -111,6 +102,7 @@ const THREAD_PARTS = {
   ReasoningGroup: StageGroup,
   ChainOfThought: RunStepsGroup,
   Reasoning: StageNote,
+  ToolGroup: StepList,
   ToolFallback: StepCall,
 }
 
@@ -137,7 +129,6 @@ export interface ChatPanelProps {
   onOpenConversations: () => void
   /** Fills the composer with a starter prompt (it is not sent). */
   onPickPrompt: (mode: AiAssistantMode, prompt: string) => void
-  countFromPrompt?: boolean
   history?: ReactNode
   footer?: ReactNode
   onCollapse?: () => void
@@ -170,7 +161,6 @@ export default function ChatPanel({
   conversationsOpen,
   onOpenConversations,
   onPickPrompt,
-  countFromPrompt,
   history,
   footer,
   onCollapse,
@@ -284,7 +274,6 @@ export default function ChatPanel({
             notice,
             onDismissNotice,
             pickPrompt,
-            countFromPrompt,
           }}
         >
           <TooltipProvider>

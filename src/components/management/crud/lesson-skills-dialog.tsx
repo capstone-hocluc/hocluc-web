@@ -5,7 +5,7 @@ import Notice from '../../console/notice'
 import { Skeleton } from '../../tailgrids/core/skeleton'
 import { Checkbox } from '../../tailgrids/core/checkbox'
 import { useScheduleResource } from '../../../hooks/useScheduleResource'
-import { getActiveCategories, getActiveContent, type MdSkill } from '../../../services/masterDataService'
+import { getActiveContent, type MdSkill } from '../../../services/masterDataService'
 import { getLessonLabels, replaceLessonSkills } from '../../../services/lessonLabelService'
 import type { LessonLabelsResponse } from '../../../types/lessonLabels'
 import { crudError } from './crud-errors'
@@ -115,9 +115,8 @@ export default function LessonSkillsDialog({ lessonId, categoryId, onClose, onSa
   const resource = useScheduleResource(`lesson-skills:${lessonId}:${categoryId ?? ''}`, async () => {
     const labels = await getLessonLabels(lessonId)
     const subject = labels.subjectCategoryId ?? categoryId
-    const categories = subject ? await getActiveCategories() : []
-    const content = subject && categories.some((item) => item.categoryId === subject)
-      ? await getActiveContent(subject) : null
+    // A subject reads its own label set and those of the subjects under it.
+    const content = subject ? await getActiveContent(subject) : null
     return { labels, skills: content?.skills ?? [] }
   })
   return (

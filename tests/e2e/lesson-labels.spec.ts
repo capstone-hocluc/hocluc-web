@@ -1,3 +1,4 @@
+import { signIn } from './support/sign-in'
 import { expect, test } from '@playwright/test'
 import type { LessonLabelsResponse, LessonSuggestionResponse } from '../../src/types/lessonLabels'
 
@@ -47,10 +48,12 @@ test('lesson label services send the new contract and preserve nullable fields a
       : url.pathname.startsWith('/api/v1/chapters/') ? { id: 'lesson-1', labels } : labels
     await route.fulfill({ json: { success: true, data } })
   })
+  await page.route('**/api/v1/users/profiles', route => route.fulfill({ json: { success: true, data: { id: 'label-user', role: 'STAFF', status: 'ACTIVE' } } }))
+  await signIn(page, 'label-service-test')
   await page.goto('/')
+  await expect.poll(() => page.evaluate(async () => { const path = '/src/lib/api.ts'; return (await import(path)).getAccessToken() })).toBe('label-service-test')
   calls.length = 0
   const result = await page.evaluate(async () => {
-    localStorage.setItem('hocluc.accessToken', 'label-service-test')
     const servicePath = '/src/services/lessonLabelService.ts'
     const adminPath = '/src/services/lessonAdminService.ts'
     const service: LabelService = await import(/* @vite-ignore */ servicePath)
@@ -148,4 +151,24 @@ test('backend validation errors retain ApiError metadata and missing data fails'
     errors: { skills: 'Give exactly one primary skill.' },
   })
   expect(result.missing).toBe('Không nhận được dữ liệu nhãn bài học.')
+})
+
+test('lesson leave checkpoint uses the restored in-memory token', async ({ page }) => {
+  await page.route('**/api/**', route => route.fulfill({ json: { success: true, data: null } }))
+  await signIn(page, 'checkpoint-token')
+  await page.goto('/')
+  await expect.poll(() => page.evaluate(async () => { const path = '/src/lib/api.ts'; return (await import(path)).getAccessToken() })).toBe('checkpoint-token')
+  const result = await page.evaluate(async () => {
+    const path = '/src/services/lessonService.ts'
+    const service = await import(path)
+    const original = window.fetch
+    let captured: { url: string; authorization: string | null; keepalive: boolean; body: string | null } | undefined
+    window.fetch = async (input, init) => {
+      captured = { url: String(input), authorization: new Headers(init?.headers).get('authorization'), keepalive: init?.keepalive === true, body: String(init?.body ?? '') }
+      return new Response(null, { status: 204 })
+    }
+    try { await service.keepaliveLessonProgress('lesson/1', { completed: false, watchDurationSeconds: 42 }) } finally { window.fetch = original }
+    return captured
+  })
+  expect(result).toEqual({ url: 'http://127.0.0.1:1/api/v1/lessons/lesson%2F1/progress', authorization: 'Bearer checkpoint-token', keepalive: true, body: JSON.stringify({ completed: false, watchDurationSeconds: 42 }) })
 })

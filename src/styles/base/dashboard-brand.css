@@ -114,12 +114,54 @@ html[data-learner]:not([data-theme='dark']) {
   --badge-blue-icon-color: var(--hocluc-blue);
 }
 
-/* The console keeps the kit's neutral grey lines (tables, cards); the blue lines above are for the learner area. */
+/*
+ * The console keeps the kit's neutral grey lines (tables, cards) and neutral grey text; the blue lines and
+ * blue-tinted text above are for the learner area. Brand blue stays on links, buttons and primary icons.
+ */
 html[data-console]:not([data-theme='dark']) {
   --border-primary: #f4f4f5;
   --border-secondary: #e4e4e7;
   --card-border: #e8e8e8;
   --card-surface-border: #e8e8e8;
+
+  --color-heading: #18181b;
+  --color-body: #52525b;
+  --color-text-heading: #18181b;
+  --color-text-heading-soft: #27272a;
+  --color-text-strong: #18181b;
+  --color-text-label: #3f3f46;
+  --color-text-body: #52525b;
+  --color-text-muted: #71717a;
+  --color-text-subtle: #71717a;
+  --color-text-secondary: #52525b;
+  --color-text-dark: #18181b;
+  --color-text-emphasis: #27272a;
+  --text-primary: #18181b;
+  --text-secondary: #52525b;
+  --text-tertiary: #71717a;
+  --icon-secondary: #52525b;
+  --icon-tertiary: #71717a;
+}
+
+html[data-console][data-theme='dark'] {
+  --color-heading: #f4f4f5;
+  --color-body: #d4d4d8;
+  --color-text-heading: #f4f4f5;
+  --color-text-heading-soft: #e4e4e7;
+  --color-text-strong: #f4f4f5;
+  --color-text-label: #d4d4d8;
+  --color-text-body: #d4d4d8;
+  --color-text-muted: #a1a1aa;
+  --color-text-subtle: #a1a1aa;
+  --color-text-secondary: #a1a1aa;
+  --color-text-emphasis: #e4e4e7;
+  --color-text-faint: #a1a1aa;
+  --color-text-dark: #fafafa;
+  --color-text-dim: #a1a1aa;
+  --color-text-heading-muted: #a1a1aa;
+  --color-shell-sidebar-text: #f4f4f5;
+  --color-shell-sidebar-muted: #a1a1aa;
+  --color-badge-neutral-text: #d4d4d8;
 }
 
 html[data-learner]:not([data-theme='dark']) {
@@ -255,7 +297,8 @@ html[data-console] :where(nav button, label, th) {
   outline-offset: 4px;
 }
 /* Text fields show focus through their border only. */
-.dashboard-layout :is(input:not([type='checkbox'], [type='radio'], [type='file']), textarea, select):focus-visible {
+.dashboard-layout
+  :is(input:not([type='checkbox'], [type='radio'], [type='file']), textarea, select):focus-visible {
   outline: none;
 }
 .student-dashboard :where(article, section) {

@@ -1,5 +1,5 @@
 import { request } from '../lib/api'
-import type { AttendanceResponse, BatchAttendanceRequest, DayOfWeek } from '../types/scheduling'
+import type { DayOfWeek } from '../types/scheduling'
 
 /** Live class returned by GET /api/v1/live-classes and detail/mutation endpoints. */
 export interface ConsoleLiveClass {
@@ -10,7 +10,11 @@ export interface ConsoleLiveClass {
   endTime: string
   timezone?: string | null
   status: string
+  published?: boolean
+  managedSchedule?: boolean
   type?: string | null
+  /** The series a manager gave the class; a weekly live-program session carries its series name here. */
+  seriesName?: string | null
   courseId?: string | null
   courseTitle?: string | null
   subjectId?: string | null
@@ -19,6 +23,8 @@ export interface ConsoleLiveClass {
   phaseName?: string | null
   teacherId?: string | null
   teacherName?: string | null
+  /** Browser link to the teacher's picture; null without one, absent from older backends. */
+  teacherAvatarUrl?: string | null
   instructorName?: string | null
   meetingUrl?: string | null
   startUrl?: string | null
@@ -32,6 +38,46 @@ export interface ConsoleLiveClass {
   needsAttention?: boolean
   hostZoomReconnectRequired?: boolean
   attentionReason?: string | null
+  /** Star held for a seat booked ahead / charged for a walk-in. */
+  bookPrice?: number
+  walkInPrice?: number
+  /** The requesting student's own seat, null when they hold none. */
+  seat?: LiveSeat | null
+  bookingOpen?: boolean
+  bookingClosesAt?: string | null
+  cancelBookingUntil?: string | null
+  /** Null when the class has no seat limit. */
+  seatsLeft?: number | null
+  bookedCount?: number
+  recordingCount?: number
+  canGiveFeedback?: boolean
+  myFeedbackHelpful?: boolean | null
+  actualStartAt?: string | null
+  actualEndAt?: string | null
+  /** Cancelled by the teacher inside the lead time: counts as an absence and owes a make-up. */
+  lateCancel?: boolean
+  makeupForId?: string | null
+  makeupDueAt?: string | null
+}
+
+/**
+ * A session the manager assigned: the teacher teaches it and may report busy, but cannot move,
+ * cancel or claim it. The backend mapper sets managedSchedule for a course-plan class with no quota
+ * and for a course-less OVERALL_PRACTICE session, which is what the weekly live program creates.
+ */
+export function isManagerAssigned(liveClass: Pick<ConsoleLiveClass, 'managedSchedule'>) {
+  return Boolean(liveClass.managedSchedule)
+}
+
+/** BOOKED: booked ahead at bookPrice. WALK_IN: entered a live class without a booking, at walkInPrice. Null on old rows. */
+export type LiveSeatKind = 'BOOKED' | 'WALK_IN'
+/** HELD until the class is settled, then CAPTURED (charged) or RELEASED (given back). Null on old rows (charged). */
+export type LiveSeatState = 'HELD' | 'CAPTURED' | 'RELEASED'
+
+export interface LiveSeat {
+  kind: LiveSeatKind | null
+  state: LiveSeatState | null
+  cancelledAt: string | null
 }
 
 export interface LiveTimetableSlot {
@@ -124,26 +170,18 @@ export interface LiveClassJoinResponse {
 
 export interface LiveClassAdmissionItem {
   studentId: string
-  studentName: string
-  paidAmount: number
+  name: string
+  kind: LiveSeatKind | null
+  state: LiveSeatState | null
+  amount: number
   paidAt: string
+  cancelledAt: string | null
   refundedAt: string | null
-  joinedAt: string | null
-  attendanceMinutes: number
 }
 
 export interface LiveClassRefundResponse {
   refundedCount: number
   refundedAmount: number
-}
-
-export interface StudentLiveAttendanceSummary {
-  totalClasses: number
-  presentCount: number
-  lateCount: number
-  absentCount: number
-  excusedCount: number
-  attendanceRate: number
 }
 
 export async function previewLiveTimetable(
@@ -181,19 +219,22 @@ export async function getTeachableSubjects(
   return response.data ?? []
 }
 
-export async function getLiveClassesInRange(params: {
-  from?: string
-  to?: string
-  courseId?: string
-  teacherId?: string
-  includeCancelled?: boolean
-} = {}): Promise<ConsoleLiveClass[]> {
+export async function getLiveClassesInRange(
+  params: {
+    from?: string
+    to?: string
+    courseId?: string
+    teacherId?: string
+    includeCancelled?: boolean
+  } = {}
+): Promise<ConsoleLiveClass[]> {
   const search = new URLSearchParams()
   if (params.from) search.set('from', params.from)
   if (params.to) search.set('to', params.to)
   if (params.courseId) search.set('courseId', params.courseId)
   if (params.teacherId) search.set('teacherId', params.teacherId)
-  if (params.includeCancelled !== undefined) search.set('includeCancelled', String(params.includeCancelled))
+  if (params.includeCancelled !== undefined)
+    search.set('includeCancelled', String(params.includeCancelled))
   const query = search.toString()
   const response = await request<ConsoleLiveClass[]>(
     query ? `/api/v1/live-classes?${query}` : '/api/v1/live-classes',
@@ -254,6 +295,9 @@ export interface LiveRoom {
   zak: string | null
   registrantToken: string | null
   fallbackUrl: string | null
+  /** ZOOM_VIDEO_SDK: a room inside HocLuc, `signature` is its token and `sessionName` its name. */
+  provider: 'ZOOM' | 'ZOOM_VIDEO_SDK' | 'GOOGLE_MEET' | 'OTHER' | null
+  sessionName: string | null
 }
 
 export async function getLiveRoom(liveClassId: string, signal?: AbortSignal): Promise<LiveRoom> {
@@ -295,7 +339,9 @@ export async function joinLiveClass(liveClassId: string): Promise<LiveClassJoinR
   return response.data
 }
 
-export async function getLiveClassAdmissions(liveClassId: string): Promise<LiveClassAdmissionItem[]> {
+export async function getLiveClassAdmissions(
+  liveClassId: string
+): Promise<LiveClassAdmissionItem[]> {
   const response = await request<LiveClassAdmissionItem[]>(
     `/api/v1/live-classes/${encodeURIComponent(liveClassId)}/admissions`,
     { auth: true }
@@ -311,43 +357,8 @@ export async function refundLiveClass(
     `/api/v1/live-classes/${encodeURIComponent(liveClassId)}/refund`,
     { method: 'POST', auth: true, body }
   )
-  if (!response.data) throw new Error('Không thể hoàn Sao cho buổi học.')
+  if (!response.data) throw new Error('Không thể hoàn Star cho buổi học.')
   return response.data
-}
-
-export async function getLiveClassAttendances(liveClassId: string): Promise<AttendanceResponse[]> {
-  const response = await request<AttendanceResponse[]>(
-    `/api/v1/live-classes/${encodeURIComponent(liveClassId)}/attendances`,
-    { auth: true }
-  )
-  return response.data ?? []
-}
-
-export async function saveLiveClassAttendances(
-  liveClassId: string,
-  body: BatchAttendanceRequest
-): Promise<AttendanceResponse[]> {
-  const response = await request<AttendanceResponse[]>(
-    `/api/v1/live-classes/${encodeURIComponent(liveClassId)}/attendances`,
-    { method: 'PUT', auth: true, body }
-  )
-  if (!response.data) throw new Error('Không lưu được điểm danh.')
-  return response.data
-}
-
-export async function getMyLiveAttendanceSummary(): Promise<StudentLiveAttendanceSummary> {
-  const response = await request<StudentLiveAttendanceSummary>(
-    '/api/v1/live-classes/my-attendance-summary',
-    { auth: true }
-  )
-  return response.data ?? {
-    totalClasses: 0,
-    presentCount: 0,
-    lateCount: 0,
-    absentCount: 0,
-    excusedCount: 0,
-    attendanceRate: 0,
-  }
 }
 
 /** A teacher's personal Zoom OAuth account or mock Zoom status. */
@@ -357,6 +368,10 @@ export interface TeacherZoomAccount {
   planType: 'BASIC' | 'LICENSED' | null
   /** Real Zoom meetings are made: a teacher without a connected account cannot be given a live class. */
   zoomEnabled: boolean
+  /** Classes can run in rooms inside HocLuc, so every teacher can teach without their own Zoom. */
+  videoSdk: boolean
+  /** The teacher chose to teach new classes on their own Zoom rather than in HocLuc's rooms. */
+  useForClasses: boolean
   status: 'CONNECTED' | 'REVOKED' | 'ERROR' | null
   lastError: string | null
 }
@@ -366,8 +381,24 @@ const EMPTY_TEACHER_ZOOM: TeacherZoomAccount = {
   zoomEmail: null,
   planType: null,
   zoomEnabled: false,
+  videoSdk: false,
+  useForClasses: false,
   status: null,
   lastError: null,
+}
+
+/** A teacher without their own Zoom cannot be given a class: only where HocLuc has no rooms of its own. */
+export function teacherNeedsZoom(account: TeacherZoomAccount | null | undefined) {
+  return Boolean(account?.zoomEnabled && !account.videoSdk && !account.connected)
+}
+
+export async function setMyZoomForClasses(useForClasses: boolean): Promise<TeacherZoomAccount> {
+  const response = await request<TeacherZoomAccount>('/api/v1/teacher/zoom/use-for-classes', {
+    method: 'PUT',
+    auth: true,
+    body: { useForClasses },
+  })
+  return response.data ?? EMPTY_TEACHER_ZOOM
 }
 
 export async function getTeacherZoomAccount(userId: string): Promise<TeacherZoomAccount> {
@@ -439,4 +470,29 @@ export function zoomErrorMessage(error: unknown, fallback: string) {
   const code = (error as { code?: string } | null)?.code
   if (code && ZOOM_ERRORS[code]) return ZOOM_ERRORS[code]
   return error instanceof Error && error.message ? error.message : fallback
+}
+
+export interface LiveRoomChatMessage {
+  id: number
+  text: string
+  sender: string
+  sentAt: string
+  mine: boolean
+}
+
+export async function getLiveRoomChat(liveClassId: string, after: number, signal: AbortSignal) {
+  const response = await request<LiveRoomChatMessage[]>(
+    `/api/v1/live-classes/${encodeURIComponent(liveClassId)}/room/chat?after=${after}`,
+    { auth: true, guardIdentity: true, signal },
+  )
+  return response.data ?? []
+}
+
+export async function sendLiveRoomChat(liveClassId: string, body: { text: string; requestId: string }) {
+  const response = await request<LiveRoomChatMessage>(
+    `/api/v1/live-classes/${encodeURIComponent(liveClassId)}/room/chat`,
+    { method: 'POST', auth: true, guardIdentity: true, body },
+  )
+  if (!response.data) throw new Error('Không gửi được tin nhắn')
+  return response.data
 }

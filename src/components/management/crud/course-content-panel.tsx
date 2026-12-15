@@ -10,10 +10,12 @@ import {
   ChevronDown,
   ChevronRight,
   EyeOff,
+  ListTree,
   Pencil,
   PlayCircle,
   Plus,
   Send,
+  Sparkles,
   Trash2,
 } from '../../console/icons'
 import { IconAction } from '../../console/icon-action'
@@ -40,27 +42,33 @@ import DragHandle from './drag-handle'
 import { arrayMove, useDragReorder } from './use-drag-reorder'
 import ChapterEditorDialog from './chapter-editor-dialog'
 import LessonEditorDialog from './lesson-editor-dialog'
+import LessonVideoUploadAction from './lesson-video-upload-action'
+import LessonUploadProgress from './lesson-upload-progress'
+import { useLessonVideoUploads } from './use-lesson-video-uploads'
 import LessonSkillsDialog from './lesson-skills-dialog'
-import LessonSkillSuggestionsPanel from './lesson-skill-suggestions-panel'
+import DraftSkillChips from './draft-skill-chips'
+import { useInlineSkillSuggestions } from './use-inline-skill-suggestions'
 import { getLessonLabels } from '../../../services/lessonLabelService'
 import { getBankScopes } from '../../../services/questionBankService'
 import { useCurrentUser } from '../../../hooks/useCurrentUser'
+import CourseContentImportAction from './course-content-import-action'
 
 interface Props {
   courseId: string
   categoryId?: string | null
   readOnly?: boolean
   title?: string
-  /** The course's default content state; when set, rows only show a badge that differs from it. */
-  publishedByDefault?: boolean
+  isOnSale: boolean
   /** Extra per-chapter action rendered next to the authoring controls. */
   chapterAction?: (chapter: ChapterAdmin) => ReactNode
   /** The course's content sections; chapters are grouped under them when there are any. */
   sections?: ContentSection[]
-  /** Called whenever the chapter list is (re)loaded, so the screen can judge readiness. */
-  onChapters?: (chapters: ChapterAdmin[]) => void
+  /** Passes the current chapter list to the course readiness check. */
+  onChapters?: (chapters: ChapterAdmin[] | null) => void
   /** Called after a change that may alter section counts or readiness. */
   onChange?: () => void
+  /** The management detail page refreshes its course after an import. */
+  onImported?: () => void
 }
 
 interface ChapterGroup {
@@ -91,18 +99,21 @@ export default function CourseContentPanel({
   categoryId = null,
   readOnly = false,
   title = 'Nội dung khóa học',
-  publishedByDefault,
+  isOnSale,
   chapterAction,
   sections = [],
   onChapters,
   onChange,
+  onImported,
 }: Props) {
   const resource = useScheduleResource(`course-content:${courseId}`, () =>
     getAdminChapters(courseId)
   )
   const scopes = useScheduleResource(!readOnly ? 'course-label-scopes' : null, getBankScopes)
-  const canLabel = Boolean(scopes.data && (scopes.data.administrator ||
-    (categoryId && scopes.data.authorSubjectIds.includes(categoryId))))
+  const canLabel = Boolean(
+    scopes.data &&
+    (scopes.data.administrator || (categoryId && scopes.data.authorSubjectIds.includes(categoryId)))
+  )
   // Skill suggestions are authoring work: a teacher only teaches, so they are neither shown nor fetched for one,
   // nor before the role is known.
   const role = useCurrentUser().profile?.role
@@ -111,6 +122,7 @@ export default function CourseContentPanel({
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [removal, setRemoval] = useState<Removal | null>(null)
+  const videoUploads = useLessonVideoUploads()
   const [chapterEditor, setChapterEditor] = useState<{
     chapter: ChapterAdmin | null
     sectionId?: string | null
@@ -119,20 +131,18 @@ export default function CourseContentPanel({
     chapterId: string
     lesson: LessonAdmin | null
   } | null>(null)
-  const [labelEditor, setLabelEditor] = useState<{ lessonId: string; chapterId: string } | null>(null)
-  const [openChapter, setOpenChapter] = useState<string | null>(null)
+  const [labelEditor, setLabelEditor] = useState<{ lessonId: string; chapterId: string } | null>(
+    null
+  )
+  const [openChapters, setOpenChapters] = useState<ReadonlySet<string>>(() => new Set())
   const [lessons, setLessons] = useState<Record<string, LessonAdmin[]>>({})
   const [lessonsBusy, setLessonsBusy] = useState(false)
   const [quickPublishOpen, setQuickPublishOpen] = useState(false)
 
   const chapters = useMemo(() => resource.data ?? [], [resource.data])
-  // A row that matches the course default is quiet; only a deviation is worth a badge.
-  const showsStatus = (published: boolean) =>
-    publishedByDefault === undefined || published !== publishedByDefault
-
   useEffect(() => {
-    if (resource.status === 'ready') onChapters?.(chapters)
-  }, [resource.status, chapters, onChapters])
+    onChapters?.(resource.data)
+  }, [resource.data, onChapters])
 
   // With sections the chapters are shown under them; chapters not in any section come last.
   const groups = useMemo<ChapterGroup[]>(() => {
@@ -185,12 +195,17 @@ export default function CourseContentPanel({
     setError('')
     try {
       const items = await getAdminLessons(chapterId)
+      if (readOnly) {
+        setLessons((prev) => ({ ...prev, [chapterId]: items }))
+        return
+      }
       const labels = await Promise.allSettled(items.map((item) => getLessonLabels(item.id)))
       const rows = items.map((item, index) => ({
         ...item,
         labels: labels[index].status === 'fulfilled' ? labels[index].value : item.labels,
       }))
-      if (labels.some((item) => item.status === 'rejected')) setError('Không thể tải nhãn của một số bài học.')
+      if (labels.some((item) => item.status === 'rejected'))
+        setError('Không thể tải nhãn của một số bài học.')
       setLessons((prev) => ({ ...prev, [chapterId]: rows }))
     } catch (err) {
       setError(crudError(err))
@@ -202,7 +217,7 @@ export default function CourseContentPanel({
   const reloadLessons = (chapterId: string) => () => loadLessons(chapterId)
 
   async function quickPublishContent() {
-    if (busy) return
+    if (!isOnSale || busy) return
     setBusy(true)
     setError('')
     setNotice('')
@@ -228,9 +243,7 @@ export default function CourseContentPanel({
               published: true,
               preview: lesson.preview,
             })
-            currentLessons = currentLessons.map((item) =>
-              item.id === updated.id ? updated : item
-            )
+            currentLessons = currentLessons.map((item) => (item.id === updated.id ? updated : item))
             hasPublishedLesson = true
             publishedLessons += 1
             setLessons((previous) => ({ ...previous, [chapter.id]: currentLessons }))
@@ -273,7 +286,8 @@ export default function CourseContentPanel({
       )
       if (skipped.length) {
         const visible = skipped.slice(0, 5)
-        if (skipped.length > visible.length) visible.push(`Và ${skipped.length - visible.length} mục khác.`)
+        if (skipped.length > visible.length)
+          visible.push(`Và ${skipped.length - visible.length} mục khác.`)
         setError(`Một số mục chưa xuất bản được: ${visible.join(' ')}`)
       }
     } catch (reason) {
@@ -288,7 +302,9 @@ export default function CourseContentPanel({
       }
       await resource.reload()
       if (mutationStarted) {
-        setNotice('Đã tải lại trạng thái. Một số mục có thể đã được xuất bản trước khi thao tác dừng.')
+        setNotice(
+          'Đã tải lại trạng thái. Một số mục có thể đã được xuất bản trước khi thao tác dừng.'
+        )
       }
     } finally {
       setBusy(false)
@@ -358,36 +374,95 @@ export default function CourseContentPanel({
   )
 
   async function toggleChapter(chapter: ChapterAdmin) {
-    if (openChapter === chapter.id) {
-      setOpenChapter(null)
+    if (openChapters.has(chapter.id)) {
+      setOpenChapters((old) => new Set([...old].filter((id) => id !== chapter.id)))
       return
     }
-    setOpenChapter(chapter.id)
+    setOpenChapters((old) => new Set(old).add(chapter.id))
     if (!lessons[chapter.id]) await loadLessons(chapter.id)
   }
 
-  // Accepted skill suggestions change lessons' skills: reload the chapters whose lessons are on screen.
-  const reloadLabelledChapters = (chapterIds: string[]) => {
-    for (const chapterId of chapterIds) if (lessons[chapterId]) void loadLessons(chapterId)
+  // Suggestions open every chapter they touch, so they can be read and dropped where the lessons are.
+  const suggestions = useInlineSkillSuggestions(courseId, !readOnly && canLabel && suggestsSkills, (chapterIds) => {
+    setOpenChapters((old) => new Set([...old, ...chapterIds]))
+    for (const chapterId of chapterIds) if (!lessons[chapterId]) void loadLessons(chapterId)
+  })
+
+  async function saveSuggestions() {
+    const changed = await suggestions.save()
+    for (const chapterId of changed) void loadLessons(chapterId)
+    if (changed.length) setNotice('Đã lưu nhãn.')
   }
 
-  const content = (
+  return (
     <Panel
       title={title}
       action={
-        !readOnly && chapters.length > 0 ? (
-          <Button
-            size="sm"
-            aria-label="Xuất bản nhanh các chương và bài học"
-            disabled={busy || lessonsBusy || resource.status !== 'ready'}
-            onClick={() => setQuickPublishOpen(true)}
-          >
-            <Send size={16} />
-            Xuất bản nhanh
-          </Button>
+        !readOnly && (onImported || (isOnSale && chapters.length > 0) || (canLabel && suggestsSkills && chapters.length > 0)) ? (
+          <div className="flex flex-wrap justify-end gap-2">
+            {canLabel && suggestsSkills && chapters.length > 0 && (
+              <Button
+                size="sm"
+                appearance="outline"
+                disabled={busy || lessonsBusy || suggestions.running || suggestions.saving}
+                onClick={() => void suggestions.start()}
+              >
+                <Sparkles size={16} />
+                {suggestions.running ? 'Đang gợi ý nhãn...' : 'Gợi ý nhãn'}
+              </Button>
+            )}
+            {onImported && (
+              <CourseContentImportAction
+                courseId={courseId}
+                previewTab="chapters"
+                disabled={busy || lessonsBusy}
+                onRefresh={onImported}
+              />
+            )}
+            {isOnSale && chapters.length > 0 && (
+              <Button
+                size="sm"
+                aria-label="Xuất bản nhanh các chương và bài học"
+                disabled={busy || lessonsBusy || resource.status !== 'ready'}
+                onClick={() => setQuickPublishOpen(true)}
+              >
+                <Send size={16} />
+                Xuất bản nhanh
+              </Button>
+            )}
+          </div>
         ) : null
       }
     >
+      {(suggestions.running || suggestions.byLesson.size > 0 || suggestions.error) && (
+        <div className="mb-5 flex flex-col gap-2">
+          {suggestions.running && (
+            <Notice tone="info">
+              <span role="status">{suggestions.progress ?? 'Đang gợi ý nhãn cho các bài học...'}</span>
+            </Notice>
+          )}
+          {suggestions.error && (
+            <Notice tone="danger">
+              <span role="alert">{suggestions.error}</span>
+            </Notice>
+          )}
+          {!suggestions.running && suggestions.byLesson.size > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-background-gray-secondary px-4 py-2.5">
+              <span className="text-sm text-text-primary">
+                Gợi ý nhãn cho {suggestions.byLesson.size} bài · giữ {suggestions.keptCount} nhãn
+              </span>
+              <div className="flex gap-2">
+                <Button size="sm" appearance="ghost" disabled={suggestions.saving} onClick={suggestions.discard}>
+                  Bỏ gợi ý
+                </Button>
+                <Button size="sm" disabled={suggestions.saving} onClick={() => void saveSuggestions()}>
+                  {suggestions.saving ? 'Đang lưu...' : 'Lưu nhãn'}
+                </Button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
       {(notice || error) && (
         <div className="mb-5 flex flex-col gap-2">
           {notice && (
@@ -464,14 +539,14 @@ export default function CourseContentPanel({
                             size="icon"
                             appearance="ghost"
                             aria-label={
-                              openChapter === chapter.id
+                              openChapters.has(chapter.id)
                                 ? `Thu gọn ${chapter.title}`
                                 : `Mở ${chapter.title}`
                             }
                             disabled={lessonsBusy}
                             onClick={() => void toggleChapter(chapter)}
                           >
-                            {openChapter === chapter.id ? (
+                            {openChapters.has(chapter.id) ? (
                               <ChevronDown size={16} />
                             ) : (
                               <ChevronRight size={16} />
@@ -481,16 +556,20 @@ export default function CourseContentPanel({
                             <h3 className="truncate font-medium text-text-primary">
                               {chapter.title}
                             </h3>
-                            <div className="flex flex-wrap gap-1">
-                              {(chapter.domainCodes ?? []).map((code) => <Status key={code} tone="neutral">{code}</Status>)}
-                            </div>
+                            {!readOnly && (
+                              <div className="flex flex-wrap gap-1">
+                                {(chapter.domainCodes ?? []).map((code) => (
+                                  <Status key={code} tone="neutral">
+                                    {code}
+                                  </Status>
+                                ))}
+                              </div>
+                            )}
                           </div>
                         </div>
-                        {showsStatus(chapter.published) && (
+                        {isOnSale && !chapter.published && (
                           <div className="w-28 shrink-0">
-                            <Status tone={chapter.published ? 'success' : 'neutral'}>
-                              {chapter.published ? 'Đã xuất bản' : 'Nháp'}
-                            </Status>
+                            <Status tone="neutral">Nháp</Status>
                           </div>
                         )}
                         {!readOnly && (
@@ -503,23 +582,25 @@ export default function CourseContentPanel({
                               disabled={busy}
                               onClick={() => setChapterEditor({ chapter })}
                             />
-                            <IconAction
-                              hover="success"
-                              label={
-                                chapter.published
-                                  ? `Ẩn chương ${chapter.title}`
-                                  : `Xuất bản chương ${chapter.title}`
-                              }
-                              icon={chapter.published ? EyeOff : Send}
-                              disabled={busy}
-                              onClick={() =>
-                                void act(
-                                  () => publishAdminChapter(chapter, !chapter.published),
-                                  chapter.published ? 'Đã ẩn chương.' : 'Đã xuất bản chương.',
-                                  reloadChapters
-                                )
-                              }
-                            />
+                            {isOnSale && (
+                              <IconAction
+                                hover="success"
+                                label={
+                                  chapter.published
+                                    ? `Ẩn chương ${chapter.title}`
+                                    : `Xuất bản chương ${chapter.title}`
+                                }
+                                icon={chapter.published ? EyeOff : Send}
+                                disabled={busy}
+                                onClick={() =>
+                                  void act(
+                                    () => publishAdminChapter(chapter, !chapter.published),
+                                    chapter.published ? 'Đã ẩn chương.' : 'Đã xuất bản chương.',
+                                    reloadChapters
+                                  )
+                                }
+                              />
+                            )}
                             <IconAction
                               label={`Xóa chương ${chapter.title}`}
                               icon={Trash2}
@@ -536,7 +617,7 @@ export default function CourseContentPanel({
                           </div>
                         )}
                       </div>
-                      {openChapter === chapter.id && (
+                      {openChapters.has(chapter.id) && (
                         <div className="mt-3 rounded-lg border border-card-border bg-card-background p-3">
                           {lessonsBusy && !lessons[chapter.id] ? (
                             <p className="text-sm text-text-tertiary">Đang tải bài học…</p>
@@ -566,18 +647,37 @@ export default function CourseContentPanel({
                                     <p className="truncate text-sm font-medium text-text-primary">
                                       {lesson.title}
                                     </p>
-                                    {lesson.labels?.skills.filter((skill) => skill.primary).map((skill) => (
-                                      <Status key={skill.code} tone="neutral">{skill.code}</Status>
-                                    ))}
+                                    {!readOnly && lesson.labels?.skills
+                                      .filter((skill) => skill.primary)
+                                      .map((skill) => (
+                                        <Status key={skill.code} tone="neutral">
+                                          {skill.code}
+                                        </Status>
+                                      ))}
                                     <p className="text-xs text-text-tertiary">
                                       {lessonMeta(lesson)}
                                     </p>
+                                    {suggestions.byLesson.has(lesson.id) && (
+                                      <div className="mt-1.5">
+                                        <DraftSkillChips
+                                          picked={suggestions.keptCodes(lesson.id)}
+                                          suggested={suggestions.byLesson.get(lesson.id)?.map((row) => ({
+                                            code: row.skillCode,
+                                            name: row.skillName,
+                                            confidence: row.confidence,
+                                          }))}
+                                          disabled={suggestions.saving}
+                                          onChange={(codes) => suggestions.setLessonKept(lesson.id, codes)}
+                                        />
+                                      </div>
+                                    )}
+                                    {videoUploads.get(lesson.id) && (
+                                      <LessonUploadProgress upload={videoUploads.get(lesson.id)!} />
+                                    )}
                                   </div>
-                                  {showsStatus(lesson.published) && (
+                                  {isOnSale && !lesson.published && (
                                     <div className="w-28 shrink-0">
-                                      <Status tone={lesson.published ? 'success' : 'neutral'}>
-                                        {lesson.published ? 'Đã xuất bản' : 'Nháp'}
-                                      </Status>
+                                      <Status tone="neutral">Nháp</Status>
                                     </div>
                                   )}
                                   <div className="flex shrink-0 items-center gap-1">
@@ -588,7 +688,27 @@ export default function CourseContentPanel({
                                     )}
                                     {!readOnly && (
                                       <>
-                                        {canLabel && <Button size="sm" appearance="ghost" disabled={busy} onClick={() => setLabelEditor({ lessonId: lesson.id, chapterId: chapter.id })}>Nhãn</Button>}
+                                        {canLabel && (
+                                          <IconAction
+                                            hover="info"
+                                            label={`Gắn nhãn kỹ năng cho ${lesson.title}`}
+                                            icon={ListTree}
+                                            disabled={busy}
+                                            onClick={() =>
+                                              setLabelEditor({
+                                                lessonId: lesson.id,
+                                                chapterId: chapter.id,
+                                              })
+                                            }
+                                          />
+                                        )}
+                                        {lesson.contentType === 'VIDEO' && (
+                                          <LessonVideoUploadAction
+                                            lesson={lesson}
+                                            disabled={busy || videoUploads.has(lesson.id)}
+                                            onDone={reloadLessons(chapter.id)}
+                                          />
+                                        )}
                                         <IconAction
                                           hover="info"
                                           label={`Sửa bài học ${lesson.title}`}
@@ -598,29 +718,31 @@ export default function CourseContentPanel({
                                             setLessonEditor({ chapterId: chapter.id, lesson })
                                           }
                                         />
-                                        <IconAction
-                                          hover="success"
-                                          label={
-                                            lesson.published
-                                              ? `Ẩn bài học ${lesson.title}`
-                                              : `Xuất bản bài học ${lesson.title}`
-                                          }
-                                          icon={lesson.published ? EyeOff : Send}
-                                          disabled={busy}
-                                          onClick={() =>
-                                            void act(
-                                              () =>
-                                                setAdminLessonState(lesson, {
-                                                  published: !lesson.published,
-                                                  preview: lesson.preview,
-                                                }),
+                                        {isOnSale && (
+                                          <IconAction
+                                            hover="success"
+                                            label={
                                               lesson.published
-                                                ? 'Đã ẩn bài học.'
-                                                : 'Đã xuất bản bài học.',
-                                              reloadLessons(chapter.id)
-                                            )
-                                          }
-                                        />
+                                                ? `Ẩn bài học ${lesson.title}`
+                                                : `Xuất bản bài học ${lesson.title}`
+                                            }
+                                            icon={lesson.published ? EyeOff : Send}
+                                            disabled={busy}
+                                            onClick={() =>
+                                              void act(
+                                                () =>
+                                                  setAdminLessonState(lesson, {
+                                                    published: !lesson.published,
+                                                    preview: lesson.preview,
+                                                  }),
+                                                lesson.published
+                                                  ? 'Đã ẩn bài học.'
+                                                  : 'Đã xuất bản bài học.',
+                                                reloadLessons(chapter.id)
+                                              )
+                                            }
+                                          />
+                                        )}
                                         <IconAction
                                           hover="info"
                                           label={
@@ -713,7 +835,7 @@ export default function CourseContentPanel({
           }}
         />
       )}
-      {labelEditor && (
+      {!readOnly && labelEditor && (
         <LessonSkillsDialog
           lessonId={labelEditor.lessonId}
           categoryId={categoryId}
@@ -764,7 +886,7 @@ export default function CourseContentPanel({
           }}
         />
       )}
-      {quickPublishOpen && (
+      {isOnSale && quickPublishOpen && (
         <ConfirmDialog
           title="Xuất bản nhanh chương và bài học?"
           description="Các bài học nháp đủ điều kiện sẽ được xuất bản trước, sau đó xuất bản chương có bài học đã xuất bản. Mục chưa đủ điều kiện sẽ được bỏ qua và báo lý do."
@@ -779,13 +901,4 @@ export default function CourseContentPanel({
     </Panel>
   )
 
-  // One root whether or not the suggestions show, so the content above is not remounted once scopes load.
-  return (
-    <>
-      {content}
-      {!readOnly && canLabel && suggestsSkills && (
-        <LessonSkillSuggestionsPanel courseId={courseId} onLabelsChanged={reloadLabelledChapters} />
-      )}
-    </>
-  )
 }

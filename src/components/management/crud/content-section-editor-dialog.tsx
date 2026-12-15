@@ -82,6 +82,7 @@ export default function ContentSectionEditorDialog({ courseId, section, phases, 
             defaultValue={section?.title}
             className={fieldControlClass}
             aria-invalid={!!fieldErrors.title}
+            placeholder="Nhập tên phần học"
           />
         </Field>
         <Field label="Giai đoạn" hint="Tùy chọn. Xếp phần học vào một giai đoạn của lộ trình.">
@@ -102,6 +103,7 @@ export default function ContentSectionEditorDialog({ courseId, section, phases, 
             maxLength={10000}
             defaultValue={section?.description ?? ''}
             className={textareaControlClass}
+            placeholder="Nhập mô tả ngắn"
           />
         </Field>
         {Object.entries(fieldErrors).map(([field, message]) => (

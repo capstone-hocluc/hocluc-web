@@ -9,6 +9,7 @@ export interface PendingExamCreate {
   createdById: string | null
   title: string
   courseId: string
+  lessonId: string
   durationMinutes: number
   maxAttempts: number
   passingPercentage: number | null
@@ -31,6 +32,7 @@ export function pendingExamCreate(
     createdById,
     title: settings.title.trim(),
     courseId: settings.courseId,
+    lessonId: settings.lessonId,
     durationMinutes: Number(settings.duration),
     maxAttempts: Number(settings.maxAttempts),
     passingPercentage: type === 'PLACEMENT' ? null : Number(settings.passingPercentage),
@@ -51,7 +53,7 @@ export function findPendingExamCreateCandidates(
   return quizzes.filter((quiz) => {
     if (pending.existingIds.has(quiz.id) || quiz.type !== pending.type || quiz.status !== 'DRAFT') return false
     if (!pending.createdById || quiz.createdById !== pending.createdById) return false
-    if (quiz.title !== pending.title || (quiz.courseId ?? '') !== pending.courseId) return false
+    if (quiz.title !== pending.title || (quiz.courseId ?? '') !== pending.courseId || (quiz.lessonId ?? '') !== pending.lessonId) return false
     if (quiz.durationMinutes !== pending.durationMinutes ||
       quiz.maxAttempts !== pending.maxAttempts ||
       quiz.passingPercentage !== pending.passingPercentage) return false

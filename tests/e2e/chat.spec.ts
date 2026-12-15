@@ -1,12 +1,19 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { CHAT_ID, CHAT_ID_2, MENTOR_ID, SUBJECT_ID, SUBJECT_ID_2, installChatFixture } from './chat-fixture'
 import { mkdir } from 'node:fs/promises'
+import { signIn } from './support/sign-in'
 
 /** A console select is a button that renders its options only while open. */
 async function pick(page: Page, scope: Page | Locator, label: RegExp, option: string) {
   await scope.getByRole('button', { name: label }).click()
   await page.getByRole('option', { name: option, exact: true }).click()
 }
+
+test('mentor chat is enabled when the flag is unset', async ({ page }) => {
+  await installChatFixture(page, 'MENTOR')
+  await page.goto(`/mentor/chat?conversationId=${CHAT_ID}`)
+  await expect(page.getByText('Lời giải riêng tư QA', { exact: true })).toBeVisible()
+})
 
 test('NextAdmin mentor chat separates sender bubbles and uses real avatar initials', async ({ page }) => {
   const state = await installChatFixture(page, 'MENTOR')
@@ -34,12 +41,10 @@ test('NextAdmin mentor filters and mobile back navigation remain functional', as
   await page.getByRole('button', { name: 'Chưa đọc', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Chưa đọc', exact: true })).toHaveAttribute('aria-pressed', 'true')
   await page.getByRole('button', { name: 'Tất cả', exact: true }).click()
-  const statusTrigger = page.getByRole('button', { name: /Trạng thái hội thoại$/ })
-  await statusTrigger.click()
-  await page.getByRole('option', { name: 'Đang hỗ trợ', exact: true }).click()
-  await expect(statusTrigger).toContainText('Đang hỗ trợ')
-  // The status list fades out in a layer of its own; measure the page once it has gone.
-  await expect(page.getByRole('listbox')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Chưa đọc', exact: true })).toHaveAttribute('aria-pressed', 'false')
+  const inProgress = page.getByRole('button', { name: 'Đang hỗ trợ', exact: true })
+  await inProgress.click()
+  await expect(inProgress).toHaveAttribute('aria-pressed', 'true')
   await page.setViewportSize({ width: 375, height: 812 })
   await expect(page.getByLabel('Danh sách hội thoại', { exact: true })).toBeHidden()
   await expect(page.getByLabel('Tin nhắn', { exact: true })).toBeVisible()
@@ -59,7 +64,7 @@ test('manager deep link renders metadata without requesting transcript', async (
   await expect(page.getByText('Lời giải riêng tư QA', { exact: true })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Đổi Mentor', exact: true })).toHaveCount(0)
   expect(state.requests.filter(request => request.path.endsWith('/messages'))).toHaveLength(0)
-  expect(state.requests.filter(request => request.method !== 'GET')).toHaveLength(0)
+  expect(state.requests.filter(request => request.path.startsWith('/api/v1/chat/') && request.method !== 'GET')).toHaveLength(0)
   expect(state.unmatched).toEqual([])
   expect(state.pageErrors).toEqual([])
 })
@@ -103,13 +108,17 @@ test('expired student keeps readable history but cannot create or send', async (
   const state = await installChatFixture(page)
   state.canCreate = false
   state.conversations[0].canSend = false
-  state.conversations[0].sendDisabledReason = 'Khóa học đã hết hiệu lực.'
+  state.conversations[0].sendDisabledReason = 'Hội thoại này đã đóng.'
   await page.goto(`/student/chat/${CHAT_ID}`)
   await expect(page.getByText('Lời giải riêng tư QA', { exact: true })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Yêu cầu mới', exact: true })).toBeDisabled()
+  // Why a new question is refused shows only once the student asks for one.
+  await expect(page.getByText('Khóa học đã hết hiệu lực.', { exact: true })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Yêu cầu mới', exact: true }).click()
+  await expect(page.getByText('Khóa học đã hết hiệu lực.', { exact: true }).first()).toBeVisible()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(page.getByLabel('Tin nhắn', { exact: true })).toBeDisabled()
   await expect(page.getByRole('button', { name: 'Gửi', exact: true })).toBeDisabled()
-  expect(state.requests.filter(request => request.method === 'POST')).toHaveLength(0)
+  expect(state.requests.filter(request => request.path.startsWith('/api/v1/chat/') && request.method === 'POST')).toHaveLength(0)
   expect(state.unmatched).toEqual([])
   expect(state.pageErrors).toEqual([])
 })
@@ -138,7 +147,7 @@ test('lost send response retries same key and does not duplicate committed messa
 test('student unread inbox and deep links work without WebSocket', async ({ page }) => {
   const state = await installChatFixture(page)
   await page.goto('/student/chat')
-  await page.getByLabel('Chưa đọc', { exact: true }).check()
+  await page.getByRole('button', { name: 'Chưa đọc', exact: true }).click()
   await page.getByRole('button', { name: /Bài toán xác suất QA/ }).click()
   await expect(page).toHaveURL(new RegExp(`/student/chat/${CHAT_ID}$`))
   await expect(page.getByText('Lời giải riêng tư QA', { exact: true })).toBeVisible()
@@ -148,6 +157,24 @@ test('student unread inbox and deep links work without WebSocket', async ({ page
   await page.getByRole('button', { name: 'Tải lại chat', exact: true }).click()
   await expect(page.getByText('Lời giải riêng tư QA', { exact: true })).toBeVisible()
   expect(state.unmatched).toEqual([])
+})
+
+test('student chat is laid out as the inbox', async ({ page }) => {
+  const state = await installChatFixture(page)
+  await page.goto(`/student/chat/${CHAT_ID}`)
+  await expect(page.getByText('Lời giải riêng tư QA', { exact: true })).toBeVisible()
+  // The list pane is the inbox: one search field, state pills, avatar rows.
+  await expect(page.getByLabel('Tìm hội thoại', { exact: true })).toBeVisible()
+  await expect(page.getByRole('group', { name: 'Lọc hội thoại', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Chờ hỗ trợ', exact: true })).toBeVisible()
+  await expect(page.locator('[data-chat-row]').first()).toBeVisible()
+  // The old select and checkbox are gone: the pills replaced them.
+  await expect(page.getByRole('button', { name: /Trạng thái hội thoại/ })).toHaveCount(0)
+  await expect(page.getByLabel('Chưa đọc', { exact: true })).toHaveCount(0)
+  // The thread pane is the inbox too: sender bubbles and the composer tray.
+  await expect(page.locator('article[data-chat-direction]').first()).toBeVisible()
+  await expect(page.getByText('Enter để gửi · Shift+Enter để xuống dòng', { exact: true })).toBeVisible()
+  expect(state.pageErrors).toEqual([])
 })
 
 test('mentor resolves assigned conversation and composer becomes read only', async ({ page }) => {
@@ -189,7 +216,7 @@ test('create request navigates directly without prompting to discard completed f
   await dialog.getByRole('button', { name: 'Tạo yêu cầu', exact: true }).click()
   await expect(dialog).toBeHidden()
   await expect(page.getByRole('heading', { name: 'Yêu cầu mới QA', exact: true })).toBeVisible()
-  await expect(page.getByText('Mentor QA · Toán · Đang hỗ trợ', { exact: true })).toBeVisible()
+  await expect(page.getByText('Đang hỗ trợ · Mentor QA · Toán', { exact: true })).toBeVisible()
   await expect(page.getByRole('dialog', { name: 'Bỏ bản nháp chưa gửi?' })).toHaveCount(0)
   expect(state.requests.filter(request => request.path === '/api/v1/chat/subjects')).toHaveLength(0)
   const writes = state.requests.filter(request => request.method === 'POST' && request.path === '/api/v1/chat/conversations')
@@ -211,12 +238,12 @@ test('missing backend shows unavailable and does not invent conversations', asyn
 test('concurrent HTTP and socket token preparation performs a single refresh', async ({ page }) => {
   await installChatFixture(page)
   await page.goto('/student/chat')
+  await expect(page.getByRole('button', { name: 'Yêu cầu mới', exact: true })).toBeEnabled()
   let refreshes = 0
   const encoded = Buffer.from(JSON.stringify({ sub: 'student', role: 'STUDENT', exp: Math.floor(Date.now() / 1000) + 3600 })).toString('base64')
-  await page.route('**/api/v1/auth/refresh', async route => {
+  await signIn(page, () => {
     refreshes++
-    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ success: true, status: 200,
-      data: { accessToken: `new.${encoded}.fixture` } }) })
+    return `new.${encoded}.fixture`
   })
   await page.route('**/api/v1/chat/probe-fixture', route => {
     const refreshed = route.request().headers().authorization === `Bearer new.${encoded}.fixture`
@@ -227,7 +254,7 @@ test('concurrent HTTP and socket token preparation performs a single refresh', a
     const source = '/src/lib/api.ts'
     const api = await import(source)
     const expired = btoa(JSON.stringify({ sub: 'student', role: 'STUDENT', exp: 1 }))
-    localStorage.setItem('hocluc.accessToken', `old.${expired}.fixture`)
+    api.setTokens({ accessToken: `old.${expired}.fixture` })
     const results = await Promise.all([api.request('/api/v1/chat/probe-fixture', { auth: true }), api.ensureFreshAccessToken(true), api.ensureFreshAccessToken()])
     return { ready: results[0].data.ready, tokens: results.slice(1) }
   })
@@ -252,9 +279,9 @@ test('slow 401 from a sibling request retries with the rotated token and one sha
   const state = await installChatFixture(page)
   await page.goto('/student/chat')
   await expect(page.getByRole('button', { name: 'Yêu cầu mới', exact: true })).toBeEnabled()
-  // The stored token no longer matches the one the server currently issues, so
+  // The in-memory token no longer matches the one the server currently issues, so
   // the first probe attempt gets a delayed 401 while a sibling may refresh first.
-  await page.evaluate(() => localStorage.setItem('hocluc.accessToken', 'stale.fixture.token'))
+  await page.evaluate(async () => { const path = '/src/lib/api.ts'; (await import(path)).setTokens({ accessToken: 'stale.fixture.token' }) })
   const results = await page.evaluate(async () => {
     // @ts-expect-error - Vite serves this module path only inside the browser.
     const api = await import('/src/lib/api.ts')
@@ -276,7 +303,7 @@ test('slow 401 from a sibling request retries with the rotated token and one sha
   expect(probes[1].authorization).toContain('stale.fixture.token')
   expect(new Set(probes.slice(2).map(request => request.authorization)).size).toBe(1)
   expect(probes[2].authorization).not.toContain('stale.fixture.token')
-  expect(state.requests.filter(request => request.path === '/api/v1/auth/refresh')).toHaveLength(1)
+  expect(state.requests.filter(request => request.path === '/api/v1/auth/refresh')).toHaveLength(2)
   expect(state.unmatched).toEqual([])
   expect(state.pageErrors).toEqual([])
 })
@@ -306,14 +333,14 @@ test('account switch during a pending send never replays the mutation with the n
   const postsBefore = state.requests.filter(request => request.method === 'POST' && request.path.endsWith('/messages')).length
   state.sendDelayMs = 500
   await page.getByRole('button', { name: 'Gửi', exact: true }).click()
-  await page.evaluate((sub) => {
+  await page.evaluate(async (sub) => {
     const encoded = btoa(JSON.stringify({ sub, role: 'MENTOR', exp: Math.floor(Date.now() / 1000) + 3600 }))
-    localStorage.setItem('hocluc.accessToken', `fixture.${encoded}.fixture`)
-    window.dispatchEvent(new StorageEvent('storage', { key: 'hocluc.accessToken' }))
+    const path = '/src/lib/api.ts'
+    ;(await import(path)).setTokens({ accessToken: `fixture.${encoded}.fixture` })
   }, '40000000-0000-0000-0000-000000000003')
   await page.waitForTimeout(700)
   expect(state.requests.filter(request => request.method === 'POST' && request.path.endsWith('/messages'))).toHaveLength(postsBefore + 1)
-  expect(state.requests.filter(request => request.path === '/api/v1/auth/refresh')).toHaveLength(0)
+  expect(state.requests.filter(request => request.path === '/api/v1/auth/refresh')).toHaveLength(1)
   expect(state.unmatched).toEqual([])
 })
 
@@ -322,10 +349,7 @@ test('logout stops socket reconnects and does not repopulate purged session data
   await page.goto(`/student/chat/${CHAT_ID}`)
   await expect(page.getByText('Lời giải riêng tư QA', { exact: true })).toBeVisible()
   await expect.poll(() => state.socketAttempts).toBeGreaterThan(0)
-  await page.evaluate(() => {
-    localStorage.clear()
-    window.dispatchEvent(new StorageEvent('storage', { key: 'hocluc.accessToken' }))
-  })
+  await page.evaluate(async () => { const path = '/src/lib/api.ts'; (await import(path)).clearTokens() })
   await expect(page.getByText('Lời giải riêng tư QA', { exact: true })).toHaveCount(0)
   await page.waitForTimeout(600)
   const frozen = state.socketAttempts
@@ -735,7 +759,7 @@ test('staff queue paginates more than one hundred requests without duplicates', 
   state.conversationPageSize = 25
   state.addConversations(110)
   await page.goto('/staff/chat-queue')
-  const queueRows = page.locator('section[aria-label="Hàng đợi Hỏi Mentor"] button[aria-pressed]')
+  const queueRows = page.locator('section[aria-label="Hàng đợi Hỏi Mentor"] button[data-chat-row]')
   await expect(queueRows).toHaveCount(25)
   const more = page.getByRole('button', { name: 'Tải thêm yêu cầu', exact: true })
   for (let step = 0; step < 6; step++) {
@@ -783,10 +807,10 @@ test('switching account clears manager metadata and assignment draft', async ({ 
   await page.getByRole('button', { name: 'Đổi Mentor', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'Phân công Mentor', exact: true })
   await dialog.getByRole('textbox', { name: 'Lý do phân công', exact: true }).fill('Lý do nháp đổi phiên QA')
-  await page.evaluate(() => {
+  await page.evaluate(async () => {
     const encoded = btoa(JSON.stringify({ sub: '88888888-8888-8888-8888-888888888888', role: 'STAFF', exp: Math.floor(Date.now() / 1000) + 3600 }))
-    localStorage.setItem('hocluc.accessToken', `fixture.${encoded}.fixture`)
-    window.dispatchEvent(new StorageEvent('storage', { key: 'hocluc.accessToken' }))
+    const path = '/src/lib/api.ts'
+    ;(await import(path)).setTokens({ accessToken: `fixture.${encoded}.fixture` })
   })
   await expect(dialog).toHaveCount(0)
   await page.getByRole('button', { name: 'Đổi Mentor', exact: true }).click()
@@ -1218,7 +1242,7 @@ test('capability-level send restriction disables the composer with its reason', 
   await expect(page.getByLabel('Tin nhắn', { exact: true })).toBeDisabled()
   await expect(page.getByRole('button', { name: 'Gửi', exact: true })).toBeDisabled()
   await expect(page.getByLabel('Đính kèm ảnh hoặc PDF', { exact: true })).toBeDisabled()
-  expect(state.requests.filter(request => request.method === 'POST')).toHaveLength(0)
+  expect(state.requests.filter(request => request.path.startsWith('/api/v1/chat/') && request.method === 'POST')).toHaveLength(0)
   expect(state.unmatched).toEqual([])
   expect(state.pageErrors).toEqual([])
 })
@@ -1273,7 +1297,7 @@ test('an unread background refresh removes conversations that were read', async 
   const state = await installChatFixture(page)
   state.rows.get('d0000000-0000-0000-0000-000000000002')!.unreadCount = 0
   await page.goto('/student/chat')
-  await page.getByLabel('Chưa đọc', { exact: true }).check()
+  await page.getByRole('button', { name: 'Chưa đọc', exact: true }).click()
   await expect(page.getByRole('button', { name: /Bài toán hình học QA/ })).toHaveCount(0)
   let returnedEmpty = false
   await page.route('**/api/v1/chat/conversations?**', async route => {
@@ -1327,7 +1351,7 @@ test('filtered background refresh reconciles all loaded pages and keeps paginati
   state.conversationPageSize = 1
   state.addConversations(2)
   await page.goto('/student/chat')
-  await page.getByLabel('Chưa đọc', { exact: true }).check()
+  await page.getByRole('button', { name: 'Chưa đọc', exact: true }).click()
   await expect(page.getByRole('button', { name: /Bài toán xác suất QA/ })).toBeVisible()
   await page.getByRole('button', { name: 'Tải thêm hội thoại', exact: true }).click()
   await expect(page.getByRole('button', { name: /Bài toán hình học QA/ })).toBeVisible()
@@ -1347,7 +1371,7 @@ test('a resolved conversation leaves the in-progress inbox filter', async ({ pag
   const state = await installChatFixture(page)
   await page.goto(`/student/chat/${CHAT_ID}`)
   await expect(page.getByText('Lời giải riêng tư QA', { exact: true })).toBeVisible()
-  await pick(page, page, /Trạng thái hội thoại/, 'Đang hỗ trợ')
+  await page.getByRole('button', { name: 'Đang hỗ trợ', exact: true }).click()
   await expect(page.getByRole('button', { name: /Bài toán xác suất QA/ })).toBeVisible()
   await page.getByRole('button', { name: 'Hoàn tất', exact: true }).click()
   await expect.poll(() => state.rows.get(CHAT_ID)!.status).toBe('RESOLVED')
@@ -1377,7 +1401,7 @@ test('a connected socket rotates JWT without losing draft or subsequent events',
   state.sendSocketFrame(JSON.stringify({ type: 'message.created', eventId: 'rotation-evt', conversationId: CHAT_ID, sequence: 2 }))
   await expect(page.getByText('Sự kiện sau JWT rotation QA', { exact: true })).toBeVisible()
   expect(state.requests.filter(request => request.path.endsWith('/messages')).at(-1)?.authorization).toBe(`Bearer ${rotated}`)
-  expect(state.requests.filter(request => request.path.endsWith('/auth/refresh'))).toHaveLength(0)
+  expect(state.requests.filter(request => request.path.endsWith('/auth/refresh'))).toHaveLength(1)
   expect(state.pageErrors).toEqual([])
   expect(state.unmatched).toEqual([])
 })
@@ -1488,7 +1512,7 @@ test('auto-routed conversation displays subjectName, assignedMentor, and OPEN un
   await dialog.getByRole('button', { name: 'Tạo yêu cầu', exact: true }).click()
   await expect(dialog).toBeHidden()
   await expect(page.getByRole('heading', { name: 'Bài toán dao động QA', exact: true })).toBeVisible()
-  await expect(page.getByText('Mentor Lý QA · Vật lý · Đang hỗ trợ', { exact: true })).toBeVisible()
+  await expect(page.getByText('Đang hỗ trợ · Mentor Lý QA · Vật lý', { exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Xem hồ sơ Mentor', exact: true })).toBeVisible()
 
   await page.getByRole('button', { name: 'Yêu cầu mới', exact: true }).click()
@@ -1497,7 +1521,7 @@ test('auto-routed conversation displays subjectName, assignedMentor, and OPEN un
   await dialog.getByRole('button', { name: 'Tạo yêu cầu', exact: true }).click()
   await expect(dialog).toBeHidden()
   await expect(page.getByRole('heading', { name: 'Bài toán este QA', exact: true })).toBeVisible()
-  await expect(page.getByText('Đang chờ phân công Mentor · Hóa học · Chờ hỗ trợ', { exact: true })).toBeVisible()
+  await expect(page.getByText('Chờ hỗ trợ · Đang chờ phân công Mentor · Hóa học', { exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Xem hồ sơ Mentor', exact: true })).toHaveCount(0)
   expect(state.unmatched).toEqual([])
   expect(state.pageErrors).toEqual([])
@@ -1542,7 +1566,7 @@ test('CHAT_SUBJECT_REQUIRED shows subject chips from error data and resends same
 
   await expect(dialog).toBeHidden()
   await expect(page.getByRole('heading', { name: 'Câu hỏi phân môn QA', exact: true })).toBeVisible()
-  await expect(page.getByText('Mentor QA · Vật lý · Đang hỗ trợ', { exact: true })).toBeVisible()
+  await expect(page.getByText('Đang hỗ trợ · Mentor QA · Vật lý', { exact: true })).toBeVisible()
   const writes = state.requests.filter(request => request.method === 'POST' && request.path === '/api/v1/chat/conversations')
   expect(writes).toHaveLength(2)
   expect('subjectCategoryId' in writes[0].body).toBe(false)
@@ -1746,10 +1770,7 @@ test('closing or unmounting request modal while sending does not crash', async (
   await dialog.getByLabel('Tiêu đề yêu cầu', { exact: true }).fill('Unmount giữa chừng QA')
   await dialog.getByLabel('Nội dung yêu cầu', { exact: true }).fill('Nội dung unmount QA')
   await dialog.getByRole('button', { name: 'Tạo yêu cầu', exact: true }).click()
-  await page.evaluate(() => {
-    localStorage.clear()
-    window.dispatchEvent(new StorageEvent('storage', { key: 'hocluc.accessToken' }))
-  })
+  await page.evaluate(async () => { const path = '/src/lib/api.ts'; (await import(path)).clearTokens() })
   await page.waitForTimeout(600)
   expect(state.pageErrors).toEqual([])
 })

@@ -16,7 +16,26 @@ export interface QuizQuestion {
   categoryName: string | null
   /** Layout section the question belongs to; null for plain quizzes. */
   sectionId?: string | null
+  /** The shared passage it is read with; null when it stands alone. */
+  groupId?: string | null
   options: QuizOption[]
+}
+
+/** A part of the paper; a top-level part may hold sub-parts. */
+export interface QuizPaperSection {
+  id: string
+  parentId: string | null
+  title: string
+  sequence: number
+  children?: QuizPaperSection[]
+}
+
+/** Questions read with one passage (and/or picture). */
+export interface QuizPaperGroup {
+  id: string
+  instruction: string | null
+  passage: string | null
+  imageUrl: string | null
 }
 
 export interface QuizAttemptSummary {
@@ -29,10 +48,12 @@ export interface QuizAttemptSummary {
   score: number
   maxScore?: number | null
   percentage: number
-  passed: boolean
-  timeSpentSeconds: number
+  passed: boolean | null
+  timeSpentSeconds: number | null
   /** Missing only when served by an older backend. Never infer a missing mode. */
   mode?: 'EXAM' | 'PRACTICE' | null
+  /** Sat on a version of the quiz that this one has since replaced. */
+  previousVersion?: boolean
 }
 
 export async function getQuizAttemptHistory(quizId: string): Promise<QuizAttemptSummary[]> {
@@ -65,8 +86,13 @@ export interface QuizDetail {
   locked: boolean
   lockReason: string | null
   inProgressAttemptId: string | null
+  /** Paper layout; absent or empty for a plain quiz. */
+  sections?: QuizPaperSection[]
+  groups?: QuizPaperGroup[]
   questions: QuizQuestion[]
   attempts: QuizAttemptSummary[]
+  /** The quiz now in use in this one's place, when it was replaced by an edited version. */
+  replacedByQuizId?: string | null
 }
 
 export interface StartAttemptResult {
@@ -81,7 +107,10 @@ export interface StartAttemptResult {
 
 export interface SavedAttemptAnswer {
   questionId: string
-  selectedOptionId: string
+  /** The choice on a single-answer question. */
+  selectedOptionId: string | null
+  /** The options ticked on a multiple-answer question. */
+  selectedOptionIds?: string[] | null
 }
 
 export interface QuizAttemptDetail {
@@ -108,9 +137,11 @@ export interface QuizAttemptDetail {
   answers: SavedAttemptAnswer[]
 }
 
+/** A single-answer question sends its choice; a multiple-answer question sends every option ticked (none = unanswered). */
 export interface SaveQuizAnswerRequest {
   questionId: string
-  selectedOptionId: string
+  selectedOptionId?: string | null
+  selectedOptionIds?: string[]
 }
 
 export interface QuizReviewOption {
@@ -124,12 +155,14 @@ export interface QuizReviewQuestion {
   questionId: string
   sequence: number
   questionText: string
+  questionType?: string
   imageUrl: string | null
   categoryId: string | null
   categoryName: string | null
   explanation: string | null
   options: QuizReviewOption[]
   selectedOptionId: string | null
+  selectedOptionIds?: string[] | null
   answered: boolean
   correct: boolean
 }

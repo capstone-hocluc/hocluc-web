@@ -365,10 +365,14 @@ export type AiTextEdit = { editId: string } & (
 export type AiSheetEdit = AiQuestionEdit | AiTextEdit
 
 /** What the assistant left for the teacher to agree to before it changes the exam. */
+/**
+ * `after` on a new exam: the work the teacher asked for on the sheet outside the questions (a header line, a centre's
+ * name, instructions), sent as the assistant's next turn once the exam is written.
+ */
 export type AiConfirmRequest =
-  | { action: 'compose'; total: number; kept: number; content: string }
+  | { action: 'compose'; total: number; kept: number; content: string; after?: string }
   /** A mock of a paper the bank has read: `sourceId` is that paper, `content` the teacher's request for it. */
-  | { action: 'mock'; sourceId: string; name: string; total: number; content: string }
+  | { action: 'mock'; sourceId: string; name: string; total: number; content: string; after?: string }
   | ({ action: 'remove' } & AiQuestionEdit)
   | ({ action: 'import' } & AiPaperImport)
 
@@ -437,6 +441,10 @@ export type AiStreamEvent =
         cells?: number | null
         degraded?: boolean | null
         mimic?: boolean | null
+        /** A short set of questions, not an exam: planned without the bank survey, shown as its question patterns. */
+        set?: boolean | null
+        /** The question patterns a short set got, with how many questions each. */
+        patterns?: { name: string; count: number }[] | null
         /** What the plan changed about the request, e.g. a count cut to the exam's size. */
         notes?: string[] | null
         /** When the server stored this step, in epoch milliseconds (absent from an older server). */
@@ -523,7 +531,7 @@ export type AiStreamEvent =
   /** The assistant changed the order of the exam: the page makes the same change on the sheet. */
   | { type: 'edit'; data: AiSheetEdit }
   /** `restored`: the run wrote nothing and the server put back the exam it replaced. */
-  | { type: 'error'; data: { message: string; restored?: boolean } }
+  | { type: 'error'; data: { message: string; code?: string; status?: number; restored?: boolean } }
 
 const BASE = '/api/v1/ai-assistant'
 const EVENT_TYPES = new Set(['stage', 'tool', 'slot', 'draft', 'text', 'item', 'rewrite', 'edit', 'answer', 'end', 'error'])

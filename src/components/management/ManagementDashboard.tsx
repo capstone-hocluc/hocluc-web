@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react'
 import { DashboardActions, RoleDashboardWelcome } from '../common/DashboardWelcome'
 import MentorChatScreen from './screens/MentorChatScreen'
+import MentorAssignedStudentsScreen from './screens/MentorAssignedStudentsScreen'
 import ChatAssignmentScreen from './screens/ChatAssignmentScreen'
 import ChatFeatureGate from '../chat-feature-gate'
 import ConsoleShell from '../console/console-shell'
@@ -11,21 +12,34 @@ import UserManagement from '../admin/UserManagement'
 import ManagementCourseList from './ManagementCourseList'
 import MasterDataManagement from './master-data/master-data-management'
 import ExamYearManagement from './crud/exam-year-management'
+import CourseLabelManagement from './crud/course-label-management'
+import CourseTrackManagement from './crud/course-track-management'
+import VideoLibraryScreen from './video-library/video-library-screen'
+import LearningGoalManagement from './learning-goals/learning-goal-management'
 import OrderManagement from './crud/order-management'
 import CreditManagement from './crud/credit-management'
+import RevenueManagement from './revenue/revenue-management'
 import EnrollmentManagement from './crud/enrollment-management'
 import ManagerOverview from './ManagerOverview'
 import MentorOverview from './MentorOverview'
 import SchedulingPageFallback from '../console/schedule/scheduling-page-fallback'
 import type { ManagementRole } from './ManagementRouteGuard'
-import {
-  AdminAuditLog,
-  MentorSolutionQueue,
-  MentorStudents,
-} from './role-screens'
+import { AdminAuditLog, MentorSolutionQueue } from './role-screens'
 import QuizConsoleScreen from './quiz/QuizConsoleScreen'
 import QuestionBankScreen from './question-bank/QuestionBankScreen'
 import AiAssistantWorkspace from './ai-assistant/AiAssistantWorkspace'
+import AiSettingsScreen from './ai-settings/AiSettingsScreen'
+import SePaySettingsScreen from './system-settings/SePaySettingsScreen'
+import EmailSettingsScreen from './system-settings/EmailSettingsScreen'
+import ZoomSettingsScreen from './system-settings/ZoomSettingsScreen'
+import CreditSettingsScreen from './system-settings/CreditSettingsScreen'
+import LiveClassSettingsScreen from './system-settings/LiveClassSettingsScreen'
+import LiveQuotaScreen from './live-quota/LiveQuotaScreen'
+import LiveKpiScreen from './live-kpi/LiveKpiScreen'
+import ManagerWeekBoard from './live-grid/ManagerWeekBoard'
+import SlotTemplatesScreen from './live-grid/SlotTemplatesScreen'
+import PageHeading from '../console/page-heading'
+import ConfidenceSettingsScreen from './system-settings/ConfidenceSettingsScreen'
 import { isQuizPage, quizMenuPage } from '../../lib/console-routes'
 import {
   buildNavSections,
@@ -76,13 +90,30 @@ export function ManagementScreen({
   const screen = renderScreen()
   if (!tabs.length) return screen
   return (
-    <PageTabs value={tabs.some((tab) => tab.page === page) ? page : tabs[0].page} onNavigate={onNavigate}>
+    <PageTabs
+      value={tabs.some((tab) => tab.page === page) ? page : tabs[0].page}
+      onNavigate={onNavigate}
+    >
       {screen}
     </PageTabs>
   )
 
   function renderScreen() {
     switch (page) {
+      case 'confidence-settings':
+        return <ConfidenceSettingsScreen />
+      case 'credit-settings':
+        return <CreditSettingsScreen />
+      case 'live-class-settings':
+        return <LiveClassSettingsScreen />
+      case 'zoom-settings':
+        return <ZoomSettingsScreen />
+      case 'email-settings':
+        return <EmailSettingsScreen />
+      case 'sepay-settings':
+        return <SePaySettingsScreen />
+      case 'ai-settings':
+        return <AiSettingsScreen />
       case 'dashboard':
         return (
           <>
@@ -101,9 +132,24 @@ export function ManagementScreen({
           </>
         )
       case 'users':
-        return <UserManagement audience="staff" title={title} readOnly={readOnly} canCreateUsers={role === 'ADMINISTRATOR'} />
+        return (
+          <UserManagement
+            audience="staff"
+            title={title}
+            readOnly={readOnly}
+            canCreateUsers={role === 'ADMINISTRATOR' || role === 'MANAGER'}
+          />
+        )
       case 'learners':
-        return <UserManagement audience="students" title={title} navigation={navigation} readOnly={readOnly} canCreateUsers={role === 'ADMINISTRATOR'} />
+        return (
+          <UserManagement
+            audience="students"
+            title={title}
+            navigation={navigation}
+            readOnly={readOnly}
+            canCreateUsers={role === 'ADMINISTRATOR' || role === 'MANAGER'}
+          />
+        )
       case 'audit-log':
         return <AdminAuditLog />
       case 'question-bank':
@@ -114,32 +160,81 @@ export function ManagementScreen({
             title={title}
             reader={readOnly}
             role={role}
-            onBack={canAccessPage(role, 'question-bank') ? () => onNavigate('question-bank') : undefined}
+            onBack={
+              canAccessPage(role, 'question-bank') ? () => onNavigate('question-bank') : undefined
+            }
           />
         )
       case 'exam-years':
         return <ExamYearManagement readOnly={readOnly} title={title} navigation={navigation} />
+      case 'course-labels':
+        return <CourseLabelManagement readOnly={readOnly} title={title} navigation={navigation} />
+      case 'course-tracks':
+        return <CourseTrackManagement readOnly={readOnly} title={title} navigation={navigation} />
+      case 'video-library':
+        return <VideoLibraryScreen readOnly={readOnly} title={title} navigation={navigation} />
+      case 'learning-goals':
+        return <LearningGoalManagement />
       // The old subject page is the same merged screen; its URL keeps working.
       case 'categories':
       case 'courses':
-        return (
-          <ManagementCourseList readOnly={readOnly} title={title} navigation={navigation} />
-        )
+        return <ManagementCourseList readOnly={readOnly} title={title} navigation={navigation} />
       case 'schedules':
         return (
           <Suspense fallback={<SchedulingPageFallback title={title} />}>
-            <SchedulingPage role={role === 'MANAGER' ? 'MANAGER' : 'STAFF'} navigation={navigation} />
+            <SchedulingPage
+              role={role === 'ADMINISTRATOR' || role === 'MANAGER' ? role : 'STAFF'}
+              navigation={navigation}
+            />
           </Suspense>
         )
+      case 'live-weeks':
+        if (role === 'ADMINISTRATOR') {
+          return (
+            <Suspense fallback={<SchedulingPageFallback title={title} />}>
+              <SchedulingPage role={role} navigation={navigation} />
+            </Suspense>
+          )
+        }
+        return (
+          <>
+            <PageHeading title={title} />
+            {navigation}
+            <ManagerWeekBoard
+              readOnly={readOnly}
+              quotasHref={roleHome(role).replace('/dashboard', '/live-quotas')}
+              slotsHref={roleHome(role).replace('/dashboard', '/live-slots')}
+            />
+          </>
+        )
+      case 'live-slots':
+        return (
+          <>
+            <PageHeading title={title} />
+            {navigation}
+            <SlotTemplatesScreen readOnly={readOnly} />
+          </>
+        )
+      case 'live-quotas':
+        return <LiveQuotaScreen title={title} navigation={navigation} readOnly={readOnly} />
+      case 'live-kpi':
+        return <LiveKpiScreen title={title} navigation={navigation} />
       case 'students':
-        return <MentorStudents />
+        return <MentorAssignedStudentsScreen />
       case 'enrollments':
         return <EnrollmentManagement readOnly={readOnly} title={title} navigation={navigation} />
       case 'orders':
         return (
           // Confirming a payment by hand stays administrator-only, as on the backend.
-          <OrderManagement readOnly={readOnly} canConfirm={role === 'ADMINISTRATOR'} title={title} navigation={navigation} />
+          <OrderManagement
+            readOnly={readOnly}
+            canConfirm={role === 'ADMINISTRATOR' || role === 'MANAGER'}
+            title={title}
+            navigation={navigation}
+          />
         )
+      case 'revenue':
+        return <RevenueManagement title={title} />
       case 'credits':
         return (
           // Packs: administrator and manager; balance corrections and the grant: administrator only.
@@ -147,7 +242,7 @@ export function ManagementScreen({
             title={title}
             navigation={navigation}
             canEditPacks={role === 'ADMINISTRATOR' || role === 'MANAGER'}
-            canAdjust={role === 'ADMINISTRATOR'}
+            canAdjust={role === 'ADMINISTRATOR' || role === 'MANAGER'}
           />
         )
       case 'solution-queue':
@@ -205,6 +300,12 @@ function ManagementDashboard({
         // The backend lets staff and above load a paper (it costs tokens); a teacher only opens loaded ones.
         canImport={role === 'STAFF' || role === 'MANAGER' || role === 'ADMINISTRATOR'}
         backHref={roleHome(role).replace('/dashboard', '/question-bank')}
+        // The exam editor is laid out as this workspace is: the list on the left opens an exam there.
+        onOpenExam={
+          canAccessPage(role, 'mock-exams') && role !== 'TEACHER'
+            ? (id) => onNavigate(`mock-exams-edit-${id}`)
+            : undefined
+        }
       />
     )
   }

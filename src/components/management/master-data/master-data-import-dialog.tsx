@@ -3,6 +3,7 @@ import Button from '../../console/button'
 import ConsoleDialog from '../../console/dialog'
 import Field from '../../console/form-field'
 import Notice from '../../console/notice'
+import ReportTable from '../../console/report-table'
 import SelectField from '../../console/select-field'
 import {
   importWorkbook,
@@ -11,7 +12,6 @@ import {
 } from '../../../services/masterDataService'
 import { crudError } from '../crud/crud-errors'
 import { TABLE_TABS } from './master-data-labels'
-import ReportTable from './master-data-report-table'
 
 /** Upload one subject's workbook; it becomes a DRAFT, or comes back with the backend's report. */
 export default function MasterDataImportDialog({

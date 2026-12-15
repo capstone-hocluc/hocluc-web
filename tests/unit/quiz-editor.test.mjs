@@ -3,18 +3,23 @@ import { after, before, test } from 'node:test'
 import { createServer } from 'vite'
 
 let vite
+let api
 let draft
 let save
 let settings
 
 before(async () => {
+  const values = new Map()
+  globalThis.localStorage = { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value), removeItem: key => values.delete(key) }
+  globalThis.window = new EventTarget()
   vite = await createServer({ configFile: false, optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true, watch: null, ws: false } })
+  api = await vite.ssrLoadModule('/src/lib/api.ts')
   draft = await vite.ssrLoadModule('/src/components/management/quiz/quiz-editor-draft.ts')
   save = await vite.ssrLoadModule('/src/components/management/quiz/save-quiz-questions.ts')
   settings = await vite.ssrLoadModule('/src/components/management/quiz/quiz-editor-settings.ts')
 })
 
-after(async () => { await vite?.close() })
+after(async () => { await vite?.close(); delete globalThis.localStorage; delete globalThis.window })
 
 function question(id, sequence, properties = {}) {
   return {
@@ -52,8 +57,7 @@ test('edits a question in a nested section and passage group without rewriting t
   edited.questionText = 'Câu hỏi đã sửa'
 
   const token = `stub.${Buffer.from(JSON.stringify({ sub: 'test', role: 'ROLE_STAFF' })).toString('base64url')}.stub`
-  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (key) => key === 'hocluc.accessToken' ? token : null } })
-  t.after(() => { delete globalThis.localStorage })
+  api.setTokens({ accessToken: token })
   const requests = []
   t.mock.method(globalThis, 'fetch', async (url, request) => {
     const body = JSON.parse(request.body)

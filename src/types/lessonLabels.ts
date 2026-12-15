@@ -152,9 +152,3 @@ export interface CourseSkillSuggestions {
   /** Course order: chapters, then lessons, the most likely first within a lesson. */
   suggestions: LessonSkillSuggestion[]
 }
-
-export interface AcceptSkillSuggestionsResult {
-  accepted: number
-  /** Lessons whose labels refused their suggestions; those stay pending. */
-  skipped: { lessonId: string; lessonTitle: string; skillCodes: string[]; reason: string }[]
-}

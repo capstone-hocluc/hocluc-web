@@ -1,94 +1,50 @@
 import type { QuizQuestion } from '../../services/assessmentService'
-import { bySequence } from '../../lib/sequence'
-import { cn } from '../../lib/cn'
-import Card from '../ui/Card'
-import StatusBadge from '../ui/StatusBadge'
-import { RadioGroup, RadioGroupItem } from '../ui/RadioGroup'
-import MathText from '../ui/MathText'
+import { isMultipleChoice, isSinglePick } from '../../lib/quiz-answers'
+import MultipleChoiceOptions from './MultipleChoiceOptions'
+import SingleChoiceOptions from './SingleChoiceOptions'
+import PaperText from './paper/PaperText'
+import styles from './paper/AttemptPaper.module.css'
 
 interface QuizQuestionCardProps {
   question: QuizQuestion
   index: number
-  total: number
-  selectedOptionId: string | null
+  selectedOptionIds: string[]
   saving: boolean
   saveFailed: boolean
   disabled: boolean
-  onSelectOption: (optionId: string) => void
+  onChange: (optionIds: string[]) => void
 }
 
-// Answer rows: outlined options with a lettered badge. The built-in radio dot of RadioGroupItem
-// is hidden; the checked state is carried by the blue tile and the filled letter badge.
-const optionClass =
-  'min-h-14 gap-3.5 rounded-xl border border-line px-4 py-3 text-base font-bold text-text-heading [&>span:first-child]:hidden  hover:border-primary-bright hover:bg-surface-brand data-[state=checked]:border-primary data-[state=checked]:bg-surface-brand data-[state=checked]:font-semibold focus-visible:outline-3 focus-visible:outline-focus-ring'
-
-function QuizQuestionCard({
-  question,
-  index,
-  total,
-  selectedOptionId,
-  saving,
-  saveFailed,
-  disabled,
-  onSelectOption,
-}: QuizQuestionCardProps) {
+// One question as printed on the paper: "Câu n:", the stem, a figure, then the options. Styled by the sheet around it.
+function QuizQuestionCard({ question, index, selectedOptionIds, saving, saveFailed, disabled, onChange }: QuizQuestionCardProps) {
+  const number = index + 1
   const saveState = saving
-    ? { text: 'Đang lưu...', className: 'text-text-secondary' }
+    ? { text: 'Đang lưu...', tone: 'saving' }
     : saveFailed
-      ? { text: 'Đáp án chưa lưu', className: 'text-badge-danger-text' }
-      : selectedOptionId
-        ? { text: 'Đã lưu', className: 'text-badge-success-text' }
-        : null
+      ? { text: 'Chưa lưu', tone: 'failed' }
+      : selectedOptionIds.length ? { text: 'Đã lưu', tone: 'ok' } : null
+  const answerLabel = `Đáp án câu ${number}`
+  const multiple = isMultipleChoice(question.questionType)
 
   return (
-    <Card as="article" aria-label={`Câu ${index + 1}`} variant="panel" padding="none" radius="xl" className="p-6 max-[640px]:p-4">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <StatusBadge tone="assessment" className="px-3.5 py-1 text-sm">
-          Câu {index + 1}/{total}
-        </StatusBadge>
-        {saveState && (
-          <span aria-live="polite" className={cn('text-sm font-bold', saveState.className)}>
-            {saveState.text}
-          </span>
-        )}
-      </div>
-
-      {question.imageUrl && (
-        <img
-          className="mb-4 max-w-full rounded-xl border border-line-card"
-          src={question.imageUrl}
-          alt=""
-        />
-      )}
-
-      <p className="mb-6 text-lg leading-[1.6] font-semibold text-text-heading max-[640px]:text-[17px]">
-        <MathText>{question.questionText}</MathText>
-      </p>
-
-      {question.questionType === 'SINGLE_CHOICE' ? (
-        <RadioGroup
-          aria-label={`Đáp án câu ${index + 1}`}
-          value={selectedOptionId ?? ''}
-          onValueChange={onSelectOption}
-          disabled={disabled}
-          className="gap-3"
-        >
-          {bySequence(question.options).map((option, optionIndex) => (
-            <RadioGroupItem key={option.id} value={option.id} className={optionClass}>
-              <span
-                aria-hidden="true"
-                className="grid size-9 shrink-0 place-items-center rounded-xl border border-line bg-surface-sky text-[15px] font-bold text-text-body group-data-[state=checked]:border-transparent group-data-[state=checked]:bg-primary group-data-[state=checked]:text-white"
-              >
-                {String.fromCharCode(65 + optionIndex)}
-              </span>
-              <span className="min-w-0 flex-1"><MathText>{option.optionText}</MathText></span>
-            </RadioGroupItem>
-          ))}
-        </RadioGroup>
+    <article aria-label={`Câu ${number}`}>
+      <PaperText text={question.questionText} className="quiz-paper-stem"
+        lead={<>
+          {saveState && <span aria-live="polite" className={styles.save} data-tone={saveState.tone}>{saveState.text}</span>}
+          <strong>Câu {number}:</strong>{' '}
+        </>}
+        tail={multiple && <span className={styles.hint}> (Chọn tất cả đáp án đúng)</span>} />
+      {question.imageUrl && <img src={question.imageUrl} alt={`Hình minh hoạ câu ${number}`} draggable={false} />}
+      {multiple ? (
+        <MultipleChoiceOptions label={answerLabel} options={question.options} value={selectedOptionIds}
+          disabled={disabled} onChange={onChange} />
+      ) : isSinglePick(question.questionType) ? (
+        <SingleChoiceOptions label={answerLabel} options={question.options} value={selectedOptionIds[0] ?? null}
+          disabled={disabled} onChange={(optionId) => onChange([optionId])} />
       ) : (
-        <p className="text-sm text-text-secondary">Loại câu hỏi này chưa được hỗ trợ.</p>
+        <p className={styles.hint}>Loại câu hỏi này chưa được hỗ trợ.</p>
       )}
-    </Card>
+    </article>
   )
 }
 

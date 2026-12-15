@@ -10,7 +10,6 @@ import { SheetContent, SheetOverlay, SheetTitle } from '../../tailgrids/core/she
 import ResizeHandle from '../../ui/ResizeHandle'
 import DocHeader from '../exam-doc/DocHeader'
 import DocSheet from '../exam-doc/DocSheet'
-import StatusBar from '../exam-doc/StatusBar'
 import { scrollToPos } from '../exam-doc/doc-outline'
 import { EditorOutlineTree } from '../exam-doc/doc-tree'
 import { draftToDoc } from '../exam-doc/draft-to-doc'
@@ -234,7 +233,7 @@ export default function PaperReadingWorkspace({
             onLabel && view.status === 'DONE' ? (
               <Button size="sm" onClick={onLabel}>
                 <ListTree size={15} />
-                <span className="hidden md:inline">Gán nhãn</span>
+                <span className="hidden md:inline">Thêm nhãn</span>
               </Button>
             ) : undefined
           }
@@ -374,8 +373,6 @@ export default function PaperReadingWorkspace({
         </SheetOverlay>
 
         {children}
-
-        <StatusBar />
       </div>
     </ExamDocContext.Provider>
     </ReadingActionsContext.Provider>

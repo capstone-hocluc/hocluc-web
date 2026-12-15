@@ -1,3 +1,4 @@
+import { stepHint } from './run-parts'
 import { useAuiState, type DataMessagePartProps } from '@assistant-ui/react'
 import ReadingHeader from '../ReadingHeader'
 import { useReadingActions, type ReadingTurn } from '../reading-turn'
@@ -13,8 +14,8 @@ export default function ReadingPart(_: DataMessagePartProps) {
         title={turn.title}
         running={turn.running}
         status={turn.status}
-        progress={turn.progress}
-        error={turn.error}
+        progress={stepHint(turn.progress) ?? null}
+        error={turn.error ? 'Không đọc được đề, hãy thử tải lại.' : null}
         labellingBlocker={turn.labellingBlocker}
         polling={turn.polling}
         onLoadAgain={actions?.onLoadAgain}

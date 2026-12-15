@@ -27,12 +27,15 @@ export interface TeacherQuizRecord {
   availableFrom: string | null
   availableUntil: string | null
   practiceAllowed: boolean
+  freeForAll?: boolean
   totalMarks: number | null
   marksSum: number | null
   questionCount: number
   missingAnswerCount: number
   needsReviewCount: number
   attemptCount: number
+  /** Attempts sat on the versions this quiz replaced. */
+  previousAttemptCount?: number
   locked: boolean
   publishProblems: string[] | null
   createdById: string | null
@@ -118,10 +121,14 @@ export interface CreateTeacherQuizRequest {
   availableFrom?: string
   availableUntil?: string
   practiceAllowed?: boolean
+  freeForAll?: boolean
   examFileUrl?: string
 }
 
 export interface UpdateTeacherQuizRequest {
+  /** Turns a draft nobody took into the other kind of exam: EXAM (with its course) or PLACEMENT. */
+  type?: 'EXAM' | 'PLACEMENT'
+  courseId?: string
   title?: string
   description?: string
   durationMinutes?: number
@@ -131,6 +138,7 @@ export interface UpdateTeacherQuizRequest {
   availableFrom?: string
   availableUntil?: string
   practiceAllowed?: boolean
+  freeForAll?: boolean
   examFileUrl?: string
 }
 
@@ -151,6 +159,8 @@ export interface SaveTeacherQuestionRequest {
 }
 
 export interface TeacherQuizSectionSpec {
+  /** An existing section, kept with its id; none for a new one. */
+  id?: string
   title: string
   categoryId?: string
   suggestedMinutes?: number
@@ -230,6 +240,42 @@ export function getTeacherQuizzes(courseId?: string): Promise<TeacherQuizRecord[
   return requireData(`${quizPath()}${query}`, 'Không thể tải danh sách bài kiểm tra.')
 }
 
+/** One question of a sheet save: a known one by id (with its words only when they changed), a new one by key. */
+export interface QuizSheetQuestion {
+  id?: string
+  key?: string
+  /** The passage it reads from: the group's id or key. */
+  group?: string
+  question?: SaveTeacherQuestionRequest
+}
+
+export interface QuizSheetSave {
+  version: number
+  content: Record<string, unknown>
+  questions: QuizSheetQuestion[]
+  groups: Array<{ id?: string; key?: string; instruction?: string; passage?: string }>
+  sections: TeacherQuizSectionSpec[]
+}
+
+export interface QuizSheet {
+  /** Null for a quiz never written as a sheet. */
+  content: Record<string, unknown> | null
+  version: number
+  /** After a save: the ids of the new questions and passages, by the keys the sheet gave them. */
+  ids: Record<string, string>
+  /** After a save: the quiz as it now is. */
+  editor: TeacherQuizEditor | null
+}
+
+export function getQuizSheet(quizId: string): Promise<QuizSheet> {
+  return requireData(`${quizPath(quizId)}/sheet`, 'Không tải được trang đề.')
+}
+
+/** Saves the sheet with the questions, passages and parts it holds, at once. A 409 means it was saved elsewhere since. */
+export function saveQuizSheet(quizId: string, body: QuizSheetSave): Promise<QuizSheet> {
+  return requireData(`${quizPath(quizId)}/sheet`, 'Không lưu được trang đề.', { method: 'PUT', body })
+}
+
 export function getTeacherQuiz(quizId: string): Promise<TeacherQuizEditor> {
   return requireData(quizPath(quizId), 'Không thể tải nội dung bài kiểm tra.')
 }
@@ -298,8 +344,32 @@ export async function deleteTeacherQuiz(quizId: string): Promise<void> {
   await request(quizPath(quizId), { method: 'DELETE', auth: true, guardIdentity: true })
 }
 
-export function publishTeacherQuiz(quizId: string): Promise<TeacherQuizRecord> {
+function sendPublish(quizId: string): Promise<TeacherQuizRecord> {
   return requireData(`${quizPath(quizId)}/publish`, 'Không thể xuất bản bài kiểm tra.', { method: 'POST' })
+}
+
+/** True when the only thing holding a publish back is questions flagged for review, which the author may accept. */
+function onlyReviewHolds(error: unknown): boolean {
+  if (!(error instanceof ApiError) || error.code !== 'QUIZ_NOT_READY' || !error.errors) return false
+  const reasons = Object.entries(error.errors)
+  return reasons.length > 0 && reasons.every(([key, reason]) => /^q\d+$/.test(key) && reason.startsWith('needs review'))
+}
+
+/**
+ * Publishes the quiz. Publishing is the author's own decision, made after the flagged questions were shown on the
+ * paper, so a question still flagged for review is taken as accepted; every other problem still holds it back.
+ */
+export async function publishTeacherQuiz(quizId: string): Promise<TeacherQuizRecord> {
+  try {
+    return await sendPublish(quizId)
+  } catch (error) {
+    if (!onlyReviewHolds(error)) throw error
+    const editor = await getTeacherQuiz(quizId)
+    const flagged = editor.questions.filter((question) => question.needsReview).map((question) => question.id)
+    if (flagged.length === 0) throw error
+    await markTeacherQuestionsReviewed(quizId, flagged)
+    return sendPublish(quizId)
+  }
 }
 
 export function unpublishTeacherQuiz(quizId: string): Promise<TeacherQuizRecord> {
@@ -428,8 +498,10 @@ export interface TeacherAttemptRecord {
   percentage: number | null
   correctCount: number | null
   totalQuestions: number | null
-  passed: boolean
+  passed: boolean | null
   timeSpentSeconds: number | null
+  /** Sat on a version of the quiz that this one has since replaced. */
+  previousVersion?: boolean
 }
 
 export interface TeacherQuizStats {
@@ -473,6 +545,7 @@ export interface TeacherAttemptReviewQuestion {
   explanation: string | null
   options: TeacherAttemptReviewOption[]
   selectedOptionId: string | null
+  selectedOptionIds?: string[] | null
   answered: boolean
   correct: boolean
 }
