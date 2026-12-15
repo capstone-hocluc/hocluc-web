@@ -447,6 +447,8 @@ export type AiStreamEvent =
         patterns?: { name: string; count: number }[] | null
         /** What the plan changed about the request, e.g. a count cut to the exam's size. */
         notes?: string[] | null
+        /** A queued run while no AI worker is running: it waits for one to start. */
+        paused?: boolean | null
         /** When the server stored this step, in epoch milliseconds (absent from an older server). */
         at?: number
       }
