@@ -39,7 +39,7 @@ function RulerBar({ scroller }: Props) {
   return (
     <div
       ref={bar}
-      className="app-scroll shrink-0 overflow-hidden bg-background-gray-secondary py-1 [scrollbar-gutter:stable] print:hidden"
+      className="app-scroll shrink-0 overflow-hidden bg-background-gray-secondary py-0.5 [scrollbar-gutter:stable] print:hidden"
     >
       <div ref={ruler} className="mx-auto w-fit px-4" style={{ zoom }}>
         <Ruler />

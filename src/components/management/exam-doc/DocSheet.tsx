@@ -38,7 +38,7 @@ export default function DocSheet({ stickyRuler = true }: Props) {
       {/* The ruler stays put above the scrolling sheets. It sits outside the zoomed paper: a sticky box inside a
           zoomed one drifts a few pixels as the sheet scrolls. It is zoomed on its own, so its marks match the sheet. */}
       {showRuler && stickyRuler && (
-        <div className="sticky top-0 z-10 bg-background-gray-secondary/95 py-1 backdrop-blur-sm print:hidden">
+        <div className="sticky top-0 z-10 bg-background-gray-secondary/95 py-0.5 backdrop-blur-sm print:hidden">
           <div className="mx-auto w-fit px-4" style={{ zoom }}>
             <Ruler />
           </div>

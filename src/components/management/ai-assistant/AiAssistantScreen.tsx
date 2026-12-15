@@ -1034,7 +1034,7 @@ export default function AiAssistantScreen({
 
         <div ref={row} className="flex min-h-0 min-w-0 flex-1">
           <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-            <div className="shrink-0 px-2 pb-1.5 sm:px-3">
+            <div className="shrink-0 px-2 pb-1 sm:px-3">
               <DocToolbar />
             </div>
 
