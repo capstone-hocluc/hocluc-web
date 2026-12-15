@@ -11,6 +11,7 @@ import LandingHeader from '../components/landing-page/LandingHeader'
 import LandingSprite from '../components/landing-page/LandingSprite'
 import StartDialog from '../components/landing-page/StartDialog'
 import StudentAppSection from '../components/landing-page/StudentAppSection'
+import TeachersSection from '../components/landing-page/TeachersSection'
 import {
   LearningSupportSection,
   ClosingCtaSection,
@@ -25,6 +26,7 @@ import {
 } from '../data/landing-content'
 import { useLearnerTheme } from '../hooks/useLearnerTheme'
 import '../styles/landing/landing-page.css'
+import '../styles/landing/teachers-section.css'
 
 function scrollToSection(id: string) {
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -74,6 +76,7 @@ function LandingPage() {
       <main id="main">
         <HeroSection hero={landingHero} />
         <CourseCatalogSection activeTab={courseTab} onTabChange={setCourseTab} />
+        <TeachersSection />
         <StudentAppSection />
         <JourneySection onStart={() => setStartOpen(true)} onOpenOperation={openOperation} />
         <LearningSupportSection />
