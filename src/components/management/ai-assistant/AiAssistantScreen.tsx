@@ -999,7 +999,7 @@ export default function AiAssistantScreen({
 
   return withChat(
       <ExamDocContext.Provider value={docContext}>
-      <div className="flex h-dvh w-full flex-col overflow-hidden bg-background-gray-secondary_alt_2 font-sans text-text-primary">
+      <div className="flex h-dvh w-full flex-col overflow-hidden bg-background-gray-secondary_alt_2 dark:bg-background-gray-secondary font-sans text-text-primary">
         <SheetQuoteBridge editor={editor} enabled={editable} onOpenChat={openChat} onError={showErrorToast} />
         <DocHeader
           title={ai.activeConversation?.title ?? ''}

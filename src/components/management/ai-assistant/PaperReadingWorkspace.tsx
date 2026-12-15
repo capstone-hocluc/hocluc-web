@@ -215,7 +215,7 @@ export default function PaperReadingWorkspace({
   return (
     <ReadingActionsContext.Provider value={actions}>
     <ExamDocContext.Provider value={docContext}>
-      <div className="flex h-dvh w-full flex-col overflow-hidden bg-background-gray-secondary_alt_2 font-sans text-text-primary">
+      <div className="flex h-dvh w-full flex-col overflow-hidden bg-background-gray-secondary_alt_2 dark:bg-background-gray-secondary font-sans text-text-primary">
         <DocHeader
           variant="paper"
           title={source.title}

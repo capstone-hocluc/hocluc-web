@@ -38,7 +38,7 @@ export default function EditorFrame({ layout, header, notices, toolbar, rail, ra
       <section
         aria-label={label}
         aria-busy={busy || undefined}
-        className="flex h-dvh min-w-0 flex-col bg-background-gray-secondary_alt_2 [--console-docked-sheet-width:min(380px,30vw)]"
+        className="flex h-dvh min-w-0 flex-col bg-background-gray-secondary_alt_2 dark:bg-background-gray-secondary [--console-docked-sheet-width:min(380px,30vw)]"
       >
         {header}
         {notices && <div className="flex shrink-0 flex-col gap-2 px-2 pb-2 sm:px-3">{notices}</div>}
