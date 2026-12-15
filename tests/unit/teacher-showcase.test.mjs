@@ -17,11 +17,8 @@ after(async () => {
   await vite?.close()
 })
 
-test('courseHref and formatExperience format links and years cleanly', () => {
+test('courseHref and teacherInitials format links and initials cleanly', () => {
   assert.equal(helpers.courseHref('abc-123'), '/courses/abc-123')
-  assert.equal(helpers.formatExperience(8), '8 năm kinh nghiệm')
-  assert.equal(helpers.formatExperience(0), null)
-  assert.equal(helpers.formatExperience(null), null)
   assert.equal(helpers.teacherInitials('Nguyễn Hoàng Minh'), 'NM')
   assert.equal(helpers.teacherInitials('Cô Như'), 'CN')
 })

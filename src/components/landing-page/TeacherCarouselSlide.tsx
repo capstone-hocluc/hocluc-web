@@ -4,7 +4,7 @@ import Icon from './Icon'
 import TeacherAvatar from './TeacherAvatar'
 import TeacherCoursesFlyout, { type FlyoutSide } from './TeacherCoursesFlyout'
 import TeacherStageArt from './TeacherStageArt'
-import { formatExperience, teacherPrimarySubject } from './teacher-showcase-helpers'
+import { teacherPrimarySubject } from './teacher-showcase-helpers'
 
 interface TeacherCarouselSlideProps {
   teacher: FeaturedTeacher
@@ -33,7 +33,6 @@ const HOVER_OPEN_MS = 140
 function TeacherCarouselSlide({ teacher, open, side, onOpen, onClose }: TeacherCarouselSlideProps) {
   const ref = useRef<HTMLDivElement>(null)
   const subject = teacherPrimarySubject(teacher)
-  const exp = formatExperience(teacher.yearsOfExperience)
   const flyoutId = `teacher-courses-${teacher.id}`
   const hasCourses = teacher.courses.length > 0
   const hoverTimer = useRef(0)
@@ -48,6 +47,7 @@ function TeacherCarouselSlide({ teacher, open, side, onOpen, onClose }: TeacherC
       className="teacher-slide"
       data-teacher-slide={teacher.id}
       data-open={open}
+      style={{ '--subject-tone': subject.tone, '--subject-soft': subject.soft } as React.CSSProperties}
       onPointerEnter={(event) => {
         if (event.pointerType !== 'mouse' || !hasCourses) return
         window.clearTimeout(hoverTimer.current)
@@ -60,15 +60,11 @@ function TeacherCarouselSlide({ teacher, open, side, onOpen, onClose }: TeacherC
       }}
     >
       <article className="teacher-carousel-card">
-        <div
-          className="teacher-carousel-stage"
-          style={{ '--subject-tone': subject.tone, '--subject-soft': subject.soft } as React.CSSProperties}
-        >
+        <div className="teacher-carousel-stage">
           <TeacherStageArt subject={subject} />
           <span className="teacher-subject-pill" style={{ color: subject.tone }}>
             {subject.short}
           </span>
-          {exp && <span className="teacher-exp-pill">{exp}</span>}
           <TeacherAvatar teacher={teacher} mode="portrait" className="teacher-carousel-portrait" />
         </div>
         <div className="teacher-carousel-body">
@@ -105,7 +101,7 @@ function TeacherCarouselSlide({ teacher, open, side, onOpen, onClose }: TeacherC
         </div>
       </article>
       {hasCourses && (
-        <TeacherCoursesFlyout id={flyoutId} teacher={teacher} subject={subject} open={open} side={side} />
+        <TeacherCoursesFlyout id={flyoutId} teacher={teacher} open={open} side={side} />
       )}
     </div>
   )

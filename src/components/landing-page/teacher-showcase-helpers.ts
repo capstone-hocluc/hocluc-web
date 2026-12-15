@@ -5,11 +5,6 @@ export function courseHref(courseId: string): string {
   return `/courses/${encodeURIComponent(courseId)}`
 }
 
-export function formatExperience(years?: number | null): string | null {
-  if (typeof years !== 'number' || !Number.isFinite(years) || years <= 0) return null
-  return `${Math.trunc(years)} năm kinh nghiệm`
-}
-
 export function teacherInitials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean)
   if (parts.length === 0) return 'GV'

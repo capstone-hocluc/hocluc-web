@@ -1,6 +1,5 @@
 import type { FeaturedTeacher } from '../../services/teacherService'
-import type { SubjectStyle } from './course-subjects'
-import TeacherAvatar from './TeacherAvatar'
+import TeacherCourseCover from './TeacherCourseCover'
 import TeacherCourseLink from './TeacherCourseLink'
 
 export type FlyoutSide = 'right' | 'left' | 'over'
@@ -8,13 +7,15 @@ export type FlyoutSide = 'right' | 'left' | 'over'
 interface TeacherCoursesFlyoutProps {
   id: string
   teacher: FeaturedTeacher
-  subject: SubjectStyle
   open: boolean
   side: FlyoutSide
 }
 
-// The courses a teacher teaches, unfolding from the side of their card over the neighbouring card.
-export default function TeacherCoursesFlyout({ id, teacher, subject, open, side }: TeacherCoursesFlyoutProps) {
+// The courses a teacher teaches, unfolding from the side of their card. Its top band continues the
+// card's coloured stage, with the course covers fanned out where the card shows the teacher.
+export default function TeacherCoursesFlyout({ id, teacher, open, side }: TeacherCoursesFlyoutProps) {
+  const covers = teacher.courses.slice(0, 3)
+
   return (
     <aside
       id={id}
@@ -23,16 +24,24 @@ export default function TeacherCoursesFlyout({ id, teacher, subject, open, side 
       data-side={side}
       aria-label={`Khóa học của ${teacher.name}`}
       aria-hidden={!open}
-      style={{ '--subject-tone': subject.tone, '--subject-soft': subject.soft } as React.CSSProperties}
     >
-      <header className="teacher-flyout-head">
-        <TeacherAvatar teacher={teacher} mode="avatar" className="teacher-flyout-avatar" loading="lazy" />
-        <div className="min-w-0">
+      <div className="teacher-flyout-stage">
+        <div className="teacher-flyout-heading">
           <h4>Khóa học đang dạy</h4>
-          <p>{teacher.name}</p>
+          <span className="teacher-flyout-count">{teacher.courses.length}</span>
         </div>
-        <span className="teacher-flyout-count">{teacher.courses.length}</span>
-      </header>
+        <p className="teacher-flyout-name">{teacher.name}</p>
+        <div className="teacher-flyout-covers" aria-hidden="true">
+          {covers.map((course, index) => (
+            <TeacherCourseCover
+              key={course.id}
+              course={course}
+              className="teacher-flyout-cover"
+              style={{ '--i': index - (covers.length - 1) / 2 } as React.CSSProperties}
+            />
+          ))}
+        </div>
+      </div>
       <div className="teacher-flyout-list">
         {teacher.courses.map((course) => (
           <TeacherCourseLink key={course.id} course={course} />

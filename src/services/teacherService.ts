@@ -14,7 +14,6 @@ export interface FeaturedTeacher {
   avatarUrl?: string | null
   portraitUrl?: string | null
   title?: string | null
-  yearsOfExperience?: number | null
   bio?: string | null
   highlights: string[]
   subjects: string[]

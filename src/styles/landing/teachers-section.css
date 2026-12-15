@@ -2,6 +2,8 @@
 
 .landing-page .teachers-section {
   --teacher-open-line: color-mix(in srgb, var(--blue) 35%, var(--line));
+  --teacher-gap: 24px;
+  --teacher-stage-h: 296px;
   background: var(--paper);
 }
 
@@ -28,15 +30,24 @@
 
 .landing-page .teacher-carousel-track {
   display: flex;
-  gap: 24px;
+  gap: var(--teacher-gap);
   touch-action: pan-y pinch-zoom;
 }
 
 .landing-page .teacher-slide {
+  /* cqw = the card's width, so the card and its flyout can share one stage background */
+  container-type: inline-size;
+  --teacher-stage-bg: linear-gradient(
+    158deg,
+    var(--subject-soft) 0%,
+    color-mix(in srgb, var(--subject-soft) 55%, #eaf4ff) 58%,
+    #d9eaff 100%
+  );
+  --teacher-pair-w: calc(200cqw + var(--teacher-gap));
   position: relative;
   z-index: 1;
   display: flex;
-  flex: 0 0 calc((100% - 48px) / 3);
+  flex: 0 0 calc((100% - 2 * var(--teacher-gap)) / 3);
   min-width: 0;
 }
 
@@ -76,30 +87,50 @@
 
 /* Mở sang bên: thẻ và danh sách khóa ghép thành một tấm, bỏ bo góc ở cạnh tiếp giáp */
 .landing-page .teacher-slide[data-open='true']:has(.teacher-flyout[data-side='right']) .teacher-carousel-card {
+  border-right-width: 0;
   border-top-right-radius: 0;
   border-bottom-right-radius: 0;
 }
 
 .landing-page .teacher-slide[data-open='true']:has(.teacher-flyout[data-side='left']) .teacher-carousel-card {
+  border-left-width: 0;
   border-top-left-radius: 0;
   border-bottom-left-radius: 0;
+}
+
+/* Nền sân khấu kéo dài qua cả hai tấm khi mở: màu môn bên giáo viên chuyển dần sang xanh thương hiệu */
+.landing-page .teacher-slide[data-open='true']:has(.teacher-flyout[data-side='right']) .teacher-carousel-stage {
+  background-size: var(--teacher-pair-w) 100%;
+  background-position: left top;
+}
+
+.landing-page .teacher-slide[data-open='true']:has(.teacher-flyout[data-side='left']) .teacher-carousel-stage {
+  background-size: var(--teacher-pair-w) 100%;
+  background-position: right top;
+}
+
+/* Logo bên phải sân khấu nằm ngay chỗ nối khi mở sang phải, nên lùi đi cho nền liền mạch */
+.landing-page .teacher-stage-mark {
+  transition: opacity 320ms var(--ease);
+}
+
+.landing-page .teacher-slide[data-open='true']:has(.teacher-flyout[data-side='right']) .teacher-stage-mark {
+  opacity: 0.18;
 }
 
 /* Nền sau ảnh tách nền: màu môn pha xanh thương hiệu, logo HọcLực bên phải, biểu tượng môn bên trái */
 .landing-page .teacher-carousel-stage {
   position: relative;
   display: flex;
-  height: 296px;
+  height: var(--teacher-stage-h);
   align-items: flex-end;
   justify-content: center;
   overflow: hidden;
   padding: 20px 16px 0;
-  background: linear-gradient(
-    158deg,
-    var(--subject-soft) 0%,
-    color-mix(in srgb, var(--subject-soft) 55%, #eaf4ff) 58%,
-    #d9eaff 100%
-  );
+  background: var(--teacher-stage-bg) left top / 100% 100% no-repeat;
+  transition:
+    background-size 420ms var(--ease),
+    background-position 420ms var(--ease);
 }
 
 .landing-page .teacher-stage-art {
@@ -129,32 +160,20 @@
   height: 20px;
 }
 
-.landing-page .teacher-subject-pill,
-.landing-page .teacher-exp-pill {
+.landing-page .teacher-subject-pill {
   position: absolute;
   top: 14px;
+  left: 14px;
   z-index: 2;
   display: inline-flex;
   align-items: center;
   border-radius: 999px;
   padding: 5px 12px;
+  background: rgba(255, 255, 255, 0.9);
+  box-shadow: 0 1px 2px rgba(11, 35, 72, 0.08);
   font-size: 0.8125rem;
   font-weight: 700;
   line-height: 1.3;
-}
-
-.landing-page .teacher-subject-pill {
-  left: 14px;
-  background: rgba(255, 255, 255, 0.9);
-  box-shadow: 0 1px 2px rgba(11, 35, 72, 0.08);
-}
-
-.landing-page .teacher-exp-pill {
-  right: 14px;
-  background: rgba(11, 35, 72, 0.08);
-  color: var(--ink);
-  font-size: 0.78rem;
-  backdrop-filter: blur(4px);
 }
 
 .landing-page .teacher-carousel-portrait {
@@ -296,13 +315,15 @@
   bottom: 0;
   z-index: 2;
   display: flex;
-  width: calc(100% + 24px);
+  /* 1px under the card's edge, so no hairline shows at the join on fractional pixel positions */
+  width: calc(100% + var(--teacher-gap) + 1px);
   flex-direction: column;
   overflow: hidden;
   border: 1px solid var(--line);
   border-radius: 24px;
   background: var(--paper);
-  box-shadow: 0 26px 60px rgba(11, 35, 72, 0.2);
+  /* Thrown away from the card, so no shade falls across the join */
+  box-shadow: 18px 22px 44px -14px rgba(11, 58, 130, 0.18);
   opacity: 0;
   visibility: hidden;
   transition:
@@ -312,22 +333,24 @@
 }
 
 .landing-page .teacher-flyout[data-side='right'] {
-  left: 100%;
+  left: calc(100% - 1px);
   border-left: 0;
   border-radius: 0 24px 24px 0;
   clip-path: inset(0 100% 0 0);
 }
 
 .landing-page .teacher-flyout[data-side='left'] {
-  right: 100%;
+  right: calc(100% - 1px);
   border-right: 0;
   border-radius: 24px 0 0 24px;
+  box-shadow: -18px 22px 44px -14px rgba(11, 58, 130, 0.18);
   clip-path: inset(0 0 0 100%);
 }
 
 .landing-page .teacher-flyout[data-side='over'] {
   inset: 0;
   width: auto;
+  box-shadow: none;
   clip-path: inset(100% 0 0 0);
 }
 
@@ -342,49 +365,61 @@
     visibility 0s;
 }
 
-.landing-page .teacher-flyout-head {
+/* Dải trên: nối tiếp nền sân khấu của thẻ, cao bằng nó, bìa các khóa xòe ra chỗ thẻ đặt ảnh giáo viên */
+.landing-page .teacher-flyout-stage {
+  position: relative;
+  display: flex;
+  height: var(--teacher-stage-h);
+  flex-shrink: 0;
+  flex-direction: column;
+  gap: 4px;
+  overflow: hidden;
+  padding: 18px 22px;
+  background: var(--teacher-stage-bg) right top / var(--teacher-pair-w) 100% no-repeat;
+}
+
+.landing-page .teacher-flyout[data-side='left'] .teacher-flyout-stage {
+  background-position: left top;
+}
+
+.landing-page .teacher-flyout[data-side='over'] .teacher-flyout-stage {
+  background-size: 100% 100%;
+}
+
+/* Nền đất giống sân khấu của thẻ; chấm và biểu tượng chỉ có bên thẻ, không lặp lại ở đây */
+.landing-page .teacher-flyout-stage::after {
+  content: '';
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  bottom: -26px;
+  height: 52px;
+  border-radius: 50%;
+  background: var(--subject-tone);
+  opacity: 0.12;
+}
+
+.landing-page .teacher-flyout-heading {
+  position: relative;
+  z-index: 1;
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 18px;
-  border-bottom: 1px solid var(--line);
-  background: linear-gradient(135deg, var(--subject-soft), #eef6ff);
-  box-shadow: inset 0 4px 0 var(--subject-tone);
+  gap: 10px;
 }
 
-.landing-page .teacher-flyout-avatar {
-  width: 46px;
-  height: 46px;
-  flex-shrink: 0;
-  border: 2px solid #fff;
-  border-radius: 50%;
-  object-fit: cover;
-  font-size: 0.9rem;
-  box-shadow: 0 4px 10px rgba(11, 35, 72, 0.12);
-}
-
-.landing-page .teacher-flyout-head h4 {
-  font-size: 1rem;
+.landing-page .teacher-flyout-heading h4 {
+  font-size: 1.125rem;
   font-weight: 800;
+  letter-spacing: -0.01em;
   color: var(--ink);
-}
-
-.landing-page .teacher-flyout-head p {
-  overflow: hidden;
-  font-size: 0.85rem;
-  font-weight: 600;
-  color: var(--subject-tone);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .landing-page .teacher-flyout-count {
   display: grid;
   place-items: center;
-  min-width: 30px;
-  height: 30px;
-  margin-left: auto;
-  padding: 0 9px;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 8px;
   border-radius: 999px;
   background: var(--subject-tone);
   color: #fff;
@@ -392,14 +427,95 @@
   font-weight: 800;
 }
 
+/* Tên giáo viên chỉ cần khi danh sách che mất thẻ (điện thoại) */
+.landing-page .teacher-flyout-name {
+  position: relative;
+  z-index: 1;
+  display: none;
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--subject-tone);
+}
+
+.landing-page .teacher-flyout[data-side='over'] .teacher-flyout-name {
+  display: block;
+}
+
+.landing-page .teacher-flyout-covers {
+  position: absolute;
+  left: 50%;
+  bottom: 34px;
+  z-index: 1;
+  width: 0;
+  height: 0;
+}
+
+.landing-page .teacher-flyout-cover {
+  position: absolute;
+  bottom: 0;
+  display: grid;
+  place-items: center;
+  width: min(168px, 46cqw);
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  border: 3px solid #fff;
+  border-radius: 14px;
+  box-shadow: 0 14px 28px rgba(11, 35, 72, 0.18);
+  transform: translateX(calc(-50% + var(--i) * min(96px, 26cqw))) rotate(calc(var(--i) * 7deg));
+  transform-origin: bottom center;
+}
+
+/* Bìa ở giữa nằm trên cùng */
+.landing-page .teacher-flyout-cover:nth-child(2) {
+  z-index: 1;
+}
+
+.landing-page .teacher-flyout-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.landing-page .teacher-flyout-cover .ui-icon {
+  width: 28px;
+  height: 28px;
+}
+
+.landing-page .teacher-flyout[data-open='true'] .teacher-flyout-cover {
+  animation: teacher-flyout-cover 520ms var(--ease) both;
+  animation-delay: calc(120ms + (var(--i) + 1) * 70ms);
+}
+
+@keyframes teacher-flyout-cover {
+  from {
+    opacity: 0;
+    translate: 0 26px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+/* A long list scrolls on a thin bar kept off the rounded corner, so the panel's outline stays whole */
 .landing-page .teacher-flyout-list {
   position: relative;
   display: flex;
   flex: 1;
+  min-height: 0;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   overflow-y: auto;
-  padding: 16px;
+  margin: 0 6px 18px 0;
+  padding: 16px 12px 20px 18px;
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent);
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--blue) 30%, transparent) transparent;
+}
+
+.landing-page .teacher-flyout-list .teacher-course-link {
+  flex-shrink: 0;
+  min-height: 54px;
 }
 
 /* Logo HọcLực mờ ở góc dưới, lấp khoảng trống khi giáo viên dạy ít khóa */
@@ -764,6 +880,9 @@ html[data-theme='dark'] .landing-page .teachers-section .teacher-bio {
   .landing-page .teacher-carousel-portrait,
   .landing-page .teacher-flyout,
   .landing-page .teacher-flyout .teacher-course-link,
+  .landing-page .teacher-flyout-cover,
+  .landing-page .teacher-carousel-stage,
+  .landing-page .teacher-stage-mark,
   .landing-page .teacher-skeleton-art,
   .landing-page .teacher-skeleton-lines span {
     animation: none !important;
