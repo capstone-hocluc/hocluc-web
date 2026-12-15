@@ -1,0 +1,21 @@
+.aui-md {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.aui-md :is(ul, ol):first-child { margin-top: 0; }
+.aui-md :is(ul, ol):last-child { margin-bottom: 0; }
+.aui-md li > :is(p, ul, ol) { margin-block: 0.25rem; }
+
+.aui-md .katex-display,
+.aui-md :not(.katex-display) > .katex {
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-wrap: normal;
+  padding-block: 0.2em;
+}
+
+.aui-md :not(.katex-display) > .katex {
+  display: inline-block;
+  vertical-align: middle;
+}

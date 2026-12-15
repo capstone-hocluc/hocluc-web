@@ -1,6 +1,5 @@
 import type {
   AiAttachment,
-  AiAgentStep,
   AiAssistantMode,
   AiChart,
   AiCheckResult,
@@ -459,20 +458,4 @@ export function emptyManualQuestion(): AiDraftQuestion {
       correct: label === 'A',
     })),
   }
-}
-
-/** The server keeps a run's ask trace as agent steps; the thread prints them as one line each. */
-export function traceLines(trace: AiAgentStep[] | string[] | null | undefined): string[] {
-  if (!trace?.length) return []
-  if (typeof trace[0] === 'string') return trace as string[]
-  return (trace as AiAgentStep[])
-    .map((step) => {
-      if (step.type === 'TOOL_CALL') return step.toolName ? `Gọi công cụ ${step.toolName}` : 'Gọi công cụ'
-      if (step.type === 'TOOL_RESULT') {
-        if (!step.toolName) return 'Nhận kết quả công cụ'
-        return step.resultSize ? `Kết quả ${step.toolName} · ${step.resultSize} ký tự` : `Kết quả ${step.toolName}`
-      }
-      return step.text?.trim() ?? ''
-    })
-    .filter(Boolean)
 }

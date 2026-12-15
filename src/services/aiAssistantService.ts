@@ -531,7 +531,7 @@ export type AiStreamEvent =
   /** The assistant changed the order of the exam: the page makes the same change on the sheet. */
   | { type: 'edit'; data: AiSheetEdit }
   /** `restored`: the run wrote nothing and the server put back the exam it replaced. */
-  | { type: 'error'; data: { message: string; restored?: boolean } }
+  | { type: 'error'; data: { message: string; code?: string; status?: number; restored?: boolean } }
 
 const BASE = '/api/v1/ai-assistant'
 const EVENT_TYPES = new Set(['stage', 'tool', 'slot', 'draft', 'text', 'item', 'rewrite', 'edit', 'answer', 'end', 'error'])

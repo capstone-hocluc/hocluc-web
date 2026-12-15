@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from 'react'
-import { getErrorMessage } from '../../../lib/errors'
 import { readSessionCache, writeSessionCache } from '../../../lib/session-cache'
 import { getBankSources, type BankSource } from '../../../services/questionBankService'
 
@@ -31,10 +30,10 @@ export function useBankPapers(enabled: boolean) {
         setError(null)
         writeSessionCache(CACHE, next)
       })
-      .catch((failure: unknown) => {
+      .catch(() => {
         if (cancelled) return
         setPapers([])
-        setError(getErrorMessage(failure))
+        setError('Không tải được danh sách đề, hãy thử lại.')
       })
       .finally(() => {
         if (cancelled) return

@@ -1,7 +1,7 @@
 // The steps of an assistant run as the chat shows them: its stages, and under each the tools it called. The same
 // functions follow a run live, from its stream, and rebuild a finished run from the steps the server kept with its
 // reply, so both read alike and carry the times each step started and finished.
-import type { AiAssistantMode, AiDifficulty, AiRunStep, AiStreamEvent } from '../services/aiAssistantService'
+import type { AiAgentStep, AiAssistantMode, AiDifficulty, AiRunStep, AiStreamEvent } from '../services/aiAssistantService'
 import {
   DIFFICULTY_LABELS,
   sectionLabel,
@@ -40,9 +40,9 @@ export const TOOL_LABELS: Record<string, string> = {
   move_questions: 'Đổi thứ tự câu',
   rewrite_questions: 'Viết lại câu',
   add_questions: 'Thêm câu',
-  compose_exam: 'Chuẩn bị soạn đề mới',
-  compose_mock_exam: 'Chuẩn bị soạn đề mô phỏng',
-  export_exam: 'Chuẩn bị file',
+  compose_exam: 'Soạn đề mới',
+  compose_mock_exam: 'Soạn đề mô phỏng',
+  export_exam: 'Tạo tệp đề',
   update_answer_key: 'Cập nhật đáp án',
   remove_answer_key: 'Bỏ đáp án',
   import_paper: 'Chuẩn bị nạp đề',
@@ -58,12 +58,13 @@ export function examFileName(file: { format?: unknown; answers?: unknown }) {
   return `${file.format === 'pdf' ? 'PDF' : 'Word'} ${file.answers === false ? 'không đáp án' : 'có đáp án'}`
 }
 
-/** A tool call as one plain line: what it did, and at most a short readable hint (a difficulty, a query). */
+/** A tool call as one plain line: what it did, and at most a short readable hint (a difficulty, a question number). */
 export function toolLine(data: { tool: string; arguments?: unknown }) {
   const args = (data.arguments && typeof data.arguments === 'object' ? data.arguments : {}) as Record<string, unknown>
-  const label = TOOL_LABELS[data.tool] ?? (data.tool ? 'Tra cứu dữ liệu' : 'Công cụ')
-  const difficulty = typeof args.difficulty === 'string' ? DIFFICULTY_LABELS[args.difficulty as AiDifficulty] : undefined
-  const query = typeof args.query === 'string' ? args.query.trim() : ''
+  const label = toolLabel(data.tool)
+  const difficulty = typeof args.difficulty === 'string' && Object.hasOwn(DIFFICULTY_LABELS, args.difficulty)
+    ? DIFFICULTY_LABELS[args.difficulty as AiDifficulty]
+    : undefined
   const numbers = Array.isArray(args.numbers) ? args.numbers.filter((value): value is number => typeof value === 'number') : []
   const number =
     typeof args.number === 'number'
@@ -76,7 +77,7 @@ export function toolLine(data: { tool: string; arguments?: unknown }) {
   if (data.tool === 'export_exam') return { label, detail: examFileName(args) }
   if (data.tool === 'remove_answer_key') return { label: args.part === 'all' ? 'Bỏ đáp án và lời giải' : 'Bỏ lời giải' }
   const detail =
-    number ?? (difficulty ? `mức ${difficulty.toLowerCase()}` : query ? (query.length > 60 ? `${query.slice(0, 59)}…` : query) : undefined)
+    number ?? (difficulty ? `mức ${difficulty.toLowerCase()}` : undefined)
   return { label, detail }
 }
 
@@ -104,9 +105,9 @@ function clocked(stage: AiTraceStage, at: number): AiTraceStage {
   return { ...stage, ...(finishes ? { completedAt: at } : {}), ...(items ? { items } : {}) }
 }
 
-/** A stage over at `at`; one that never ran (still pending) is marked done with no time of its own. */
+/** A stage over at `at`; one that never ran stays pending, so a stopped or failed run never shows it as done. */
 function ended(stage: AiTraceStage, at: number): AiTraceStage {
-  return stage.state === 'pending' ? { ...stage, state: 'done' } : clocked({ ...stage, state: 'done' }, at)
+  return stage.state === 'pending' ? stage : clocked({ ...stage, state: 'done' }, at)
 }
 
 /**
@@ -135,7 +136,7 @@ export function initialStages(mode: AiAssistantMode, agent = false, at: number |
 
 export function withStage(stages: AiTraceStage[], id: string, patch: Partial<AiTraceStage>, at: number): AiTraceStage[] {
   if (!stages.some((stage) => stage.id === id)) {
-    return [...stages, clocked({ id, title: STAGE_TITLES[id] ?? id, ...patch }, at)]
+    return [...stages, clocked({ id, title: stageTitle(id), ...patch }, at)]
   }
   return stages.map((stage) => (stage.id === id ? clocked({ ...stage, ...patch }, at) : stage))
 }
@@ -183,7 +184,14 @@ export function stepStages(
     const line = toolLine(event.data)
     return addRunItem(
       stages,
-      { id: `tool-${key}`, label: line.label, detail: line.detail, tool: event.data.tool, state: 'running', startedAt: at },
+      {
+        id: `tool-${key}`,
+        label: line.label,
+        detail: line.detail,
+        tool: Object.hasOwn(TOOL_LABELS, event.data.tool) ? event.data.tool : undefined,
+        state: 'running',
+        startedAt: at,
+      },
       at
     )
   }
@@ -241,7 +249,7 @@ export function stepStages(
     notes = [...patterns, ...(event.data.notes ?? [])].filter((note) => typeof note === 'string' && note.trim() !== '')
   }
   return withStage(next, stageId, {
-    title: shortSet ? STAGE_TITLES.set : STAGE_TITLES[stageId] ?? stageId,
+    title: shortSet ? STAGE_TITLES.set : stageTitle(stageId),
     state: event.data.status === 'done' ? 'done' : 'running',
     ...(detail !== undefined ? { detail } : {}),
     ...(notes?.length ? { notes } : {}),
@@ -263,4 +271,22 @@ export function replaySteps(steps: readonly AiRunStep[] | null | undefined, mode
     stages = stepStages(stages, { type: step.type, data: step.data } as AiRunStepEvent, mode, step.at, `step-${index}`)
   })
   return markAllDone(stages, Number.isFinite(endedAt) ? Math.max(endedAt, kept.at(-1)!.at) : kept.at(-1)!.at)
+}
+
+function stageTitle(id: string) {
+  return Object.hasOwn(STAGE_TITLES, id) ? STAGE_TITLES[id] : 'Xử lý yêu cầu'
+}
+
+export function toolLabel(name: string) {
+  return Object.hasOwn(TOOL_LABELS, name) ? TOOL_LABELS[name] : 'Xử lý yêu cầu'
+}
+
+/** Older traces may repeat the answer in FINAL or echo arguments in TOOL_RESULT. */
+export function traceLines(trace: AiAgentStep[] | string[] | null | undefined): string[] {
+  return (trace ?? []).flatMap((step) => {
+    if (typeof step !== 'string') return step.type === 'TOOL_CALL' ? [toolLabel(step.toolName ?? '')] : []
+    const name = step.split(' · ')[0].trim().replace(/^Gọi công cụ /, '')
+    if (!name || /^(Kết quả |Nhận kết quả|FINAL|THINKING|TOOL_RESULT)/.test(name)) return []
+    return [Object.values(TOOL_LABELS).includes(name) ? name : toolLabel(name)]
+  })
 }

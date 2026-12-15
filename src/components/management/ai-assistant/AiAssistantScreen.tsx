@@ -1,3 +1,4 @@
+import { assistantError } from './chat/assistant-error'
 // The AI exam composer, laid out like a document editor: header with menus, formatting toolbar, the document
 // panel (the exams, templates) on the left, the A4 paper in the middle, the AI chat on the right, a status bar below.
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
@@ -62,6 +63,7 @@ import type { BankSource } from '../../../services/questionBankService'
 import { useSourceActions } from '../question-bank/use-source-actions'
 import PaperReadingWorkspace from './PaperReadingWorkspace'
 import SheetWriting from './SheetWriting'
+import { useSheetReviewMarks } from './use-sheet-review-marks'
 import { useBankPapers } from './use-bank-papers'
 import { clearRequestedPaper, requestedPaper, showPaperInAddress } from './open-paper'
 
@@ -477,6 +479,7 @@ export default function AiAssistantScreen({
   const quizAccess = useQuizAccess()
   const bankAllowed = quizAccess.role === 'STAFF' || quizAccess.role === 'MANAGER' || quizAccess.role === 'ADMINISTRATOR'
   const writtenQuestions = useMemo(() => ai.paper.questions.filter((question) => !question.failure), [ai.paper])
+  useSheetReviewMarks(editor, writtenQuestions)
   const bankKey = ai.running ? 'running' : ai.paper.questions.map((question) => question.id).join(',')
   // Looked up once the draft is in, so opening an exam asks once (not for the empty draft, then again for its questions).
   const bank = useDraftBank(ai.draftLoading ? null : (ai.activeId ?? null), bankKey, bankAllowed)
@@ -692,7 +695,7 @@ export default function AiAssistantScreen({
       })
       .catch((error: unknown) => {
         cancelAiEdit(editor, piece.id)
-        settle(`Chưa sửa được đoạn này: ${getErrorMessage(error)}`)
+        settle(assistantError(error))
       })
     return true
   }
