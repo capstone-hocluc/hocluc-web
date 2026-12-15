@@ -1,32 +1,8 @@
-import { useState } from 'react'
-import type { FeaturedTeacher } from '../../services/teacherService'
-import { parseTeacherVariant, type TeacherShowcaseVariant } from './teacher-showcase-helpers'
-import TeachersAvatarWallVariant from './TeachersAvatarWallVariant'
-import TeachersBySubjectVariant from './TeachersBySubjectVariant'
-import TeachersCarouselVariant from './TeachersCarouselVariant'
+import TeachersCarousel from './TeachersCarousel'
 import TeachersSectionSkeleton from './TeachersSectionSkeleton'
-import TeachersSpotlightVariant from './TeachersSpotlightVariant'
-import TeachersSubjectGridVariant from './TeachersSubjectGridVariant'
 import { useFeaturedTeachers } from './use-featured-teachers'
 
-// Ghi chú nghiệm thu: sau khi chọn một phương án, bỏ tham số `?gv=` cùng bốn component phương án không dùng.
-function renderVariant(variant: TeacherShowcaseVariant, teachers: FeaturedTeacher[]) {
-  switch (variant) {
-    case 1:
-      return <TeachersCarouselVariant teachers={teachers} />
-    case 2:
-      return <TeachersSubjectGridVariant teachers={teachers} />
-    case 3:
-      return <TeachersSpotlightVariant teachers={teachers} />
-    case 4:
-      return <TeachersAvatarWallVariant teachers={teachers} />
-    case 5:
-      return <TeachersBySubjectVariant teachers={teachers} />
-  }
-}
-
 export default function TeachersSection() {
-  const [variant] = useState<TeacherShowcaseVariant>(() => parseTeacherVariant(window.location.search))
   const { teachers, status } = useFeaturedTeachers()
 
   if (status === 'error' || (status === 'ready' && teachers.length === 0)) {
@@ -50,10 +26,10 @@ export default function TeachersSection() {
             <p className="sr-only" role="status">
               Đang tải danh sách giáo viên
             </p>
-            <TeachersSectionSkeleton variant={variant} />
+            <TeachersSectionSkeleton />
           </>
         ) : (
-          renderVariant(variant, teachers)
+          <TeachersCarousel teachers={teachers} />
         )}
       </div>
     </section>
