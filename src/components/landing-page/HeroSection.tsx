@@ -12,13 +12,32 @@ const rise = (delayMs: number) => ({ animationDelay: `${delayMs}ms` })
 type SlideProps = { slide: HeroSlide; active: boolean; first: boolean; near: boolean }
 
 // Students cut out in front of a layered copy of the logo's rising stroke, with a dashed flight line.
+// From lg the logo and the students fade out together at the bottom: one mask over both, so the
+// shirts keep hiding the logo instead of turning see-through over it.
 function RiseArt({ slide, active, first, near }: SlideProps) {
   return (
     <>
       <svg
         aria-hidden="true"
+        viewBox="0 0 400 300"
+        fill="none"
+        className="absolute left-[6%] top-[2%] hidden h-[54%] w-[62%] overflow-visible lg:block"
+      >
+        <path
+          d="M10 280 C 90 250, 120 160, 210 150 S 330 90, 380 20"
+          stroke="#1e88ff"
+          strokeWidth="2.5"
+          strokeDasharray="7 9"
+          strokeLinecap="round"
+          opacity="0.7"
+        />
+        <path d="M366 18 l22 -8 l-8 22 l-4 -9 z" fill="#0b3a82" />
+      </svg>
+      <div className="absolute inset-0 lg:[mask-image:linear-gradient(to_bottom,black_calc(93%-150px),transparent_93%)]">
+      <svg
+        aria-hidden="true"
         viewBox={MARK_VIEWBOX}
-        className="absolute -bottom-[8%] right-[4%] h-[96%] w-auto overflow-visible lg:bottom-[1%] lg:right-[7%] lg:h-[92%] lg:[mask-image:linear-gradient(to_bottom,black_72%,transparent_96%)]"
+        className="absolute -bottom-[8%] right-[4%] h-[96%] w-auto overflow-visible lg:bottom-[1%] lg:right-[7%] lg:h-[92%]"
       >
         <defs>
           <linearGradient id="hero-rise-body" x1="0" y1="1" x2="1" y2="0">
@@ -36,22 +55,6 @@ function RiseArt({ slide, active, first, near }: SlideProps) {
         <path fill="url(#hero-rise-body)" d={MARK_BODY} />
         <circle {...MARK_HEAD} fill="url(#hero-rise-head)" />
       </svg>
-      <svg
-        aria-hidden="true"
-        viewBox="0 0 400 300"
-        fill="none"
-        className="absolute left-[6%] top-[2%] hidden h-[54%] w-[62%] overflow-visible lg:block"
-      >
-        <path
-          d="M10 280 C 90 250, 120 160, 210 150 S 330 90, 380 20"
-          stroke="#1e88ff"
-          strokeWidth="2.5"
-          strokeDasharray="7 9"
-          strokeLinecap="round"
-          opacity="0.7"
-        />
-        <path d="M366 18 l22 -8 l-8 22 l-4 -9 z" fill="#0b3a82" />
-      </svg>
       <img
         src={slide.src}
         srcSet={`${slide.src.replace('.webp', '-720.webp')} 720w, ${slide.src} 1400w`}
@@ -61,10 +64,11 @@ function RiseArt({ slide, active, first, near }: SlideProps) {
         height={1028}
         fetchPriority={first ? 'high' : 'low'}
         loading={first || near ? undefined : 'lazy'}
-        // From lg the group sits a little above the bottom, level with the headline, and the cut-out fades out
-        // at its waist instead of being cut by the edge.
-        className={`absolute bottom-0 left-1/2 w-[min(94%,680px)] -translate-x-1/2 drop-shadow-[0_24px_30px_rgba(11,35,72,0.22)] lg:bottom-[7%] lg:[mask-image:linear-gradient(to_bottom,black_78%,transparent)] ${active ? 'motion-safe:animate-rise' : ''}`}
+        // From lg the group sits a little above the bottom, level with the headline, and fades out at its
+        // waist (through the mask above) instead of being cut by the edge.
+        className={`absolute bottom-0 left-1/2 w-[min(94%,680px)] -translate-x-1/2 drop-shadow-[0_24px_30px_rgba(11,35,72,0.22)] lg:bottom-[7%] ${active ? 'motion-safe:animate-rise' : ''}`}
       />
+      </div>
     </>
   )
 }
