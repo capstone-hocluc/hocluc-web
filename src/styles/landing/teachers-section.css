@@ -194,6 +194,28 @@
   transform: scale(1.03);
 }
 
+/* Ảnh đại diện vuông (chưa có ảnh tách nền): đóng khung tròn giữa sân khấu */
+.landing-page .teacher-carousel-medallion {
+  position: relative;
+  z-index: 1;
+  width: 188px;
+  height: 188px;
+  margin-bottom: 44px;
+  border: 6px solid #fff;
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: center 30%;
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--subject-tone) 22%, transparent),
+    0 18px 34px rgba(11, 35, 72, 0.18);
+  transition: transform 320ms var(--ease);
+}
+
+.landing-page .teacher-slide:hover .teacher-carousel-medallion,
+.landing-page .teacher-slide[data-open='true'] .teacher-carousel-medallion {
+  transform: scale(1.03);
+}
+
 .landing-page .teacher-carousel-stage .teacher-photo-fallback {
   position: relative;
   z-index: 1;
@@ -448,6 +470,37 @@
     opacity: 1;
     translate: 0 0;
   }
+}
+
+/* Thẻ chỉ có tên nên thấp: bỏ dải bìa xòe, danh sách khóa chạy ngay dưới tiêu đề và dùng hết chiều cao.
+   Nền màu môn vẫn cao bằng sân khấu của thẻ để chỗ nối liền mạch. */
+.landing-page .teacher-slide[data-brief='true'] .teacher-flyout {
+  background:
+    var(--teacher-stage-bg) right top / var(--teacher-pair-w) var(--teacher-stage-h) no-repeat,
+    var(--paper);
+}
+
+.landing-page .teacher-slide[data-brief='true'] .teacher-flyout[data-side='left'] {
+  background-position: left top, 0 0;
+}
+
+.landing-page .teacher-slide[data-brief='true'] .teacher-flyout[data-side='over'] {
+  background-size: 100% var(--teacher-stage-h), auto;
+}
+
+.landing-page .teacher-slide[data-brief='true'] .teacher-flyout-stage {
+  height: auto;
+  padding-bottom: 0;
+  background: none;
+}
+
+.landing-page .teacher-slide[data-brief='true'] .teacher-flyout-stage::after,
+.landing-page .teacher-slide[data-brief='true'] .teacher-flyout-covers {
+  display: none;
+}
+
+.landing-page .teacher-slide[data-brief='true'] .teacher-flyout-list {
+  padding-top: 12px;
 }
 
 /* A long list scrolls on a thin bar kept off the rounded corner, so the panel's outline stays whole */
