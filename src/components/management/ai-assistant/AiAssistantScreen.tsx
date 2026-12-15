@@ -27,6 +27,7 @@ import SaveToBankDialog from './SaveToBankDialog'
 import { useDraftBank } from './use-draft-bank'
 import DocHeader from '../exam-doc/DocHeader'
 import DocSheet from '../exam-doc/DocSheet'
+import DocRuler from '../exam-doc/DocRuler'
 import DocToolbar from '../exam-doc/DocToolbar'
 import TemplateLibrary from '../exam-doc/templates/TemplateLibrary'
 import ExamListTab from './exam-list-tab'
@@ -1068,6 +1069,8 @@ export default function AiAssistantScreen({
               )}
 
               <div className="relative flex min-h-0 min-w-0 flex-1">
+                <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+                {examDoc.mode === 'FREE' && !(examDoc.loadError && examDoc.loading) && <DocRuler scroller={sheetScroller} />}
                 <main
                   ref={sheetScroller}
                   className="app-scroll relative min-h-0 min-w-0 flex-1 overflow-auto bg-background-gray-secondary [scrollbar-gutter:stable]"
@@ -1097,7 +1100,7 @@ export default function AiAssistantScreen({
                             </Notice>
                           </div>
                         )}
-                        <DocSheet />
+                        <DocSheet stickyRuler={false} />
                       </>
                     )
                   ) : (
@@ -1140,6 +1143,7 @@ export default function AiAssistantScreen({
                     raised={chatBar}
                   />
                 </main>
+                </div>
                 {chatBar && (
                   <ChatBar
                     {...chatPanelProps}

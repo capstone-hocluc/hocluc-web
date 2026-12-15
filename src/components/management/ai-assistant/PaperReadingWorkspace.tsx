@@ -10,6 +10,7 @@ import { SheetContent, SheetOverlay, SheetTitle } from '../../tailgrids/core/she
 import ResizeHandle from '../../ui/ResizeHandle'
 import DocHeader from '../exam-doc/DocHeader'
 import DocSheet from '../exam-doc/DocSheet'
+import DocRuler from '../exam-doc/DocRuler'
 import { scrollToPos } from '../exam-doc/doc-outline'
 import { EditorOutlineTree } from '../exam-doc/doc-tree'
 import { draftToDoc } from '../exam-doc/draft-to-doc'
@@ -291,6 +292,7 @@ export default function PaperReadingWorkspace({
                   </ConsoleSubTabsList>
                 </div>
                 <ConsoleTabsContent value="read" className="min-h-0 min-w-0 flex-1 gap-0 pt-0">
+                  {!(error && !reading) && <DocRuler scroller={sheetScroller} />}
                   <main
                     ref={sheetScroller}
                     aria-label={`Đề ${source.title}`}
@@ -301,7 +303,7 @@ export default function PaperReadingWorkspace({
                         <Notice tone="danger">{error}</Notice>
                       </div>
                     ) : (
-                      <DocSheet />
+                      <DocSheet stickyRuler={false} />
                     )}
                     {busy && view.live && !writing.following && (
                       <div className="pointer-events-none sticky bottom-5 z-20 flex justify-center">
