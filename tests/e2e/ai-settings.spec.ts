@@ -71,6 +71,7 @@ function installAiSettingsRoutes(page: Page, options: AiSettingsRouteOptions = {
           consecutiveFailureLimit: 3,
           similarityThreshold: 0.7,
           parallelism: 3,
+          perTeacher: 2,
           maxTokensPerJob: 3000000,
           mathSandboxUrl: '',
         },
@@ -282,6 +283,23 @@ function installAiSettingsRoutes(page: Page, options: AiSettingsRouteOptions = {
 
   return state
 }
+
+test('administrator sets how many exams one person may compose at the same time', async ({ page }) => {
+  await installQuizFixture(page, 'ADMINISTRATOR')
+  const state = installAiSettingsRoutes(page, { modelsUnsupported: false })
+
+  await page.goto('/console/admin/ai-settings')
+  await page.getByRole('tab', { name: 'Soạn đề' }).click()
+  const row = page.getByRole('row').filter({ hasText: 'Số đề mỗi người soạn cùng lúc' })
+  await expect(row.getByRole('cell')).toHaveText(['Số đề mỗi người soạn cùng lúc', '2', '1 – 20 · bộ câu ngắn và sửa câu không tính', ''])
+  await row.getByRole('button', { name: 'Sửa Số đề mỗi người soạn cùng lúc', exact: true }).click()
+  const edit = page.getByRole('dialog', { name: 'Sửa cấu hình' })
+  await edit.getByRole('spinbutton', { name: 'Số đề mỗi người soạn cùng lúc' }).fill('3')
+  await edit.getByRole('button', { name: 'Lưu', exact: true }).click()
+  await expect(page.getByText('Đã lưu thông số soạn đề.')).toBeVisible()
+  await expect(row.getByRole('cell').nth(1)).toHaveText('3')
+  expect(state.composeSaved).toMatchObject({ perTeacher: 3, parallelism: 3 })
+})
 
 test('administrator loads, switches, tests and saves provider settings', async ({ page }) => {
   await installQuizFixture(page, 'ADMINISTRATOR')

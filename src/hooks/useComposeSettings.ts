@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { composeSettingsService, type ComposeSettings, type ComposeValues } from '../services/composeSettingsService'
-const empty: ComposeValues = { reuseRatio: 0, maxCellsPerCall: 1, minHardShare: 0, maxRepairAttempts: 0, maxAnswerRewrites: 0, consecutiveFailureLimit: 1, similarityThreshold: 0, parallelism: 1, maxTokensPerJob: 0, mathSandboxUrl: '' }
+const empty: ComposeValues = { reuseRatio: 0, maxCellsPerCall: 1, minHardShare: 0, maxRepairAttempts: 0, maxAnswerRewrites: 0, consecutiveFailureLimit: 1, similarityThreshold: 0, parallelism: 1, perTeacher: 1, maxTokensPerJob: 0, mathSandboxUrl: '' }
 export function useComposeSettings() {
   const [form, setForm] = useState(empty)
   const [settings, setSettings] = useState<ComposeSettings | null>(null)
