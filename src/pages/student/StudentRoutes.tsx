@@ -71,9 +71,9 @@ function StudentRoutes({
   const navigateQuiz = (path: string, returnTo = quizReturnTo) =>
     navigate(path, { quizReturnTo: returnTo, lessonStudyCourseId })
   const tutorOrigin: unknown = window.history.state?.tutorReturnTo
-  const tutorOriginRoute = typeof tutorOrigin === 'string' ? parseStudentRoute(tutorOrigin) : null
-  const tutorReturnTo = typeof tutorOrigin === 'string' &&
-    (tutorOriginRoute?.name === 'course-study' || tutorOriginRoute?.name === 'lesson')
+  const tutorOriginRoute = typeof tutorOrigin === 'string' && tutorOrigin.startsWith('/student/')
+    ? parseStudentRoute(tutorOrigin.split('?')[0]) : null
+  const tutorReturnTo = typeof tutorOrigin === 'string' && tutorOriginRoute && tutorOriginRoute.name !== 'tutor'
     ? tutorOrigin : studentRoutes.courses()
   const openTutor = (studyId?: string) => navigate(studentRoutes.tutor(), {
     tutorReturnTo: `${window.location.pathname}${window.location.search}`,
@@ -164,7 +164,6 @@ function StudentRoutes({
             )}
             onOpenQuiz={(quizId, tab) => navigateQuiz(studentRoutes.quiz(quizId), tab === 'exams'
               ? `${window.location.pathname}${window.location.search}` : studentRoutes.courseStudy(route.courseId, tab))}
-            onOpenTutor={() => openTutor(route.courseId)}
           />
         )
       case 'lesson':
@@ -227,7 +226,7 @@ function StudentRoutes({
   }
 
   return (
-    <StudentLayout currentPath={currentPath} onNavigate={navigate} onLogout={onLogout} logoutLoading={logoutLoading}>
+    <StudentLayout currentPath={currentPath} onNavigate={navigate} onOpenTutor={() => openTutor()} onLogout={onLogout} logoutLoading={logoutLoading}>
       <Suspense fallback={<SchedulingPageFallback title="Lịch học" />}>{page()}</Suspense>
     </StudentLayout>
   )

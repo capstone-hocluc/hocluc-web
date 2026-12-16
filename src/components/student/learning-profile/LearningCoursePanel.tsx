@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef, useState } from 'react'
 import { ArrowRight } from '../../console/icons'
 import MyCourseCard from '../course/MyCourseCard'
 import Button from '../../ui/Button'
@@ -31,15 +32,33 @@ export function LearningCourseList({ courses, onNavigate, onRetry, title, onView
   courses: LearningProfileCourse[]; onNavigate: ProfileNavigate; onRetry: () => void
   title?: string; onViewAll?: () => void
 }) {
-  return <section aria-label="Danh sách tiến độ khóa học" className="w-full space-y-3">
-    {(title || onViewAll) && <div className="flex flex-wrap items-center justify-between gap-2">
-      {title && <h2 className="text-xl font-bold">{title}</h2>}
+  const listRef = useRef<HTMLDivElement>(null)
+  const [visibleHeight, setVisibleHeight] = useState<number>()
+  useLayoutEffect(() => {
+    const list = listRef.current
+    if (!list || courses.length <= 2) return
+    const second = list.children[1]
+    if (!second) return
+    const measure = () => {
+      const padding = parseFloat(getComputedStyle(list).paddingBottom) || 0
+      setVisibleHeight(Math.ceil(second.getBoundingClientRect().bottom - list.getBoundingClientRect().top + list.scrollTop + padding))
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(list.children[0])
+    observer.observe(second)
+    return () => observer.disconnect()
+  }, [courses.length])
+  return <section aria-label="Danh sách tiến độ khóa học" className="flex w-full flex-col gap-3">
+    {(title || onViewAll) && <div className="flex min-h-11 flex-wrap items-center justify-between gap-2">
+      {title && <h2 className="text-xl font-bold text-primary-text">{title}</h2>}
       <div className="ml-auto flex flex-wrap items-center gap-2">
       {onViewAll && <Button appearance="ghost" onClick={onViewAll}>Xem tất cả<ArrowRight size={16} /></Button>}
       </div>
     </div>}
-    <div role={courses.length > 2 ? 'region' : undefined} aria-label={courses.length > 2 ? 'Cuộn xem các khóa học' : undefined} tabIndex={courses.length > 2 ? 0 : undefined}
-      className={`grid grid-cols-1 items-start gap-3 rounded-3xl p-1 ${courses.length > 2 ? 'max-h-80 overflow-y-auto overscroll-y-contain pr-3 [scrollbar-gutter:stable] focus-visible:outline-2 focus-visible:outline-focus-ring' : ''}`}>
+    <div ref={listRef} role={courses.length > 2 ? 'region' : undefined} aria-label={courses.length > 2 ? 'Cuộn xem các khóa học' : undefined} tabIndex={courses.length > 2 ? 0 : undefined}
+      style={courses.length > 2 && visibleHeight ? { maxHeight: visibleHeight } : undefined}
+      className={`grid grid-cols-1 items-start gap-3 rounded-3xl p-1 ${courses.length > 2 ? 'overflow-y-auto overscroll-y-contain pr-3 [scrollbar-gutter:stable] focus-visible:outline-2 focus-visible:outline-focus-ring' : ''}`}>
       {courses.map((item) => <CourseProgressCard key={item.enrollment.course.id} item={item} onNavigate={onNavigate} onRetry={onRetry} />)}
     </div>
   </section>

@@ -96,6 +96,35 @@ export function getLearningCourseQuizzes(courses: LearningProfileCourse[]): Lear
   return [...quizzes.values()]
 }
 
+/** MAIN courses can include SECTION courses whose quizzes live in their own study endpoint. */
+export async function getLearningCourseQuizCatalog(courses: LearningProfileCourse[]) {
+  const quizzes = getLearningCourseQuizzes(courses)
+  const failures: { title: string; message: string }[] = courses.filter(item => !item.study)
+    .map(item => ({ title: item.enrollment.course.title, message: item.error || 'Chưa tải được nội dung khóa học.' }))
+  const studies = new Map(courses.filter(item => item.study).map(item => [item.enrollment.course.id, item.study!]))
+  const gifts = new Map<string, { title: string; roots: LearningProfileCourse[] }>()
+  for (const root of courses) {
+    for (const gift of root.study?.phases.flatMap(phase => phase.gifts ?? []) ?? []) {
+      if (gift.courseId === root.enrollment.course.id) continue
+      const entry = gifts.get(gift.courseId) ?? { title: gift.title, roots: [] }
+      if (!entry.roots.includes(root)) entry.roots.push(root)
+      gifts.set(gift.courseId, entry)
+    }
+  }
+  const entries = [...gifts]
+  for (let offset = 0; offset < entries.length; offset += 4) {
+    await Promise.all(entries.slice(offset, offset + 4).map(async ([id, gift]) => {
+      try {
+        const study = studies.get(id) ?? await getCourseStudy(id)
+        gift.roots.forEach(root => quizzes.push(...getLearningCourseQuizzes([{ ...root, study }])))
+      } catch (error) {
+        failures.push({ title: gift.title, message: getErrorMessage(error) })
+      }
+    }))
+  }
+  return { quizzes: [...new Map(quizzes.map(quiz => [`${quiz.courseId}:${quiz.id}`, quiz])).values()], failures }
+}
+
 /** Keep an individual course failure visible; bound concurrent study requests. */
 export async function getLearningProfileCourses(): Promise<LearningProfileCourse[]> {
   const response = await getMyCourses()

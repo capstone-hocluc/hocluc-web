@@ -58,7 +58,7 @@ function MyCourseCard({ enrollment, onOpen, progressDetail, actionLabel = 'Tiế
         </span>
         <div className="min-w-0 space-y-2.5">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <h3 className="line-clamp-2 text-base leading-snug font-bold text-text-heading">{course.title}</h3>
+            <h3 title={course.title} className="min-w-0 max-w-full overflow-hidden text-ellipsis whitespace-nowrap text-base leading-snug font-bold text-text-heading">{course.title}</h3>
             {progressAvailable && <StatusBadge size="sm" tone={isCompleted ? 'success' : 'primary'}>{statusLabels[status]}</StatusBadge>}
           </div>
           {progressAvailable
