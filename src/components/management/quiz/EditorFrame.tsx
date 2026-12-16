@@ -38,13 +38,13 @@ export default function EditorFrame({ layout, header, notices, toolbar, rail, ra
       <section
         aria-label={label}
         aria-busy={busy || undefined}
-        className="flex h-dvh min-w-0 flex-col bg-background-gray-secondary_alt_2 [--console-docked-sheet-width:min(380px,30vw)]"
+        className="flex h-dvh min-w-0 flex-col bg-background-gray-secondary_alt_2 dark:bg-background-gray-secondary [--console-docked-sheet-width:min(380px,30vw)]"
       >
         {header}
         {notices && <div className="flex shrink-0 flex-col gap-2 px-2 pb-2 sm:px-3">{notices}</div>}
         <div className="flex min-h-0 min-w-0 flex-1">
           <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-            {toolbar && <div className="shrink-0 px-2 pb-1.5 sm:px-3">{toolbar}</div>}
+            {toolbar && <div className="shrink-0 px-2 pb-1 sm:px-3">{toolbar}</div>}
             <div className="flex min-h-0 min-w-0 flex-1">
               {railPanel}
               <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-background-gray-secondary">{children}</div>

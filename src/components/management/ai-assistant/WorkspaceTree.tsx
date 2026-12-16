@@ -45,7 +45,7 @@ const ICON_BUTTON =
 const ROW_ACTION =
   'inline-flex size-7 shrink-0 items-center justify-center rounded-full text-icon-tertiary transition-colors hover:bg-card-background hover:text-text-primary focus-visible:ring-2 focus-visible:ring-input-primary-focus-border'
 const TAB_CLASS =
-  'inline-flex h-7 min-w-0 items-center justify-center truncate rounded-lg px-2.5 text-[13px] font-medium text-text-secondary transition-colors outline-none hover:text-text-primary focus-visible:ring-2 focus-visible:ring-input-primary-focus-border data-[state=active]:bg-card-background data-[state=active]:text-primary-text data-[state=active]:shadow-xs'
+  'inline-flex h-7 min-w-0 items-center justify-center truncate rounded-lg px-2.5 text-[13px] font-medium text-text-secondary transition-colors outline-none hover:text-text-primary focus-visible:ring-2 focus-visible:ring-input-primary-focus-border data-[state=active]:bg-card-background data-[state=active]:text-primary-text data-[state=active]:shadow-xs dark:data-[state=active]:bg-background-gray-tertiary'
 
 const PAPER_STATUS: Record<BankIngestStatus, { label: string; tone: StatusTone } | null> = {
   PENDING: { label: 'Đang chờ', tone: 'neutral' },

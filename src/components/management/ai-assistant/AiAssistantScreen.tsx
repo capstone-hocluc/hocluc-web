@@ -27,6 +27,7 @@ import SaveToBankDialog from './SaveToBankDialog'
 import { useDraftBank } from './use-draft-bank'
 import DocHeader from '../exam-doc/DocHeader'
 import DocSheet from '../exam-doc/DocSheet'
+import DocRuler from '../exam-doc/DocRuler'
 import DocToolbar from '../exam-doc/DocToolbar'
 import TemplateLibrary from '../exam-doc/templates/TemplateLibrary'
 import ExamListTab from './exam-list-tab'
@@ -999,7 +1000,7 @@ export default function AiAssistantScreen({
 
   return withChat(
       <ExamDocContext.Provider value={docContext}>
-      <div className="flex h-dvh w-full flex-col overflow-hidden bg-background-gray-secondary_alt_2 font-sans text-text-primary">
+      <div className="flex h-dvh w-full flex-col overflow-hidden bg-background-gray-secondary_alt_2 dark:bg-background-gray-secondary font-sans text-text-primary">
         <SheetQuoteBridge editor={editor} enabled={editable} onOpenChat={openChat} onError={showErrorToast} />
         <DocHeader
           title={ai.activeConversation?.title ?? ''}
@@ -1033,7 +1034,7 @@ export default function AiAssistantScreen({
 
         <div ref={row} className="flex min-h-0 min-w-0 flex-1">
           <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-            <div className="shrink-0 px-2 pb-1.5 sm:px-3">
+            <div className="shrink-0 px-2 pb-1 sm:px-3">
               <DocToolbar />
             </div>
 
@@ -1068,9 +1069,11 @@ export default function AiAssistantScreen({
               )}
 
               <div className="relative flex min-h-0 min-w-0 flex-1">
+                <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+                {examDoc.mode === 'FREE' && !(examDoc.loadError && examDoc.loading) && <DocRuler scroller={sheetScroller} />}
                 <main
                   ref={sheetScroller}
-                  className="relative min-h-0 min-w-0 flex-1 overflow-auto bg-background-gray-secondary [scrollbar-gutter:stable]"
+                  className="app-scroll relative min-h-0 min-w-0 flex-1 overflow-auto bg-background-gray-secondary [scrollbar-gutter:stable]"
                 >
                   {examDoc.mode === 'FREE' ? (
                     examDoc.loadError && examDoc.loading ? (
@@ -1097,7 +1100,7 @@ export default function AiAssistantScreen({
                             </Notice>
                           </div>
                         )}
-                        <DocSheet />
+                        <DocSheet stickyRuler={false} />
                       </>
                     )
                   ) : (
@@ -1140,6 +1143,7 @@ export default function AiAssistantScreen({
                     raised={chatBar}
                   />
                 </main>
+                </div>
                 {chatBar && (
                   <ChatBar
                     {...chatPanelProps}

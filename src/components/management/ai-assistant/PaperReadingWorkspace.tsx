@@ -10,6 +10,7 @@ import { SheetContent, SheetOverlay, SheetTitle } from '../../tailgrids/core/she
 import ResizeHandle from '../../ui/ResizeHandle'
 import DocHeader from '../exam-doc/DocHeader'
 import DocSheet from '../exam-doc/DocSheet'
+import DocRuler from '../exam-doc/DocRuler'
 import { scrollToPos } from '../exam-doc/doc-outline'
 import { EditorOutlineTree } from '../exam-doc/doc-tree'
 import { draftToDoc } from '../exam-doc/draft-to-doc'
@@ -215,7 +216,7 @@ export default function PaperReadingWorkspace({
   return (
     <ReadingActionsContext.Provider value={actions}>
     <ExamDocContext.Provider value={docContext}>
-      <div className="flex h-dvh w-full flex-col overflow-hidden bg-background-gray-secondary_alt_2 font-sans text-text-primary">
+      <div className="flex h-dvh w-full flex-col overflow-hidden bg-background-gray-secondary_alt_2 dark:bg-background-gray-secondary font-sans text-text-primary">
         <DocHeader
           variant="paper"
           title={source.title}
@@ -291,17 +292,18 @@ export default function PaperReadingWorkspace({
                   </ConsoleSubTabsList>
                 </div>
                 <ConsoleTabsContent value="read" className="min-h-0 min-w-0 flex-1 gap-0 pt-0">
+                  {!(error && !reading) && <DocRuler scroller={sheetScroller} />}
                   <main
                     ref={sheetScroller}
                     aria-label={`Đề ${source.title}`}
-                    className="relative min-h-0 min-w-0 flex-1 overflow-auto bg-background-gray-secondary [scrollbar-gutter:stable]"
+                    className="app-scroll relative min-h-0 min-w-0 flex-1 overflow-auto bg-background-gray-secondary [scrollbar-gutter:stable]"
                   >
                     {error && !reading ? (
                       <div className="mx-auto max-w-[560px] px-4 py-10">
                         <Notice tone="danger">{error}</Notice>
                       </div>
                     ) : (
-                      <DocSheet />
+                      <DocSheet stickyRuler={false} />
                     )}
                     {busy && view.live && !writing.following && (
                       <div className="pointer-events-none sticky bottom-5 z-20 flex justify-center">
