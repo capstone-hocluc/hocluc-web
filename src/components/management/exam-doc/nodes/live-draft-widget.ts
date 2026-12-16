@@ -12,6 +12,8 @@ export interface LiveDraftShown {
   view: LiveDraftView
   /** The line above the words; "Trợ lý AI đang viết…" when not given. */
   label?: string
+  /** The words are all written and the questions are being checked: the line says so and no caret blinks. */
+  checking?: boolean
   /** The printed number of each question, when it is known (a paper being read); "…" otherwise. */
   numbers?: number[]
 }
@@ -59,8 +61,9 @@ export function writingCaret() {
   return text('span', 'inline-block h-[1em] w-[2px] bg-primary-text motion-safe:animate-pulse', '')
 }
 
-function draftElement({ view, label = 'Trợ lý AI đang viết…', numbers }: LiveDraftShown) {
-  const box = writingBox(label)
+function draftElement({ view, label = 'Trợ lý AI đang viết…', numbers, checking = false }: LiveDraftShown) {
+  const box = writingBox(checking ? 'Đang kiểm tra câu…' : label)
+  if (checking) box.firstElementChild?.classList.add('motion-safe:animate-pulse')
   box.setAttribute('data-live-draft', '')
   // The words are still being written: their underlines, bold words and formulas show as the sheet prints them.
   if (view.passage) {
@@ -79,7 +82,7 @@ function draftElement({ view, label = 'Trợ lý AI đang viết…', numbers }:
       renderWords(line, option, { partial: true })
       box.append(line)
     })
-    if (index === view.questions.length - 1) {
+    if (index === view.questions.length - 1 && !checking) {
       const caret = writingCaret()
       caret.classList.add('ml-0.5', 'translate-y-[2px]')
       ;(box.lastElementChild ?? box).append(caret)

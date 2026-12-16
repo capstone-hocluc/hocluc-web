@@ -12,6 +12,8 @@ export interface RevealedDraft {
   unit: number
   section: string
   view: LiveDraftView
+  /** The questions are being checked; said only once every word written is shown. */
+  checking?: boolean
 }
 
 interface Shown {
@@ -93,5 +95,5 @@ export function useRevealedDraft(writing: RevealedDraft | null): RevealedDraft |
 
   if (!writing) return null
   if (reduced) return writing
-  return { ...writing, view: truncateView(writing.view, current.count) }
+  return { ...writing, view: truncateView(writing.view, current.count), checking: writing.checking === true && done }
 }

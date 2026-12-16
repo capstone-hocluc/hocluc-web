@@ -299,6 +299,10 @@ interface AiFixtureOptions {
   draftConfig?: (run: number) => Record<string, unknown>
   /** An endless compose run has written this many of its questions so far. */
   writtenSoFar?: number
+  /** The run followed again (runningAfter) finished the words of the question it writes: they are being checked. */
+  liveDraftWritten?: boolean
+  /** Questions the run followed again (runningAfter) saved together, after the words being written. */
+  liveItems?: DraftItem[]
 }
 
 /** The running test's fixture; after the test every request must have had a handler and the page must not have thrown. */
@@ -675,7 +679,14 @@ async function installAiFixture(page: Page, role: UserRole = 'MANAGER', options:
                 ['slot', { stage: 'write', status: 'running', index: 2, total: 2, section: 'Toán học', difficulty: 'TB', at: runBegan + 65_000 }],
                 // The question being written, in two pieces cut mid-word.
                 ['draft', { unit: 2, section: 'P2', positions: [2], attempt: 1, text: '{"questions":[{"stem":"Tập nghiệm của phương trình' }],
-                ['draft', { unit: 2, section: 'P2', positions: [2], attempt: 1, text: ' x bình phương bằng 4 là","options":["{2}","{-2' }]
+                ['draft', { unit: 2, section: 'P2', positions: [2], attempt: 1, text: ' x bình phương bằng 4 là","options":["{2}","{-2' }],
+                ...(options.liveDraftWritten
+                  ? [['draft', { unit: 2, section: 'P2', positions: [2], attempt: 1, text: '', written: true }] as [string, unknown]]
+                  : []),
+                ...(options.liveItems ?? []).map((entry): [string, unknown] => [
+                  'item',
+                  { stage: 'write', status: 'saved', itemId: entry.id, section: entry.sectionCode, position: entry.position, source: 'AI', question: entry.question, check: entry.checkResult },
+                ])
               )
           : !state.posted
           ? ''
@@ -3770,6 +3781,32 @@ test('a shared passage holding a Markdown table is written once, as a table, und
   expect(blocks).not.toContain('PHẦN 3. TƯ DUY KHOA HỌC')
   expect(blocks).not.toContain('PHẦN 2. TOÁN HỌC')
   expect(blocks).not.toContain('PHẦN 1. SỬ DỤNG NGÔN NGỮ')
+})
+
+test('a question whose words are all written says it is being checked until it lands', async ({ page }) => {
+  await installAiFixture(page, 'MANAGER', { conversations: [savedExam], runningAfter: '41', liveDraftWritten: true })
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/console/manager/ai-assistant')
+
+  const live = docEditor(page).locator('[data-live-draft]')
+  await expect(live).toContainText('Tập nghiệm của phương trình x bình phương bằng 4 là', { timeout: 15_000 })
+  // Once every word shows, the line says the question is being checked and no caret blinks.
+  await expect(live.locator(':scope > p').first()).toHaveText('Đang kiểm tra câu…')
+  await expect(live.locator('.animate-pulse, [class*="animate-pulse"]').filter({ hasNotText: /./ })).toHaveCount(0)
+})
+
+test('questions saved together land on the sheet one after another', async ({ page }) => {
+  const together = [1, 2, 3].map((at) => item(savedExam.id, `item-together-${at}`, at, `Câu viết cùng lúc số ${at}.`, { passed: true }))
+  await installAiFixture(page, 'MANAGER', { conversations: [savedExam], runningAfter: '41', liveItems: together })
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/console/manager/ai-assistant')
+
+  const sheet = docEditor(page)
+  // The first lands alone; the other two follow it, not with it.
+  await expect(sheet.getByText('Câu viết cùng lúc số 1.')).toBeVisible({ timeout: 15_000 })
+  await expect(sheet.getByText('Câu viết cùng lúc số 3.')).toHaveCount(0)
+  await expect(sheet.getByText('Câu viết cùng lúc số 3.')).toBeVisible()
+  await expect(questionLines(sheet)).toHaveCount(3)
 })
 
 test('a run still going when the exam is opened is followed again, from right before it began, and can be stopped', async ({ page }) => {

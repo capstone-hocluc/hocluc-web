@@ -34,7 +34,7 @@ export default function SheetWriting({
 
   useEffect(() => {
     if (!editor || editor.isDestroyed) return
-    const shown = writing ? { partId: writing.section, view: writing.view } : null
+    const shown = writing ? { partId: writing.section, view: writing.view, checking: writing.checking } : null
     editor.view.dispatch(editor.state.tr.setMeta(liveDraftKey, shown).setMeta('addToHistory', false))
   }, [editor, writing])
 

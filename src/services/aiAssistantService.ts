@@ -513,6 +513,8 @@ export type AiStreamEvent =
         text: string
         /** A new attempt: what was shown of the unit so far is dropped. */
         reset?: boolean
+        /** The model wrote all of the unit's words; its questions are being checked until they arrive. */
+        written?: boolean
       }
     }
   | { type: 'answer'; data: { messageId: string; text: string } }
