@@ -43,8 +43,8 @@ export const studentNavGroups: StudentNavGroup[] = [
     label: 'Học tập',
     items: [
       { key: 'learning-profile', label: 'Hồ sơ năng lực', icon: BarChart3, path: studentRoutes.learningProfile() },
-      { key: 'roadmap', label: 'Lộ trình học', icon: Target, path: studentRoutes.roadmap() },
       { key: 'courses', label: 'Khóa học', icon: BookOpen, path: studentRoutes.courses() },
+      { key: 'roadmap', label: 'Lộ trình học', icon: Target, path: studentRoutes.roadmap() },
     ],
   },
   {

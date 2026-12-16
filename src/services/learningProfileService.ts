@@ -34,6 +34,7 @@ export interface LearningCourseQuiz {
   best: number | null
   courseId: string
   courseTitle: string
+  attemptsUsed?: number
 }
 
 export interface LearningQuizAttempt extends QuizAttemptSummary {
@@ -44,10 +45,10 @@ export interface LearningQuizAttempt extends QuizAttemptSummary {
 
 let runningHistories = 0
 const waitingHistories: (() => void)[] = []
-async function loadQuizHistoryLimited(quizId: string) {
+async function loadQuizHistoryLimited(quizId: string, cancelled: () => boolean) {
   if (runningHistories < 4) runningHistories++
   else await new Promise<void>(resolve => waitingHistories.push(resolve))
-  try { return await getQuizAttemptHistory(quizId) }
+  try { return cancelled() ? [] : await getQuizAttemptHistory(quizId) }
   finally {
     const next = waitingHistories.shift()
     if (next) next()
@@ -56,24 +57,31 @@ async function loadQuizHistoryLimited(quizId: string) {
 }
 
 /** The BE exposes history per quiz. Load only the selected scope, at most four at once. */
-export async function getLearningQuizHistory(quizzes: LearningCourseQuiz[]) {
+export async function getLearningQuizHistory(quizzes: LearningCourseQuiz[], onProgress?: (result: {
+  attempts: LearningQuizAttempt[]; failures: { quizId: string; title: string; message: string }[]; loaded: number
+}) => void, cancelled: () => boolean = () => false) {
   const unique = [...new Map(quizzes.map(quiz => [quiz.id, quiz])).values()]
   const attempts: LearningQuizAttempt[] = []
   const failures: { quizId: string; title: string; message: string }[] = []
   let firstError: unknown
-  for (let offset = 0; offset < unique.length; offset += 4) {
-    const batch = unique.slice(offset, offset + 4)
-    const results = await Promise.allSettled(batch.map(quiz => loadQuizHistoryLimited(quiz.id)))
-    results.forEach((result, index) => {
-      const quiz = batch[index]
-      if (result.status === 'fulfilled') {
-        attempts.push(...result.value.map(attempt => ({ ...attempt, quizId: quiz.id, quizTitle: quiz.title, quizType: quiz.type })))
-      } else {
-        firstError ??= result.reason
-        failures.push({ quizId: quiz.id, title: quiz.title, message: getErrorMessage(result.reason) })
+  let nextIndex = 0
+  let finished = 0
+  await Promise.all(Array.from({ length: Math.min(4, unique.length) }, async () => {
+    while (nextIndex < unique.length && !cancelled()) {
+      const quiz = unique[nextIndex++]
+      try {
+        const history = await loadQuizHistoryLimited(quiz.id, cancelled)
+        attempts.push(...history.map(attempt => ({ ...attempt, quizId: quiz.id, quizTitle: quiz.title, quizType: quiz.type })))
+      } catch (error) {
+        firstError ??= error
+        failures.push({ quizId: quiz.id, title: quiz.title, message: getErrorMessage(error) })
       }
-    })
-  }
+      finished++
+      if (!cancelled() && onProgress && (finished === 1 || finished % 4 === 0 || finished === unique.length)) {
+        onProgress({ attempts: [...attempts], failures: [...failures], loaded: finished - failures.length })
+      }
+    }
+  }))
   if (unique.length && failures.length === unique.length) throw firstError
   return { attempts, failures, loaded: unique.length - failures.length }
 }
@@ -88,7 +96,7 @@ export function getLearningCourseQuizzes(courses: LearningProfileCourse[]): Lear
     for (const quiz of [...source, ...(study?.exams ?? [])]) {
       const key = `${course.id}:${quiz.id}`
       if (!quizzes.has(key)) quizzes.set(key, {
-        id: quiz.id, title: quiz.title, type: quiz.type, best: quiz.bestPercentage ?? null,
+        id: quiz.id, title: quiz.title, type: quiz.type, best: quiz.bestPercentage ?? null, attemptsUsed: quiz.attemptsUsed,
         courseId: course.id, courseTitle: course.title,
       })
     }
@@ -97,11 +105,13 @@ export function getLearningCourseQuizzes(courses: LearningProfileCourse[]): Lear
 }
 
 /** MAIN courses can include SECTION courses whose quizzes live in their own study endpoint. */
-export async function getLearningCourseQuizCatalog(courses: LearningProfileCourse[]) {
+export async function getLearningCourseQuizCatalog(courses: LearningProfileCourse[], knownCourses = courses,
+  onProgress?: (catalog: { quizzes: LearningCourseQuiz[]; failures: { title: string; message: string }[] }) => void,
+  cancelled: () => boolean = () => false) {
   const quizzes = getLearningCourseQuizzes(courses)
   const failures: { title: string; message: string }[] = courses.filter(item => !item.study)
     .map(item => ({ title: item.enrollment.course.title, message: item.error || 'Chưa tải được nội dung khóa học.' }))
-  const studies = new Map(courses.filter(item => item.study).map(item => [item.enrollment.course.id, item.study!]))
+  const studies = new Map(knownCourses.filter(item => item.study).map(item => [item.enrollment.course.id, item.study!]))
   const gifts = new Map<string, { title: string; roots: LearningProfileCourse[] }>()
   for (const root of courses) {
     for (const gift of root.study?.phases.flatMap(phase => phase.gifts ?? []) ?? []) {
@@ -112,17 +122,22 @@ export async function getLearningCourseQuizCatalog(courses: LearningProfileCours
     }
   }
   const entries = [...gifts]
-  for (let offset = 0; offset < entries.length; offset += 4) {
-    await Promise.all(entries.slice(offset, offset + 4).map(async ([id, gift]) => {
+  const snapshot = () => ({ quizzes: [...new Map(quizzes.map(quiz => [`${quiz.courseId}:${quiz.id}`, quiz])).values()], failures: [...failures] })
+  if (!cancelled()) onProgress?.(snapshot())
+  let nextIndex = 0
+  await Promise.all(Array.from({ length: Math.min(4, entries.length) }, async () => {
+    while (nextIndex < entries.length && !cancelled()) {
+      const [id, gift] = entries[nextIndex++]
       try {
         const study = studies.get(id) ?? await getCourseStudy(id)
         gift.roots.forEach(root => quizzes.push(...getLearningCourseQuizzes([{ ...root, study }])))
       } catch (error) {
         failures.push({ title: gift.title, message: getErrorMessage(error) })
       }
-    }))
-  }
-  return { quizzes: [...new Map(quizzes.map(quiz => [`${quiz.courseId}:${quiz.id}`, quiz])).values()], failures }
+      if (!cancelled()) onProgress?.(snapshot())
+    }
+  }))
+  return snapshot()
 }
 
 /** Keep an individual course failure visible; bound concurrent study requests. */
@@ -142,15 +157,18 @@ export async function getLearningProfileCourses(): Promise<LearningProfileCourse
     if (second === null) return -1
     return second - first
   })
-  const courses: LearningProfileCourse[] = []
-  for (let offset = 0; offset < enrollments.length; offset += 4) {
-    const batch = enrollments.slice(offset, offset + 4)
-    const results = await Promise.allSettled(batch.map(({ course }) => getCourseStudy(course.id)))
-    results.forEach((result, index) => courses.push({
-      enrollment: batch[index],
-      study: result.status === 'fulfilled' ? result.value : null,
-      error: result.status === 'rejected' ? getErrorMessage(result.reason) : null,
-    }))
-  }
+  const courses: LearningProfileCourse[] = new Array(enrollments.length)
+  let nextIndex = 0
+  await Promise.all(Array.from({ length: Math.min(4, enrollments.length) }, async () => {
+    while (nextIndex < enrollments.length) {
+      const index = nextIndex++
+      const enrollment = enrollments[index]
+      try {
+        courses[index] = { enrollment, study: await getCourseStudy(enrollment.course.id), error: null }
+      } catch (error) {
+        courses[index] = { enrollment, study: null, error: getErrorMessage(error) }
+      }
+    }
+  }))
   return courses
 }

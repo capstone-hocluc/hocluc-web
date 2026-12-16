@@ -126,6 +126,11 @@ function LearningProfile({ onNavigate }: LearningProfileProps) {
             <section aria-label="Khóa học của bạn" className="min-w-0">{courseList()}</section>
             {courses.status === 'ready' && items.length > 0 && <CourseDistribution courses={items} />}
           </div>
+          {courses.status === 'loading' && <Card as="section" className="space-y-2 rounded-3xl p-4">
+            <h2 className="text-lg font-bold text-text-heading">Tiến bộ học tập</h2>
+            <p role="status" className="text-sm text-text-secondary">Đang tải kết quả học tập…</p>
+            <Skeleton className="h-10 rounded-xl" />
+          </Card>}
           {courses.status === 'ready' && <CourseLearningAnalytics courses={items} onNavigate={onNavigate} onRetry={courses.reload} />}
           <section ref={assessmentRef} aria-label="Năng lực và luyện đề" className="space-y-4 pt-4">
           <div><h2 className="text-xl font-bold text-primary-text">Đánh giá năng lực và luyện đề</h2><p className="mt-1 text-sm text-text-body">Theo dõi năng lực tổng hợp theo khóa và tiếp tục làm đề miễn phí.</p></div>

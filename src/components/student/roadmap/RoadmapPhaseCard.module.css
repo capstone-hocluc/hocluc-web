@@ -39,3 +39,28 @@
 .chevronOpen {
   transform: rotate(180deg);
 }
+.phaseButton {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 12px;
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.phaseButton:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 3px;
+}
+
+.number {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 14px;
+  background: var(--color-surface-brand);
+  color: var(--color-primary-text);
+  font-weight: 700;
+}

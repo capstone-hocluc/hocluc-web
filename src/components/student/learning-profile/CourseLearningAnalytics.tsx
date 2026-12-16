@@ -1,17 +1,17 @@
 import { formatTimeSpent } from '../../../lib/formatTimeSpent'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { usePageResource } from '../../../hooks/usePageResource'
 import type { QuizAttemptSummary } from '../../../services/assessmentService'
-import { getLearningCourseQuizCatalog, getLearningQuizHistory, type LearningCourseQuiz, type LearningProfileCourse, type LearningQuizAttempt } from '../../../services/learningProfileService'
+import { getLearningCourseQuizzes, getLearningCourseQuizCatalog, getLearningQuizHistory, type LearningCourseQuiz, type LearningProfileCourse, type LearningQuizAttempt } from '../../../services/learningProfileService'
 import { formatDateTime } from '../../../lib/courseFormat'
 import { quizTypeLabel } from '../../../lib/quiz-types'
+import { getErrorMessage } from '../../../lib/errors'
 import { studentRoutes } from '../../../lib/studentRoutes'
 import type { ProfileNavigate } from './LearningCoursePanel'
 import Card, { CardTitle } from '../../ui/Card'
 import Button from '../../ui/Button'
 import DropdownField from '../../ui/DropdownField'
 import Notice from '../../ui/Notice'
-import MascotState from '../../common/MascotState'
 import surface from './LearningAnalyticsSurface.module.css'
 
 const MODES = [
@@ -34,25 +34,80 @@ function attemptTime(attempt: QuizAttemptSummary) {
 export default function CourseLearningAnalytics({ courses, onNavigate, onRetry }: {
   courses: LearningProfileCourse[]; onNavigate: ProfileNavigate; onRetry: () => void
 }) {
-  const results = usePageResource(async () => {
-    const catalog = await getLearningCourseQuizCatalog(courses)
-    const history = await getLearningQuizHistory(catalog.quizzes)
-    return { ...catalog, history }
-  }, [courses])
-  if (results.status === 'loading') return null
-  if (results.status !== 'ready' || !results.data) return <Notice tone="warning">Không thể tải tiến bộ học tập. <Button size="sm" appearance="ghost" onClick={results.reload}>Thử lại</Button></Notice>
-  const { quizzes, failures, history } = results.data
-  const graded = history.attempts.filter(attempt => attempt.status === 'GRADED' && typeof attempt.percentage === 'number' && Number.isFinite(attempt.percentage))
-  if (!graded.length) return failures.length || history.failures.length
-    ? <Notice tone="warning">Chưa tải được đầy đủ kết quả học tập. <Button size="sm" appearance="ghost" onClick={results.reload}>Thử lại</Button></Notice>
-    : null
-  return <AnalyticsContent courses={courses} quizzes={quizzes} attempts={graded} onNavigate={onNavigate}
-    warning={!!(failures.length || history.failures.length)} onRetry={results.reload} />
+  const [courseId, setCourseId] = useState(() => {
+    const requested = new URLSearchParams(window.location.search).get('resultCourse')
+    if (courses.some(item => item.enrollment.course.id === requested)) return requested!
+    const withResults = getLearningCourseQuizzes(courses).find(quiz => quiz.best != null || (quiz.attemptsUsed ?? 0) > 0)
+    return withResults?.courseId ?? courses[0]?.enrollment.course.id ?? ''
+  })
+  if (!courses.length) return null
+  const selectedId = courses.some(item => item.enrollment.course.id === courseId) ? courseId : courses[0].enrollment.course.id
+  return <SelectedCourseAnalytics key={selectedId} courses={courses} courseId={selectedId} onCourseChange={setCourseId}
+    onNavigate={onNavigate} onRetry={onRetry} />
 }
 
-function AnalyticsContent({ courses, quizzes: catalog, attempts, warning, onNavigate, onRetry }: {
+function SelectedCourseAnalytics({ courses, courseId, onCourseChange, onNavigate, onRetry }: {
+  courses: LearningProfileCourse[]; courseId: string; onCourseChange: (id: string) => void
+  onNavigate: ProfileNavigate; onRetry: () => void
+}) {
+  const generation = useRef(0)
+  useEffect(() => () => { generation.current++ }, [])
+  const [partial, setPartial] = useState<{
+    quizzes: LearningCourseQuiz[]
+    failures: { title: string; message: string }[]
+    history: { attempts: LearningQuizAttempt[]; failures: { quizId: string; title: string; message: string }[]; loaded: number }
+  } | null>(null)
+  const results = usePageResource(async () => {
+    const current = ++generation.current
+    const cancelled = () => current !== generation.current
+    setPartial(null)
+    const selected = courses.filter(item => item.enrollment.course.id === courseId)
+    const seen = new Set<string>()
+    const histories = new Map<number, { attempts: LearningQuizAttempt[]; failures: { quizId: string; title: string; message: string }[]; loaded: number }>()
+    const pending: Promise<void>[] = []
+    let catalog = { quizzes: [] as LearningCourseQuiz[], failures: [] as { title: string; message: string }[] }
+    const snapshot = () => ({
+      ...catalog,
+      history: {
+        attempts: [...histories.values()].flatMap(item => item.attempts),
+        failures: [...histories.values()].flatMap(item => item.failures),
+        loaded: [...histories.values()].reduce((sum, item) => sum + item.loaded, 0),
+      },
+    })
+    const receiveCatalog = (next: typeof catalog) => {
+      if (cancelled()) return
+      catalog = next
+      const newQuizzes = next.quizzes.filter(quiz => !seen.has(quiz.id))
+      newQuizzes.forEach(quiz => seen.add(quiz.id))
+      if (newQuizzes.length) {
+        const batchId = pending.length
+        const publish = (history: Awaited<ReturnType<typeof getLearningQuizHistory>>) => {
+          if (!cancelled()) {
+            histories.set(batchId, history)
+            setPartial(snapshot())
+          }
+        }
+        pending.push(getLearningQuizHistory(newQuizzes, publish, cancelled).then(publish).catch(error => {
+          publish({ attempts: [], loaded: 0, failures: newQuizzes.map(quiz => ({ quizId: quiz.id, title: quiz.title, message: getErrorMessage(error) })) })
+        }))
+      }
+      setPartial(snapshot())
+    }
+    await getLearningCourseQuizCatalog(selected, courses, receiveCatalog, cancelled)
+    await Promise.all(pending)
+    return snapshot()
+  }, [courseId, courses])
+  const data = results.status === 'ready' ? results.data : partial
+  const graded = (data?.history.attempts ?? []).filter(attempt => attempt.status === 'GRADED' && typeof attempt.percentage === 'number' && Number.isFinite(attempt.percentage))
+  return <AnalyticsContent courses={courses} courseId={courseId} onCourseChange={onCourseChange}
+    quizzes={data?.quizzes ?? []} attempts={graded} loading={results.status === 'loading'} onNavigate={onNavigate}
+    warning={results.status !== 'loading' && (!data || !!(data.failures.length || data.history.failures.length))}
+    onRetry={() => { results.reload(); if (!courses.find(item => item.enrollment.course.id === courseId)?.study) onRetry() }} />
+}
+
+function AnalyticsContent({ courses, courseId, onCourseChange, quizzes: catalog, attempts, loading, warning, onNavigate, onRetry }: {
   courses: LearningProfileCourse[]; quizzes: LearningCourseQuiz[]; attempts: LearningQuizAttempt[];
-  warning: boolean; onNavigate: ProfileNavigate; onRetry: () => void
+  courseId: string; onCourseChange: (id: string) => void; loading: boolean; warning: boolean; onNavigate: ProfileNavigate; onRetry: () => void
 }) {
   const [filters, setFilters] = useState(() => {
     const query = new URLSearchParams(window.location.search)
@@ -67,9 +122,7 @@ function AnalyticsContent({ courses, quizzes: catalog, attempts, warning, onNavi
     }
   }, [])
   const availableCourses = courses
-  const courseWithResults = courses.find(item => catalog.some(quiz => quiz.courseId === item.enrollment.course.id && attempts.some(attempt => attempt.quizId === quiz.id)))
-  const course = availableCourses.find(item => item.enrollment.course.id === filters.course) ?? courseWithResults ?? availableCourses[0]
-  const courseId = course?.enrollment.course.id ?? ''
+  const course = availableCourses.find(item => item.enrollment.course.id === courseId)
   const quizzes = catalog.filter(quiz => quiz.courseId === courseId)
   const types = [...new Set(quizzes.map(quiz => quiz.type).filter(Boolean))]
   const type = types.includes(filters.type) ? filters.type : 'ALL'
@@ -88,6 +141,7 @@ function AnalyticsContent({ courses, quizzes: catalog, attempts, warning, onNavi
       else query.delete(name)
     }
     window.history.replaceState(window.history.state, '', `${window.location.pathname}?${query}${window.location.hash}`)
+    if (changes.course) onCourseChange(changes.course)
   }
   return <Card as="section" aria-label="Theo dõi kết quả khóa học" className={`${surface.panel} min-w-0 space-y-3 rounded-3xl p-4`}>
       <div className="flex flex-wrap items-center justify-between gap-2"><div><CardTitle className="mb-1 text-lg">Tiến bộ học tập</CardTitle><p className="text-xs text-text-body">Theo dõi tiến độ học tập của bạn qua các bài kiểm tra.</p></div>
@@ -99,8 +153,10 @@ function AnalyticsContent({ courses, quizzes: catalog, attempts, warning, onNavi
         <Filter label="Bài kiểm tra"><DropdownField triggerClassName={surface.outline} ariaLabel="Chọn bài kiểm tra xem biểu đồ" value={filteredQuizzes.length ? quizId : null} options={[...(filteredQuizzes.length ? [{ id: 'ALL', label: type === 'ALL' ? 'Tất cả bài trong khóa' : 'Tất cả bài trong loại đã chọn' }] : []), ...filteredQuizzes.map(item => ({ id: item.id, label: item.title }))]} onChange={value => update({ quiz: value ?? 'ALL' })} isSearchable isDisabled={!filteredQuizzes.length} placeholder="Chưa có bài kiểm tra" /></Filter>
       </div>
       {warning && <Notice tone="warning">Một số nội dung hoặc lịch sử chưa tải được. Kết quả có thể chưa đầy đủ.<Button appearance="ghost" size="sm" onClick={onRetry}>Thử lại</Button></Notice>}
-      {selectedQuizzes.length ? <QuizAttemptHistory attempts={attempts.filter(attempt => selectedQuizzes.some(item => item.id === attempt.quizId))} aggregate={!quiz} courseId={courseId} onNavigate={onNavigate} />
-        : <MascotState imageSrc="/mascot/03.png" className={`${surface.soft} min-h-0 p-3 [&>img]:size-16`} title={course && !course.study ? 'Chưa tải được nội dung khóa để chọn bài kiểm tra.' : 'Chưa có bài kiểm tra phù hợp để theo dõi điểm.'} />}
+      {loading && attempts.length > 0 && <p role="status" className="text-xs text-text-secondary">Đang cập nhật thêm kết quả…</p>}
+      {loading && !attempts.length ? <p role="status" className="rounded-xl bg-surface-brand px-4 py-3 text-sm text-text-secondary">Đang tải kết quả học tập…</p>
+        : selectedQuizzes.length ? <QuizAttemptHistory attempts={attempts.filter(attempt => selectedQuizzes.some(item => item.id === attempt.quizId))} aggregate={!quiz} courseId={courseId} onNavigate={onNavigate} />
+        : <p className="rounded-xl bg-surface-brand px-4 py-3 text-sm text-text-secondary">{course && !course.study ? 'Chưa tải được nội dung khóa học.' : 'Chưa có bài kiểm tra phù hợp để theo dõi điểm.'}</p>}
   </Card>
 }
 
