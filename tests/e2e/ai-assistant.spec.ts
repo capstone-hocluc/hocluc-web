@@ -4377,6 +4377,70 @@ test('a question that lands after the ones that follow it goes back to its place
   ])
 })
 
+test('a late question goes before the passage the next question opens, and a late member of a passage stays inside it', async ({ page }) => {
+  const grouped = (id: string, position: number, text: string): DraftItem => ({
+    ...item('conv-9', id, position, text),
+    groupKey: 'P2-G1',
+    question: { ...question(text), passage: 'Một bể nước được bơm đầy trong 3 giờ.' },
+  })
+  const grid = () => choiceGrid('Đáp án đúng', 'Đáp án sai', 'Đáp án gần đúng', 'Không xác định')
+  await installAiFixture(page, 'MANAGER', {
+    conversations: [savedExam],
+    drafts: {
+      'conv-9': {
+        draft: { id: 'draft-conv-9', conversationId: 'conv-9', name: savedExam.title, examFormat: 'VACT_2025', status: 'DRAFT' },
+        items: [
+          item('conv-9', 'item-1', 1, 'Tính 2 cộng 2.'),
+          item('conv-9', 'item-2', 2, 'Tính 3 cộng 3.'),
+          grouped('item-3', 3, 'Mỗi giờ bơm được mấy phần bể?'),
+          grouped('item-4', 4, 'Sau 2 giờ bể đầy mấy phần?'),
+          grouped('item-5', 5, 'Bơm hai vòi thì mất mấy giờ?'),
+        ],
+      },
+    },
+    documents: {
+      'conv-9': {
+        mode: 'FREE',
+        version: 4,
+        updatedAt: stamp,
+        content: {
+          type: 'doc',
+          attrs: { deliveredItems: ['item-1', 'item-3', 'item-5'] },
+          content: [
+            heading(1, 'ĐỀ KIỂM TRA TOÁN 10'),
+            { type: 'heading', attrs: { level: 2, examPart: 'P2' }, content: [run('TOÁN HỌC')] },
+            { type: 'paragraph', attrs: { examItem: 'item-1' }, content: [run('Câu 1. ', 'bold'), run('Tính 2 cộng 2.')] },
+            grid(),
+            { type: 'paragraph', attrs: { examGroup: 'P2-G1' }, content: [run('Dựa vào thông tin dưới đây để trả lời câu 2–3', 'bold')] },
+            paragraph(run('Một bể nước được bơm đầy trong 3 giờ.')),
+            { type: 'paragraph', attrs: { examItem: 'item-3' }, content: [run('Câu 2. ', 'bold'), run('Mỗi giờ bơm được mấy phần bể?')] },
+            grid(),
+            { type: 'paragraph', attrs: { examItem: 'item-5' }, content: [run('Câu 3. ', 'bold'), run('Bơm hai vòi thì mất mấy giờ?')] },
+            grid(),
+            paragraph(run('--- HẾT ---', 'bold')),
+          ],
+        },
+      },
+    },
+  })
+  await openSavedDocument(page, 'Tính 3 cộng 3.')
+
+  const sheet = docEditor(page)
+  await expect(questionLines(sheet)).toHaveText([
+    'Câu 1. Tính 2 cộng 2.',
+    'Câu 2. Tính 3 cộng 3.',
+    'Câu 3. Mỗi giờ bơm được mấy phần bể?',
+    'Câu 4. Sau 2 giờ bể đầy mấy phần?',
+    'Câu 5. Bơm hai vòi thì mất mấy giờ?',
+  ])
+  const blocks = await sheetBlocks(sheet)
+  // Câu 2 stands before the passage, not between it and its questions; the passage names its questions again.
+  const lead = blocks.indexOf('Dựa vào thông tin dưới đây để trả lời câu 3–5')
+  expect(lead).toBe(blocks.indexOf('Câu 2. Tính 3 cộng 3.') + 2)
+  expect(blocks[lead + 1]).toBe('Một bể nước được bơm đầy trong 3 giờ.')
+  expect(blocks[lead + 2]).toBe('Câu 3. Mỗi giờ bơm được mấy phần bể?')
+})
+
 test('a sheet printing one number twice is numbered again in order when the assistant says so', async ({ page }) => {
   const twice = tiptapDoc(
     heading(1, 'ĐỀ KIỂM TRA TOÁN 10'),
