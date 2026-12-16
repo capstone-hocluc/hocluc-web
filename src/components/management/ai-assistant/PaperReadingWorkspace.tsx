@@ -75,6 +75,8 @@ interface PaperReadingWorkspaceProps {
   onReading: (turn: ReadingTurn | null) => void
   /** Dialogs and sheets of the workspace (the list of exams, the chat on a narrow screen). */
   children?: ReactNode
+  /** The signed-in person's menu in the header. */
+  account?: ReactNode
 }
 
 export default function PaperReadingWorkspace({
@@ -96,6 +98,7 @@ export default function PaperReadingWorkspace({
   labellingBlocker,
   onReading,
   children,
+  account,
 }: PaperReadingWorkspaceProps) {
   const { reading, error, view, streaming, busy } = usePaperReading(source.id, source.status)
   const [outlineOpen, setOutlineOpen] = useState(true)
@@ -229,6 +232,7 @@ export default function PaperReadingWorkspace({
           outlineOpen={outlineOpen || outlineSheet}
           onToggleOutline={toggleOutline}
           onNew={onNew}
+          account={account}
           actions={
             onLabel && view.status === 'DONE' ? (
               <Button size="sm" onClick={onLabel}>

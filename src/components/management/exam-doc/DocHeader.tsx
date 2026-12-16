@@ -23,6 +23,8 @@ interface DocHeaderProps {
   variant?: 'compose' | 'paper'
   /** Buttons for the open paper, before the panel toggles. */
   actions?: ReactNode
+  /** The signed-in person's menu, last on the right. */
+  account?: ReactNode
 }
 
 /** Editor header: back link, logo, title with save state, the menubar, and the panel toggles. */
@@ -41,6 +43,7 @@ export default function DocHeader({
   onSave,
   variant = 'compose',
   actions,
+  account,
 }: DocHeaderProps) {
   const paper = variant === 'paper'
   const { saveState, saveError, loading } = useExamDoc()
@@ -100,6 +103,7 @@ export default function DocHeader({
     >
       {actions}
       <AiToggleButton pressed={chatOpen} onToggle={onToggleChat} />
+      {account && <div className="ml-1.5 hidden md:block">{account}</div>}
     </DocHeaderFrame>
   )
 }

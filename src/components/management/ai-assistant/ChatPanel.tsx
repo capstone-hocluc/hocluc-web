@@ -198,9 +198,9 @@ export default function ChatPanel({
         )}
       >
         <header className="flex h-12 shrink-0 items-center gap-2 pr-2 pl-3.5">
-          <HocLucAiMark className="size-5 shrink-0" />
-          <h2 className="min-w-0 truncate text-[15px] font-semibold text-text-primary">
-            Trợ lý AI soạn đề
+          <HocLucAiMark className="size-6 shrink-0" />
+          <h2 className="min-w-0 truncate text-base font-semibold text-text-primary">
+            Trợ lý AI
           </h2>
           <div className="ml-auto flex shrink-0 items-center">
             <button

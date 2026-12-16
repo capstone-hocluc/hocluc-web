@@ -105,6 +105,7 @@ export default function AiAssistantScreen({
   backLabel,
   canImport = false,
   onOpenExam,
+  account,
 }: {
   onBack: () => void
   backHref: string
@@ -113,6 +114,8 @@ export default function AiAssistantScreen({
   canImport?: boolean
   /** Opens a mock exam of the console in its editor; with it the left panel lists them under "Đề thi". */
   onOpenExam?: (id: string) => void
+  /** The signed-in person's menu, on the right of the header as in the console. */
+  account?: ReactNode
 }) {
   const bankPapers = useBankPapers(true)
   const ai = useAiAssistant(bankPapers, canImport ? (conversationId, paper) => void loadPaper(conversationId, paper) : undefined)
@@ -968,6 +971,7 @@ export default function AiAssistantScreen({
         backLabel={backLabel}
         onNew={startNew}
         onClose={() => setViewingId(null)}
+        account={account}
         renderTree={renderTree}
         chatOpen={chatOpen || chatSheet}
         onToggleChat={toggleChat}
@@ -1024,6 +1028,7 @@ export default function AiAssistantScreen({
           onToggleOutline={toggleOutline}
           onNew={startNew}
           onSave={canSave ? openSave : undefined}
+          account={account}
           actions={
             <>
               {quizStatus && (

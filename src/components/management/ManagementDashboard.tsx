@@ -28,6 +28,7 @@ import { AdminAuditLog, MentorSolutionQueue } from './role-screens'
 import QuizConsoleScreen from './quiz/QuizConsoleScreen'
 import QuestionBankScreen from './question-bank/QuestionBankScreen'
 import AiAssistantWorkspace from './ai-assistant/AiAssistantWorkspace'
+import { UserProfileButton } from '../console/layout/user-profile'
 import AiSettingsScreen from './ai-settings/AiSettingsScreen'
 import SePaySettingsScreen from './system-settings/SePaySettingsScreen'
 import EmailSettingsScreen from './system-settings/EmailSettingsScreen'
@@ -305,6 +306,9 @@ function ManagementDashboard({
           canAccessPage(role, 'mock-exams') && role !== 'TEACHER'
             ? (id) => onNavigate(`mock-exams-edit-${id}`)
             : undefined
+        }
+        account={
+          <UserProfileButton onOpenProfile={() => onNavigate('profile')} onLogout={onLogout} logoutLoading={logoutLoading} />
         }
       />
     )
