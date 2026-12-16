@@ -372,12 +372,15 @@ export default function AiAssistantScreen({
     if (changed) rewriteKey()
   }, [sheetEdits, activeId, draftPlaces, examDoc.loading, examDoc.mode, editor]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  /** An exam that has an answer key gets it written again from the sheet as it is now. */
-  function rewriteKey() {
+  /**
+   * An exam that has an answer key gets it written again from the sheet as it is now, a step of the run going on or,
+   * once a run ended, of its reply.
+   */
+  function rewriteKey(step: (label: string) => void = addRunStep) {
     if (!editor) return
     replaceCover(editor, ai.paper, 'refresh')
     const parts = keyParts(editor.state.doc)
-    if ((parts.table || parts.guide) && replaceAnswerKey(editor, ai.paper, solutionStyle, parts)) addRunStep('Cập nhật đáp án')
+    if ((parts.table || parts.guide) && replaceAnswerKey(editor, ai.paper, solutionStyle, parts)) step('Cập nhật đáp án')
   }
 
   // An assistant run that ended changed the exam there is: an exam with an answer key gets it written again once the
@@ -389,7 +392,7 @@ export default function AiAssistantScreen({
     const delivered = deliveredItems(editor.state)
     if (delivered && ai.paper.questions.some((question) => !delivered.has(question.id))) return
     keyRewrittenFor.current = ai.agentRunsEnded
-    rewriteKey()
+    rewriteKey(ai.addReplyStep)
   }, [ai.agentRunsEnded, ai.paper, ai.running, ai.draftLoading, examDoc.loading, examDoc.mode, editor]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // What the teacher asked the assistant to do to the answer key, done once the run's questions are on the sheet: it is

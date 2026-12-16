@@ -1494,6 +1494,21 @@ export function useAiAssistant(
     [updateRun]
   )
 
+  /** A step the page took after a run ended (its answer key written again), shown with that run's reply. */
+  const addReplyStep = useCallback(
+    (label: string) => {
+      const latest = [...messagesRef.current].reverse().find((message) => message.role === 'assistant' && !message.error)
+      if (!latest?.stages?.length) return
+      const step = { id: `step-${crypto.randomUUID()}`, label, state: 'done' as const }
+      updateMessages(
+        messagesRef.current.map((message) =>
+          message.id === latest.id ? { ...message, stages: addRunItem(latest.stages ?? [], step, Date.now()) } : message
+        )
+      )
+    },
+    [updateMessages]
+  )
+
   /**
    * A turn the page answers itself (a piece of the sheet rewritten, which the server keeps no message of): the teacher's
    * words under the piece they quoted, and a reply that says `waiting` until `settle` gives its words. Only this page
@@ -1936,6 +1951,7 @@ export function useAiAssistant(
     chooseSubject,
     answerReadingPermission,
     addRunStep,
+    addReplyStep,
     addPageTurn,
     cancel,
     ensureConversation,

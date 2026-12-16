@@ -5283,3 +5283,37 @@ test('the words being written never straddle two sheets: they move to the next s
   }
   expect(moved, 'the live words reached the next sheet').toBe(true)
 })
+
+test('an exam with an answer key gets it written again for the questions the assistant adds later', async ({ page }) => {
+  const added = item(savedExam.id, 'item-added', 1, 'Tìm tập xác định của hàm số y bằng căn x.', { passed: true })
+  const options: AiFixtureOptions = {
+    ...assistantOnExam(
+      [['item', { stage: 'write', status: 'saved', itemId: added.id, section: 'P2', position: 1, source: 'AI', question: added.question, check: added.checkResult }]],
+      { status: 'DONE', reply: 'Mình đã thêm 1 câu và viết đáp án.', answerKey: { action: 'write', guide: true } }
+    ),
+    agentItems: [added],
+  }
+  await installAiFixture(page, 'MANAGER', options)
+  await openSavedExam(page)
+  const sheet = docEditor(page)
+  const message = page.getByRole('textbox', { name: 'Tin nhắn cho trợ lý AI' })
+  await message.fill('thêm 1 câu hàm số rồi viết đáp án')
+  await page.getByRole('button', { name: 'Gửi tin nhắn' }).click()
+  await expect(page.getByText('Mình đã thêm 1 câu và viết đáp án.')).toBeVisible({ timeout: 15_000 })
+  await expect(sheet.getByRole('heading', { name: 'HƯỚNG DẪN GIẢI', exact: true })).toHaveCount(1)
+
+  // The next run only adds a question: the key it did not ask about still follows it.
+  const second = item(savedExam.id, 'item-added-2', 2, 'Tính đạo hàm của x mũ 3.', { passed: true })
+  options.agentItems = [second]
+  options.agentEvents = [['item', { stage: 'write', status: 'saved', itemId: second.id, section: 'P2', position: 2, source: 'AI', question: second.question, check: second.checkResult }]]
+  options.agentEnd = { status: 'DONE', reply: 'Mình đã thêm 1 câu đạo hàm.' }
+  await message.fill('thêm 1 câu đạo hàm')
+  await page.getByRole('button', { name: 'Gửi tin nhắn' }).click()
+  await expect(page.getByText('Mình đã thêm 1 câu đạo hàm.')).toBeVisible({ timeout: 15_000 })
+  await expect.poll(() => sheetBlocks(sheet)).toEqual(expect.arrayContaining(['Câu 5. Chọn A.', 'Câu 6. Chọn A.']))
+  // Writing it again is a step of that reply.
+  const steps = page.locator('details[data-slot="aui_chain-of-thought"]').last()
+  await steps.locator(':scope > summary').click()
+  await steps.locator('[data-slot="reasoning-trigger"]').last().click()
+  await expect(steps).toContainText('Cập nhật đáp án')
+})
