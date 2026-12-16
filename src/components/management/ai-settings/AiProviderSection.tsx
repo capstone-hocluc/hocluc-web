@@ -3,6 +3,7 @@ import ConfirmDialog from '../../console/confirm-dialog'
 import Notice from '../../console/notice'
 import { useAiSettings } from '../../../hooks/useAiSettings'
 import AiSettingsSkeleton from './AiSettingsSkeleton'
+import AiWorkersStatus from './AiWorkersStatus'
 import ProviderTable from './ProviderTable'
 
 export default function AiProviderSection() {
@@ -19,6 +20,7 @@ export default function AiProviderSection() {
         </Notice>
       )}
       {state.statusError && <Notice tone="warning">{state.statusError}</Notice>}
+      <AiWorkersStatus />
       <ProviderTable state={state} onDisable={() => setConfirmingDisable(true)} />
       {confirmingDisable && (
         <ConfirmDialog
