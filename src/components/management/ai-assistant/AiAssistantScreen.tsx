@@ -521,8 +521,8 @@ export default function AiAssistantScreen({
   // The runtime is made by AssistantChatProvider (it follows the run on its own); the page reaches its composer here.
   const chatRuntime = useRef<AssistantRuntime | null>(null)
   const composerOf = () => chatRuntime.current?.thread.composer ?? null
-  // The questions the save takes, while its dialog is open.
-  const [saveDialog, setSaveDialog] = useState<string[] | null>(null)
+  // The questions the save takes, while its dialog is open, with the numbers they print as.
+  const [saveDialog, setSaveDialog] = useState<{ items: string[]; numberOf: Map<string, number> } | null>(null)
   const canSave = (quizAccess.canWrite || bankAllowed) && writtenQuestions.length > 0
   // Where the quiz made from the exam stands with students, as its status is now.
   const quizStatus = savedQuizStatus(ai.activeConversation?.savedQuizStatus)
@@ -530,21 +530,27 @@ export default function AiAssistantScreen({
 
   /**
    * The written questions a quiz made from the exam takes, in order: on the free document those its sheet holds now (a
-   * question taken off the sheet stays in the draft), on the question cards those the draft keeps.
+   * question taken off the sheet stays in the draft), on the question cards those the draft keeps. Each with the number
+   * it prints as: on the free document the sheet's, since the draft still counts the questions taken off it.
    */
-  function quizItems(): string[] {
+  function quizItems(): { items: string[]; numberOf: Map<string, number> } {
     if (examDoc.mode === 'FREE' && editor) {
       const written = new Set(writtenQuestions.map((question) => question.id))
-      const onSheet = sheetQuestions(editor.state.doc).flatMap((question) => question.itemId ?? [])
-      return [...new Set(onSheet)].filter((id) => written.has(id))
+      const printed = new Map<string, number>()
+      for (const question of sheetQuestions(editor.state.doc)) {
+        if (question.itemId && written.has(question.itemId) && !printed.has(question.itemId)) {
+          printed.set(question.itemId, question.number)
+        }
+      }
+      return { items: [...printed.keys()], numberOf: printed }
     }
-    return writtenQuestions.filter((question) => question.kept).map((question) => question.id)
+    return { items: writtenQuestions.filter((question) => question.kept).map((question) => question.id), numberOf }
   }
 
   function openSave() {
-    const items = quizItems()
-    if (items.length === 0) showErrorToast('Trang đề không còn câu nào do AI soạn để lưu.')
-    else setSaveDialog(items)
+    const save = quizItems()
+    if (save.items.length === 0) showErrorToast('Trang đề không còn câu nào do AI soạn để lưu.')
+    else setSaveDialog(save)
   }
 
   const saveOneToBank = useCallback(
@@ -1211,9 +1217,9 @@ export default function AiAssistantScreen({
           <SaveExamDialog
             conversationId={ai.activeId}
             title={ai.activeConversation?.title ?? ''}
-            itemIds={saveDialog}
+            itemIds={saveDialog.items}
             questions={writtenQuestions}
-            numberOf={numberOf}
+            numberOf={saveDialog.numberOf}
             bank={bankAllowed ? bank : null}
             canMakeQuiz={quizAccess.canWrite}
             role={quizAccess.role}
