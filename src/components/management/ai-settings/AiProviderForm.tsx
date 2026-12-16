@@ -127,6 +127,15 @@ export default function AiProviderForm({
           disabled={disabled}
           onChange={(value) => onChange('secondReviewModel', value)}
         />
+        <ModelField
+          label="Model đọc đề ảnh (xem trước)"
+          value={form.photoPreviewModel}
+          saved={isSaved('photoPreviewModel')}
+          models={models}
+          optional
+          disabled={disabled}
+          onChange={(value) => onChange('photoPreviewModel', value)}
+        />
       </div>
       {modelsError && <Notice tone="danger">{modelsError}</Notice>}
       <div className="flex flex-wrap items-center gap-3">
