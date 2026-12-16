@@ -293,6 +293,8 @@ interface AiFixtureOptions {
   /** What the assistant's run streams before its end, and its end. */
   agentEvents?: [string, unknown][]
   agentEnd?: Record<string, unknown>
+  /** The assistant's run fails with this error instead of ending. */
+  agentError?: Record<string, unknown>
   /** The questions the assistant's run adds to the draft. */
   agentItems?: DraftItem[]
   /** What the server understood each compose request to ask for (the first run is 1), kept on the draft as its config. */
@@ -712,7 +714,7 @@ async function installAiFixture(page: Page, role: UserRole = 'MANAGER', options:
                 : state.mode === 'revise' && state.revised
                   ? reviseStream(state.revised)
                   : state.mode === 'agent'
-                    ? sse(...(options.agentEvents ?? []), ['end', options.agentEnd ?? { status: 'DONE' }])
+                    ? sse(...(options.agentEvents ?? []), options.agentError ? ['error', options.agentError] : ['end', options.agentEnd ?? { status: 'DONE' }])
                   : composeStream(conversationId, options.planNotes, state.composeRuns)
       return route.fulfill({ status: 200, contentType: 'text/event-stream', body })
     }
@@ -2000,12 +2002,12 @@ test('a compose run in the free document writes each question under its own part
   }
   // Under their part's heading, written with them; a part without questions gets no heading.
   const blocks = await sheetBlocks(sheet)
-  const part = blocks.indexOf('PHẦN 2. TOÁN HỌC')
+  const part = blocks.indexOf('TOÁN HỌC')
   expect(part).toBeGreaterThan(-1)
   expect(blocks[part + 1]).toBe('Câu 1. Tính giá trị của biểu thức x cộng 1.')
   expect(blocks[part + 3]).toBe('Câu 2. Rút gọn biểu thức hai x trừ x.')
   expect(blocks[part + 5]).toBe('--- HẾT ---')
-  expect(blocks).not.toContain('PHẦN 3. TƯ DUY KHOA HỌC')
+  expect(blocks).not.toContain('TƯ DUY KHOA HỌC')
   // Only the answer key follows the end line.
   expect(blocks.slice(part + 6)).toContain('BẢNG ĐÁP ÁN')
 
@@ -2435,7 +2437,7 @@ test('a question the AI could not write keeps its place and number on the sheet,
 
   await expect(questionLines(docEditor(page))).toHaveText([
     'Câu 1. Tính giá trị của biểu thức x cộng 1.',
-    'Câu 2. ⚠ CHƯA SOẠN ĐƯỢC CÂU NÀY (mất kết nối tới mô hình AI). Nhắn "Sửa câu" kèm số câu này để trợ lý soạn lại.',
+    'Câu 2. ⚠ Chưa soạn được câu này.',
     'Câu 3. Tìm x biết 2x bằng 6.',
   ])
   // It has no options to print: the next question follows its line.
@@ -2599,6 +2601,28 @@ test('the assistant takes a question off the open exam without asking first, and
   await sheet.locator(':scope > p', { hasText: EXAM_STEMS[0] }).click()
   await page.keyboard.press('Control+z')
   await expect(questionLines(sheet)).toHaveCount(EXAM_STEMS.length)
+})
+
+test('a run that left questions unwritten offers to write them, and the offer sends that request', async ({ page }) => {
+  const { state } = await installAiFixture(page, 'MANAGER', {
+    ...assistantOnExam([], { status: 'DONE' }),
+    agentError: {
+      message: 'mô hình AI lỗi 3 lần liền (mất kết nối tới mô hình AI), các câu chưa soạn được đã được đánh dấu trên đề',
+      suggestions: ['Soạn tiếp các câu chưa soạn được'],
+    },
+  })
+  await openSavedExam(page)
+
+  await page.getByRole('textbox', { name: 'Tin nhắn cho trợ lý AI' }).fill('thêm 5 câu')
+  await page.getByRole('button', { name: 'Gửi tin nhắn' }).click()
+
+  await expect(replyError(page)).toBeVisible({ timeout: 15_000 })
+  const offer = page.getByRole('button', { name: 'Soạn tiếp các câu chưa soạn được' })
+  await expect(offer).toBeVisible()
+  const posts = messagePosts(state).length
+  await offer.click()
+  await expect.poll(() => messagePosts(state).length).toBe(posts + 1)
+  expect(messagePosts(state).at(-1)?.body).toMatchObject({ content: 'Soạn tiếp các câu chưa soạn được' })
 })
 
 test('the assistant adds the exam header and fills its time line, and Ctrl+Z takes the change back', async ({ page }) => {
@@ -4311,6 +4335,69 @@ test('reopening a document writes in only the draft questions it has never recei
     version: 4,
     content: { attrs: { deliveredItems: ['item-1', 'item-2', 'item-3'] } },
   })
+})
+
+test('a question that lands after the ones that follow it goes back to its place, and the sheet numbers them again', async ({ page }) => {
+  // Câu 3 landed first (a run tried question 2 again at its end) and was printed with the number it had then.
+  await installAiFixture(page, 'MANAGER', {
+    conversations: [savedExam],
+    drafts: {
+      'conv-9': {
+        draft: { id: 'draft-conv-9', conversationId: 'conv-9', name: savedExam.title, examFormat: 'VACT_2025', status: 'DRAFT' },
+        items: [...seededItems('conv-9'), item('conv-9', 'item-3', 3, 'Tìm x biết 2x bằng 6.')],
+      },
+    },
+    documents: {
+      'conv-9': {
+        mode: 'FREE',
+        version: 4,
+        updatedAt: stamp,
+        content: {
+          type: 'doc',
+          attrs: { deliveredItems: ['item-1', 'item-3'] },
+          content: [
+            heading(1, 'ĐỀ KIỂM TRA TOÁN 10'),
+            { type: 'heading', attrs: { level: 2, examPart: 'P2' }, content: [run('TOÁN HỌC')] },
+            { type: 'paragraph', attrs: { examItem: 'item-1' }, content: [run('Câu 1. ', 'bold'), run('Tính giá trị của biểu thức x cộng 1.')] },
+            choiceGrid('Đáp án đúng', 'Đáp án sai', 'Đáp án gần đúng', 'Không xác định'),
+            { type: 'paragraph', attrs: { examItem: 'item-3' }, content: [run('Câu 2. ', 'bold'), run('Tìm x biết 2x bằng 6.')] },
+            choiceGrid('Đáp án đúng', 'Đáp án sai', 'Đáp án gần đúng', 'Không xác định'),
+            paragraph(run('--- HẾT ---', 'bold')),
+          ],
+        },
+      },
+    },
+  })
+  await openSavedDocument(page, 'Rút gọn biểu thức hai x trừ x.')
+
+  await expect(questionLines(docEditor(page))).toHaveText([
+    'Câu 1. Tính giá trị của biểu thức x cộng 1.',
+    'Câu 2. Rút gọn biểu thức hai x trừ x.',
+    'Câu 3. Tìm x biết 2x bằng 6.',
+  ])
+})
+
+test('a sheet printing one number twice is numbered again in order when the assistant says so', async ({ page }) => {
+  const twice = tiptapDoc(
+    heading(1, 'ĐỀ KIỂM TRA TOÁN 10'),
+    ...[1, 2, 2, 3].flatMap((number, index) => [
+      paragraph(run(`Câu ${number}. `, 'bold'), run(EXAM_STEMS[index])),
+      choiceGrid('0', '1', '2', '3'),
+    ]),
+    paragraph(run('--- HẾT ---', 'bold'))
+  )
+  await installAiFixture(page, 'MANAGER', {
+    ...assistantOnExam([['edit', { editId: 'edit-renumber', op: 'renumber' }]], { status: 'DONE', reply: 'Mình đã đánh số lại các câu.' }),
+    documents: { [savedExam.id]: { mode: 'FREE', content: twice, version: 3, updatedAt: stamp } },
+  })
+  await openSavedExam(page)
+  const sheet = docEditor(page)
+
+  await page.getByRole('textbox', { name: 'Tin nhắn cho trợ lý AI' }).fill('soạn tiếp')
+  await page.getByRole('button', { name: 'Gửi tin nhắn' }).click()
+
+  await expect(page.getByText('Mình đã đánh số lại các câu.')).toBeVisible({ timeout: 15_000 })
+  await expect(questionLines(sheet)).toHaveText(EXAM_STEMS.map((stem, index) => `Câu ${index + 1}. ${stem}`))
 })
 
 test('a question the teacher takes off the sheet is kept as received, so reopening does not write it back', async ({ page }) => {

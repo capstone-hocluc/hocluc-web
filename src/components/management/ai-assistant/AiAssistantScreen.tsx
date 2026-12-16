@@ -256,6 +256,10 @@ export default function AiAssistantScreen({
     if (fresh.length === 0) return
     const tr = editor.state.tr
     const partOrder = ai.paper.parts.map((part) => part.id)
+    const positions = new Map(ai.paper.questions.map((question) => [question.id, question.position]))
+    // A question written again after a failed try lands after the ones that follow it: it goes back to its place, and
+    // the sheet numbers its questions again (each was numbered from the draft as it stood when it landed).
+    let landedBefore = false
     for (const question of fresh) {
       const part = ai.paper.parts.find((item) => item.id === question.partId)
       if (part && findTagged(tr.doc, 'examPart', part.id) === null) {
@@ -268,9 +272,12 @@ export default function AiAssistantScreen({
       const nodes = questionsToBlocks(ai.paper, [question], { shownGroups, complete: isSoloGroup(question.groupId) }).map((block) =>
         editor.schema.nodeFromJSON(block)
       )
-      tr.insert(questionInsertPos(tr.doc, question.partId), nodes)
+      const later = (id: string) => (positions.get(id) ?? -Infinity) > question.position
+      const pos = questionInsertPos(tr.doc, question.partId, { later, group: question.groupId ?? null })
+      landedBefore ||= pos < questionInsertPos(tr.doc, question.partId)
+      tr.insert(pos, nodes)
     }
-    if (numberOnSheet.current) renumber(tr, draftPlaces)
+    if (numberOnSheet.current || landedBefore) renumber(tr, draftPlaces)
     // Each question's "Câu n." line marks it as written (see ExamTags): no doc attribute changes, which would draw the
     // whole sheet again for every question that lands.
     editor.view.dispatch(tr.setMeta('addToHistory', false))

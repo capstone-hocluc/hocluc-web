@@ -270,13 +270,10 @@ function eliminationsOf(value: Record<string, string> | null | undefined): Recor
 const FAILED_REASON = 'trợ lý AI chưa soạn được'
 
 /**
- * What the exam prints in place of a question the AI could not write: why, and how to get it written. It keeps its
- * number, so no question goes missing unnoticed.
+ * What the exam prints in place of a question the AI could not write. It keeps its number, so no question goes missing
+ * unnoticed; one short line, since a run that broke off leaves many: the chat says why once, and offers to write them.
  */
-export function failedPrompt(failure: string | null | undefined) {
-  const reason = failure?.trim() || FAILED_REASON
-  return `⚠ CHƯA SOẠN ĐƯỢC CÂU NÀY (${reason}). Nhắn "Sửa câu" kèm số câu này để trợ lý soạn lại.`
-}
+export const FAILED_PROMPT = '⚠ Chưa soạn được câu này.'
 
 /** The group id of a question's own passage (one that belongs to no shared group). */
 export const soloGroupId = (itemId: string) => `solo:${itemId}`
@@ -404,7 +401,7 @@ export function buildPaper(
       partId: item.sectionCode,
       groupId: item.groupKey ?? (groupMap.has(soloGroupId(item.id)) ? soloGroupId(item.id) : null),
       position: item.position ?? 0,
-      prompt: item.question.failed ? failedPrompt(item.question.failure) : (item.question.text ?? ''),
+      prompt: item.question.failed ? FAILED_PROMPT : (item.question.text ?? ''),
       passage: item.question.passage?.trim() ? item.question.passage : null,
       options: optionsOf(item),
       explanation: item.question.explanation ?? '',

@@ -894,6 +894,7 @@ export function useAiAssistant(
               createdAt: new Date().toISOString(),
               mode: current.mode,
               error: true,
+              ...(event.data.suggestions?.length ? { suggestions: event.data.suggestions } : {}),
             },
           ])
           void finishRun(event, activeIdRef.current ?? '')

@@ -368,11 +368,11 @@ function asksFollowUps(message: AiChatMessage | undefined, assistant: boolean): 
     message &&
       message.role === 'assistant' &&
       (message.mode === 'ask' || (assistant && message.mode === 'compose')) &&
-      !message.error &&
       !message.permission &&
       // A question to the teacher carries its answers under it.
       !message.asksTeacher &&
-      !/^(local|subject|error|summary)-/.test(message.id)
+      // A failed reply offers only what its run left to do (the questions it could not write), none asked for.
+      (message.error || /^(local|subject|error|summary)-/.test(message.id) ? Boolean(message.suggestions?.length) : true)
   )
 }
 

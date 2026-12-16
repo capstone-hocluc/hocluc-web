@@ -371,7 +371,13 @@ export type AiTextEdit = { editId: string } & (
 )
 
 /** A change the assistant made on the exam, for the page to make on the sheet. */
-export type AiSheetEdit = AiQuestionEdit | AiTextEdit
+/** The sheet printed one number for two questions: it numbers them 1, 2, 3… in sheet order. */
+export interface AiRenumberEdit {
+  editId: string
+  op: 'renumber'
+}
+
+export type AiSheetEdit = AiQuestionEdit | AiTextEdit | AiRenumberEdit
 
 /** What the assistant left for the teacher to agree to before it changes the exam. */
 /**
@@ -542,7 +548,8 @@ export type AiStreamEvent =
   /** The assistant changed the order of the exam: the page makes the same change on the sheet. */
   | { type: 'edit'; data: AiSheetEdit }
   /** `restored`: the run wrote nothing and the server put back the exam it replaced. */
-  | { type: 'error'; data: { message: string; code?: string; status?: number; restored?: boolean } }
+  /** `suggestions`: what the failed run offers to send next (writing the questions it left unwritten). */
+  | { type: 'error'; data: { message: string; code?: string; status?: number; restored?: boolean; suggestions?: string[] } }
 
 const BASE = '/api/v1/ai-assistant'
 const EVENT_TYPES = new Set(['stage', 'tool', 'slot', 'draft', 'text', 'item', 'rewrite', 'edit', 'answer', 'end', 'error'])
