@@ -317,10 +317,13 @@ function wholeFormat(config: Record<string, unknown> | null | undefined, written
 /**
  * The time of a full paper, and of an exam cut down from it at the same pace (60 of 120 questions: 75 minutes), as the
  * server gives it. An exam imitating a loaded paper keeps the full time: its length is that paper's, not the count's.
+ * A set of questions prints no time: it is not the format's paper, and the questions it grows by would leave a time
+ * written for its first ones wrong.
  */
-function examMinutes(config: Record<string, unknown> | null | undefined): number {
+function examMinutes(config: Record<string, unknown> | null | undefined, whole: boolean): number | null {
+  if (!whole) return null
   const count = config?.questionCount
-  return typeof count === 'number' && !config?.bankSourceId && wholeFormat(config)
+  return typeof count === 'number' && !config?.bankSourceId
     ? Math.ceil((FULL_MINUTES * Math.min(count, FULL_QUESTIONS)) / FULL_QUESTIONS)
     : FULL_MINUTES
 }
@@ -426,7 +429,7 @@ export function buildPaper(
   return {
     id: record?.id ?? 'draft',
     title: title || record?.name || 'Đề thi mới',
-    durationMinutes: examMinutes(record?.config),
+    durationMinutes: examMinutes(record?.config, whole),
     examFormat: format,
     whole,
     parts: smallSet ? parts.map(setPart) : parts,

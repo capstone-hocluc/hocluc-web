@@ -84,12 +84,13 @@ test('a whole exam gets its cover above the first part, in place of the time lin
   assert.ok(editor.state.doc.textBetween(0, editor.state.doc.content.size, ' ').includes('3 câu'))
 })
 
-test('a set of questions gets no cover', async () => {
+test('a set of questions gets no cover and no time line', async () => {
   const paper = format.buildPaper(record({ questionCount: 8, subjectIds: [] }), items, 'Đề')
+  assert.equal(paper.durationMinutes, null)
   const { editor, lines } = await sheet(paper)
   assert.equal(cover.replaceCover(editor, paper, 'write'), false)
   assert.equal(cover.replaceCover(editor, paper, 'refresh'), false)
-  assert.ok(lines().every((line) => !line.startsWith('cover:')))
+  assert.ok(lines().every((line) => !line.startsWith('cover:') && !line.startsWith('Thời gian làm bài')))
 })
 
 const half = (list) => format.buildPaper(record({ questionCount: 60, subjectIds: [] }), list, 'Đề')
