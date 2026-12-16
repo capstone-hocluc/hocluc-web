@@ -16,6 +16,7 @@ import { sourceOf } from './assistant-runtime'
 import ReadingPart from './ReadingPart'
 import ReadingPermissionCard from './ReadingPermissionCard'
 import ReviewQuestions from './ReviewQuestions'
+import AnswerOptions from './AnswerOptions'
 import { useChatActions, type ExamDownload } from './chat-actions'
 import type { ReadingPermissionPart } from './reading-permission'
 
@@ -190,6 +191,7 @@ const FileUI = makeAssistantDataUI({ name: 'file', render: FileCard })
 const ReadingUI = makeAssistantDataUI({ name: 'reading', render: ReadingPart })
 const ReadingPermissionUI = makeAssistantDataUI<ReadingPermissionPart>({ name: 'reading-permission', render: ReadingPermissionCard })
 const ReviewUI = makeAssistantDataUI({ name: 'review', render: ReviewQuestions })
+const AnswersUI = makeAssistantDataUI({ name: 'answers', render: AnswerOptions })
 
 /** Registers the reply's data parts with the thread; rendered once inside the chat's runtime. */
 export function ReplyDataUIs() {
@@ -202,6 +204,7 @@ export function ReplyDataUIs() {
       <ReadingUI />
       <ReadingPermissionUI />
       <ReviewUI />
+      <AnswersUI />
     </>
   )
 }

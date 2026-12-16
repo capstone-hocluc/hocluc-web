@@ -3821,6 +3821,45 @@ test('a reply whose actions are hidden leaves only the gap between messages befo
   expect(below!.y - (above!.y + above!.height)).toBeLessThanOrEqual(28)
 })
 
+test('a question to the teacher lists its answers under it, and keeps only the one picked', async ({ page }) => {
+  const saved: Conversation = { id: 'conv-9', title: 'Đề đã lưu', subjectId: 'category-1', mode: 'compose', createdAt: stamp, updatedAt: stamp }
+  await installAiFixture(page, 'MANAGER', {
+    conversations: [saved],
+    endless: true,
+    messages: {
+      'conv-9': [
+        { id: 'm1', conversationId: 'conv-9', role: 'USER', mode: 'compose', content: 'Soạn đề 120 câu đánh giá năng lực', createdAt: stamp },
+        {
+          id: 'm2',
+          conversationId: 'conv-9',
+          role: 'ASSISTANT',
+          mode: 'compose',
+          content: 'Thầy cô muốn soạn đề theo cấu trúc nào?',
+          createdAt: stamp,
+          asksTeacher: true,
+          suggestions: ['ĐGNL ĐHQG-HCM từ 2025', 'Để AI tự chọn'],
+        },
+      ],
+    },
+  })
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/console/manager/ai-assistant')
+
+  const chat = page.getByRole('complementary', { name: 'Trợ lý AI', exact: true })
+  const options = chat.getByRole('list', { name: 'Chọn câu trả lời' })
+  await expect(options.getByRole('button')).toHaveText(['ĐGNL ĐHQG-HCM từ 2025', 'Để AI tự chọn', 'Khác…'])
+  // The answers are under the question, not again above the composer.
+  await expect(chat.locator('.aui-thread-followup-suggestions')).toHaveCount(0)
+
+  await options.getByRole('button', { name: 'Khác…' }).click()
+  await expect(chat.getByRole('textbox', { name: 'Tin nhắn cho trợ lý AI' })).toBeFocused()
+
+  await options.getByRole('button', { name: 'Để AI tự chọn' }).click()
+  await expect(chat.locator('[data-role="user"]').last()).toContainText('Để AI tự chọn')
+  await expect(options).toHaveCount(0)
+  await expect(chat.getByLabel('Câu trả lời đã chọn')).toHaveText('Để AI tự chọn')
+})
+
 test('questions saved together land on the sheet one after another', async ({ page }) => {
   const together = [1, 2, 3].map((at) => item(savedExam.id, `item-together-${at}`, at, `Câu viết cùng lúc số ${at}.`, { passed: true }))
   await installAiFixture(page, 'MANAGER', { conversations: [savedExam], runningAfter: '41', liveItems: together })

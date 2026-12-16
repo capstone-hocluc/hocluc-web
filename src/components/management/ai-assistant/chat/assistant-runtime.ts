@@ -155,8 +155,6 @@ function convertMessage(message: AiChatMessage, examCard: boolean, askedAt: numb
         source: message,
         stageHeads: stageHeads(message.stages),
         ...(message.pageReply ? { actionsHidden: true } : {}),
-        // A question to the teacher: besides its answers, the follow-ups offer typing another one.
-        ...(message.asksTeacher ? { answerChoices: true } : {}),
       },
     },
     content: [
@@ -164,6 +162,8 @@ function convertMessage(message: AiChatMessage, examCard: boolean, askedAt: numb
       ...(body || (!exam && !stoppedChip && !message.permission && !message.files?.length && (!message.subjectChoices || message.subjectChoices.answered))
         ? [{ type: 'text' as const, text: body || 'Trợ lý chưa có câu trả lời, bạn hãy thử lại.' }]
         : []),
+      // A question to the teacher: its answers, under it.
+      ...(message.asksTeacher && message.suggestions?.length ? [{ type: 'data-answers' as const, data: null }] : []),
       // "Có 2 câu cần thầy cô xem lại": the questions, a click away on the sheet.
       ...(REVIEW_NOTE.test(body) ? [{ type: 'data-review' as const, data: null }] : []),
       ...(message.permission?.kind === 'READING_PASSAGES' ? [{
@@ -370,6 +370,8 @@ function asksFollowUps(message: AiChatMessage | undefined, assistant: boolean): 
       (message.mode === 'ask' || (assistant && message.mode === 'compose')) &&
       !message.error &&
       !message.permission &&
+      // A question to the teacher carries its answers under it.
+      !message.asksTeacher &&
       !/^(local|subject|error|summary)-/.test(message.id)
   )
 }
