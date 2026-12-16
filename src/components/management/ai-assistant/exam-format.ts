@@ -377,6 +377,8 @@ export function buildPaper(
     const passageChart = item.question.passageChart ?? null
     const group = groupMap.get(item.groupKey)
     if (group) {
+      // A question still unwritten carries no passage: the group's comes from one that has it.
+      if (!group.passage && item.question.passage?.trim()) group.passage = item.question.passage
       if (!group.passageImageUrl && passageImageUrl) group.passageImageUrl = passageImageUrl
       if (!group.chart && passageChart) group.chart = passageChart
       continue
