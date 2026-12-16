@@ -3795,6 +3795,32 @@ test('a question whose words are all written says it is being checked until it l
   await expect(live.locator('.animate-pulse, [class*="animate-pulse"]').filter({ hasNotText: /./ })).toHaveCount(0)
 })
 
+test('a reply whose actions are hidden leaves only the gap between messages before the next one', async ({ page }) => {
+  const saved: Conversation = { id: 'conv-9', title: 'Đề đã lưu', subjectId: 'category-1', mode: 'compose', createdAt: stamp, updatedAt: stamp }
+  const turn = (at: number, role: 'USER' | 'ASSISTANT', content: string) =>
+    ({ id: `m${at}`, conversationId: 'conv-9', role, mode: 'compose', content, createdAt: stamp }) as const
+  await installAiFixture(page, 'MANAGER', {
+    conversations: [saved],
+    messages: {
+      'conv-9': [
+        turn(1, 'USER', 'Soạn giúp tôi một câu đại số.'),
+        turn(2, 'ASSISTANT', 'Mình bắt đầu soạn đề.'),
+        turn(3, 'ASSISTANT', 'Mình đã thêm câu hỏi vào đề.'),
+      ],
+    },
+  })
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/console/manager/ai-assistant')
+
+  const chat = page.getByRole('complementary', { name: 'Trợ lý AI', exact: true })
+  await expect(chat.getByText('Mình đã thêm câu hỏi vào đề.')).toBeVisible()
+  const replies = chat.locator('[data-slot="aui_assistant-message-content"]')
+  const above = await replies.filter({ hasText: 'Mình bắt đầu soạn đề.' }).boundingBox()
+  const below = await replies.filter({ hasText: 'Mình đã thêm câu hỏi vào đề.' }).boundingBox()
+  // The hidden action bar of the reply above takes no room: what is left is the list's own gap.
+  expect(below!.y - (above!.y + above!.height)).toBeLessThanOrEqual(28)
+})
+
 test('questions saved together land on the sheet one after another', async ({ page }) => {
   const together = [1, 2, 3].map((at) => item(savedExam.id, `item-together-${at}`, at, `Câu viết cùng lúc số ${at}.`, { passed: true }))
   await installAiFixture(page, 'MANAGER', { conversations: [savedExam], runningAfter: '41', liveItems: together })
