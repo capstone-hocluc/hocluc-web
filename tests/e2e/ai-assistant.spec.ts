@@ -3821,7 +3821,8 @@ test('a reply whose actions are hidden leaves only the gap between messages befo
   expect(below!.y - (above!.y + above!.height)).toBeLessThanOrEqual(28)
 })
 
-test('a question to the teacher lists its answers under it, and keeps only the one picked', async ({ page }) => {
+/** An exam whose last reply asks the teacher a question with these answers. */
+async function askingTeacher(page: Page, suggestions: string[], asksMultiple = false) {
   const saved: Conversation = { id: 'conv-9', title: 'Đề đã lưu', subjectId: 'category-1', mode: 'compose', createdAt: stamp, updatedAt: stamp }
   await installAiFixture(page, 'MANAGER', {
     conversations: [saved],
@@ -3834,30 +3835,69 @@ test('a question to the teacher lists its answers under it, and keeps only the o
           conversationId: 'conv-9',
           role: 'ASSISTANT',
           mode: 'compose',
-          content: 'Thầy cô muốn soạn đề theo cấu trúc nào?',
+          content: 'Thầy cô chọn giúp mình nhé?',
           createdAt: stamp,
           asksTeacher: true,
-          suggestions: ['ĐGNL ĐHQG-HCM từ 2025', 'Để AI tự chọn'],
+          asksMultiple,
+          suggestions,
         },
       ],
     },
   })
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/console/manager/ai-assistant')
+  return page.getByRole('complementary', { name: 'Trợ lý AI', exact: true })
+}
 
-  const chat = page.getByRole('complementary', { name: 'Trợ lý AI', exact: true })
+test('a question to the teacher lists its answers under it, and keeps only the one picked', async ({ page }) => {
+  const chat = await askingTeacher(page, ['ĐGNL ĐHQG-HCM từ 2025', 'Để AI tự chọn'])
   const options = chat.getByRole('list', { name: 'Chọn câu trả lời' })
   await expect(options.getByRole('button')).toHaveText(['ĐGNL ĐHQG-HCM từ 2025', 'Để AI tự chọn', 'Khác…'])
   // The answers are under the question, not again above the composer.
   await expect(chat.locator('.aui-thread-followup-suggestions')).toHaveCount(0)
 
-  await options.getByRole('button', { name: 'Khác…' }).click()
-  await expect(chat.getByRole('textbox', { name: 'Tin nhắn cho trợ lý AI' })).toBeFocused()
-
   await options.getByRole('button', { name: 'Để AI tự chọn' }).click()
   await expect(chat.locator('[data-role="user"]').last()).toContainText('Để AI tự chọn')
   await expect(options).toHaveCount(0)
-  await expect(chat.getByLabel('Câu trả lời đã chọn')).toHaveText('Để AI tự chọn')
+  await expect(chat.getByRole('list', { name: 'Câu trả lời đã chọn' })).toHaveText('Để AI tự chọn')
+})
+
+test('"Khác…" opens a box in its place, and Enter sends the teacher\'s own answer', async ({ page }) => {
+  const chat = await askingTeacher(page, ['Lấy câu từ ngân hàng', 'Soạn mới toàn bộ'])
+  const options = chat.getByRole('list', { name: 'Chọn câu trả lời' })
+
+  await options.getByRole('button', { name: 'Khác…' }).click()
+  const own = options.getByRole('textbox', { name: 'Câu trả lời khác' })
+  await expect(own).toBeFocused()
+  await own.press('Escape')
+  await expect(own).toHaveCount(0)
+
+  await options.getByRole('button', { name: 'Khác…' }).click()
+  await options.getByRole('textbox', { name: 'Câu trả lời khác' }).fill('Lấy một nửa từ ngân hàng')
+  await options.getByRole('textbox', { name: 'Câu trả lời khác' }).press('Enter')
+  await expect(chat.locator('[data-role="user"]').last()).toContainText('Lấy một nửa từ ngân hàng')
+  // An answer of the teacher's own picks none of the list: the list goes, their words stay in their turn.
+  await expect(options).toHaveCount(0)
+  await expect(chat.getByRole('list', { name: 'Câu trả lời đã chọn' })).toHaveCount(0)
+})
+
+test('a question whose answers may be picked together ticks them and sends them in one message', async ({ page }) => {
+  const chat = await askingTeacher(page, ['Toán học', 'Tiếng Việt', 'Tiếng Anh'], true)
+  const options = chat.getByRole('list', { name: 'Chọn câu trả lời' })
+  const send = chat.getByRole('button', { name: 'Gửi lựa chọn' })
+  await expect(send).toBeDisabled()
+
+  await options.getByRole('checkbox', { name: 'Tiếng Anh' }).click()
+  await options.getByRole('checkbox', { name: 'Toán học' }).click()
+  await expect(options.getByRole('checkbox', { name: 'Toán học' })).toHaveAttribute('aria-checked', 'true')
+  await expect(chat.getByText('2/3 đã chọn')).toBeVisible()
+  // Nothing is sent until the teacher says so.
+  await expect(chat.locator('[data-role="user"]')).toHaveCount(1)
+
+  await send.click()
+  // In the order the assistant gave them, not the order they were ticked.
+  await expect(chat.locator('[data-role="user"]').last()).toContainText('Toán học, Tiếng Anh')
+  await expect(chat.getByRole('list', { name: 'Câu trả lời đã chọn' }).getByRole('listitem')).toHaveText(['Toán học', 'Tiếng Anh'])
 })
 
 test('questions saved together land on the sheet one after another', async ({ page }) => {

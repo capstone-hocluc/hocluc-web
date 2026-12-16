@@ -80,6 +80,8 @@ export interface AiMessage {
   suggestions?: string[] | null
   /** The reply asks the teacher a question: its `suggestions` are the answers to pick from. */
   asksTeacher?: boolean | null
+  /** The teacher may pick several of those answers at once. */
+  asksMultiple?: boolean | null
   attachments?: AiAttachment[] | null
   /** The files of the exam the assistant prepared in this reply, because the teacher asked for them. */
   files?: AiExamFile[] | null

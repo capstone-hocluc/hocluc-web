@@ -1,18 +1,20 @@
-import type { MouseEvent } from 'react'
+import { useState } from 'react'
 import { useAui, useAuiState, type DataMessagePartProps } from '@assistant-ui/react'
 import { cn } from '../../../../lib/cn'
 import { paper, pressable } from '../../../assistant-ui/elements/console-surfaces'
-import { Check, Pencil } from '../../../console/icons'
+import { Check } from '../../../console/icons'
 import { sourceOf } from './assistant-runtime'
+import { answerText, pickedIn } from './answer-options'
+import OwnAnswerRow from './OwnAnswerRow'
 
 const row =
   'flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-start text-sm text-text-primary [overflow-wrap:anywhere]'
-
-/** Puts the cursor in the chat's composer, for an answer in the teacher's own words. */
-function typeOwnAnswer(event: MouseEvent<HTMLButtonElement>) {
-  const root = event.currentTarget.closest('.aui-thread-root') ?? document
-  root.querySelector<HTMLTextAreaElement>('.aui-composer-input')?.focus()
-}
+const choice = cn(
+  paper,
+  pressable,
+  row,
+  'aui-enter outline-none focus-visible:ring-1 focus-visible:ring-text-primary/25 disabled:cursor-not-allowed disabled:opacity-60'
+)
 
 /** The words of the teacher's turn right after this reply, if there is one. */
 function useAnswer() {
@@ -26,67 +28,103 @@ function useAnswer() {
 }
 
 /**
- * The answers to a question the assistant asked the teacher, under the question (Elements' `OptionList`): a pick sends
- * it, "Khác…" lets them type another. Once answered, only the pick stays, marked.
+ * The answers to a question the assistant asked the teacher, under the question (Elements' `OptionList`). One answer:
+ * a pick sends it. Several: they are ticked and sent together. "Khác…" opens a box for the teacher's own words. Once
+ * answered, only the picks stay, marked.
  */
 export default function AnswerOptions(_: DataMessagePartProps) {
   const aui = useAui()
   const reply = useAuiState(({ message }) => sourceOf(message.metadata.custom))
   const running = useAuiState(({ thread }) => thread.isRunning)
   const answer = useAnswer()
+  const [picked, setPicked] = useState<ReadonlySet<string>>(() => new Set())
+  const [own, setOwn] = useState('')
   const options = reply?.suggestions ?? []
+  const multiple = reply?.asksMultiple === true
   if (!reply || options.length === 0) return null
 
   if (answer !== null) {
-    const picked = options.find((option) => option.trim() === answer)
-    if (!picked) return null
+    const chosen = pickedIn(options, answer, multiple)
+    if (chosen.length === 0) return null
     return (
-      <div data-slot="option-list" data-state="receipt" aria-label="Câu trả lời đã chọn" className="mt-3">
-        <p className={cn(row, 'm-0 w-auto bg-text-primary/[0.04] text-text-secondary dark:bg-text-primary/[0.06]')}>
-          <Check size={15} aria-hidden className="shrink-0 text-text-primary" />
-          {picked}
-        </p>
-      </div>
+      <ul data-slot="option-list" data-state="receipt" aria-label="Câu trả lời đã chọn" className="mt-3 flex list-none flex-col gap-1.5 p-0">
+        {chosen.map((option) => (
+          <li key={option} className={cn(row, 'w-auto bg-text-primary/[0.04] text-text-secondary dark:bg-text-primary/[0.06]')}>
+            <Check size={15} aria-hidden className="shrink-0 text-text-primary" />
+            {option}
+          </li>
+        ))}
+      </ul>
     )
   }
 
+  // Sent through the thread: inside a reply, the composer is the reply's own, not the chat's.
+  const send = (text: string) => {
+    if (text) aui.thread().append({ content: [{ type: 'text', text }] })
+  }
+  const toggle = (option: string) =>
+    setPicked((before) => {
+      const next = new Set(before)
+      if (!next.delete(option)) next.add(option)
+      return next
+    })
+  const together = answerText(options, picked, own)
+
   return (
-    <ul data-slot="option-list" data-state="open" aria-label="Chọn câu trả lời" className="mt-3 flex list-none flex-col gap-1.5 p-0">
-      {options.map((option, index) => (
-        <li key={option}>
+    <div data-slot="option-list" data-state="open" className="mt-3">
+      <ul aria-label="Chọn câu trả lời" className="m-0 flex list-none flex-col gap-1.5 p-0">
+        {options.map((option, index) => {
+          const ticked = picked.has(option)
+          return (
+            <li key={option}>
+              <button
+                type="button"
+                {...(multiple ? { role: 'checkbox', 'aria-checked': ticked } : {})}
+                onClick={() => (multiple ? toggle(option) : send(option))}
+                disabled={running}
+                style={{ animationDelay: `${index * 50}ms` }}
+                className={cn(choice, ticked && 'border-text-primary/40')}
+              >
+                {multiple && (
+                  <span
+                    aria-hidden
+                    className={cn(
+                      'inline-flex size-4 shrink-0 items-center justify-center rounded border transition-colors',
+                      ticked ? 'border-text-primary bg-text-primary text-card-background' : 'border-text-tertiary/60'
+                    )}
+                  >
+                    {ticked && <Check size={11} strokeWidth={3} />}
+                  </span>
+                )}
+                {option}
+              </button>
+            </li>
+          )
+        })}
+        <li>
+          <OwnAnswerRow
+            row={row}
+            disabled={running}
+            value={own}
+            onChange={setOwn}
+            onSend={() => send(multiple ? together : own.trim())}
+            sendButton={!multiple}
+          />
+        </li>
+      </ul>
+      {multiple && (
+        <div className="mt-2 flex items-center justify-end gap-2.5">
+          <span className="text-xs text-text-tertiary tabular-nums">{picked.size}/{options.length} đã chọn</span>
           <button
             type="button"
-            // Sent through the thread: inside a reply, the composer is the reply's own, not the chat's.
-            onClick={() => aui.thread().append({ content: [{ type: 'text', text: option }] })}
-            disabled={running}
-            style={{ animationDelay: `${index * 50}ms` }}
-            className={cn(
-              paper,
-              pressable,
-              row,
-              'aui-enter outline-none focus-visible:ring-1 focus-visible:ring-text-primary/25 disabled:cursor-not-allowed disabled:opacity-60'
-            )}
+            onClick={() => send(together)}
+            disabled={running || !together}
+            className="cursor-pointer rounded-lg bg-text-primary px-3 py-1.5 text-[13px] font-medium text-card-background transition-opacity disabled:cursor-not-allowed disabled:opacity-30"
           >
-            {option}
+            Gửi lựa chọn
           </button>
-        </li>
-      ))}
-      <li>
-        <button
-          type="button"
-          onClick={typeOwnAnswer}
-          disabled={running}
-          className={cn(
-            paper,
-            pressable,
-            row,
-            'text-text-tertiary outline-none focus-visible:ring-1 focus-visible:ring-text-primary/25 disabled:cursor-not-allowed disabled:opacity-60'
-          )}
-        >
-          <Pencil size={14} aria-hidden className="shrink-0" />
-          Khác…
-        </button>
-      </li>
-    </ul>
+        </div>
+      )}
+    </div>
   )
 }
