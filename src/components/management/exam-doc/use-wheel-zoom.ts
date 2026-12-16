@@ -11,8 +11,12 @@ export function steppedZoom(zoom: number, direction: 1 | -1): number {
 }
 
 /**
- * Ctrl + wheel (and a touchpad pinch, which the browser reports the same way) over the sheet zooms the paper, not
- * the page: one step of the zoom menu per notch, keeping the point under the pointer where it was.
+ * Ctrl + wheel over the sheet zooms the paper, not the page: one step of the zoom menu per notch, keeping the point
+ * under the pointer where it was.
+ *
+ * Stopping the browser's own zoom takes a wheel listener that is not passive, and while one is there every wheel
+ * waits for the page before it scrolls, which a long exam makes slow. So it is only there while Ctrl (or Cmd) is
+ * held. A touchpad pinch, which the browser reports as Ctrl + wheel without a key, zooms the page.
  */
 export function useWheelZoom(scroller: RefObject<HTMLElement | null>, zoom: number, setZoom: (zoom: number) => void) {
   const state = useRef({ zoom, setZoom, travel: 0 })
@@ -48,7 +52,23 @@ export function useWheelZoom(scroller: RefObject<HTMLElement | null>, zoom: numb
         element.scrollLeft = Math.max(0, left)
       })
     }
-    element.addEventListener('wheel', onWheel, { passive: false })
-    return () => element.removeEventListener('wheel', onWheel)
+    let listening = false
+    const listen = (on: boolean) => {
+      if (on === listening) return
+      listening = on
+      if (on) element.addEventListener('wheel', onWheel, { passive: false })
+      else element.removeEventListener('wheel', onWheel)
+    }
+    const onKey = (event: KeyboardEvent) => listen(event.ctrlKey || event.metaKey)
+    const stop = () => listen(false)
+    window.addEventListener('keydown', onKey)
+    window.addEventListener('keyup', onKey)
+    window.addEventListener('blur', stop)
+    return () => {
+      stop()
+      window.removeEventListener('keydown', onKey)
+      window.removeEventListener('keyup', onKey)
+      window.removeEventListener('blur', stop)
+    }
   }, [scroller])
 }

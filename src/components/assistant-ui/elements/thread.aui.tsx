@@ -859,9 +859,10 @@ const AssistantMessage: FC = () => {
         <MessageError />
       </div>
 
+      {/* In the root's reserved bottom padding, out of flow: a turn whose bar is hidden (not the last) leaves no gap. */}
       <div
         data-slot="aui_assistant-message-footer"
-        className={cn("ms-2 flex items-center", ACTION_BAR_HEIGHT)}
+        className={cn("absolute start-2 end-0 bottom-0 flex items-center", ACTION_BAR_HEIGHT)}
       >
         {/* A turn that is not a reply (a paper being read) has nothing to copy, regenerate or switch. */}
         <AuiIf condition={(s) => s.message.metadata.custom?.actionsHidden !== true}>

@@ -3,6 +3,7 @@ export function assistantError(failure: unknown): string {
   const { code, status } = (failure ?? {}) as { code?: string; status?: number }
   if (code === 'AI_DOCUMENT_VERSION_CONFLICT') return 'Đề đã thay đổi, hãy tải lại trang trước khi sửa tiếp.'
   if (code === 'AI_COMPOSE_SUBJECT_REQUIRED') return 'Bạn muốn soạn môn nào?'
+  if (code === 'AI_ASSISTANT_MESSAGE_TOO_LONG') return 'Tin nhắn dài quá, hãy rút gọn lại hoặc đính kèm tệp.'
   switch (status) {
     case 401: return 'Phiên đăng nhập đã hết hạn, hãy đăng nhập lại.'
     case 403: return 'Bạn chưa có quyền thực hiện thao tác này.'

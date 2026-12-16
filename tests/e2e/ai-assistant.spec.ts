@@ -293,12 +293,18 @@ interface AiFixtureOptions {
   /** What the assistant's run streams before its end, and its end. */
   agentEvents?: [string, unknown][]
   agentEnd?: Record<string, unknown>
+  /** The assistant's run fails with this error instead of ending. */
+  agentError?: Record<string, unknown>
   /** The questions the assistant's run adds to the draft. */
   agentItems?: DraftItem[]
   /** What the server understood each compose request to ask for (the first run is 1), kept on the draft as its config. */
   draftConfig?: (run: number) => Record<string, unknown>
   /** An endless compose run has written this many of its questions so far. */
   writtenSoFar?: number
+  /** The run followed again (runningAfter) finished the words of the question it writes: they are being checked. */
+  liveDraftWritten?: boolean
+  /** Questions the run followed again (runningAfter) saved together, after the words being written. */
+  liveItems?: DraftItem[]
 }
 
 /** The running test's fixture; after the test every request must have had a handler and the page must not have thrown. */
@@ -675,7 +681,14 @@ async function installAiFixture(page: Page, role: UserRole = 'MANAGER', options:
                 ['slot', { stage: 'write', status: 'running', index: 2, total: 2, section: 'Toán học', difficulty: 'TB', at: runBegan + 65_000 }],
                 // The question being written, in two pieces cut mid-word.
                 ['draft', { unit: 2, section: 'P2', positions: [2], attempt: 1, text: '{"questions":[{"stem":"Tập nghiệm của phương trình' }],
-                ['draft', { unit: 2, section: 'P2', positions: [2], attempt: 1, text: ' x bình phương bằng 4 là","options":["{2}","{-2' }]
+                ['draft', { unit: 2, section: 'P2', positions: [2], attempt: 1, text: ' x bình phương bằng 4 là","options":["{2}","{-2' }],
+                ...(options.liveDraftWritten
+                  ? [['draft', { unit: 2, section: 'P2', positions: [2], attempt: 1, text: '', written: true }] as [string, unknown]]
+                  : []),
+                ...(options.liveItems ?? []).map((entry): [string, unknown] => [
+                  'item',
+                  { stage: 'write', status: 'saved', itemId: entry.id, section: entry.sectionCode, position: entry.position, source: 'AI', question: entry.question, check: entry.checkResult },
+                ])
               )
           : !state.posted
           ? ''
@@ -701,7 +714,7 @@ async function installAiFixture(page: Page, role: UserRole = 'MANAGER', options:
                 : state.mode === 'revise' && state.revised
                   ? reviseStream(state.revised)
                   : state.mode === 'agent'
-                    ? sse(...(options.agentEvents ?? []), ['end', options.agentEnd ?? { status: 'DONE' }])
+                    ? sse(...(options.agentEvents ?? []), options.agentError ? ['error', options.agentError] : ['end', options.agentEnd ?? { status: 'DONE' }])
                   : composeStream(conversationId, options.planNotes, state.composeRuns)
       return route.fulfill({ status: 200, contentType: 'text/event-stream', body })
     }
@@ -1146,7 +1159,7 @@ test('a reused bank question shows its source and figure', async ({ page }) => {
   await expect(
     page
       .getByRole('article', { name: 'Đề thi' })
-      .getByRole('heading', { name: 'Phần 2. Toán học', exact: true })
+      .getByRole('heading', { name: 'Toán học', exact: true })
   ).toBeVisible()
   await page.screenshot({ path: '.playwright-mcp/tv/ai-assistant-figure-1440.png' })
 })
@@ -1247,7 +1260,7 @@ test('a question card shows what its check found, faults apart from warnings', a
   await expect(second.getByTitle('Model soát chọn C, đáp án A', { exact: true })).toBeVisible()
 })
 
-test('a question is saved to the bank from its card, then the rest from the header', async ({ page }) => {
+test('a question is saved to the bank from its card, then the rest from the Lưu dialog', async ({ page }) => {
   const { state } = await openCheckedExam(page, 'MANAGER', { bankSubject: 'category-1', authorSubjectIds: ['category-1'] })
   const saves = () => state.requests.filter((entry) => entry.method === 'POST' && entry.path === `${BASE}/conversations/conv-7/draft/bank`)
 
@@ -1258,18 +1271,16 @@ test('a question is saved to the bank from its card, then the rest from the head
   await expect(first.getByText('Đã lưu vào ngân hàng', { exact: true })).toBeVisible()
   await expect(first.getByRole('button', { name: 'Lưu câu 1 vào ngân hàng' })).toHaveCount(0)
 
-  await page.getByRole('banner').getByRole('button', { name: 'Lưu vào ngân hàng', exact: true }).click()
-  const dialog = page.getByRole('dialog')
-  await expect(dialog.getByRole('checkbox', { name: /^Câu 1\./ })).toBeDisabled()
-  await expect(dialog.getByText('2 câu · 1 câu đã lưu', { exact: true })).toBeVisible()
-  const second = dialog.getByRole('checkbox', { name: /^Câu 2\./ })
-  await expect(second).toBeChecked()
-  await expect(dialog.getByRole('listitem').filter({ hasText: 'Câu 2' }).getByText('Toán', { exact: true })).toBeVisible()
-  await expect(dialog.getByText('Đã giữ', { exact: true })).toBeVisible()
-  await dialog.getByRole('button', { name: 'Lưu 1 câu', exact: true }).click()
-  await expect(dialog.getByText('Đã lưu 1 câu', { exact: true })).toBeVisible()
+  // Only the bank: the question already saved is not sent again.
+  await page.getByRole('banner').getByRole('button', { name: 'Lưu', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'Lưu đề' })
+  await dialog.getByRole('radio', { name: /^Ngân hàng/ }).click()
+  await expect(dialog.getByText('1 câu được lưu vào ngân hàng câu hỏi.', { exact: true })).toBeVisible()
+  await dialog.getByRole('button', { name: 'Lưu', exact: true }).click()
+  const result = page.getByRole('dialog', { name: 'Đã lưu đề' })
+  await expect(result.getByText('Đã lưu 1 câu')).toBeVisible()
   expect(saves().at(-1)?.body).toEqual({ itemIds: ['item-2'] })
-  await dialog.getByRole('button', { name: 'Đóng', exact: true }).click()
+  await result.getByRole('button', { name: 'Đóng', exact: true }).click()
   await expect(page.locator('#exam-question-item-2').getByText('Đã lưu vào ngân hàng', { exact: true })).toBeVisible()
 })
 
@@ -1306,39 +1317,44 @@ test('the exam becomes a draft mock exam of a course, opened from the result', a
   const { state } = await openCheckedExam(page, 'MANAGER', {})
 
   await openFileMenu(page)
-  await page.getByRole('menuitem', { name: 'Thành quiz / đề thi…', exact: true }).click()
-  const dialog = page.getByRole('dialog')
+  await page.getByRole('menuitem', { name: 'Lưu…', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'Lưu đề' })
+  await expect(dialog.getByRole('radio', { name: /^Thi thử/ })).toBeChecked()
   await dialog.getByRole('button', { name: 'Khóa học' }).click()
   await page.getByRole('option', { name: 'Khóa được phân công', exact: true }).click()
-  await expect(dialog.getByText('2 câu cần kiểm tra lại; quiz được tạo ở dạng nháp.', { exact: true })).toBeVisible()
-  await dialog.getByRole('button', { name: 'Xuất 2 câu', exact: true }).click()
+  // Both questions are flagged: the exam can only be saved as a draft, and the warning leads to the first one.
+  await expect(dialog.getByRole('radio', { name: 'Mở cho học sinh ngay' })).toBeDisabled()
+  await expect(dialog.getByRole('button', { name: 'Tới câu 1', exact: true })).toBeVisible()
+  await dialog.getByRole('button', { name: 'Lưu', exact: true }).click()
 
-  await expect(dialog.getByText('Đề thi thử “Đề ôn hàm số” đã được tạo ở dạng nháp với 2 câu.')).toBeVisible()
+  const result = page.getByRole('dialog', { name: 'Đã lưu đề' })
+  await expect(result.getByText('Đã tạo, 2 câu')).toBeVisible()
+  await expect(result.getByText('Để nháp', { exact: true })).toBeVisible()
   const exported = state.requests.find((entry) => entry.method === 'POST' && entry.path === `${BASE}/conversations/conv-7/draft/quiz`)
   expect(exported?.body).toMatchObject({ type: 'EXAM', courseId: '10000000-0000-0000-0000-000000000001', title: 'Đề ôn hàm số' })
-  await expect(dialog.getByRole('link', { name: 'Mở quiz', exact: true })).toHaveAttribute(
+  await expect(result.getByRole('link', { name: 'Mở đề', exact: true })).toHaveAttribute(
     'href',
     '/console/manager/mock-exams/quiz-from-draft/edit'
   )
+  expect(state.requests.filter((entry) => entry.method === 'POST' && entry.path.endsWith('/publish'))).toEqual([])
 
-  // the exam went out as a mock exam: the list moves it from the drafts to the published ones
-  await dialog.getByRole('button', { name: 'Đóng', exact: true }).click()
-  const published = page.getByRole('list', { name: 'Đã xuất bản', exact: true })
-  await expect(published.getByRole('listitem').filter({ hasText: 'Đề ôn hàm số' })).toContainText('Đề thi thử')
+  // The saved exam moves from the drafts to the saved ones.
+  await result.getByRole('button', { name: 'Đóng', exact: true }).click()
+  const saved = page.getByRole('list', { name: 'Đã lưu', exact: true })
+  await expect(saved.getByRole('listitem').filter({ hasText: 'Đề ôn hàm số' })).toContainText('Đề thi thử')
   await expect(page.getByRole('list', { name: 'Bản nháp', exact: true }).getByText('Đề ôn hàm số')).toHaveCount(0)
 })
 
-test('staff can export a draft placement test without linking a course', async ({ page }) => {
+test('staff can save a draft placement test without linking a course', async ({ page }) => {
   const { state } = await openCheckedExam(page, 'STAFF', {})
 
   await openFileMenu(page)
-  await page.getByRole('menuitem', { name: 'Thành quiz / đề thi…', exact: true }).click()
-  const dialog = page.getByRole('dialog')
-  await dialog.getByRole('button', { name: 'Loại bài kiểm tra' }).click()
-  await page.getByRole('option', { name: 'Bài đánh giá đầu vào', exact: true }).click()
-  await dialog.getByRole('button', { name: 'Xuất 2 câu', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Lưu…', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'Lưu đề' })
+  await dialog.getByRole('radio', { name: /^Đầu vào/ }).click()
+  await dialog.getByRole('button', { name: 'Lưu', exact: true }).click()
 
-  await expect(dialog.getByRole('link', { name: 'Mở quiz', exact: true })).toHaveAttribute(
+  await expect(page.getByRole('dialog', { name: 'Đã lưu đề' }).getByRole('link', { name: 'Mở đề', exact: true })).toHaveAttribute(
     'href', '/console/staff/placements/quiz-from-draft/edit',
   )
   const exported = state.requests.find((entry) => entry.method === 'POST' && entry.path.endsWith('/draft/quiz'))
@@ -1835,7 +1851,7 @@ test('the exam list groups drafts, published exams and loaded papers, and keeps 
 
   const panel = page.getByRole('complementary', { name: 'Danh sách đề', exact: true })
   const drafts = panel.getByRole('list', { name: 'Bản nháp', exact: true })
-  const published = panel.getByRole('list', { name: 'Đã xuất bản', exact: true })
+  const published = panel.getByRole('list', { name: 'Đã lưu', exact: true })
   const papers = panel.getByRole('list', { name: 'Đề nạp vào kho', exact: true })
   await expect(drafts.getByRole('button', { name: savedExam.title, exact: true })).toHaveAttribute('aria-current', 'location')
   await expect(published.getByRole('listitem')).toHaveText([/^Đề kiểm tra đã gửi.*Word$/, /^Đề giữa kỳ đã giao.*Quiz$/])
@@ -1868,9 +1884,9 @@ test('the exam list groups drafts, published exams and loaded papers, and keeps 
   // The viewer hides the loaded papers, sorts by name and folds the drafts; the last group shown cannot be hidden.
   await panel.getByRole('button', { name: 'Tùy chỉnh danh sách', exact: true }).click()
   await page.getByRole('menuitemcheckbox', { name: 'Đề nạp vào kho', exact: true }).click()
-  await page.getByRole('menuitemcheckbox', { name: 'Đã xuất bản', exact: true }).click()
+  await page.getByRole('menuitemcheckbox', { name: 'Đã lưu', exact: true }).click()
   await expect(page.getByRole('menuitemcheckbox', { name: 'Bản nháp', exact: true })).toHaveAttribute('aria-disabled', 'true')
-  await page.getByRole('menuitemcheckbox', { name: 'Đã xuất bản', exact: true }).click()
+  await page.getByRole('menuitemcheckbox', { name: 'Đã lưu', exact: true }).click()
   await page.getByRole('menuitemradio', { name: 'Tên A–Z', exact: true }).click()
   await expect(papers).toHaveCount(0)
   await expect(published.getByRole('listitem')).toHaveText([/^Đề giữa kỳ đã giao/, /^Đề kiểm tra đã gửi/])
@@ -1986,12 +2002,12 @@ test('a compose run in the free document writes each question under its own part
   }
   // Under their part's heading, written with them; a part without questions gets no heading.
   const blocks = await sheetBlocks(sheet)
-  const part = blocks.indexOf('PHẦN 2. TOÁN HỌC')
+  const part = blocks.indexOf('TOÁN HỌC')
   expect(part).toBeGreaterThan(-1)
   expect(blocks[part + 1]).toBe('Câu 1. Tính giá trị của biểu thức x cộng 1.')
   expect(blocks[part + 3]).toBe('Câu 2. Rút gọn biểu thức hai x trừ x.')
   expect(blocks[part + 5]).toBe('--- HẾT ---')
-  expect(blocks).not.toContain('PHẦN 3. TƯ DUY KHOA HỌC')
+  expect(blocks).not.toContain('TƯ DUY KHOA HỌC')
   // Only the answer key follows the end line.
   expect(blocks.slice(part + 6)).toContain('BẢNG ĐÁP ÁN')
 
@@ -2421,7 +2437,7 @@ test('a question the AI could not write keeps its place and number on the sheet,
 
   await expect(questionLines(docEditor(page))).toHaveText([
     'Câu 1. Tính giá trị của biểu thức x cộng 1.',
-    'Câu 2. ⚠ CHƯA SOẠN ĐƯỢC CÂU NÀY (mất kết nối tới mô hình AI). Nhắn "Sửa câu" kèm số câu này để trợ lý soạn lại.',
+    'Câu 2. ⚠ Chưa soạn được câu này.',
     'Câu 3. Tìm x biết 2x bằng 6.',
   ])
   // It has no options to print: the next question follows its line.
@@ -2585,6 +2601,28 @@ test('the assistant takes a question off the open exam without asking first, and
   await sheet.locator(':scope > p', { hasText: EXAM_STEMS[0] }).click()
   await page.keyboard.press('Control+z')
   await expect(questionLines(sheet)).toHaveCount(EXAM_STEMS.length)
+})
+
+test('a run that left questions unwritten offers to write them, and the offer sends that request', async ({ page }) => {
+  const { state } = await installAiFixture(page, 'MANAGER', {
+    ...assistantOnExam([], { status: 'DONE' }),
+    agentError: {
+      message: 'mô hình AI lỗi 3 lần liền (mất kết nối tới mô hình AI), các câu chưa soạn được đã được đánh dấu trên đề',
+      suggestions: ['Soạn tiếp các câu chưa soạn được'],
+    },
+  })
+  await openSavedExam(page)
+
+  await page.getByRole('textbox', { name: 'Tin nhắn cho trợ lý AI' }).fill('thêm 5 câu')
+  await page.getByRole('button', { name: 'Gửi tin nhắn' }).click()
+
+  await expect(replyError(page)).toBeVisible({ timeout: 15_000 })
+  const offer = page.getByRole('button', { name: 'Soạn tiếp các câu chưa soạn được' })
+  await expect(offer).toBeVisible()
+  const posts = messagePosts(state).length
+  await offer.click()
+  await expect.poll(() => messagePosts(state).length).toBe(posts + 1)
+  expect(messagePosts(state).at(-1)?.body).toMatchObject({ content: 'Soạn tiếp các câu chưa soạn được' })
 })
 
 test('the assistant adds the exam header and fills its time line, and Ctrl+Z takes the change back', async ({ page }) => {
@@ -3762,9 +3800,142 @@ test('a shared passage holding a Markdown table is written once, as a table, und
   await expect(sheet).toContainText('Số liệu chỉ là quan sát.')
   await expect(questionLines(sheet)).toHaveText(['Câu 1. Nhóm nào đông hơn?', 'Câu 2. Hai nhóm chênh nhau bao nhiêu người?'])
   const blocks = await sheetBlocks(sheet)
-  expect(blocks).toEqual(expect.arrayContaining(['PHẦN 3. TƯ DUY KHOA HỌC', '3.2. Suy luận khoa học']))
+  // A set of questions is headed by its subject, not by the format's numbered part.
+  expect(blocks).toContain('SUY LUẬN KHOA HỌC')
+  expect(blocks).not.toContain('PHẦN 3. TƯ DUY KHOA HỌC')
   expect(blocks).not.toContain('PHẦN 2. TOÁN HỌC')
   expect(blocks).not.toContain('PHẦN 1. SỬ DỤNG NGÔN NGỮ')
+})
+
+test('a question whose words are all written says it is being checked until it lands', async ({ page }) => {
+  await installAiFixture(page, 'MANAGER', { conversations: [savedExam], runningAfter: '41', liveDraftWritten: true })
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/console/manager/ai-assistant')
+
+  const live = docEditor(page).locator('[data-live-draft]')
+  await expect(live).toContainText('Tập nghiệm của phương trình x bình phương bằng 4 là', { timeout: 15_000 })
+  // Once every word shows, the line says the question is being checked and no caret blinks.
+  await expect(live.locator(':scope > p').first()).toHaveText('Đang kiểm tra câu…')
+  await expect(live.locator('.animate-pulse, [class*="animate-pulse"]').filter({ hasNotText: /./ })).toHaveCount(0)
+})
+
+test('a reply whose actions are hidden leaves only the gap between messages before the next one', async ({ page }) => {
+  const saved: Conversation = { id: 'conv-9', title: 'Đề đã lưu', subjectId: 'category-1', mode: 'compose', createdAt: stamp, updatedAt: stamp }
+  const turn = (at: number, role: 'USER' | 'ASSISTANT', content: string) =>
+    ({ id: `m${at}`, conversationId: 'conv-9', role, mode: 'compose', content, createdAt: stamp }) as const
+  await installAiFixture(page, 'MANAGER', {
+    conversations: [saved],
+    messages: {
+      'conv-9': [
+        turn(1, 'USER', 'Soạn giúp tôi một câu đại số.'),
+        turn(2, 'ASSISTANT', 'Mình bắt đầu soạn đề.'),
+        turn(3, 'ASSISTANT', 'Mình đã thêm câu hỏi vào đề.'),
+      ],
+    },
+  })
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/console/manager/ai-assistant')
+
+  const chat = page.getByRole('complementary', { name: 'Trợ lý AI', exact: true })
+  await expect(chat.getByText('Mình đã thêm câu hỏi vào đề.')).toBeVisible()
+  const replies = chat.locator('[data-slot="aui_assistant-message-content"]')
+  const above = await replies.filter({ hasText: 'Mình bắt đầu soạn đề.' }).boundingBox()
+  const below = await replies.filter({ hasText: 'Mình đã thêm câu hỏi vào đề.' }).boundingBox()
+  // The hidden action bar of the reply above takes no room: what is left is the list's own gap.
+  expect(below!.y - (above!.y + above!.height)).toBeLessThanOrEqual(28)
+})
+
+/** An exam whose last reply asks the teacher a question with these answers. */
+async function askingTeacher(page: Page, suggestions: string[], asksMultiple = false) {
+  const saved: Conversation = { id: 'conv-9', title: 'Đề đã lưu', subjectId: 'category-1', mode: 'compose', createdAt: stamp, updatedAt: stamp }
+  await installAiFixture(page, 'MANAGER', {
+    conversations: [saved],
+    endless: true,
+    messages: {
+      'conv-9': [
+        { id: 'm1', conversationId: 'conv-9', role: 'USER', mode: 'compose', content: 'Soạn đề 120 câu đánh giá năng lực', createdAt: stamp },
+        {
+          id: 'm2',
+          conversationId: 'conv-9',
+          role: 'ASSISTANT',
+          mode: 'compose',
+          content: 'Thầy cô chọn giúp mình nhé?',
+          createdAt: stamp,
+          asksTeacher: true,
+          asksMultiple,
+          suggestions,
+        },
+      ],
+    },
+  })
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/console/manager/ai-assistant')
+  return page.getByRole('complementary', { name: 'Trợ lý AI', exact: true })
+}
+
+test('a question to the teacher lists its answers under it, and keeps only the one picked', async ({ page }) => {
+  const chat = await askingTeacher(page, ['ĐGNL ĐHQG-HCM từ 2025', 'Để AI tự chọn'])
+  const options = chat.getByRole('list', { name: 'Chọn câu trả lời' })
+  await expect(options.getByRole('button')).toHaveText(['ĐGNL ĐHQG-HCM từ 2025', 'Để AI tự chọn', 'Khác…'])
+  // The answers are under the question, not again above the composer.
+  await expect(chat.locator('.aui-thread-followup-suggestions')).toHaveCount(0)
+
+  await options.getByRole('button', { name: 'Để AI tự chọn' }).click()
+  await expect(chat.locator('[data-role="user"]').last()).toContainText('Để AI tự chọn')
+  await expect(options).toHaveCount(0)
+  await expect(chat.getByRole('list', { name: 'Câu trả lời đã chọn' })).toHaveText('Để AI tự chọn')
+})
+
+test('"Khác…" opens a box in its place, and Enter sends the teacher\'s own answer', async ({ page }) => {
+  const chat = await askingTeacher(page, ['Lấy câu từ ngân hàng', 'Soạn mới toàn bộ'])
+  const options = chat.getByRole('list', { name: 'Chọn câu trả lời' })
+
+  await options.getByRole('button', { name: 'Khác…' }).click()
+  const own = options.getByRole('textbox', { name: 'Câu trả lời khác' })
+  await expect(own).toBeFocused()
+  await own.press('Escape')
+  await expect(own).toHaveCount(0)
+
+  await options.getByRole('button', { name: 'Khác…' }).click()
+  await options.getByRole('textbox', { name: 'Câu trả lời khác' }).fill('Lấy một nửa từ ngân hàng')
+  await options.getByRole('textbox', { name: 'Câu trả lời khác' }).press('Enter')
+  await expect(chat.locator('[data-role="user"]').last()).toContainText('Lấy một nửa từ ngân hàng')
+  // An answer of the teacher's own picks none of the list: the list goes, their words stay in their turn.
+  await expect(options).toHaveCount(0)
+  await expect(chat.getByRole('list', { name: 'Câu trả lời đã chọn' })).toHaveCount(0)
+})
+
+test('a question whose answers may be picked together ticks them and sends them in one message', async ({ page }) => {
+  const chat = await askingTeacher(page, ['Toán học', 'Tiếng Việt', 'Tiếng Anh'], true)
+  const options = chat.getByRole('list', { name: 'Chọn câu trả lời' })
+  const send = chat.getByRole('button', { name: 'Gửi lựa chọn' })
+  await expect(send).toBeDisabled()
+
+  await options.getByRole('checkbox', { name: 'Tiếng Anh' }).click()
+  await options.getByRole('checkbox', { name: 'Toán học' }).click()
+  await expect(options.getByRole('checkbox', { name: 'Toán học' })).toHaveAttribute('aria-checked', 'true')
+  await expect(chat.getByText('2/3 đã chọn')).toBeVisible()
+  // Nothing is sent until the teacher says so.
+  await expect(chat.locator('[data-role="user"]')).toHaveCount(1)
+
+  await send.click()
+  // In the order the assistant gave them, not the order they were ticked.
+  await expect(chat.locator('[data-role="user"]').last()).toContainText('Toán học, Tiếng Anh')
+  await expect(chat.getByRole('list', { name: 'Câu trả lời đã chọn' }).getByRole('listitem')).toHaveText(['Toán học', 'Tiếng Anh'])
+})
+
+test('questions saved together land on the sheet one after another', async ({ page }) => {
+  const together = [1, 2, 3].map((at) => item(savedExam.id, `item-together-${at}`, at, `Câu viết cùng lúc số ${at}.`, { passed: true }))
+  await installAiFixture(page, 'MANAGER', { conversations: [savedExam], runningAfter: '41', liveItems: together })
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/console/manager/ai-assistant')
+
+  const sheet = docEditor(page)
+  // The first lands alone; the other two follow it, not with it.
+  await expect(sheet.getByText('Câu viết cùng lúc số 1.')).toBeVisible({ timeout: 15_000 })
+  await expect(sheet.getByText('Câu viết cùng lúc số 3.')).toHaveCount(0)
+  await expect(sheet.getByText('Câu viết cùng lúc số 3.')).toBeVisible()
+  await expect(questionLines(sheet)).toHaveCount(3)
 })
 
 test('a run still going when the exam is opened is followed again, from right before it began, and can be stopped', async ({ page }) => {
@@ -4166,6 +4337,133 @@ test('reopening a document writes in only the draft questions it has never recei
   })
 })
 
+test('a question that lands after the ones that follow it goes back to its place, and the sheet numbers them again', async ({ page }) => {
+  // Câu 3 landed first (a run tried question 2 again at its end) and was printed with the number it had then.
+  await installAiFixture(page, 'MANAGER', {
+    conversations: [savedExam],
+    drafts: {
+      'conv-9': {
+        draft: { id: 'draft-conv-9', conversationId: 'conv-9', name: savedExam.title, examFormat: 'VACT_2025', status: 'DRAFT' },
+        items: [...seededItems('conv-9'), item('conv-9', 'item-3', 3, 'Tìm x biết 2x bằng 6.')],
+      },
+    },
+    documents: {
+      'conv-9': {
+        mode: 'FREE',
+        version: 4,
+        updatedAt: stamp,
+        content: {
+          type: 'doc',
+          attrs: { deliveredItems: ['item-1', 'item-3'] },
+          content: [
+            heading(1, 'ĐỀ KIỂM TRA TOÁN 10'),
+            { type: 'heading', attrs: { level: 2, examPart: 'P2' }, content: [run('TOÁN HỌC')] },
+            { type: 'paragraph', attrs: { examItem: 'item-1' }, content: [run('Câu 1. ', 'bold'), run('Tính giá trị của biểu thức x cộng 1.')] },
+            choiceGrid('Đáp án đúng', 'Đáp án sai', 'Đáp án gần đúng', 'Không xác định'),
+            { type: 'paragraph', attrs: { examItem: 'item-3' }, content: [run('Câu 2. ', 'bold'), run('Tìm x biết 2x bằng 6.')] },
+            choiceGrid('Đáp án đúng', 'Đáp án sai', 'Đáp án gần đúng', 'Không xác định'),
+            paragraph(run('--- HẾT ---', 'bold')),
+          ],
+        },
+      },
+    },
+  })
+  await openSavedDocument(page, 'Rút gọn biểu thức hai x trừ x.')
+
+  await expect(questionLines(docEditor(page))).toHaveText([
+    'Câu 1. Tính giá trị của biểu thức x cộng 1.',
+    'Câu 2. Rút gọn biểu thức hai x trừ x.',
+    'Câu 3. Tìm x biết 2x bằng 6.',
+  ])
+})
+
+test('a late question goes before the passage the next question opens, and a late member of a passage stays inside it', async ({ page }) => {
+  const grouped = (id: string, position: number, text: string): DraftItem => ({
+    ...item('conv-9', id, position, text),
+    groupKey: 'P2-G1',
+    question: { ...question(text), passage: 'Một bể nước được bơm đầy trong 3 giờ.' },
+  })
+  const grid = () => choiceGrid('Đáp án đúng', 'Đáp án sai', 'Đáp án gần đúng', 'Không xác định')
+  await installAiFixture(page, 'MANAGER', {
+    conversations: [savedExam],
+    drafts: {
+      'conv-9': {
+        draft: { id: 'draft-conv-9', conversationId: 'conv-9', name: savedExam.title, examFormat: 'VACT_2025', status: 'DRAFT' },
+        items: [
+          item('conv-9', 'item-1', 1, 'Tính 2 cộng 2.'),
+          item('conv-9', 'item-2', 2, 'Tính 3 cộng 3.'),
+          grouped('item-3', 3, 'Mỗi giờ bơm được mấy phần bể?'),
+          grouped('item-4', 4, 'Sau 2 giờ bể đầy mấy phần?'),
+          grouped('item-5', 5, 'Bơm hai vòi thì mất mấy giờ?'),
+        ],
+      },
+    },
+    documents: {
+      'conv-9': {
+        mode: 'FREE',
+        version: 4,
+        updatedAt: stamp,
+        content: {
+          type: 'doc',
+          attrs: { deliveredItems: ['item-1', 'item-3', 'item-5'] },
+          content: [
+            heading(1, 'ĐỀ KIỂM TRA TOÁN 10'),
+            { type: 'heading', attrs: { level: 2, examPart: 'P2' }, content: [run('TOÁN HỌC')] },
+            { type: 'paragraph', attrs: { examItem: 'item-1' }, content: [run('Câu 1. ', 'bold'), run('Tính 2 cộng 2.')] },
+            grid(),
+            { type: 'paragraph', attrs: { examGroup: 'P2-G1' }, content: [run('Dựa vào thông tin dưới đây để trả lời câu 2–3', 'bold')] },
+            paragraph(run('Một bể nước được bơm đầy trong 3 giờ.')),
+            { type: 'paragraph', attrs: { examItem: 'item-3' }, content: [run('Câu 2. ', 'bold'), run('Mỗi giờ bơm được mấy phần bể?')] },
+            grid(),
+            { type: 'paragraph', attrs: { examItem: 'item-5' }, content: [run('Câu 3. ', 'bold'), run('Bơm hai vòi thì mất mấy giờ?')] },
+            grid(),
+            paragraph(run('--- HẾT ---', 'bold')),
+          ],
+        },
+      },
+    },
+  })
+  await openSavedDocument(page, 'Tính 3 cộng 3.')
+
+  const sheet = docEditor(page)
+  await expect(questionLines(sheet)).toHaveText([
+    'Câu 1. Tính 2 cộng 2.',
+    'Câu 2. Tính 3 cộng 3.',
+    'Câu 3. Mỗi giờ bơm được mấy phần bể?',
+    'Câu 4. Sau 2 giờ bể đầy mấy phần?',
+    'Câu 5. Bơm hai vòi thì mất mấy giờ?',
+  ])
+  const blocks = await sheetBlocks(sheet)
+  // Câu 2 stands before the passage, not between it and its questions; the passage names its questions again.
+  const lead = blocks.indexOf('Dựa vào thông tin dưới đây để trả lời câu 3–5')
+  expect(lead).toBe(blocks.indexOf('Câu 2. Tính 3 cộng 3.') + 2)
+  expect(blocks[lead + 1]).toBe('Một bể nước được bơm đầy trong 3 giờ.')
+  expect(blocks[lead + 2]).toBe('Câu 3. Mỗi giờ bơm được mấy phần bể?')
+})
+
+test('a sheet printing one number twice is numbered again in order when the assistant says so', async ({ page }) => {
+  const twice = tiptapDoc(
+    heading(1, 'ĐỀ KIỂM TRA TOÁN 10'),
+    ...[1, 2, 2, 3].flatMap((number, index) => [
+      paragraph(run(`Câu ${number}. `, 'bold'), run(EXAM_STEMS[index])),
+      choiceGrid('0', '1', '2', '3'),
+    ]),
+    paragraph(run('--- HẾT ---', 'bold'))
+  )
+  await installAiFixture(page, 'MANAGER', {
+    ...assistantOnExam([['edit', { editId: 'edit-renumber', op: 'renumber' }]], { status: 'DONE', reply: 'Mình đã đánh số lại các câu.' }),
+    documents: { [savedExam.id]: { mode: 'FREE', content: twice, version: 3, updatedAt: stamp } },
+  })
+  await openSavedExam(page)
+  const sheet = docEditor(page)
+
+  await page.getByRole('textbox', { name: 'Tin nhắn cho trợ lý AI' }).fill('soạn tiếp')
+  await page.getByRole('button', { name: 'Gửi tin nhắn' }).click()
+
+  await expect(page.getByText('Mình đã đánh số lại các câu.')).toBeVisible({ timeout: 15_000 })
+  await expect(questionLines(sheet)).toHaveText(EXAM_STEMS.map((stem, index) => `Câu ${index + 1}. ${stem}`))
+})
+
 test('a question the teacher takes off the sheet is kept as received, so reopening does not write it back', async ({ page }) => {
   // Câu 1's line is on the sheet but the saved list does not name it, as for a question a run wrote in since it opened.
   const { state } = await installAiFixture(page, 'MANAGER', {
@@ -4255,13 +4553,12 @@ test('a quiz made from the free document takes only the questions its sheet stil
   await expect(questionLines(sheet)).toHaveCount(1)
 
   await openFileMenu(page)
-  await page.getByRole('menuitem', { name: 'Thành quiz / đề thi…', exact: true }).click()
-  const dialog = page.getByRole('dialog')
-  await dialog.getByRole('button', { name: 'Loại bài kiểm tra' }).click()
-  await page.getByRole('option', { name: 'Bài đánh giá đầu vào', exact: true }).click()
-  await dialog.getByRole('button', { name: 'Xuất 1 câu', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Lưu…', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'Lưu đề' })
+  await dialog.getByRole('radio', { name: /^Đầu vào/ }).click()
+  await dialog.getByRole('button', { name: 'Lưu', exact: true }).click()
 
-  await expect(dialog.getByRole('link', { name: 'Mở quiz', exact: true })).toBeVisible()
+  await expect(page.getByRole('dialog', { name: 'Đã lưu đề' }).getByRole('link', { name: 'Mở đề', exact: true })).toBeVisible()
   const exported = state.requests.find((entry) => entry.method === 'POST' && entry.path.endsWith('/draft/quiz'))
   expect(exported?.body).toMatchObject({ type: 'PLACEMENT', itemIds: ['item-2'] })
 })
@@ -4553,9 +4850,19 @@ test('the ruler stays put while the sheets scroll, and Ctrl + wheel zooms the pa
   const before = await zoomOf()
   const box = await paper.boundingBox()
   await page.mouse.move((box?.x ?? 0) + 200, (box?.y ?? 0) + 200)
+  // A wheel that may stop the browser's zoom makes every scroll wait for the page: it is there only while Ctrl is held.
+  const cdp = await page.context().newCDPSession(page)
+  const blockingWheel = async () => {
+    const { result } = await cdp.send('Runtime.evaluate', { expression: "document.querySelector('.exam-doc-paper').parentElement" })
+    const { listeners } = await cdp.send('DOMDebugger.getEventListeners', { objectId: result.objectId! })
+    return listeners.filter((listener) => listener.type === 'wheel' && !listener.passive).length
+  }
+  expect(await blockingWheel()).toBe(0)
   await page.keyboard.down('Control')
+  expect(await blockingWheel()).toBe(1)
   await page.mouse.wheel(0, -120)
   await page.keyboard.up('Control')
+  expect(await blockingWheel()).toBe(0)
   await expect.poll(zoomOf).toBe('1.25')
   await page.keyboard.down('Control')
   await page.mouse.wheel(0, 120)
@@ -5278,4 +5585,38 @@ test('the words being written never straddle two sheets: they move to the next s
     moved = (now?.sheet ?? 0) > (first?.sheet ?? 0)
   }
   expect(moved, 'the live words reached the next sheet').toBe(true)
+})
+
+test('an exam with an answer key gets it written again for the questions the assistant adds later', async ({ page }) => {
+  const added = item(savedExam.id, 'item-added', 1, 'Tìm tập xác định của hàm số y bằng căn x.', { passed: true })
+  const options: AiFixtureOptions = {
+    ...assistantOnExam(
+      [['item', { stage: 'write', status: 'saved', itemId: added.id, section: 'P2', position: 1, source: 'AI', question: added.question, check: added.checkResult }]],
+      { status: 'DONE', reply: 'Mình đã thêm 1 câu và viết đáp án.', answerKey: { action: 'write', guide: true } }
+    ),
+    agentItems: [added],
+  }
+  await installAiFixture(page, 'MANAGER', options)
+  await openSavedExam(page)
+  const sheet = docEditor(page)
+  const message = page.getByRole('textbox', { name: 'Tin nhắn cho trợ lý AI' })
+  await message.fill('thêm 1 câu hàm số rồi viết đáp án')
+  await page.getByRole('button', { name: 'Gửi tin nhắn' }).click()
+  await expect(page.getByText('Mình đã thêm 1 câu và viết đáp án.')).toBeVisible({ timeout: 15_000 })
+  await expect(sheet.getByRole('heading', { name: 'HƯỚNG DẪN GIẢI', exact: true })).toHaveCount(1)
+
+  // The next run only adds a question: the key it did not ask about still follows it.
+  const second = item(savedExam.id, 'item-added-2', 2, 'Tính đạo hàm của x mũ 3.', { passed: true })
+  options.agentItems = [second]
+  options.agentEvents = [['item', { stage: 'write', status: 'saved', itemId: second.id, section: 'P2', position: 2, source: 'AI', question: second.question, check: second.checkResult }]]
+  options.agentEnd = { status: 'DONE', reply: 'Mình đã thêm 1 câu đạo hàm.' }
+  await message.fill('thêm 1 câu đạo hàm')
+  await page.getByRole('button', { name: 'Gửi tin nhắn' }).click()
+  await expect(page.getByText('Mình đã thêm 1 câu đạo hàm.')).toBeVisible({ timeout: 15_000 })
+  await expect.poll(() => sheetBlocks(sheet)).toEqual(expect.arrayContaining(['Câu 5. Chọn A.', 'Câu 6. Chọn A.']))
+  // Writing it again is a step of that reply.
+  const steps = page.locator('details[data-slot="aui_chain-of-thought"]').last()
+  await steps.locator(':scope > summary').click()
+  await steps.locator('[data-slot="reasoning-trigger"]').last().click()
+  await expect(steps).toContainText('Cập nhật đáp án')
 })

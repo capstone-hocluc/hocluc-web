@@ -10,6 +10,8 @@ export interface LiveDraft {
   positions: number[]
   /** The model's answer so far (raw JSON, cut anywhere). */
   text: string
+  /** All the words are written and the questions are being checked. */
+  checking?: boolean
 }
 
 export interface LiveDraftQuestion {

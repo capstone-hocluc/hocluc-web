@@ -175,12 +175,21 @@ function endsQuestions(node: ProseMirrorNode) {
   return node.type.name === 'paragraph' && END_LINE.test(text)
 }
 
+/** Where a question goes among those of its part already written: before the first that comes `later` in the draft. */
+export interface DraftOrder {
+  later: (itemId: string) => boolean
+  /** The question's own passage, already on the sheet or not: it is not split from it. */
+  group: string | null
+}
+
 /**
  * Where a new draft question of `partId` goes: after the last block of its part (before the next heading at the same
  * or a higher level, or the next part), and never after the end of the questions. A part the document has no heading
- * for gets its questions just before that end.
+ * for gets its questions just before that end. With `order`, a question that comes before others of its part already
+ * written (one written again after a failed try lands late) goes before them, and before the passage the first of
+ * them opens.
  */
-export function questionInsertPos(doc: ProseMirrorNode, partId: string): number {
+export function questionInsertPos(doc: ProseMirrorNode, partId: string, order?: DraftOrder): number {
   const blocks: Array<{ node: ProseMirrorNode; pos: number }> = []
   doc.forEach((node, pos) => blocks.push({ node, pos }))
   const end = blocks.findIndex(({ node }) => endsQuestions(node))
@@ -189,11 +198,25 @@ export function questionInsertPos(doc: ProseMirrorNode, partId: string): number 
   const part = blocks.findIndex(({ node }) => node.attrs.examPart === partId)
   if (part === -1 || part >= stop) return at(stop)
   const level = Number(blocks[part].node.attrs.level ?? 2)
+  let partEnd = stop
   for (let index = part + 1; index < stop; index++) {
     const { node } = blocks[index]
-    if (node.type.name === 'heading' && (Number(node.attrs.level ?? 2) <= level || node.attrs.examPart)) return at(index)
+    if (node.type.name === 'heading' && (Number(node.attrs.level ?? 2) <= level || node.attrs.examPart)) {
+      partEnd = index
+      break
+    }
   }
-  return at(stop)
+  if (!order) return at(partEnd)
+  for (let index = part + 1; index < partEnd; index++) {
+    const item = blocks[index].node.attrs.examItem as unknown
+    if (typeof item !== 'string' || !order.later(item)) continue
+    // The nearest tagged block above: the lead of a passage this question opens, or the question before it.
+    let lead = index - 1
+    while (lead > part && !blocks[lead].node.attrs.examGroup && !blocks[lead].node.attrs.examItem) lead--
+    const opens = lead > part && blocks[lead].node.attrs.examGroup && blocks[lead].node.attrs.examGroup !== order.group
+    return at(opens ? lead : index)
+  }
+  return at(partEnd)
 }
 
 /**

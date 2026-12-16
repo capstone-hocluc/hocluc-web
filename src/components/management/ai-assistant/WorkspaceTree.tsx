@@ -39,6 +39,7 @@ import {
   MenuSeparator,
 } from '../exam-doc/menubar/menu-ui'
 import { EXAM_GROUPS, useExamListPrefs, type ExamGroup, type ExamSort } from './use-exam-list-prefs'
+import { savedQuizStatus } from './save/saved-quiz-status'
 
 const ICON_BUTTON =
   'inline-flex size-8 items-center justify-center rounded-lg text-icon-tertiary transition-colors hover:bg-background-gray-secondary hover:text-text-primary focus-visible:ring-2 focus-visible:ring-input-primary-focus-border'
@@ -56,7 +57,7 @@ const PAPER_STATUS: Record<BankIngestStatus, { label: string; tone: StatusTone }
 
 const GROUP_LABEL: Record<ExamGroup, string> = {
   draft: 'Bản nháp',
-  published: 'Đã xuất bản',
+  published: 'Đã lưu',
   papers: 'Đề nạp vào kho',
 }
 
@@ -104,6 +105,8 @@ type Entry =
       at: string
       group: 'draft' | 'published'
       publishedAs: AiPublishedAs | null
+      /** "Đang mở" while the quiz made from the exam is open to students. */
+      quizShort: string | null
     }
   | { kind: 'paper'; id: string; title: string; at: string; group: 'papers'; paper: BankSource }
 
@@ -264,6 +267,7 @@ export default function WorkspaceTree({
         at: item.updatedAt,
         group: item.publishedAt ? 'published' : 'draft',
         publishedAs: item.publishedAs ?? null,
+        quizShort: savedQuizStatus(item.savedQuizStatus)?.short ?? null,
       })),
       ...papers.map((paper): Entry => ({
         kind: 'paper',
@@ -396,10 +400,14 @@ export default function WorkspaceTree({
               {entry.kind === 'paper'
                 ? // A paper read to the end needs no tag: its group says what it is.
                   status && <Status tone={status.tone}>{status.label}</Status>
-                : entry.publishedAs && (
-                    <span className="shrink-0 pr-1 text-xs text-text-tertiary">
-                      {PUBLISHED_AS[entry.publishedAs]}
-                    </span>
+                : entry.quizShort ? (
+                    <span className="shrink-0 pr-1 text-xs font-medium text-badge-success-text">{entry.quizShort}</span>
+                  ) : (
+                    entry.publishedAs && (
+                      <span className="shrink-0 pr-1 text-xs text-text-tertiary">
+                        {PUBLISHED_AS[entry.publishedAs]}
+                      </span>
+                    )
                   )}
               <RowMenu
                 title={entry.title || 'Đề thi mới'}

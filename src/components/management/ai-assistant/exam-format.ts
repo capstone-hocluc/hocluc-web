@@ -53,6 +53,8 @@ export interface AiChatMessage {
   suggestions?: string[]
   /** This reply asks the teacher a question: its suggestions are the answers to pick from, or they type their own. */
   asksTeacher?: boolean
+  /** The teacher may pick several of the answers at once. */
+  asksMultiple?: boolean
   /** The images and PDFs the teacher attached to this question. */
   attachments?: AiAttachment[]
   role: 'user' | 'assistant'
@@ -268,13 +270,10 @@ function eliminationsOf(value: Record<string, string> | null | undefined): Recor
 const FAILED_REASON = 'trợ lý AI chưa soạn được'
 
 /**
- * What the exam prints in place of a question the AI could not write: why, and how to get it written. It keeps its
- * number, so no question goes missing unnoticed.
+ * What the exam prints in place of a question the AI could not write. It keeps its number, so no question goes missing
+ * unnoticed; one short line, since a run that broke off leaves many: the chat says why once, and offers to write them.
  */
-export function failedPrompt(failure: string | null | undefined) {
-  const reason = failure?.trim() || FAILED_REASON
-  return `⚠ CHƯA SOẠN ĐƯỢC CÂU NÀY (${reason}). Nhắn "Sửa câu" kèm số câu này để trợ lý soạn lại.`
-}
+export const FAILED_PROMPT = '⚠ Chưa soạn được câu này.'
 
 /** The group id of a question's own passage (one that belongs to no shared group). */
 export const soloGroupId = (itemId: string) => `solo:${itemId}`
@@ -317,10 +316,13 @@ function wholeFormat(config: Record<string, unknown> | null | undefined, written
 /**
  * The time of a full paper, and of an exam cut down from it at the same pace (60 of 120 questions: 75 minutes), as the
  * server gives it. An exam imitating a loaded paper keeps the full time: its length is that paper's, not the count's.
+ * A set of questions prints no time: it is not the format's paper, and the questions it grows by would leave a time
+ * written for its first ones wrong.
  */
-function examMinutes(config: Record<string, unknown> | null | undefined): number {
+function examMinutes(config: Record<string, unknown> | null | undefined, whole: boolean): number | null {
+  if (!whole) return null
   const count = config?.questionCount
-  return typeof count === 'number' && !config?.bankSourceId && wholeFormat(config)
+  return typeof count === 'number' && !config?.bankSourceId
     ? Math.ceil((FULL_MINUTES * Math.min(count, FULL_QUESTIONS)) / FULL_QUESTIONS)
     : FULL_MINUTES
 }
@@ -347,20 +349,20 @@ export function buildPaper(
     if (name && !partNames.has(item.sectionCode)) partNames.set(item.sectionCode, name)
   }
   const whole = wholeFormat(record?.config, items.length)
+  // A set of questions ("10 câu Toán", then "thêm 2 câu Tiếng Anh") is not the format's paper: its parts are headed by
+  // their subject alone, not by the format's numbers and sections ("2.1. Toán học", "Phần 2. Toán học"). An exam that
+  // a small request added to ("Thêm 1 câu Toán") holds more than a set and keeps them.
+  const smallSet = !whole && items.length <= SET_MAX
   const parts = [...layoutParts(format)]
   const known = new Set(parts.map((part) => part.id))
 
-  for (const item of items) {
-    if (known.has(item.sectionCode)) continue
-    known.add(item.sectionCode)
-    parts.push({
-      id: item.sectionCode,
-      title: partNames.get(item.sectionCode) ?? item.sectionCode,
-      code: null,
-      parentTitle: null,
-      firstNumber: null,
-      targetCount: null,
-    })
+  // A format this screen has no part list for: its parts in the order of their codes (P1.2 before P2.1), not in the
+  // order their questions arrived.
+  const unlisted = [...new Set(items.map((item) => item.sectionCode))]
+    .filter((id) => !known.has(id))
+    .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+  for (const id of unlisted) {
+    parts.push({ id, title: partNames.get(id) ?? id, code: null, parentTitle: null, firstNumber: null, targetCount: null })
   }
 
   const groupMap = new Map<string, ExamPaperGroup>()
@@ -399,7 +401,7 @@ export function buildPaper(
       partId: item.sectionCode,
       groupId: item.groupKey ?? (groupMap.has(soloGroupId(item.id)) ? soloGroupId(item.id) : null),
       position: item.position ?? 0,
-      prompt: item.question.failed ? failedPrompt(item.question.failure) : (item.question.text ?? ''),
+      prompt: item.question.failed ? FAILED_PROMPT : (item.question.text ?? ''),
       passage: item.question.passage?.trim() ? item.question.passage : null,
       options: optionsOf(item),
       explanation: item.question.explanation ?? '',
@@ -426,12 +428,10 @@ export function buildPaper(
   return {
     id: record?.id ?? 'draft',
     title: title || record?.name || 'Đề thi mới',
-    durationMinutes: examMinutes(record?.config),
+    durationMinutes: examMinutes(record?.config, whole),
     examFormat: format,
     whole,
-    // A set of questions ("10 câu Toán") is not the format's paper: its parts are headed by their subject alone, not
-    // by the format's numbers and sections ("2.1. Toán học", "Phần 2. Toán học").
-    parts: whole ? parts : parts.map(setPart),
+    parts: smallSet ? parts.map(setPart) : parts,
     groups: [...groupMap.values()],
     questions,
   }

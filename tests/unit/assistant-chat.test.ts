@@ -31,6 +31,7 @@ it('keeps internal stage data out of progress', () => {
 it('ignores diagnostics and prioritises a specific code over the HTTP status', () => {
   expect(assistantError({ message: 'OpenAI-style API HTTP 400' })).toBe(assistantError(null))
   expect(assistantError({ status: 429 })).toContain('đang bận')
+  expect(assistantError({ status: 400, code: 'AI_ASSISTANT_MESSAGE_TOO_LONG' })).toContain('dài quá')
   expect(assistantError({ code: 'AI_DOCUMENT_VERSION_CONFLICT', status: 409 })).toContain('Đề đã thay đổi')
 })
 

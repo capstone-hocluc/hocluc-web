@@ -21,7 +21,12 @@ export interface AiConversation {
   /** When the exam last went out through "Xuất bản"; null while it is a draft. */
   publishedAt?: string | null
   publishedAs?: AiPublishedAs | null
+  /** The status of the quiz last made from the exam, as it is now; null when there is none. */
+  savedQuizStatus?: AiSavedQuizStatus | null
 }
+
+/** A quiz made from the exam: a draft, open to students, or closed. */
+export type AiSavedQuizStatus = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED'
 
 /** How an exam went out: a course quiz, a mock exam, or a Word or PDF file. */
 export type AiPublishedAs = 'QUIZ' | 'EXAM' | 'DOCX' | 'PDF'
@@ -75,6 +80,8 @@ export interface AiMessage {
   suggestions?: string[] | null
   /** The reply asks the teacher a question: its `suggestions` are the answers to pick from. */
   asksTeacher?: boolean | null
+  /** The teacher may pick several of those answers at once. */
+  asksMultiple?: boolean | null
   attachments?: AiAttachment[] | null
   /** The files of the exam the assistant prepared in this reply, because the teacher asked for them. */
   files?: AiExamFile[] | null
@@ -364,7 +371,13 @@ export type AiTextEdit = { editId: string } & (
 )
 
 /** A change the assistant made on the exam, for the page to make on the sheet. */
-export type AiSheetEdit = AiQuestionEdit | AiTextEdit
+/** The sheet printed one number for two questions: it numbers them 1, 2, 3… in sheet order. */
+export interface AiRenumberEdit {
+  editId: string
+  op: 'renumber'
+}
+
+export type AiSheetEdit = AiQuestionEdit | AiTextEdit | AiRenumberEdit
 
 /** What the assistant left for the teacher to agree to before it changes the exam. */
 /**
@@ -508,6 +521,8 @@ export type AiStreamEvent =
         text: string
         /** A new attempt: what was shown of the unit so far is dropped. */
         reset?: boolean
+        /** The model wrote all of the unit's words; its questions are being checked until they arrive. */
+        written?: boolean
       }
     }
   | { type: 'answer'; data: { messageId: string; text: string } }
@@ -533,7 +548,8 @@ export type AiStreamEvent =
   /** The assistant changed the order of the exam: the page makes the same change on the sheet. */
   | { type: 'edit'; data: AiSheetEdit }
   /** `restored`: the run wrote nothing and the server put back the exam it replaced. */
-  | { type: 'error'; data: { message: string; code?: string; status?: number; restored?: boolean } }
+  /** `suggestions`: what the failed run offers to send next (writing the questions it left unwritten). */
+  | { type: 'error'; data: { message: string; code?: string; status?: number; restored?: boolean; suggestions?: string[] } }
 
 const BASE = '/api/v1/ai-assistant'
 const EVENT_TYPES = new Set(['stage', 'tool', 'slot', 'draft', 'text', 'item', 'rewrite', 'edit', 'answer', 'end', 'error'])

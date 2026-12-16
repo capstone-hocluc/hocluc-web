@@ -27,6 +27,7 @@ import {
   type AiExamFormat,
   type AiMessage,
   type AiPublishedAs,
+  type AiSavedQuizStatus,
   type AiRevisedItem,
   type AiConfirmRequest,
   type AiPaperImport,
@@ -60,6 +61,10 @@ import { createValueStore, useStoreValue, type ValueStore } from '../lib/value-s
 import { readSessionCache, writeSessionCache } from '../lib/session-cache'
 
 const CONVERSATIONS_CACHE = 'ai-assistant.conversations'
+/** Pause between questions saved together, as they land on the sheet one by one. */
+const ITEM_GAP_MS = 600
+/** More questions than this waiting at once is a run caught up on, not questions written side by side. */
+const ITEMS_ONE_BY_ONE = 4
 import { revisedNumbers } from '../components/management/ai-assistant/revise-request'
 import {
   latestReadingPermissionId,
@@ -240,6 +245,7 @@ function mapMessage(message: AiMessage): AiChatMessage {
     ...stepsOf(message),
     ...(message.suggestions ? { suggestions: message.suggestions } : {}),
     ...(message.asksTeacher ? { asksTeacher: true } : {}),
+    ...(message.asksMultiple ? { asksMultiple: true } : {}),
     ...(message.attachments?.length ? { attachments: message.attachments } : {}),
     ...(message.files?.length ? { files: message.files } : {}),
     ...(message.agreed ? { agreed: true } : {}),
@@ -547,6 +553,21 @@ export function useAiAssistant(
    * few seconds, and a reload replays dozens at once; one paper rebuild and one document insert per batch keeps the page
    * responsive.
    */
+  const landItems = useCallback(
+    (batch: AiDraftItem[]) => {
+      const current = draftRef.current
+      if (batch.length === 0 || !current) return
+      const byId = new Map(current.items.map((entry) => [entry.id, entry]))
+      for (const entry of batch) {
+        const addedToQuizId = byId.get(entry.id)?.addedToQuizId
+        byId.set(entry.id, addedToQuizId ? { ...entry, addedToQuizId } : entry)
+      }
+      updateDraft({ ...current, items: [...byId.values()] })
+    },
+    [updateDraft]
+  )
+
+  /** Every question waiting lands now: the run ended or was left. */
   const flushItems = useCallback(() => {
     if (itemFlushRef.current !== null) {
       window.clearTimeout(itemFlushRef.current)
@@ -554,15 +575,24 @@ export function useAiAssistant(
     }
     const batch = pendingItemsRef.current
     pendingItemsRef.current = []
-    const current = draftRef.current
-    if (batch.length === 0 || !current) return
-    const byId = new Map(current.items.map((entry) => [entry.id, entry]))
-    for (const entry of batch) {
-      const addedToQuizId = byId.get(entry.id)?.addedToQuizId
-      byId.set(entry.id, addedToQuizId ? { ...entry, addedToQuizId } : entry)
-    }
-    updateDraft({ ...current, items: [...byId.values()] })
-  }, [updateDraft])
+    landItems(batch)
+  }, [landItems])
+
+  /**
+   * Questions written side by side are checked and saved together; they land one after another, so the sheet reads
+   * as written question by question. A run caught up on in one go (the page reopened) has many waiting: they land at once.
+   */
+  const revealItems = useCallback(
+    function reveal() {
+      itemFlushRef.current = null
+      const waiting = pendingItemsRef.current
+      const take = waiting.length > ITEMS_ONE_BY_ONE ? waiting.length : 1
+      pendingItemsRef.current = waiting.slice(take)
+      landItems(waiting.slice(0, take))
+      if (pendingItemsRef.current.length > 0) itemFlushRef.current = window.setTimeout(reveal, ITEM_GAP_MS)
+    },
+    [landItems]
+  )
 
   const clearRunTimer = useCallback(() => {
     if (runTimerRef.current !== null) {
@@ -776,6 +806,7 @@ export function useAiAssistant(
             positions: event.data.positions,
             text,
             view: liveDraftView(text),
+            checking: event.data.written === true,
           }
           // The words show on the sheet; the chat's steps change only when the writing stage starts, not with each word.
           const writing = current.stages.some((stage) => stage.id === 'write' && stage.state === 'running')
@@ -791,7 +822,7 @@ export function useAiAssistant(
           // A rewritten question gets a new revision, so the sheet knows to replace it where it stands.
           if (event.data.revised) item.revision = ++revisionRef.current
           pendingItemsRef.current.push(item)
-          itemFlushRef.current ??= window.setTimeout(flushItems, 250)
+          itemFlushRef.current ??= window.setTimeout(revealItems, 250)
           // The checked question replaces the words shown while it was being written.
           const written = current.draft?.positions.includes(event.data.position) ?? false
           updateRun({
@@ -863,6 +894,7 @@ export function useAiAssistant(
               createdAt: new Date().toISOString(),
               mode: current.mode,
               error: true,
+              ...(event.data.suggestions?.length ? { suggestions: event.data.suggestions } : {}),
             },
           ])
           void finishRun(event, activeIdRef.current ?? '')
@@ -870,7 +902,7 @@ export function useAiAssistant(
         }
       }
     },
-    [finishRun, flushItems, updateMessages, updateRun]
+    [finishRun, revealItems, updateMessages, updateRun]
   )
 
   /**
@@ -1493,6 +1525,21 @@ export function useAiAssistant(
     [updateRun]
   )
 
+  /** A step the page took after a run ended (its answer key written again), shown with that run's reply. */
+  const addReplyStep = useCallback(
+    (label: string) => {
+      const latest = [...messagesRef.current].reverse().find((message) => message.role === 'assistant' && !message.error)
+      if (!latest?.stages?.length) return
+      const step = { id: `step-${crypto.randomUUID()}`, label, state: 'done' as const }
+      updateMessages(
+        messagesRef.current.map((message) =>
+          message.id === latest.id ? { ...message, stages: addRunItem(latest.stages ?? [], step, Date.now()) } : message
+        )
+      )
+    },
+    [updateMessages]
+  )
+
   /**
    * A turn the page answers itself (a piece of the sheet rewritten, which the server keeps no message of): the teacher's
    * words under the piece they quoted, and a reply that says `waiting` until `settle` gives its words. Only this page
@@ -1682,16 +1729,18 @@ export function useAiAssistant(
   )
 
   /**
-   * Moves the exam to the published ones at once. A file is recorded here; a quiz or mock exam was already recorded
-   * by its export, so only the list changes.
+   * Moves the exam to the saved ones at once, with the status of the quiz made from it when there is one. A file is
+   * recorded here; a quiz or mock exam was already recorded by its export, so only the list changes.
    */
   const markPublished = useCallback(
-    async (conversationId: string, as: AiPublishedAs) => {
+    async (conversationId: string, as: AiPublishedAs, savedQuizStatus?: AiSavedQuizStatus) => {
       const before = conversationsRef.current.find((conversation) => conversation.id === conversationId)
       const mark = (publishedAt: string | null, publishedAs: AiPublishedAs | null) =>
         updateConversations(
           conversationsRef.current.map((conversation) =>
-            conversation.id === conversationId ? { ...conversation, publishedAt, publishedAs } : conversation
+            conversation.id === conversationId
+              ? { ...conversation, publishedAt, publishedAs, ...(savedQuizStatus ? { savedQuizStatus } : {}) }
+              : conversation
           )
         )
       mark(new Date().toISOString(), as)
@@ -1933,6 +1982,7 @@ export function useAiAssistant(
     chooseSubject,
     answerReadingPermission,
     addRunStep,
+    addReplyStep,
     addPageTurn,
     cancel,
     ensureConversation,

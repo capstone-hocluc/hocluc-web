@@ -9,7 +9,6 @@ import { useQuizAccess } from '../../../hooks/useQuizAccess'
 import { getErrorMessage } from '../../../lib/errors'
 import ThemeProvider from '../../common/ThemeProvider'
 import Button from '../../console/button'
-import { Landmark } from '../../console/icons'
 import ConfirmDialog from '../../console/confirm-dialog'
 import Notice from '../../console/notice'
 import { SheetContent, SheetOverlay, SheetTitle } from '../../tailgrids/core/sheet'
@@ -22,8 +21,9 @@ import ChatPanel from './ChatPanel'
 import ChatBar from './ChatBar'
 import { useChatDock } from './use-chat-dock'
 import ExamPaper from './ExamPaper'
-import ExportQuizDialog from './ExportQuizDialog'
-import SaveToBankDialog from './SaveToBankDialog'
+import SaveExamDialog from './save/SaveExamDialog'
+import { savedQuizStatus } from './save/saved-quiz-status'
+import Status from '../../console/status'
 import { useDraftBank } from './use-draft-bank'
 import DocHeader from '../exam-doc/DocHeader'
 import DocSheet from '../exam-doc/DocSheet'
@@ -106,6 +106,7 @@ export default function AiAssistantScreen({
   backLabel,
   canImport = false,
   onOpenExam,
+  account,
 }: {
   onBack: () => void
   backHref: string
@@ -114,6 +115,8 @@ export default function AiAssistantScreen({
   canImport?: boolean
   /** Opens a mock exam of the console in its editor; with it the left panel lists them under "Đề thi". */
   onOpenExam?: (id: string) => void
+  /** The signed-in person's menu, on the right of the header as in the console. */
+  account?: ReactNode
 }) {
   const bankPapers = useBankPapers(true)
   const ai = useAiAssistant(bankPapers, canImport ? (conversationId, paper) => void loadPaper(conversationId, paper) : undefined)
@@ -254,6 +257,10 @@ export default function AiAssistantScreen({
     if (fresh.length === 0) return
     const tr = editor.state.tr
     const partOrder = ai.paper.parts.map((part) => part.id)
+    const positions = new Map(ai.paper.questions.map((question) => [question.id, question.position]))
+    // A question written again after a failed try lands after the ones that follow it: it goes back to its place, and
+    // the sheet numbers its questions again (each was numbered from the draft as it stood when it landed).
+    let landedBefore = false
     for (const question of fresh) {
       const part = ai.paper.parts.find((item) => item.id === question.partId)
       if (part && findTagged(tr.doc, 'examPart', part.id) === null) {
@@ -266,9 +273,12 @@ export default function AiAssistantScreen({
       const nodes = questionsToBlocks(ai.paper, [question], { shownGroups, complete: isSoloGroup(question.groupId) }).map((block) =>
         editor.schema.nodeFromJSON(block)
       )
-      tr.insert(questionInsertPos(tr.doc, question.partId), nodes)
+      const later = (id: string) => (positions.get(id) ?? -Infinity) > question.position
+      const pos = questionInsertPos(tr.doc, question.partId, { later, group: question.groupId ?? null })
+      landedBefore ||= pos < questionInsertPos(tr.doc, question.partId)
+      tr.insert(pos, nodes)
     }
-    if (numberOnSheet.current) renumber(tr, draftPlaces)
+    if (numberOnSheet.current || landedBefore) renumber(tr, draftPlaces)
     // Each question's "Câu n." line marks it as written (see ExamTags): no doc attribute changes, which would draw the
     // whole sheet again for every question that lands.
     editor.view.dispatch(tr.setMeta('addToHistory', false))
@@ -373,12 +383,15 @@ export default function AiAssistantScreen({
     if (changed) rewriteKey()
   }, [sheetEdits, activeId, draftPlaces, examDoc.loading, examDoc.mode, editor]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  /** An exam that has an answer key gets it written again from the sheet as it is now. */
-  function rewriteKey() {
+  /**
+   * An exam that has an answer key gets it written again from the sheet as it is now, a step of the run going on or,
+   * once a run ended, of its reply.
+   */
+  function rewriteKey(step: (label: string) => void = addRunStep) {
     if (!editor) return
     replaceCover(editor, ai.paper, 'refresh')
     const parts = keyParts(editor.state.doc)
-    if ((parts.table || parts.guide) && replaceAnswerKey(editor, ai.paper, solutionStyle, parts)) addRunStep('Cập nhật đáp án')
+    if ((parts.table || parts.guide) && replaceAnswerKey(editor, ai.paper, solutionStyle, parts)) step('Cập nhật đáp án')
   }
 
   // An assistant run that ended changed the exam there is: an exam with an answer key gets it written again once the
@@ -390,7 +403,7 @@ export default function AiAssistantScreen({
     const delivered = deliveredItems(editor.state)
     if (delivered && ai.paper.questions.some((question) => !delivered.has(question.id))) return
     keyRewrittenFor.current = ai.agentRunsEnded
-    rewriteKey()
+    rewriteKey(ai.addReplyStep)
   }, [ai.agentRunsEnded, ai.paper, ai.running, ai.draftLoading, examDoc.loading, examDoc.mode, editor]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // What the teacher asked the assistant to do to the answer key, done once the run's questions are on the sheet: it is
@@ -508,11 +521,11 @@ export default function AiAssistantScreen({
   // The runtime is made by AssistantChatProvider (it follows the run on its own); the page reaches its composer here.
   const chatRuntime = useRef<AssistantRuntime | null>(null)
   const composerOf = () => chatRuntime.current?.thread.composer ?? null
-  const [bankDialog, setBankDialog] = useState(false)
-  // The questions the quiz being made takes, while its dialog is open.
-  const [quizDialog, setQuizDialog] = useState<string[] | null>(null)
-  const canSaveToBank = bank.ready && writtenQuestions.some((question) => bank.authorable(question.id))
-  const keptWritten = writtenQuestions.filter((question) => question.kept).length
+  // The questions the save takes, while its dialog is open.
+  const [saveDialog, setSaveDialog] = useState<string[] | null>(null)
+  const canSave = (quizAccess.canWrite || bankAllowed) && writtenQuestions.length > 0
+  // Where the quiz made from the exam stands with students, as its status is now.
+  const quizStatus = savedQuizStatus(ai.activeConversation?.savedQuizStatus)
   const { save: saveToBank } = bank
 
   /**
@@ -528,10 +541,10 @@ export default function AiAssistantScreen({
     return writtenQuestions.filter((question) => question.kept).map((question) => question.id)
   }
 
-  function openQuizExport() {
+  function openSave() {
     const items = quizItems()
-    if (items.length === 0) showErrorToast('Trang đề không còn câu nào do AI soạn để xuất.')
-    else setQuizDialog(items)
+    if (items.length === 0) showErrorToast('Trang đề không còn câu nào do AI soạn để lưu.')
+    else setSaveDialog(items)
   }
 
   const saveOneToBank = useCallback(
@@ -966,6 +979,7 @@ export default function AiAssistantScreen({
         backLabel={backLabel}
         onNew={startNew}
         onClose={() => setViewingId(null)}
+        account={account}
         renderTree={renderTree}
         chatOpen={chatOpen || chatSheet}
         onToggleChat={toggleChat}
@@ -1021,19 +1035,21 @@ export default function AiAssistantScreen({
           outlineOpen={outlineOpen || outlineSheet}
           onToggleOutline={toggleOutline}
           onNew={startNew}
-          onExportQuiz={quizAccess.canWrite && keptWritten > 0 ? openQuizExport : undefined}
+          onSave={canSave ? openSave : undefined}
+          account={account}
           actions={
-            canSaveToBank && (
-              <Button
-                size="sm"
-                onClick={() => setBankDialog(true)}
-                aria-label="Lưu vào ngân hàng"
-                title="Lưu vào ngân hàng"
-              >
-                <Landmark size={15} />
-                <span className="hidden lg:inline">Lưu vào ngân hàng</span>
-              </Button>
-            )
+            <>
+              {quizStatus && (
+                <Status tone={quizStatus.tone} className="hidden md:inline-flex">
+                  {quizStatus.label}
+                </Status>
+              )}
+              {canSave && (
+                <Button size="sm" onClick={openSave}>
+                  Lưu
+                </Button>
+              )}
+            </>
           }
         />
 
@@ -1191,26 +1207,20 @@ export default function AiAssistantScreen({
         </div>
 
 
-        {bankDialog && bankAllowed && (
-          <SaveToBankDialog
-            questions={writtenQuestions}
-            numberOf={numberOf}
-            bank={bank}
-            onClose={() => setBankDialog(false)}
-          />
-        )}
-
-        {quizDialog && ai.activeId && (
-          <ExportQuizDialog
+        {saveDialog && ai.activeId && (
+          <SaveExamDialog
             conversationId={ai.activeId}
             title={ai.activeConversation?.title ?? ''}
-            itemIds={quizDialog}
-            reviewCount={writtenQuestions.filter((question) => quizDialog.includes(question.id) && question.needsReview).length}
+            itemIds={saveDialog}
+            questions={writtenQuestions}
             numberOf={numberOf}
+            bank={bankAllowed ? bank : null}
+            canMakeQuiz={quizAccess.canWrite}
             role={quizAccess.role}
-            onClose={() => setQuizDialog(null)}
-            onExported={(as) => {
-              if (ai.activeId) void ai.markPublished(ai.activeId, as)
+            onClose={() => setSaveDialog(null)}
+            onShowQuestion={jumpToQuestion}
+            onSaved={(as, opened) => {
+              if (ai.activeId) void ai.markPublished(ai.activeId, as, opened ? 'PUBLISHED' : 'DRAFT')
             }}
           />
         )}

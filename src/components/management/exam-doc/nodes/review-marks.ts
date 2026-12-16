@@ -21,8 +21,9 @@ function badge(reasons: readonly string[]) {
   element.setAttribute('contenteditable', 'false')
   element.setAttribute('data-review-badge', '')
   element.className =
-    'mr-1.5 inline-block cursor-help select-none rounded-full bg-badge-warning-background px-2 py-px align-[0.1em] font-sans text-[0.72em] font-semibold text-badge-warning-text print:hidden'
-  element.textContent = 'Cần duyệt'
+    'mr-1.5 inline-block cursor-help select-none rounded-full bg-badge-warning-background px-2 py-px align-[0.1em] font-sans text-[0.72em] font-semibold text-badge-warning-text print:hidden before:content-[attr(data-label)]'
+  // Drawn, not text: the line's text stays the question's own, as the sheet and its readers see it.
+  element.dataset.label = 'Cần duyệt'
   element.title = reasons.length > 0 ? reasons.join('\n') : FALLBACK_REASON
   return element
 }
