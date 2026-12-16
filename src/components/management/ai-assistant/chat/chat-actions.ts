@@ -13,6 +13,10 @@ export interface ChatActions {
   /** Answers the question "Bạn muốn soạn môn nào?" with a subject (null: the whole paper). */
   onChooseSubject: (messageId: string, subjectName: string | null) => void
   onAnswerReadingPermission?: (messageId: string, allow: boolean) => void
+  /** The questions of the exam marked for the teacher to check, by the number the sheet prints. */
+  reviewQuestions?: { id: string; number: number }[]
+  /** Shows a question of the exam on the sheet. */
+  onShowQuestion?: (id: string) => void
 }
 
 export const ChatActionsContext = createContext<ChatActions | null>(null)

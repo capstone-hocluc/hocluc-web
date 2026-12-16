@@ -94,14 +94,16 @@ function ToolGroupRoot({
 
 function ToolGroupTrigger({
   count,
+  label = `${count} bước`,
   active = false,
   className,
   ...props
 }: React.ComponentProps<typeof CollapsibleTrigger> & {
   count: number;
+  /** What the group holds; its number of steps by default. */
+  label?: string | undefined;
   active?: boolean;
 }) {
-  const label = `${count} bước`;
 
   return (
     <CollapsibleTrigger
