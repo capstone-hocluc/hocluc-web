@@ -4699,9 +4699,19 @@ test('the ruler stays put while the sheets scroll, and Ctrl + wheel zooms the pa
   const before = await zoomOf()
   const box = await paper.boundingBox()
   await page.mouse.move((box?.x ?? 0) + 200, (box?.y ?? 0) + 200)
+  // A wheel that may stop the browser's zoom makes every scroll wait for the page: it is there only while Ctrl is held.
+  const cdp = await page.context().newCDPSession(page)
+  const blockingWheel = async () => {
+    const { result } = await cdp.send('Runtime.evaluate', { expression: "document.querySelector('.exam-doc-paper').parentElement" })
+    const { listeners } = await cdp.send('DOMDebugger.getEventListeners', { objectId: result.objectId! })
+    return listeners.filter((listener) => listener.type === 'wheel' && !listener.passive).length
+  }
+  expect(await blockingWheel()).toBe(0)
   await page.keyboard.down('Control')
+  expect(await blockingWheel()).toBe(1)
   await page.mouse.wheel(0, -120)
   await page.keyboard.up('Control')
+  expect(await blockingWheel()).toBe(0)
   await expect.poll(zoomOf).toBe('1.25')
   await page.keyboard.down('Control')
   await page.mouse.wheel(0, 120)
