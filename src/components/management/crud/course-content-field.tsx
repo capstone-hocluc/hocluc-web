@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import Button from '../../console/button'
 import Notice from '../../console/notice'
-import { FileText, Sparkles, Video, X } from '../../console/icons'
+import { Sparkles, Video, X } from '../../console/icons'
 import { getErrorMessage } from '../../../lib/errors'
 import {
   CONTENT_TEMPLATE_FILE_NAME,
@@ -16,6 +16,7 @@ import { downloadBlob } from '../exam-doc/export/file-name'
 import CourseContentPreview from './course-content-preview'
 import CourseContentPreviewSkeleton from './course-content-preview-skeleton'
 import CourseVideoUploadProgress from './course-video-upload-progress'
+import ExcelImportButton from './excel-import-button'
 import { draftCounts, videoKey, withSuggestions, type VideoFiles } from './course-content-draft'
 import type { VideoUploadProgress } from './course-save-steps'
 
@@ -120,14 +121,6 @@ export default function CourseContentField({
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-3">
-        <Button appearance="outline" disabled={busy} onClick={() => void downloadTemplate()}>
-          <FileText size={16} />
-          Tải file mẫu
-        </Button>
-        <Button appearance="outline" disabled={busy} onClick={() => workbookInput.current?.click()}>
-          <FileText size={16} />
-          {reading ? 'Đang đọc file...' : draft ? 'Chọn file khác' : 'Nhập từ Excel'}
-        </Button>
         {draft && (
           <>
             {course && (
@@ -163,6 +156,13 @@ export default function CourseContentField({
             </Button>
           </>
         )}
+        <ExcelImportButton
+          className="ml-auto"
+          label={reading ? 'Đang đọc file...' : draft ? 'Chọn file khác' : 'Nhập từ Excel'}
+          disabled={busy}
+          onImport={() => workbookInput.current?.click()}
+          onDownloadTemplate={() => void downloadTemplate()}
+        />
         <input
           ref={workbookInput}
           type="file"
