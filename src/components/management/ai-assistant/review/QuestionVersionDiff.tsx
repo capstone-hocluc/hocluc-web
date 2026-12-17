@@ -18,8 +18,8 @@ function rowsOf(before: ExamQuestionVersion, after: ExamQuestionVersion): Row[] 
     return found ? `${found.text}${found.correct ? ' (đáp án)' : ''}` : ''
   }
   for (const label of labels) rows.push({ label, before: option(before, label), after: option(after, label) })
-  if (before.explanation || after.explanation) {
-    rows.push({ label: 'Lời giải', before: before.explanation, after: after.explanation })
+  if (before.solution || after.solution) {
+    rows.push({ label: 'Lời giải', before: before.solution, after: after.solution })
   }
   return rows
 }

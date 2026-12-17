@@ -7,7 +7,7 @@ import MathText from '../../../ui/MathText'
 import BankLabelPath from '../../question-bank/bank-label-path'
 import QuestionPaperView from '../../question-bank/QuestionPaperView'
 import { chartAlt, chartImageSrc } from '../../exam-doc/chart-svg'
-import { DIFFICULTY_LABELS, type ExamPaperQuestion } from '../exam-format'
+import { DIFFICULTY_LABELS, solutionOf, type ExamPaperQuestion } from '../exam-format'
 import ExamFigure from '../ExamFigure'
 import { ConsoleSubTabsList, ConsoleSubTabsTrigger, ConsoleTabs } from '../../../console/tabs'
 import QuestionVersionDiff from './QuestionVersionDiff'
@@ -114,7 +114,7 @@ export default function ExamQuestionReviewDialog({
               {showing === 'compare' && previous ? (
                 <QuestionVersionDiff
                   before={previous}
-                  after={{ prompt: question.prompt, passage: question.passage, options: question.options, explanation: question.explanation }}
+                  after={{ prompt: question.prompt, passage: question.passage, options: question.options, solution: solutionOf(question.method, question.explanation) }}
                 />
               ) : (
                 <>

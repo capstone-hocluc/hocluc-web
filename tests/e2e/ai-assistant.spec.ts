@@ -5759,6 +5759,7 @@ test('a reply that rewrote a question offers to show it beside the words it had 
     ...rewritten.question,
     previousVersion: {
       text: 'Tính giá trị của biểu thức x cộng 1.',
+      method: 'Thay giá trị vào biểu thức.',
       explanation: 'Vì vậy chọn A.',
       options: rewritten.question.options,
     },
@@ -5814,6 +5815,7 @@ test('a reply that rewrote a question offers to show it beside the words it had 
   await expect(prompt.locator('ins')).toHaveText('2.')
   // The options did not change: nothing marked in their rows.
   await expect(review.getByRole('row', { name: 'A', exact: true }).locator('del, ins')).toHaveCount(0)
+  await expect(review.getByRole('row', { name: 'Lời giải', exact: true }).locator('del, ins')).toHaveCount(0)
 
   await review.getByRole('tab', { name: 'Câu hiện tại', exact: true }).click()
   await expect(review.getByRole('article', { name: 'Câu hỏi', exact: true })).toContainText(stem)

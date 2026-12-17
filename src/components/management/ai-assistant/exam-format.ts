@@ -110,7 +110,8 @@ export interface ExamQuestionVersion {
   prompt: string
   passage: string | null
   options: ExamPaperOption[]
-  explanation: string
+  /** The method line and the worked solution, as the answer section shows them. */
+  solution: string
 }
 
 export interface ExamPaperQuestion {
@@ -275,6 +276,11 @@ function optionsOf(item: AiDraftItem) {
     })
 }
 
+/** The answer section's words: the method line, then the worked solution. */
+export function solutionOf(method: string | null | undefined, explanation: string | null | undefined): string {
+  return [method, explanation].map((part) => part?.trim() ?? '').filter(Boolean).join('\n')
+}
+
 function versionOf(item: AiDraftItem): ExamQuestionVersion | null {
   const before = item.question.previousVersion
   if (!before || !before.text?.trim()) return null
@@ -287,7 +293,7 @@ function versionOf(item: AiDraftItem): ExamQuestionVersion | null {
         const label = option.label || String.fromCharCode(65 + index)
         return { id: `${item.id}-before-${label}`, label, text: withoutLabel(option.text ?? '', label), correct: option.correct === true }
       }),
-    explanation: before.explanation ?? '',
+    solution: solutionOf(before.method, before.explanation),
   }
 }
 
