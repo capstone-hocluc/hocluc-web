@@ -16,12 +16,15 @@ import { Skeleton } from '../../tailgrids/core/skeleton'
 import ResizeHandle from '../../ui/ResizeHandle'
 import FormulaDialog, { type FormulaValue } from '../../ui/math/FormulaDialog'
 import { DIVIDER_WIDTH, PANEL_LIMITS, usePanelWidths } from './use-panel-widths'
-import { buildPaper, isSoloGroup, questionNumbers } from './exam-format'
+import { buildPaper, isSoloGroup, questionNumbers, type ExamPaperQuestion } from './exam-format'
 import ChatPanel from './ChatPanel'
 import ChatBar from './ChatBar'
 import { useChatDock } from './use-chat-dock'
 import ExamPaper from './ExamPaper'
 import SaveExamDialog from './save/SaveExamDialog'
+import ExamQuestionReviewDialog, { type ExamQuestionReview } from './review/ExamQuestionReviewDialog'
+import { FALLBACK_REVIEW_REASON } from './review/ReviewComment'
+import ReviewFlagPopover from './review/ReviewFlagPopover'
 import { savedQuizStatus } from './save/saved-quiz-status'
 import Status from '../../console/status'
 import { useDraftBank } from './use-draft-bank'
@@ -493,7 +496,10 @@ export default function AiAssistantScreen({
   const quizAccess = useQuizAccess()
   const bankAllowed = quizAccess.role === 'STAFF' || quizAccess.role === 'MANAGER' || quizAccess.role === 'ADMINISTRATOR'
   const writtenQuestions = useMemo(() => ai.paper.questions.filter((question) => !question.failure), [ai.paper])
-  useSheetReviewMarks(editor, writtenQuestions)
+  // The comment a review mark on the sheet opened, by the mark; and the questions paged through one at a time.
+  const [reviewFlag, setReviewFlag] = useState<{ id: string; anchor: HTMLElement } | null>(null)
+  const [review, setReview] = useState<ExamQuestionReview | null>(null)
+  useSheetReviewMarks(editor, writtenQuestions, (id, anchor) => setReviewFlag({ id, anchor }))
   const bankKey = ai.running ? 'running' : ai.paper.questions.map((question) => question.id).join(',')
   // Looked up once the draft is in, so opening an exam asks once (not for the empty draft, then again for its questions).
   const bank = useDraftBank(ai.draftLoading ? null : (ai.activeId ?? null), bankKey, bankAllowed)
@@ -551,6 +557,26 @@ export default function AiAssistantScreen({
     const save = quizItems()
     if (save.items.length === 0) showErrorToast('Trang đề không còn câu nào do AI soạn để lưu.')
     else setSaveDialog(save)
+  }
+
+  /** Pages through the questions the save would take, in the order the sheet prints them, from `startId`. */
+  function openReview(startId?: string) {
+    const save = quizItems()
+    const ids = save.items.length > 0 ? save.items : writtenQuestions.map((question) => question.id)
+    if (ids.length === 0) return
+    setReviewFlag(null)
+    setSaveDialog(null)
+    setReview({ ids, numberOf: save.numberOf, startId: startId && ids.includes(startId) ? startId : ids[0] })
+  }
+
+  /** "Để AI sửa": the check's comment, accepted, goes to the assistant as a request to rewrite the question by it. */
+  function askFix(question: ExamPaperQuestion, number: number) {
+    const reasons = question.reasons.length > 0 ? question.reasons : [FALLBACK_REVIEW_REASON]
+    setReviewFlag(null)
+    setReview(null)
+    void sendMessage(`Sửa câu ${number} theo nhận xét: ${reasons.join('; ')}`).then((sent) => {
+      if (sent) openChat()
+    })
   }
 
   const saveOneToBank = useCallback(
@@ -1224,12 +1250,43 @@ export default function AiAssistantScreen({
             canMakeQuiz={quizAccess.canWrite}
             role={quizAccess.role}
             onClose={() => setSaveDialog(null)}
-            onShowQuestion={jumpToQuestion}
+            onReview={openReview}
             onSaved={(as, opened) => {
               if (ai.activeId) void ai.markPublished(ai.activeId, as, opened ? 'PUBLISHED' : 'DRAFT')
             }}
           />
         )}
+
+        {review && (
+          <ExamQuestionReviewDialog
+            review={review}
+            questions={writtenQuestions}
+            running={ai.running}
+            onClose={() => setReview(null)}
+            onAskFix={askFix}
+            onSave={canSave ? () => {
+              setReview(null)
+              openSave()
+            } : undefined}
+          />
+        )}
+
+        {reviewFlag && (() => {
+          const question = writtenQuestions.find((item) => item.id === reviewFlag.id)
+          if (!question) return null
+          const number = quizItems().numberOf.get(question.id) ?? numberOf.get(question.id) ?? 0
+          return (
+            <ReviewFlagPopover
+              anchor={reviewFlag.anchor}
+              number={number}
+              reasons={question.reasons}
+              running={ai.running}
+              onClose={() => setReviewFlag(null)}
+              onAskFix={() => askFix(question, number)}
+              onOpenQuestion={() => openReview(question.id)}
+            />
+          )
+        })()}
 
         {chatSheetOverlay}
 

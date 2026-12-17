@@ -16,17 +16,33 @@ export const reviewMarksKey = new PluginKey<ReviewState>('examReviewMarks')
 
 const FALLBACK_REASON = 'Trợ lý chưa kiểm chắc câu này, thầy cô xem lại trước khi dùng.'
 
-// A short yellow dash in the left margin, level with the question's first line: it takes no room in the text, so the
-// line reads as printed; the reasons show on hover.
-function flag(reasons: readonly string[]) {
-  const element = document.createElement('span')
+// The sheet's side paddings (exam-doc.css `.exam-doc-sheet`): the marks sit this far out, past the page edge.
+const SHEET_PADDING = { left: '2cm', right: '1.5cm' } as const
+// The page has a 16px grey gutter around it (DocSheet's `px-4`): gap and mark stay inside it, so nothing scrolls sideways.
+const GUTTER_GAP = '2px'
+const FLAG_WIDTH = '12px'
+
+/** The attribute that carries the marked question's sheet item id on each mark. */
+export const REVIEW_FLAG_ITEM = 'data-review-item'
+
+// A short yellow dash on the grey beside the page, level with the question's first line, one on each side: it takes
+// no room on the page, so the question reads as printed. A button: a click opens the check's comment.
+function flag(id: string, reasons: readonly string[], side: 'left' | 'right') {
+  const element = document.createElement('button')
+  element.type = 'button'
   element.setAttribute('contenteditable', 'false')
-  element.setAttribute('data-review-flag', '')
-  element.setAttribute('role', 'img')
-  element.setAttribute('aria-label', 'Cần duyệt')
+  element.setAttribute(REVIEW_FLAG_ITEM, id)
+  element.dataset.reviewSide = side
+  element.setAttribute('aria-label', 'Cần duyệt: xem nhận xét')
   element.className =
-    'absolute -left-5 top-[0.62em] h-1 w-3 cursor-help select-none rounded-full bg-warning-dark print:hidden'
+    'absolute top-[0.45em] flex h-3 cursor-pointer select-none items-center justify-center rounded-sm print:hidden ' +
+    'focus-visible:outline-2 focus-visible:outline-warning'
+  element.style.width = FLAG_WIDTH
+  element.style[side] = `calc(-${SHEET_PADDING[side]} - ${GUTTER_GAP} - ${FLAG_WIDTH})`
   element.title = `Cần duyệt: ${reasons.length > 0 ? reasons.join('\n') : FALLBACK_REASON}`
+  const dash = document.createElement('span')
+  dash.className = 'h-1 w-2.5 rounded-full bg-warning-dark'
+  element.append(dash)
   return element
 }
 
@@ -39,14 +55,25 @@ function decorate(doc: ProseMirrorNode, marks: ReviewMarks) {
     if (!id || !reasons) return
     // The question's block anchors the dash.
     decorations.push(Decoration.node(pos, pos + node.nodeSize, { class: 'relative' }, { key: `review-block-${id}` }))
-    decorations.push(Decoration.widget(pos + 1, () => flag(reasons), { side: -1, key: `review-${id}`, ignoreSelection: true }))
+    for (const side of ['left', 'right'] as const) {
+      decorations.push(
+        Decoration.widget(pos + 1, () => flag(id, reasons, side), {
+          side: -1,
+          // The reasons are in the key, so a mark whose reasons changed is drawn again with the new ones.
+          key: `review-${side}-${id}-${reasons.join('|')}`,
+          ignoreSelection: true,
+          // The mark is a button of the page around the editor, not text: the editor leaves its events alone.
+          stopEvent: () => true,
+        })
+      )
+    }
   })
   return DecorationSet.create(doc, decorations)
 }
 
 /**
- * Marks on the sheet the questions the check could not settle: a yellow dash beside the question, its reasons on
- * hover. Only decorations: nothing is saved, printed or put into undo.
+ * Marks on the sheet the questions the check could not settle: a yellow dash on each side of the page by the question,
+ * its reasons on hover and a comment on click. Only decorations: nothing is saved, printed or put into undo.
  */
 export const ReviewMarksWidget = Extension.create({
   name: 'examReviewMarks',

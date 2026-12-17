@@ -1,0 +1,147 @@
+import { useEffect, useRef, useState } from 'react'
+import Button from '../../../console/button'
+import ConsoleDialog from '../../../console/dialog'
+import Status from '../../../console/status'
+import { ChevronLeft, ChevronRight } from '../../../console/icons'
+import MathText from '../../../ui/MathText'
+import BankLabelPath from '../../question-bank/bank-label-path'
+import QuestionPaperView from '../../question-bank/QuestionPaperView'
+import { chartAlt, chartImageSrc } from '../../exam-doc/chart-svg'
+import { DIFFICULTY_LABELS, type ExamPaperQuestion } from '../exam-format'
+import ExamFigure from '../ExamFigure'
+import ReviewComment from './ReviewComment'
+
+const SOURCE_LABELS = { ai: 'AI soạn', bank: 'Từ ngân hàng', manual: 'Tự soạn' } as const
+
+export interface ExamQuestionReview {
+  /** The questions to page through, in the order the sheet prints them. */
+  ids: readonly string[]
+  numberOf: ReadonlyMap<string, number>
+  /** The question shown first. */
+  startId: string
+}
+
+/**
+ * One exam question at a time, laid out as the question bank shows a question: the paper, its answer and solution,
+ * what the check said, and its label beside. Pages through the exam before it is saved.
+ */
+export default function ExamQuestionReviewDialog({
+  review,
+  questions,
+  running,
+  onClose,
+  onAskFix,
+  onSave,
+}: {
+  review: ExamQuestionReview
+  questions: readonly ExamPaperQuestion[]
+  running: boolean
+  onClose: () => void
+  onAskFix: (question: ExamPaperQuestion, number: number) => void
+  /** Goes on to "Lưu đề"; absent when the viewer may not save. */
+  onSave?: () => void
+}) {
+  const byId = new Map(questions.map((question) => [question.id, question]))
+  const ids = review.ids.filter((id) => byId.has(id))
+  const [index, setIndex] = useState(() => Math.max(0, ids.indexOf(review.startId)))
+  const at = Math.min(index, Math.max(0, ids.length - 1))
+  const question = byId.get(ids[at] ?? '')
+  const number = question ? (review.numberOf.get(question.id) ?? at + 1) : 0
+  const pattern = question?.patternName ?? question?.patternCode ?? null
+  // Another question starts at its top, not where the last one was scrolled to.
+  const top = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    top.current?.scrollIntoView({ block: 'start' })
+  }, [at])
+  const correct = question?.options.filter((option) => option.correct).map((option) => option.label).join(', ') ?? ''
+
+  return (
+    <ConsoleDialog
+      open
+      onClose={onClose}
+      maxWidth={1120}
+      height={820}
+      title={question ? `Câu ${number}` : 'Câu hỏi'}
+      footer={
+        <>
+          {onSave && (
+            <Button appearance="outline" className="mr-auto" onClick={onSave}>
+              Lưu đề
+            </Button>
+          )}
+          <Button appearance="ghost" aria-label="Câu trước" disabled={at === 0} onClick={() => setIndex(at - 1)}>
+            <ChevronLeft size={16} aria-hidden />
+            Câu trước
+          </Button>
+          <span className="min-w-16 self-center text-center text-sm text-text-tertiary tabular-nums" aria-live="polite">
+            {ids.length > 0 ? `${at + 1} / ${ids.length}` : '0 / 0'}
+          </span>
+          <Button appearance="ghost" aria-label="Câu sau" disabled={at >= ids.length - 1} onClick={() => setIndex(at + 1)}>
+            Câu sau
+            <ChevronRight size={16} aria-hidden />
+          </Button>
+        </>
+      }
+    >
+      {question ? (
+        <div ref={top} className="flex flex-col gap-5">
+          <div className="flex flex-wrap items-center gap-2">
+            {question.needsReview && <Status tone="warning">Cần duyệt</Status>}
+            <Status tone="neutral">Độ khó: {DIFFICULTY_LABELS[question.difficulty]}</Status>
+            <Status tone="neutral">{SOURCE_LABELS[question.source]}</Status>
+            {question.source === 'bank' && question.sourceTitle && (
+              <span className="text-xs text-text-tertiary">{question.sourceTitle}</span>
+            )}
+          </div>
+          <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+            <div className="flex min-w-0 flex-col gap-5">
+              <QuestionPaperView
+                question={{
+                  number,
+                  passage: question.passage,
+                  passageImageUrl: question.passageImageUrl,
+                  text: question.prompt,
+                  imageUrl: question.imageUrl,
+                  options: question.options,
+                }}
+                figure={question.chart && <ExamFigure src={chartImageSrc(question.chart)} alt={chartAlt(question.chart)} />}
+              />
+              <section aria-label="Đáp án" className="flex flex-col gap-2 text-sm">
+                <h3 className="m-0 text-sm font-semibold text-text-primary">Đáp án{correct ? `: ${correct}` : ''}</h3>
+                {question.method && (
+                  <p className="m-0 whitespace-pre-wrap break-words text-text-primary">
+                    <MathText>{question.method}</MathText>
+                  </p>
+                )}
+                {question.explanation && (
+                  <p className="m-0 whitespace-pre-wrap break-words text-text-primary">
+                    <MathText>{question.explanation}</MathText>
+                  </p>
+                )}
+              </section>
+              {(question.needsReview || question.reasons.length > 0) && (
+                <ReviewComment reasons={question.reasons} running={running} onAskFix={() => onAskFix(question, number)} />
+              )}
+            </div>
+            <aside className="min-w-0" aria-label="Phân loại câu hỏi">
+              <section aria-label="Phân loại" className="flex flex-col gap-4 rounded-xl border border-card-border p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="m-0 text-sm font-semibold text-text-primary">Phân loại</h3>
+                  {!pattern && <Status tone="warning">Chưa thêm nhãn</Status>}
+                </div>
+                {pattern && (
+                  <BankLabelPath
+                    subjectId={null}
+                    steps={[{ kind: 'patterns', term: 'Dạng câu', code: question.patternCode, name: question.patternName }]}
+                  />
+                )}
+              </section>
+            </aside>
+          </div>
+        </div>
+      ) : (
+        <p className="m-0 text-sm text-text-tertiary">Câu này không còn trong đề.</p>
+      )}
+    </ConsoleDialog>
+  )
+}
