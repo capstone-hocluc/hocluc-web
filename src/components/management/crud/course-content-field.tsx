@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import Button from '../../console/button'
+import EmptyState from '../../console/empty-state'
 import Notice from '../../console/notice'
 import { Sparkles, Video, X } from '../../console/icons'
 import { getErrorMessage } from '../../../lib/errors'
@@ -118,74 +119,89 @@ export default function CourseContentField({
   const counts = draft ? draftCounts(draft, files) : null
   const busy = disabled || reading || suggesting
 
+  const importButton = (className?: string) => (
+    <ExcelImportButton
+      className={className}
+      label={reading ? 'Đang đọc file...' : draft ? 'Chọn file khác' : 'Nhập từ Excel'}
+      disabled={busy}
+      onImport={() => workbookInput.current?.click()}
+      onDownloadTemplate={() => void downloadTemplate()}
+    />
+  )
+
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-3">
-        {draft && (
-          <>
-            {course && (
+      {(draft || reading) && (
+        <div className="flex flex-wrap items-center gap-3">
+          {draft && (
+            <>
+              {course && (
+                <Button
+                  appearance="outline"
+                  disabled={busy || draft.errors.length > 0}
+                  onClick={() => void suggestSkills()}
+                >
+                  <Sparkles size={16} />
+                  {suggesting ? 'Đang gợi ý nhãn...' : 'Gợi ý nhãn'}
+                </Button>
+              )}
               <Button
                 appearance="outline"
-                disabled={busy || draft.errors.length > 0}
-                onClick={() => void suggestSkills()}
+                disabled={busy}
+                onClick={() => videoInput.current?.click()}
               >
-                <Sparkles size={16} />
-                {suggesting ? 'Đang gợi ý nhãn...' : 'Gợi ý nhãn'}
+                <Video size={16} />
+                Chọn video
               </Button>
-            )}
-            <Button
-              appearance="outline"
-              disabled={busy}
-              onClick={() => videoInput.current?.click()}
-            >
-              <Video size={16} />
-              Chọn video
-            </Button>
-            <Button
-              appearance="ghost"
-              variant="danger"
-              disabled={busy}
-              onClick={() => {
-                onDraftChange(null)
-                onFilesChange(new Map())
-                setSuggested('')
-              }}
-            >
-              <X size={16} />
-              Bỏ nội dung đã nhập
-            </Button>
-          </>
-        )}
-        <ExcelImportButton
-          className="ml-auto"
-          label={reading ? 'Đang đọc file...' : draft ? 'Chọn file khác' : 'Nhập từ Excel'}
-          disabled={busy}
-          onImport={() => workbookInput.current?.click()}
-          onDownloadTemplate={() => void downloadTemplate()}
+              <Button
+                appearance="ghost"
+                variant="danger"
+                disabled={busy}
+                onClick={() => {
+                  onDraftChange(null)
+                  onFilesChange(new Map())
+                  setSuggested('')
+                }}
+              >
+                <X size={16} />
+                Bỏ nội dung đã nhập
+              </Button>
+            </>
+          )}
+          {importButton('ml-auto')}
+        </div>
+      )}
+
+      {!draft && !reading && (
+        <EmptyState
+          title={appending ? 'Thêm chương từ Excel' : 'Chưa có nội dung'}
+          action={importButton()}
+          className="min-h-96 justify-center"
         />
-        <input
-          ref={workbookInput}
-          type="file"
-          accept=".xlsx"
-          className="hidden"
-          onChange={(event) => {
-            const file = event.target.files?.[0]
-            event.target.value = ''
-            void readWorkbook(file)
-          }}
-        />
-        <input
-          ref={videoInput}
-          type="file"
-          multiple
-          accept={VIDEO_UPLOAD_TYPES.join(',')}
-          className="hidden"
-          onChange={(event) => {
-            pickVideos(event.target.files)
-            event.target.value = ''
-          }}
-        />
-      </div>
+      )}
+
+      <input
+        ref={workbookInput}
+        type="file"
+        accept=".xlsx"
+        className="hidden"
+        onChange={(event) => {
+          const file = event.target.files?.[0]
+          event.target.value = ''
+          void readWorkbook(file)
+        }}
+      />
+      <input
+        ref={videoInput}
+        type="file"
+        multiple
+        accept={VIDEO_UPLOAD_TYPES.join(',')}
+        className="hidden"
+        onChange={(event) => {
+          pickVideos(event.target.files)
+          event.target.value = ''
+        }}
+      />
 
       {message && (
         <Notice tone="danger">
