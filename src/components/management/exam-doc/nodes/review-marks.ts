@@ -16,15 +16,17 @@ export const reviewMarksKey = new PluginKey<ReviewState>('examReviewMarks')
 
 const FALLBACK_REASON = 'Trợ lý chưa kiểm chắc câu này, thầy cô xem lại trước khi dùng.'
 
-function badge(reasons: readonly string[]) {
+// A short yellow dash in the left margin, level with the question's first line: it takes no room in the text, so the
+// line reads as printed; the reasons show on hover.
+function flag(reasons: readonly string[]) {
   const element = document.createElement('span')
   element.setAttribute('contenteditable', 'false')
-  element.setAttribute('data-review-badge', '')
+  element.setAttribute('data-review-flag', '')
+  element.setAttribute('role', 'img')
+  element.setAttribute('aria-label', 'Cần duyệt')
   element.className =
-    'mr-1.5 inline-block cursor-help select-none rounded-full bg-badge-warning-background px-2 py-px align-[0.1em] font-sans text-[0.72em] font-semibold text-badge-warning-text print:hidden before:content-[attr(data-label)]'
-  // Drawn, not text: the line's text stays the question's own, as the sheet and its readers see it.
-  element.dataset.label = 'Cần duyệt'
-  element.title = reasons.length > 0 ? reasons.join('\n') : FALLBACK_REASON
+    'absolute -left-5 top-[0.62em] h-1 w-3 cursor-help select-none rounded-full bg-warning-dark print:hidden'
+  element.title = `Cần duyệt: ${reasons.length > 0 ? reasons.join('\n') : FALLBACK_REASON}`
   return element
 }
 
@@ -35,14 +37,16 @@ function decorate(doc: ProseMirrorNode, marks: ReviewMarks) {
     const id = node.attrs.examItem as string | null | undefined
     const reasons = id ? marks[id] : undefined
     if (!id || !reasons) return
-    decorations.push(Decoration.widget(pos + 1, () => badge(reasons), { side: -1, key: `review-${id}`, ignoreSelection: true }))
+    // The question's block anchors the dash.
+    decorations.push(Decoration.node(pos, pos + node.nodeSize, { class: 'relative' }, { key: `review-block-${id}` }))
+    decorations.push(Decoration.widget(pos + 1, () => flag(reasons), { side: -1, key: `review-${id}`, ignoreSelection: true }))
   })
   return DecorationSet.create(doc, decorations)
 }
 
 /**
- * Marks on the sheet the questions the check could not settle: a small "Cần duyệt" tag before the question, its
- * reasons on hover. Only decorations: nothing is saved, printed or put into undo.
+ * Marks on the sheet the questions the check could not settle: a yellow dash beside the question, its reasons on
+ * hover. Only decorations: nothing is saved, printed or put into undo.
  */
 export const ReviewMarksWidget = Extension.create({
   name: 'examReviewMarks',
