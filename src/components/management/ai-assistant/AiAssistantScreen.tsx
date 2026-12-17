@@ -569,12 +569,16 @@ export default function AiAssistantScreen({
     setReview({ ids, numberOf: save.numberOf, startId: startId && ids.includes(startId) ? startId : ids[0] })
   }
 
-  /** "Để AI sửa": the check's comment, accepted, goes to the assistant as a request to rewrite the question by it. */
-  function askFix(question: ExamPaperQuestion, number: number) {
-    const reasons = question.reasons.length > 0 ? question.reasons : [FALLBACK_REVIEW_REASON]
+  /**
+   * "Duyệt" on a check's comment: the comment, accepted, goes to the assistant as a request to rewrite the question by
+   * it, led by the teacher's own words when they typed any.
+   */
+  function approveFix(question: ExamPaperQuestion, number: number, note: string) {
+    const reasons = (question.reasons.length > 0 ? question.reasons : [FALLBACK_REVIEW_REASON]).join('; ')
     setReviewFlag(null)
     setReview(null)
-    void sendMessage(`Sửa câu ${number} theo nhận xét: ${reasons.join('; ')}`).then((sent) => {
+    const request = note ? `Sửa câu ${number}: ${note} (nhận xét của AI: ${reasons})` : `Sửa câu ${number} theo nhận xét: ${reasons}`
+    void sendMessage(request).then((sent) => {
       if (sent) openChat()
     })
   }
@@ -1263,7 +1267,7 @@ export default function AiAssistantScreen({
             questions={writtenQuestions}
             running={ai.running}
             onClose={() => setReview(null)}
-            onAskFix={askFix}
+            onApprove={approveFix}
             onSave={canSave ? () => {
               setReview(null)
               openSave()
@@ -1282,8 +1286,7 @@ export default function AiAssistantScreen({
               reasons={question.reasons}
               running={ai.running}
               onClose={() => setReviewFlag(null)}
-              onAskFix={() => askFix(question, number)}
-              onOpenQuestion={() => openReview(question.id)}
+              onApprove={(note) => approveFix(question, number, note)}
             />
           )
         })()}

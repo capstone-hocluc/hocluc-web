@@ -39,12 +39,12 @@ export default function DocSheet({ stickyRuler = true }: Props) {
           zoomed one drifts a few pixels as the sheet scrolls. It is zoomed on its own, so its marks match the sheet. */}
       {showRuler && stickyRuler && (
         <div className="sticky top-0 z-10 bg-background-gray-secondary/95 py-0.5 backdrop-blur-sm print:hidden">
-          <div className="mx-auto w-fit px-4" style={{ zoom }}>
+          <div className="mx-auto w-fit px-7" style={{ zoom }}>
             <Ruler />
           </div>
         </div>
       )}
-      <div ref={paper} className="exam-doc-paper mx-auto w-fit px-4 pt-2 pb-10 print:p-0" style={{ zoom }}>
+      <div ref={paper} className="exam-doc-paper mx-auto w-fit px-7 pt-2 pb-10 print:p-0" style={{ zoom }}>
         <div
           className="exam-doc-pages"
           style={{ minHeight: `calc(${pages} * var(--exam-doc-page-pitch) - var(--exam-doc-page-gap))` }}

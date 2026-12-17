@@ -5621,7 +5621,7 @@ test('an exam with an answer key gets it written again for the questions the ass
   await expect(steps).toContainText('Cập nhật đáp án')
 })
 
-test('a review mark beside the page opens the check\'s comment, and "Để AI sửa" asks to rewrite the question by it', async ({ page }) => {
+test('a review mark beside the page opens the check\'s comment, and "Duyệt" asks to rewrite the question by it', async ({ page }) => {
   const stem = 'Tính giá trị của biểu thức x cộng 1.'
   const flagged = item(savedExam.id, 'item-r', 1, stem, {
     passed: false,
@@ -5664,20 +5664,67 @@ test('a review mark beside the page opens the check\'s comment, and "Để AI s�
   await marks.first().click()
   const comment = page.getByRole('dialog', { name: 'Nhận xét câu 1', exact: true })
   await expect(comment.getByText('Model soát chọn C, đáp án A', { exact: true })).toBeVisible()
+  await expect(comment.getByRole('button')).toHaveCount(1)
+  await comment.getByRole('button', { name: 'Duyệt', exact: true }).click()
+  await expect(comment).toHaveCount(0)
+  const sends = () => state.requests.filter((entry) => entry.method === 'POST' && entry.path === `${BASE}/conversations/${savedExam.id}/messages`)
+  await expect
+    .poll(() => sends().at(-1)?.body)
+    .toMatchObject({
+      mode: 'revise',
+      config: { items: [{ itemId: 'item-r', number: 1 }], instruction: 'Sửa câu 1 theo nhận xét: Model soát chọn C, đáp án A' },
+    })
+})
 
-  // The question in full, laid out as the question bank shows one.
-  await comment.getByRole('button', { name: 'Xem câu', exact: true }).click()
+test('before saving, the exam pages question by question as the question bank shows one, and the teacher\'s words lead the fix', async ({ page }) => {
+  const stem = 'Tính giá trị của biểu thức x cộng 1.'
+  const flagged = item(savedExam.id, 'item-r', 1, stem, { passed: false, needsReview: true, reasons: ['Model soát chọn C, đáp án A'], warnings: [] })
+  const { state } = await installAiFixture(page, 'MANAGER', {
+    conversations: [savedExam],
+    drafts: {
+      [savedExam.id]: {
+        draft: { id: `draft-${savedExam.id}`, conversationId: savedExam.id, name: savedExam.title, examFormat: 'VACT_2025', status: 'DRAFT' },
+        items: [{ ...flagged, kept: true }],
+      },
+    },
+    documents: {
+      [savedExam.id]: {
+        mode: 'FREE',
+        version: 2,
+        updatedAt: stamp,
+        content: {
+          type: 'doc',
+          attrs: { deliveredItems: ['item-r'] },
+          content: [
+            heading(1, 'ĐỀ ÔN TẬP'),
+            { type: 'paragraph', attrs: { examItem: 'item-r' }, content: [run('Câu 1. ', 'bold'), run(stem)] },
+            choiceGrid('2', '3', '4', '5'),
+            paragraph(run('--- HẾT ---', 'bold')),
+          ],
+        },
+      },
+    },
+  })
+  await openSavedDocument(page, stem)
+
+  await openFileMenu(page)
+  await page.getByRole('menuitem', { name: 'Lưu…', exact: true }).click()
+  await page.getByRole('dialog', { name: 'Lưu đề' }).getByRole('button', { name: 'Xem từng câu', exact: true }).click()
   const review = page.getByRole('dialog', { name: 'Câu 1', exact: true })
   await expect(review.getByRole('article', { name: 'Câu hỏi', exact: true })).toContainText(stem)
   await expect(review.getByText('1 / 1', { exact: true })).toBeVisible()
   await expect(review.getByRole('button', { name: 'Câu sau', exact: true })).toBeDisabled()
 
-  await review.getByRole('button', { name: 'Để AI sửa', exact: true }).click()
+  await review.getByRole('textbox', { name: 'Yêu cầu sửa', exact: true }).fill('đổi số liệu cho khác đề gốc')
+  await review.getByRole('button', { name: 'Duyệt', exact: true }).click()
   await expect(review).toHaveCount(0)
   await expect
     .poll(() => state.requests.filter((entry) => entry.method === 'POST' && entry.path === `${BASE}/conversations/${savedExam.id}/messages`).at(-1)?.body)
     .toMatchObject({
       mode: 'revise',
-      config: { items: [{ itemId: 'item-r', number: 1 }], instruction: 'Sửa câu 1 theo nhận xét: Model soát chọn C, đáp án A' },
+      config: {
+        items: [{ itemId: 'item-r', number: 1 }],
+        instruction: 'Sửa câu 1: đổi số liệu cho khác đề gốc (nhận xét của AI: Model soát chọn C, đáp án A)',
+      },
     })
 })

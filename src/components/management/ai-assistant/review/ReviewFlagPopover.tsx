@@ -1,20 +1,15 @@
 import { useMemo } from 'react'
-import Button from '../../../console/button'
 import { Popover, PopoverAnchor, PopoverContent } from '../../../ui/Popover'
 import ReviewComment from './ReviewComment'
 
-/**
- * The comment a review mark on the sheet opens, beside the mark: what the check said, "Để AI sửa", and the question
- * in full.
- */
+/** The comment a review mark on the sheet opens, beside the mark: what the check said, a box to say more, "Duyệt". */
 export default function ReviewFlagPopover({
   anchor,
   number,
   reasons,
   running,
   onClose,
-  onAskFix,
-  onOpenQuestion,
+  onApprove,
 }: {
   /** The mark that was clicked. */
   anchor: HTMLElement
@@ -22,27 +17,14 @@ export default function ReviewFlagPopover({
   reasons: readonly string[]
   running: boolean
   onClose: () => void
-  onAskFix: () => void
-  onOpenQuestion: () => void
+  onApprove: (note: string) => void
 }) {
   const virtualRef = useMemo(() => ({ current: anchor }), [anchor])
   return (
     <Popover open onOpenChange={(open) => !open && onClose()}>
       <PopoverAnchor virtualRef={virtualRef} />
-      <PopoverContent
-        side="right"
-        align="start"
-        className="flex w-80 flex-col gap-2 p-2"
-        aria-label={`Nhận xét câu ${number}`}
-        onOpenAutoFocus={(event) => event.preventDefault()}
-      >
-        <div className="flex items-center justify-between gap-2 px-1.5 pt-0.5">
-          <span className="text-sm font-semibold text-text-primary">Câu {number}</span>
-          <Button size="sm" appearance="ghost" onClick={onOpenQuestion}>
-            Xem câu
-          </Button>
-        </div>
-        <ReviewComment reasons={reasons} running={running} onAskFix={onAskFix} />
+      <PopoverContent side="right" align="start" className="w-80 overflow-hidden p-0" aria-label={`Nhận xét câu ${number}`}>
+        <ReviewComment className="rounded-none border-0" title={`Câu ${number} · Cần duyệt`} reasons={reasons} running={running} onApprove={onApprove} />
       </PopoverContent>
     </Popover>
   )

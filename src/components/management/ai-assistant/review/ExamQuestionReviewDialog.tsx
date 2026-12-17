@@ -30,14 +30,14 @@ export default function ExamQuestionReviewDialog({
   questions,
   running,
   onClose,
-  onAskFix,
+  onApprove,
   onSave,
 }: {
   review: ExamQuestionReview
   questions: readonly ExamPaperQuestion[]
   running: boolean
   onClose: () => void
-  onAskFix: (question: ExamPaperQuestion, number: number) => void
+  onApprove: (question: ExamPaperQuestion, number: number, note: string) => void
   /** Goes on to "Lưu đề"; absent when the viewer may not save. */
   onSave?: () => void
 }) {
@@ -120,7 +120,7 @@ export default function ExamQuestionReviewDialog({
                 )}
               </section>
               {(question.needsReview || question.reasons.length > 0) && (
-                <ReviewComment reasons={question.reasons} running={running} onAskFix={() => onAskFix(question, number)} />
+                <ReviewComment reasons={question.reasons} running={running} onApprove={(note) => onApprove(question, number, note)} />
               )}
             </div>
             <aside className="min-w-0" aria-label="Phân loại câu hỏi">
