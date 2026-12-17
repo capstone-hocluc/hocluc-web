@@ -246,6 +246,8 @@ function mapMessage(message: AiMessage): AiChatMessage {
     ...(message.suggestions ? { suggestions: message.suggestions } : {}),
     ...(message.asksTeacher ? { asksTeacher: true } : {}),
     ...(message.asksMultiple ? { asksMultiple: true } : {}),
+    ...(message.asksRecommended ? { asksRecommended: true } : {}),
+    ...(message.recommendReason ? { recommendReason: message.recommendReason } : {}),
     ...(message.attachments?.length ? { attachments: message.attachments } : {}),
     ...(message.files?.length ? { files: message.files } : {}),
     ...(message.agreed ? { agreed: true } : {}),
