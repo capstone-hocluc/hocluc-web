@@ -107,7 +107,7 @@ export default function PaperReadingWorkspace({
   const [paperView, setPaperView] = useState<PaperView>('read')
   const [zoom, setZoom] = useState(1)
   const [showRuler, setShowRuler] = useState(true)
-  const { row, widths, max, change } = usePanelWidths(chatBeside, outlineOpen)
+  const { row, attachRow, widths, max, change } = usePanelWidths(chatBeside, outlineOpen)
 
   const read = useMemo(() => (reading ? readingToPaper(source.title, reading, view) : null), [reading, view, source.title])
   // The sheet is laid out again only when the questions on it change, not at every word being written.
@@ -244,7 +244,7 @@ export default function PaperReadingWorkspace({
           }
         />
 
-        <div ref={row} className="flex min-h-0 min-w-0 flex-1">
+        <div ref={attachRow} className="flex min-h-0 min-w-0 flex-1">
             <div className="relative flex min-h-0 min-w-0 flex-1">
               <ShowExamListButton listOpen={outlineOpen} onClick={toggleOutline} />
               {outlineOpen && (
