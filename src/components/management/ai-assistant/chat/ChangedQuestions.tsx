@@ -7,14 +7,13 @@ import { useChatActions } from './chat-actions'
 
 /**
  * The questions a reply's run rewrote, by the number the sheet prints: a click shows each beside the words it had
- * before. Only those still on the exam and still holding their earlier words.
+ * before. Only those still on the exam that no later reply rewrote again.
  */
 export default function ChangedQuestions(_: DataMessagePartProps) {
   const reply = useAuiState(({ message }) => sourceOf(message.metadata.custom))
   const { changedQuestions, onShowChanges } = useChatActions()
   if (!reply?.changedItems?.length || !changedQuestions?.length || !onShowChanges) return null
-  const rewritten = new Set(reply.changedItems)
-  const shown = changedQuestions.filter((question) => rewritten.has(question.id))
+  const shown = changedQuestions.filter((question) => question.messageId === reply.id)
   if (shown.length === 0) return null
   const ids = shown.map((question) => question.id)
   return (

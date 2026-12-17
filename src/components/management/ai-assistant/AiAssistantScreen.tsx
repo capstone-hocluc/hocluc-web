@@ -591,6 +591,19 @@ export default function AiAssistantScreen({
     })
   }
 
+  /**
+   * The rewritten questions that still keep their earlier words, each with the last reply that rewrote it: only the
+   * words just before its latest rewrite are kept, so an older reply has nothing of its own to show.
+   */
+  function changedQuestions() {
+    const lastChange = new Map<string, string>()
+    for (const message of ai.messages) for (const id of message.changedItems ?? []) lastChange.set(id, message.id)
+    return writtenQuestions
+      .filter((question) => question.previous && lastChange.has(question.id))
+      .map((question) => ({ id: question.id, number: numberOf.get(question.id) ?? 0, messageId: lastChange.get(question.id) ?? '' }))
+      .sort((a, b) => a.number - b.number)
+  }
+
   /** The questions a run rewrote, each beside the words it had before, from `startId`. */
   function openChanges(ids: string[], startId: string) {
     const shown = ids.filter((id) => writtenQuestions.some((question) => question.id === id && question.previous))
@@ -907,10 +920,7 @@ export default function AiAssistantScreen({
       .map((question) => ({ id: question.id, number: numberOf.get(question.id) ?? 0 }))
       .sort((a, b) => a.number - b.number),
     onShowQuestion: jumpToQuestion,
-    changedQuestions: writtenQuestions
-      .filter((question) => question.previous)
-      .map((question) => ({ id: question.id, number: numberOf.get(question.id) ?? 0 }))
-      .sort((a, b) => a.number - b.number),
+    changedQuestions: changedQuestions(),
     onShowChanges: openChanges,
   }
 

@@ -5784,6 +5784,16 @@ test('a reply that rewrote a question offers to show it beside the words it had 
           createdAt: stamp,
           changedItems: ['item-c'],
         },
+        { id: 'm3', conversationId: savedExam.id, role: 'USER', mode: 'compose', content: 'Đổi số liệu câu 1 thêm lần nữa', createdAt: stamp },
+        {
+          id: 'm4',
+          conversationId: savedExam.id,
+          role: 'ASSISTANT',
+          mode: 'compose',
+          content: 'Mình đã đổi số liệu câu 1.',
+          createdAt: stamp,
+          changedItems: ['item-c'],
+        },
       ],
     },
     documents: {
@@ -5807,7 +5817,11 @@ test('a reply that rewrote a question offers to show it beside the words it had 
   await openSavedDocument(page, stem)
 
   const chat = page.getByRole('complementary', { name: 'Trợ lý AI', exact: true })
-  await chat.getByRole('list', { name: 'Câu đã viết lại', exact: true }).getByRole('button', { name: 'So câu 1 với bản cũ', exact: true }).click()
+  // Only the words before the latest rewrite are kept: the earlier reply offers nothing to compare.
+  const offers = chat.getByRole('button', { name: 'So câu 1 với bản cũ', exact: true })
+  await expect(offers).toHaveCount(1)
+  await expect(chat.locator('[data-role="assistant"]').last().getByRole('button', { name: 'So câu 1 với bản cũ', exact: true })).toHaveCount(1)
+  await offers.click()
   const review = page.getByRole('dialog', { name: 'Câu 1', exact: true })
   await expect(review.getByRole('tab', { name: 'So với bản cũ', exact: true })).toHaveAttribute('aria-selected', 'true')
   const prompt = review.getByRole('row', { name: 'Câu hỏi', exact: true })
