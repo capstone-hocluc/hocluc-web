@@ -3846,7 +3846,12 @@ test('a reply whose actions are hidden leaves only the gap between messages befo
 })
 
 /** An exam whose last reply asks the teacher a question with these answers. */
-async function askingTeacher(page: Page, suggestions: string[], asksMultiple = false) {
+async function askingTeacher(
+  page: Page,
+  suggestions: string[],
+  asksMultiple = false,
+  recommendation: { asksRecommended?: boolean; recommendReason?: string } = {}
+) {
   const saved: Conversation = { id: 'conv-9', title: 'Đề đã lưu', subjectId: 'category-1', mode: 'compose', createdAt: stamp, updatedAt: stamp }
   await installAiFixture(page, 'MANAGER', {
     conversations: [saved],
@@ -3864,6 +3869,7 @@ async function askingTeacher(page: Page, suggestions: string[], asksMultiple = f
           asksTeacher: true,
           asksMultiple,
           suggestions,
+          ...recommendation,
         },
       ],
     },
@@ -3884,6 +3890,23 @@ test('a question to the teacher lists its answers under it, and keeps only the o
   await expect(chat.locator('[data-role="user"]').last()).toContainText('Để AI tự chọn')
   await expect(options).toHaveCount(0)
   await expect(chat.getByRole('list', { name: 'Câu trả lời đã chọn' })).toHaveText('Để AI tự chọn')
+})
+
+test('the answer the assistant recommends comes first, marked, with why; a pick sends only its words', async ({ page }) => {
+  const chat = await askingTeacher(page, ['Ý chính văn bản thông tin', 'Quan điểm & lập luận'], false, {
+    asksRecommended: true,
+    recommendReason: 'Câu hỏi về định hướng chủ đạo của cả đoạn, tức ý chính.',
+  })
+  const options = chat.getByRole('list', { name: 'Chọn câu trả lời' })
+  const first = options.getByRole('button').first()
+  await expect(first).toContainText('Ý chính văn bản thông tin')
+  await expect(first).toContainText('Đề xuất')
+  await expect(first).toContainText('Câu hỏi về định hướng chủ đạo của cả đoạn, tức ý chính.')
+  await expect(options.getByText('Đề xuất', { exact: true })).toHaveCount(1)
+
+  await first.click()
+  await expect(chat.locator('[data-role="user"]').last()).toHaveText('Ý chính văn bản thông tin')
+  await expect(chat.getByRole('list', { name: 'Câu trả lời đã chọn' })).toHaveText('Ý chính văn bản thông tin')
 })
 
 test('"Khác…" opens a box in its place, and Enter sends the teacher\'s own answer', async ({ page }) => {
