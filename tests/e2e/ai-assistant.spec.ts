@@ -320,9 +320,9 @@ test.afterEach(() => {
 
 /** Opens every folded step of the run in the chat: the reasoning of each stage and the tools it called. */
 async function openRunSteps(page: Page) {
-  for (const summary of await page.locator('details[data-slot="aui_chain-of-thought"]:not([open]) > summary').all()) {
-    await summary.click()
-  }
+  // Each one opened leaves the list of closed ones, so the first closed one is always the next.
+  const closed = page.locator('details[data-slot="aui_chain-of-thought"]:not([open]) > summary')
+  while ((await closed.count()) > 0) await closed.first().click()
   const triggers = page.locator('[data-slot="reasoning-trigger"], [data-slot="tool-group-trigger"]')
   for (let index = 0; index < (await triggers.count()); index++) {
     const trigger = triggers.nth(index)
@@ -5749,5 +5749,122 @@ test('before saving, the exam pages question by question as the question bank sh
         items: [{ itemId: 'item-r', number: 1 }],
         instruction: 'Sửa câu 1: đổi số liệu cho khác đề gốc (nhận xét của AI: Model soát chọn C, đáp án A)',
       },
+    })
+})
+
+test('a reply that rewrote a question offers to show it beside the words it had before', async ({ page }) => {
+  const stem = 'Tính giá trị của biểu thức x cộng 2.'
+  const rewritten = item(savedExam.id, 'item-c', 1, stem, { passed: true, needsReview: false, reasons: [], warnings: [] })
+  rewritten.question = {
+    ...rewritten.question,
+    previousVersion: {
+      text: 'Tính giá trị của biểu thức x cộng 1.',
+      explanation: 'Vì vậy chọn A.',
+      options: rewritten.question.options,
+    },
+  }
+  await installAiFixture(page, 'MANAGER', {
+    conversations: [savedExam],
+    drafts: {
+      [savedExam.id]: {
+        draft: { id: `draft-${savedExam.id}`, conversationId: savedExam.id, name: savedExam.title, examFormat: 'VACT_2025', status: 'DRAFT' },
+        items: [{ ...rewritten, kept: true }],
+      },
+    },
+    messages: {
+      [savedExam.id]: [
+        { id: 'm1', conversationId: savedExam.id, role: 'USER', mode: 'compose', content: 'Sửa câu 1 cho khác đề gốc', createdAt: stamp },
+        {
+          id: 'm2',
+          conversationId: savedExam.id,
+          role: 'ASSISTANT',
+          mode: 'compose',
+          content: 'Mình đã viết lại câu 1.',
+          createdAt: stamp,
+          changedItems: ['item-c'],
+        },
+      ],
+    },
+    documents: {
+      [savedExam.id]: {
+        mode: 'FREE',
+        version: 2,
+        updatedAt: stamp,
+        content: {
+          type: 'doc',
+          attrs: { deliveredItems: ['item-c'] },
+          content: [
+            heading(1, 'ĐỀ ÔN TẬP'),
+            { type: 'paragraph', attrs: { examItem: 'item-c' }, content: [run('Câu 1. ', 'bold'), run(stem)] },
+            choiceGrid('2', '3', '4', '5'),
+            paragraph(run('--- HẾT ---', 'bold')),
+          ],
+        },
+      },
+    },
+  })
+  await openSavedDocument(page, stem)
+
+  const chat = page.getByRole('complementary', { name: 'Trợ lý AI', exact: true })
+  await chat.getByRole('list', { name: 'Câu đã viết lại', exact: true }).getByRole('button', { name: 'So câu 1 với bản cũ', exact: true }).click()
+  const review = page.getByRole('dialog', { name: 'Câu 1', exact: true })
+  await expect(review.getByRole('tab', { name: 'So với bản cũ', exact: true })).toHaveAttribute('aria-selected', 'true')
+  const prompt = review.getByRole('row', { name: 'Câu hỏi', exact: true })
+  await expect(prompt.locator('del')).toHaveText('1.')
+  await expect(prompt.locator('ins')).toHaveText('2.')
+  // The options did not change: nothing marked in their rows.
+  await expect(review.getByRole('row', { name: 'A', exact: true }).locator('del, ins')).toHaveCount(0)
+
+  await review.getByRole('tab', { name: 'Câu hiện tại', exact: true }).click()
+  await expect(review.getByRole('article', { name: 'Câu hỏi', exact: true })).toContainText(stem)
+})
+
+test('with the assistant on, "Duyệt" hands it the comment to weigh instead of asking for a rewrite', async ({ page }) => {
+  const stem = 'Tính giá trị của biểu thức x cộng 1.'
+  const flagged = item(savedExam.id, 'item-r', 1, stem, {
+    passed: true,
+    needsReview: true,
+    reasons: [],
+    warnings: ['Hệ thống thêm nhãn không xác định được dạng câu'],
+  })
+  const { state } = await installAiFixture(page, 'MANAGER', {
+    conversations: [savedExam],
+    composeAgent: true,
+    agentEvents: [],
+    agentEnd: { status: 'DONE', reply: 'Mình đã hỏi dạng câu gần nhất.' },
+    drafts: {
+      [savedExam.id]: {
+        draft: { id: `draft-${savedExam.id}`, conversationId: savedExam.id, name: savedExam.title, examFormat: 'VACT_2025', status: 'DRAFT' },
+        items: [{ ...flagged, kept: true }],
+      },
+    },
+    documents: {
+      [savedExam.id]: {
+        mode: 'FREE',
+        version: 2,
+        updatedAt: stamp,
+        content: {
+          type: 'doc',
+          attrs: { deliveredItems: ['item-r'] },
+          content: [
+            heading(1, 'ĐỀ ÔN TẬP'),
+            { type: 'paragraph', attrs: { examItem: 'item-r' }, content: [run('Câu 1. ', 'bold'), run(stem)] },
+            choiceGrid('2', '3', '4', '5'),
+            paragraph(run('--- HẾT ---', 'bold')),
+          ],
+        },
+      },
+    },
+  })
+  await openSavedDocument(page, stem)
+
+  await docEditor(page).getByRole('button', { name: 'Cần duyệt: xem nhận xét', exact: true }).first().click()
+  const comment = page.getByRole('dialog', { name: 'Nhận xét câu 1', exact: true })
+  await comment.getByRole('button', { name: 'Duyệt', exact: true }).click()
+  await expect
+    .poll(() => messagePosts(state).at(-1)?.body)
+    .toMatchObject({
+      mode: 'compose',
+      content: 'Câu 1 cần duyệt: Hệ thống thêm nhãn không xác định được dạng câu. Xử lý giúp mình theo nhận xét này.',
     })
 })

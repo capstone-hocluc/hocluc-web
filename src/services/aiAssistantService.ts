@@ -86,6 +86,8 @@ export interface AiMessage {
   asksRecommended?: boolean | null
   /** Why it recommends that answer, in one short sentence. */
   recommendReason?: string | null
+  /** The draft questions this reply's run rewrote; each keeps the words it had before. */
+  changedItems?: string[] | null
   attachments?: AiAttachment[] | null
   /** The files of the exam the assistant prepared in this reply, because the teacher asked for them. */
   files?: AiExamFile[] | null
@@ -123,6 +125,15 @@ export interface AiQuestionOption {
   correct?: boolean
 }
 
+/** A draft question's words as they were before a rewrite. */
+export interface AiQuestionVersion {
+  text?: string | null
+  passage?: string | null
+  explanation?: string | null
+  method?: string | null
+  options?: AiQuestionOption[] | null
+}
+
 /** A question as the AI writes it, and as the draft item stores it. */
 export interface AiDraftQuestion {
   partCode?: string | null
@@ -155,6 +166,8 @@ export interface AiDraftQuestion {
   chart?: AiChart | null
   /** The chart of the shared passage; every question of the group carries it. */
   passageChart?: AiChart | null
+  /** The words the question had before the AI last rewrote it; absent on one never rewritten. */
+  previousVersion?: AiQuestionVersion | null
 }
 
 /**

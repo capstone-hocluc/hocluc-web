@@ -58,6 +58,8 @@ export interface AiChatMessage {
   /** The first answer is the one the assistant recommends, `recommendReason` saying why. */
   asksRecommended?: boolean
   recommendReason?: string
+  /** The draft questions this reply's run rewrote; each keeps the words it had before. */
+  changedItems?: string[]
   /** The images and PDFs the teacher attached to this question. */
   attachments?: AiAttachment[]
   role: 'user' | 'assistant'
@@ -103,6 +105,14 @@ export interface ExamPaperOption {
   correct: boolean
 }
 
+/** A question's words as they were before the AI rewrote it, read as the paper reads the question now. */
+export interface ExamQuestionVersion {
+  prompt: string
+  passage: string | null
+  options: ExamPaperOption[]
+  explanation: string
+}
+
 export interface ExamPaperQuestion {
   id: string
   partId: string
@@ -141,6 +151,8 @@ export interface ExamPaperQuestion {
   warnings?: string[]
   /** How many times the AI rewrote the question on this page ("Sửa câu 2"); 0 when it never did. */
   revision: number
+  /** The words the question had before the AI last rewrote it; null when it never did. */
+  previous?: ExamQuestionVersion | null
   /** Why the AI could not write the question, which holds its place and number; null for a written one. */
   failure: string | null
 }
@@ -261,6 +273,22 @@ function optionsOf(item: AiDraftItem) {
         correct: option.correct === true,
       }
     })
+}
+
+function versionOf(item: AiDraftItem): ExamQuestionVersion | null {
+  const before = item.question.previousVersion
+  if (!before || !before.text?.trim()) return null
+  return {
+    prompt: before.text,
+    passage: before.passage?.trim() ? before.passage : null,
+    options: (before.options ?? [])
+      .filter((option) => option && typeof option.label === 'string')
+      .map((option, index) => {
+        const label = option.label || String.fromCharCode(65 + index)
+        return { id: `${item.id}-before-${label}`, label, text: withoutLabel(option.text ?? '', label), correct: option.correct === true }
+      }),
+    explanation: before.explanation ?? '',
+  }
 }
 
 function eliminationsOf(value: Record<string, string> | null | undefined): Record<string, string> {
@@ -427,6 +455,7 @@ export function buildPaper(
       faults: findings(item.checkResult?.reasons),
       warnings: findings(item.checkResult?.warnings),
       revision: item.revision ?? 0,
+      previous: versionOf(item),
       failure: item.question.failed ? item.question.failure?.trim() || FAILED_REASON : null,
     }))
 

@@ -9,6 +9,8 @@ import QuestionPaperView from '../../question-bank/QuestionPaperView'
 import { chartAlt, chartImageSrc } from '../../exam-doc/chart-svg'
 import { DIFFICULTY_LABELS, type ExamPaperQuestion } from '../exam-format'
 import ExamFigure from '../ExamFigure'
+import { ConsoleSubTabsList, ConsoleSubTabsTrigger, ConsoleTabs } from '../../../console/tabs'
+import QuestionVersionDiff from './QuestionVersionDiff'
 import ReviewComment from './ReviewComment'
 
 const SOURCE_LABELS = { ai: 'AI soạn', bank: 'Từ ngân hàng', manual: 'Tự soạn' } as const
@@ -19,6 +21,8 @@ export interface ExamQuestionReview {
   numberOf: ReadonlyMap<string, number>
   /** The question shown first. */
   startId: string
+  /** Opens on the comparison with the words a rewritten question had before. */
+  compare?: boolean
 }
 
 /**
@@ -44,10 +48,14 @@ export default function ExamQuestionReviewDialog({
   const byId = new Map(questions.map((question) => [question.id, question]))
   const ids = review.ids.filter((id) => byId.has(id))
   const [index, setIndex] = useState(() => Math.max(0, ids.indexOf(review.startId)))
+  const [view, setView] = useState<'now' | 'compare'>(review.compare ? 'compare' : 'now')
   const at = Math.min(index, Math.max(0, ids.length - 1))
   const question = byId.get(ids[at] ?? '')
   const number = question ? (review.numberOf.get(question.id) ?? at + 1) : 0
   const pattern = question?.patternName ?? question?.patternCode ?? null
+  const previous = question?.previous ?? null
+  // A question the AI never rewrote has nothing to compare.
+  const showing = previous ? view : 'now'
   // Another question starts at its top, not where the last one was scrolled to.
   const top = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -92,33 +100,50 @@ export default function ExamQuestionReviewDialog({
             {question.source === 'bank' && question.sourceTitle && (
               <span className="text-xs text-text-tertiary">{question.sourceTitle}</span>
             )}
+            {previous && (
+              <ConsoleTabs value={showing} onValueChange={(value) => setView(value as 'now' | 'compare')} className="ml-auto">
+                <ConsoleSubTabsList aria-label="Xem câu">
+                  <ConsoleSubTabsTrigger value="now">Câu hiện tại</ConsoleSubTabsTrigger>
+                  <ConsoleSubTabsTrigger value="compare">So với bản cũ</ConsoleSubTabsTrigger>
+                </ConsoleSubTabsList>
+              </ConsoleTabs>
+            )}
           </div>
           <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
             <div className="flex min-w-0 flex-col gap-5">
-              <QuestionPaperView
-                question={{
-                  number,
-                  passage: question.passage,
-                  passageImageUrl: question.passageImageUrl,
-                  text: question.prompt,
-                  imageUrl: question.imageUrl,
-                  options: question.options,
-                }}
-                figure={question.chart && <ExamFigure src={chartImageSrc(question.chart)} alt={chartAlt(question.chart)} />}
-              />
-              <section aria-label="Đáp án" className="flex flex-col gap-2 text-sm">
-                <h3 className="m-0 text-sm font-semibold text-text-primary">Đáp án{correct ? `: ${correct}` : ''}</h3>
-                {question.method && (
-                  <p className="m-0 whitespace-pre-wrap break-words text-text-primary">
-                    <MathText>{question.method}</MathText>
-                  </p>
-                )}
-                {question.explanation && (
-                  <p className="m-0 whitespace-pre-wrap break-words text-text-primary">
-                    <MathText>{question.explanation}</MathText>
-                  </p>
-                )}
-              </section>
+              {showing === 'compare' && previous ? (
+                <QuestionVersionDiff
+                  before={previous}
+                  after={{ prompt: question.prompt, passage: question.passage, options: question.options, explanation: question.explanation }}
+                />
+              ) : (
+                <>
+                  <QuestionPaperView
+                    question={{
+                      number,
+                      passage: question.passage,
+                      passageImageUrl: question.passageImageUrl,
+                      text: question.prompt,
+                      imageUrl: question.imageUrl,
+                      options: question.options,
+                    }}
+                    figure={question.chart && <ExamFigure src={chartImageSrc(question.chart)} alt={chartAlt(question.chart)} />}
+                  />
+                  <section aria-label="Đáp án" className="flex flex-col gap-2 text-sm">
+                    <h3 className="m-0 text-sm font-semibold text-text-primary">Đáp án{correct ? `: ${correct}` : ''}</h3>
+                    {question.method && (
+                      <p className="m-0 whitespace-pre-wrap break-words text-text-primary">
+                        <MathText>{question.method}</MathText>
+                      </p>
+                    )}
+                    {question.explanation && (
+                      <p className="m-0 whitespace-pre-wrap break-words text-text-primary">
+                        <MathText>{question.explanation}</MathText>
+                      </p>
+                    )}
+                  </section>
+                </>
+              )}
               {(question.needsReview || question.reasons.length > 0) && (
                 <ReviewComment reasons={question.reasons} running={running} onApprove={(note) => onApprove(question, number, note)} />
               )}

@@ -17,6 +17,10 @@ export interface ChatActions {
   reviewQuestions?: { id: string; number: number }[]
   /** Shows a question of the exam on the sheet. */
   onShowQuestion?: (id: string) => void
+  /** The exam's questions the AI rewrote that keep the words they had before, by the number the sheet prints. */
+  changedQuestions?: { id: string; number: number }[]
+  /** Shows rewritten questions beside the words they had before, from `startId`. */
+  onShowChanges?: (ids: string[], startId: string) => void
 }
 
 export const ChatActionsContext = createContext<ChatActions | null>(null)
