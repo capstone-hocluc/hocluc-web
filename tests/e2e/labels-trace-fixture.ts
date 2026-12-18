@@ -219,7 +219,6 @@ const masterContent = (): MasterDataContent => ({
   errorCodes: [],
 })
 
-const publicContent = (): MasterDataContent => ({ ...masterContent(), mappings: [] })
 
 const version = (): MasterDataVersion => ({
   id: 'version-active',
@@ -729,17 +728,18 @@ export async function installLabelsTrace(page: Page, options: Options = {}) {
       )
     }
     const activePart = path.match(
-      /^\/api\/v1\/master-data\/(domains|patterns|skills|micro-skills|error-codes)$/
+      /^\/api\/v1\/master-data\/(domains|patterns|skills|micro-skills|mappings|error-codes)$/
     )
     if (activePart && method === 'GET') {
       own()
       if (!active) return ok([])
-      const content = publicContent()
+      const content = masterContent()
       const key = {
         domains: 'domains',
         patterns: 'patterns',
         skills: 'skills',
         'micro-skills': 'microSkills',
+        mappings: 'mappings',
         'error-codes': 'errorCodes',
       } as const
       return ok(content[key[activePart[1] as keyof typeof key]])

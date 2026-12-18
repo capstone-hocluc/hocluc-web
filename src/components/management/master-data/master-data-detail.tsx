@@ -6,7 +6,7 @@ import { getBankQuestions } from '../../../services/questionBankService'
 import { consoleTracePath } from '../../../lib/consoleTrace'
 import { Skeleton } from '../../tailgrids/core/skeleton'
 import { useState, type ReactNode } from 'react'
-import ConsoleSheet from '../../console/sheet'
+import ConsoleDialog from '../../console/dialog'
 import DetailSection from '../../console/detail/detail-section'
 import Status from '../../console/status'
 import Button from '../../console/button'
@@ -355,7 +355,7 @@ function RelatedTrace({ selection }: { selection: Selection }) {
   )
 }
 
-/** The side sheet for one record; codes in it open their own record, Back returns. */
+/** The pop-up for one record; codes in it open their own record, Back returns. */
 export default function MasterDataDetail({
   selection,
   content,
@@ -374,7 +374,7 @@ export default function MasterDataDetail({
   const shown = selection ? body(selection, content, onOpen, actions) : null
   const target = selection && actions ? editTarget(selection, content) : null
   return (
-    <ConsoleSheet
+    <ConsoleDialog
       open={!!selection}
       onClose={onClose}
       title={
@@ -433,6 +433,6 @@ export default function MasterDataDetail({
           )}
         </div>
       )}
-    </ConsoleSheet>
+    </ConsoleDialog>
   )
 }
