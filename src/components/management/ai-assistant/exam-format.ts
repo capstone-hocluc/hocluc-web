@@ -55,6 +55,9 @@ export interface AiChatMessage {
   asksTeacher?: boolean
   /** The teacher may pick several of the answers at once. */
   asksMultiple?: boolean
+  /** The first answer is the one the assistant recommends, `recommendReason` saying why. */
+  asksRecommended?: boolean
+  recommendReason?: string
   /** The images and PDFs the teacher attached to this question. */
   attachments?: AiAttachment[]
   role: 'user' | 'assistant'

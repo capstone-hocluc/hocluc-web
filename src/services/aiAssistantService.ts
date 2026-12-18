@@ -82,6 +82,10 @@ export interface AiMessage {
   asksTeacher?: boolean | null
   /** The teacher may pick several of those answers at once. */
   asksMultiple?: boolean | null
+  /** The first of those answers is the one the assistant recommends. */
+  asksRecommended?: boolean | null
+  /** Why it recommends that answer, in one short sentence. */
+  recommendReason?: string | null
   attachments?: AiAttachment[] | null
   /** The files of the exam the assistant prepared in this reply, because the teacher asked for them. */
   files?: AiExamFile[] | null

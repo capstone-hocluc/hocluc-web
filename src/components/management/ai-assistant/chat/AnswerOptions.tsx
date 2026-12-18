@@ -30,7 +30,7 @@ function useAnswer() {
 /**
  * The answers to a question the assistant asked the teacher, under the question (Elements' `OptionList`). One answer:
  * a pick sends it. Several: they are ticked and sent together. "Khác…" opens a box for the teacher's own words. Once
- * answered, only the picks stay, marked.
+ * answered, only the picks stay, marked. The answer the assistant recommends, first, carries "Đề xuất" and why.
  */
 export default function AnswerOptions(_: DataMessagePartProps) {
   const aui = useAui()
@@ -41,6 +41,8 @@ export default function AnswerOptions(_: DataMessagePartProps) {
   const [own, setOwn] = useState('')
   const options = reply?.suggestions ?? []
   const multiple = reply?.asksMultiple === true
+  // The assistant put the answer it recommends first.
+  const recommended = reply?.asksRecommended === true
   if (!reply || options.length === 0) return null
 
   if (answer !== null) {
@@ -96,7 +98,21 @@ export default function AnswerOptions(_: DataMessagePartProps) {
                     {ticked && <Check size={11} strokeWidth={3} />}
                   </span>
                 )}
-                {option}
+                {index === 0 && recommended ? (
+                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <span className="flex min-w-0 items-start justify-between gap-2">
+                      <span className="min-w-0">{option}</span>
+                      <span className="shrink-0 rounded-full bg-badge-info-bg px-2 py-px text-[11px] font-semibold text-badge-info-text">
+                        Đề xuất
+                      </span>
+                    </span>
+                    {reply.recommendReason && (
+                      <span className="text-xs text-text-tertiary">{reply.recommendReason}</span>
+                    )}
+                  </span>
+                ) : (
+                  option
+                )}
               </button>
             </li>
           )
