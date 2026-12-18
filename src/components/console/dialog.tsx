@@ -29,6 +29,11 @@ interface ConsoleDialogProps {
   footer?: ReactNode
   /** Makes the dialog a form: header, body and footer share one submit. */
   onSubmit?: (event: FormEvent<HTMLFormElement>) => void
+  /**
+   * The body holds side-by-side panes that pad and scroll on their own, stacked on narrow screens.
+   * Give the dialog a `height` so the panes have one to fill.
+   */
+  split?: boolean
   children: ReactNode
 }
 
@@ -44,6 +49,7 @@ function ConsoleDialog({
   dismissable = true,
   footer,
   onSubmit,
+  split = false,
   children,
 }: ConsoleDialogProps) {
   const content = (
@@ -52,7 +58,14 @@ function ConsoleDialog({
         <DialogTitle className="text-xl leading-7">{title}</DialogTitle>
         {description && <DialogDescription className="text-text-tertiary">{description}</DialogDescription>}
       </DialogHeader>
-      <DialogBody className="min-h-0 flex-1 app-scroll overflow-y-auto px-5 py-4">{children}</DialogBody>
+      <DialogBody
+        className={cn(
+          'min-h-0 flex-1',
+          split ? 'flex flex-col py-0 sm:flex-row' : 'app-scroll overflow-y-auto px-5 py-4'
+        )}
+      >
+        {children}
+      </DialogBody>
       {footer && <DialogFooter className="border-t border-card-border px-5 py-4">{footer}</DialogFooter>}
     </>
   )

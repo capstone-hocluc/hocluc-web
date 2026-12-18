@@ -27,6 +27,12 @@ export function phaseGroups(course: CourseAdmin): PhaseGroup[] {
 export const phaseName = (course: CourseAdmin, phaseId: string | null) =>
   course.phases.find((phase) => phase.id === phaseId)?.name ?? ACROSS_NAME
 
+/** A phase by its place in the roadmap, short enough for a button: "GĐ 2", or "Xuyên suốt". */
+export function phaseShort(course: CourseAdmin, phaseId: string | null) {
+  const at = course.phases.findIndex((phase) => phase.id === phaseId)
+  return at < 0 ? 'Xuyên suốt' : `GĐ ${at + 1}`
+}
+
 /** The subject a course shows on the landing page: its colour, icon and short name. */
 export const sectionSubject = (section: Pick<CourseAdminSection, 'categoryName'>): SubjectStyle =>
   subjectFor(section.categoryName)
