@@ -369,7 +369,6 @@ export default function MasterDataManagement({
     }
   }
 
-  const tabs = viewOnly ? TABLE_TABS.filter((t) => t.id !== 'mappings') : TABLE_TABS
   // Only a draft changes; the version in use is copied into one first.
   const actions = !reader && isDraft ? { onEdit: setEditing, onDelete: setDeleting } : undefined
   const sheetActions = actions && {
@@ -580,7 +579,7 @@ export default function MasterDataManagement({
                   </div>
                   {shownContent && (
                     <p className="text-sm text-text-secondary">
-                      {contentSummary(shownContent, !viewOnly)}
+                      {contentSummary(shownContent)}
                     </p>
                   )}
                   {combined && (
@@ -654,7 +653,7 @@ export default function MasterDataManagement({
                   <ConsoleTabsTrigger value="structure" className="px-3">
                     Cấu trúc
                   </ConsoleTabsTrigger>
-                  {tabs.map((t) => (
+                  {TABLE_TABS.map((t) => (
                     <ConsoleTabsTrigger key={t.id} value={t.id} className="px-3">
                       {TAB_LABELS[t.id] ?? t.label}
                     </ConsoleTabsTrigger>
@@ -685,7 +684,7 @@ export default function MasterDataManagement({
                     </ScheduleResourceState>
                   )}
                 </ConsoleTabsContent>
-                {tabs.map((t) => (
+                {TABLE_TABS.map((t) => (
                   <ConsoleTabsContent key={t.id} value={t.id}>
                     <ScheduleResourceState
                       status={contentStatus}

@@ -42,17 +42,15 @@ export const TABLE_TABS: {
 ]
 
 /** "11 domain · 20 dạng câu · …" for the version bar. */
-export function contentSummary(content: MasterDataContent, withMappings: boolean): string {
+export function contentSummary(content: MasterDataContent): string {
   return [
     `${content.domains.length} domain`,
     `${content.patterns.length} dạng câu`,
     `${content.skills.length} kỹ năng`,
     `${content.microSkills.length} micro-skill`,
-    withMappings ? `${content.mappings.length} mapping` : null,
+    `${content.mappings.length} mapping`,
     `${content.errorCodes.length} lỗi sai thường gặp`,
-  ]
-    .filter(Boolean)
-    .join(' · ')
+  ].join(' · ')
 }
 
 export const MAPPING_ROLE_LABELS = { PRIMARY: 'Chính', SUPPORTING: 'Hỗ trợ' } as const

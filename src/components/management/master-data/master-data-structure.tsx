@@ -66,7 +66,7 @@ export default function MasterDataStructure({
         />
       </FilterToolbar>
       <div className={cn('overflow-x-auto', TREE_WIDTHS)}>
-        <div className="min-w-[40rem]">
+        <div className="min-w-[48rem]">
           <div
             className={cn(
               'grid border-b border-card-border bg-background-gray-secondary px-4 py-3 text-xs font-semibold text-text-secondary',
