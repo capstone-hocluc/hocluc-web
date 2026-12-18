@@ -179,7 +179,7 @@ export default function AiAssistantScreen({
     return bucket[Math.floor(Math.random() * bucket.length)]
   })
   const highlight = useRef<number | null>(null)
-  const { row, widths, max, change } = usePanelWidths(chatBeside, outlineOpen)
+  const { row, attachRow, widths, max, change } = usePanelWidths(chatBeside, outlineOpen)
   const [zoom, setZoom] = useState(1)
   const [showRuler, setShowRuler] = useState(true)
   const [pages, setPages] = useState(1)
@@ -1059,7 +1059,7 @@ export default function AiAssistantScreen({
           }
         />
 
-        <div ref={row} className="flex min-h-0 min-w-0 flex-1">
+        <div ref={attachRow} className="flex min-h-0 min-w-0 flex-1">
           <div className="flex min-h-0 min-w-0 flex-1 flex-col">
             <div className="shrink-0 px-2 pb-1 sm:px-3">
               <DocToolbar />
