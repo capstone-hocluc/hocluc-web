@@ -91,3 +91,37 @@ export function useStudentSchedule() {
     reload: reloadClasses,
   }
 }
+
+export function useStudentWeekSchedule(weekStart: string, enabled: boolean) {
+  return useStudentPeriodSchedule(weekStart, addLocalDays(weekStart, 7), enabled)
+}
+
+export function useStudentPeriodSchedule(start: string, end: string, enabled: boolean) {
+  const from = localDateTimeToInstant(start, 0, 0)
+  const to = localDateTimeToInstant(end, 0, 0)
+  const resource = useScheduleResource(enabled ? `student-period:${from}:${to}` : null, async () => {
+    const classes = await getLiveClassesInRange({ from, to, includeCancelled: true })
+    return classes.filter(item => Date.parse(item.startTime) >= Date.parse(from) && Date.parse(item.startTime) < Date.parse(to))
+      .sort((a, b) => Date.parse(a.startTime) - Date.parse(b.startTime))
+  })
+  const reload = resource.reload
+  useEffect(() => {
+    if (!enabled) return
+    const onNotification = (event: Event) => {
+      const notification = (event as CustomEvent<UserNotification>).detail
+      if (notification?.type === 'LIVE_CLASS' || notification?.entityType === 'LIVE_CLASS') reload()
+    }
+    window.addEventListener('hl-notification', onNotification)
+    return () => window.removeEventListener('hl-notification', onNotification)
+  }, [enabled, reload])
+  useEffect(() => {
+    if (!enabled || !resource.data?.some(item => {
+      const now = Date.now()
+      return (item.status === 'SCHEDULED' || item.status === 'LIVE') &&
+        Date.parse(item.startTime) - 15 * 60_000 <= now && Date.parse(item.endTime) >= now
+    })) return
+    const timer = window.setInterval(() => { if (!document.hidden) reload() }, 30_000)
+    return () => window.clearInterval(timer)
+  }, [enabled, resource.data, reload])
+  return resource
+}

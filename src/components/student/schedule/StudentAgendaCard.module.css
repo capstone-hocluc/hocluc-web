@@ -1,0 +1,169 @@
+.weekScroll {
+  container-type: inline-size;
+  min-width: 0;
+  padding-bottom: 8px;
+}
+
+.weekGrid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 8px;
+}
+
+@container (max-width: 900px) {
+  .weekGrid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@container (max-width: 600px) {
+  .weekGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.dayColumn {
+  /* Three cards, two gaps, the day heading and the column padding. */
+  min-height: 540px;
+}
+
+.classCard {
+  --card-bg: #edf5ff;
+  --card-border: #c5dcf8;
+  --card-text: #245b9c;
+  min-width: 0;
+  border: 1px solid var(--card-border);
+  border-radius: 12px;
+  background: var(--card-bg);
+  color: var(--card-text);
+  padding: 12px;
+  flex-shrink: 0;
+}
+
+.completed {
+  --card-bg: #e9f6ef;
+  --card-border: #b9dfc9;
+  --card-text: #24734c;
+}
+
+.cancelled, .absent {
+  --card-bg: #fff0f0;
+  --card-border: #f2c6c6;
+  --card-text: #a44747;
+}
+
+.live {
+  --card-bg: #fff7dc;
+  --card-border: #edda91;
+  --card-text: #805c10;
+}
+
+.unbooked {
+  --card-bg: #edf5ff;
+  --card-border: #c5dcf8;
+  --card-text: #245b9c;
+}
+
+.booked {
+  --card-bg: #e2f5e7;
+  --card-border: #a9d9b5;
+  --card-text: #237044;
+}
+
+.compact {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.compact .cardInfo {
+  flex: 0 1 auto;
+}
+
+.compact .title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.listCard {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+}
+
+.cardInfo {
+  min-width: 0;
+  flex: 1;
+}
+
+.cardMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.status {
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--card-text) 9%, transparent);
+  padding: 2px 7px;
+  font-weight: 600;
+}
+
+.title {
+  margin-top: 5px;
+  color: #182e4b;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.detail {
+  margin-top: 3px;
+  color: #526780;
+  font-size: 12px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  position: relative;
+  min-width: 0;
+  display: flex;
+  justify-content: center;
+  text-align: center;
+}
+
+
+.compact .actions {
+  margin-top: 0;
+}
+
+.actions :global([data-ui-button]) {
+  min-height: 30px;
+  height: auto;
+  padding: 5px 10px;
+  gap: 4px;
+  font-size: 12px;
+  line-height: 1.3;
+}
+
+.actions :global(p) {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #526780;
+}
+
+.booked .actions :global(span) {
+  background: #ccebd5;
+  color: #237044;
+}

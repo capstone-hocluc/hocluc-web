@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react'
 import {
   BookOpen,
+  CalendarDays,
   FileText,
   MailQuestion,
   BarChart3,
@@ -36,15 +37,16 @@ export interface StudentNavGroup {
 }
 
 // Rendered by StudentSidebar; the only place the sidebar entries are declared.
-// Overview, schedule and AI tutor entries are temporarily hidden;
+// Overview and AI tutor entries are temporarily hidden;
 // their routes remain available through existing links.
 export const studentNavGroups: StudentNavGroup[] = [
   {
     label: 'Học tập',
     items: [
       { key: 'learning-profile', label: 'Hồ sơ năng lực', icon: BarChart3, path: studentRoutes.learningProfile() },
-      { key: 'courses', label: 'Khóa học', icon: BookOpen, path: studentRoutes.courses() },
       { key: 'roadmap', label: 'Lộ trình học', icon: Target, path: studentRoutes.roadmap() },
+      { key: 'courses', label: 'Khóa học', icon: BookOpen, path: studentRoutes.courses() },
+      { key: 'schedule', label: 'Lịch học', icon: CalendarDays, path: studentRoutes.schedule() },
     ],
   },
   {

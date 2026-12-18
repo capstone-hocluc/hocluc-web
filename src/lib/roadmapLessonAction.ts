@@ -7,5 +7,5 @@ export function roadmapLessonAction(lesson: RoadmapLessonItem, study?: CourseStu
     const done = Boolean(quiz && quiz.attemptsUsed > 0 && !quiz.inProgressAttemptId)
     return { label: done ? 'Xem bài' : 'Làm bài', quizId: quiz?.id ?? null }
   }
-  return { label: lesson.state === 'COMPLETED' ? 'Học lại' : 'Học bài', quizId: null }
+  return { label: lesson.state === 'COMPLETED' ? 'Xem lại' : 'Học bài', quizId: null }
 }
