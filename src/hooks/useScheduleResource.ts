@@ -64,11 +64,20 @@ export function useScheduleResource<T>(
     setReloadKey((current) => current + 1)
   }, [key])
 
+  /** Shows data the caller already holds, such as what a save answered with, without loading again. */
+  const replace = useCallback(
+    (data: T) => {
+      if (key) setStored({ key, reloadKey, data, status: 'ready', errorMessage: '' })
+    },
+    [key, reloadKey]
+  )
+
   const current = stored.key === key && stored.reloadKey === reloadKey
   return {
     data: current ? stored.data : null,
     status: current ? stored.status : key ? ('loading' as const) : ('idle' as const),
     errorMessage: current ? stored.errorMessage : '',
     reload,
+    replace,
   }
 }

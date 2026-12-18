@@ -2,66 +2,85 @@ import { useState, type DragEvent } from 'react'
 import Panel from '../../console/panel'
 import Button from '../../console/button'
 import { Plus } from '../../console/icons'
-import type { CourseAdmin } from '../../../services/courseAdminService'
+import type { CourseAdmin, CourseAdminSection } from '../../../services/courseAdminService'
 import type { CourseMutation, CourseRemoval } from './course-labels'
 import RoadmapCoverage from './roadmap-coverage'
 import RoadmapCourseCard from './roadmap-course-card'
 import RoadmapAddCourseDialog from './roadmap-add-course-dialog'
-import { phaseGroups, phaseNeighbour, reorderedIds } from './roadmap-courses'
+import { inOrder, phaseGroups, phaseNeighbour, reorderedIds, withPhase } from './roadmap-courses'
 
 interface Props {
   course: CourseAdmin
   readOnly: boolean
   busy: boolean
-  mutate: CourseMutation
+  /** Saves a change to the roadmap's courses without a success line over the page. */
+  arrange: CourseMutation
   remove: CourseRemoval
   assignPhase: (linkId: string, phaseId: string | null) => Promise<boolean>
 }
 
 /**
  * The courses a roadmap is made of, by phase, as cards with the cover buyers see. A card is dragged
- * onto another card to sit before it, or onto a phase to move there. The backend keeps the table name
- * `course_sections`, hence the file name.
+ * onto another card to sit before it, or onto a phase to move there. A moved card takes its new place
+ * at once while the move is saved; if the save fails, the cards go back to what the server holds. The
+ * backend keeps the table name `course_sections`, hence the file name.
  */
 export default function CourseSectionsPanel({
   course,
   readOnly,
   busy,
-  mutate,
+  arrange,
   remove,
   assignPhase,
 }: Props) {
   const [adding, setAdding] = useState(false)
   const [dragId, setDragId] = useState<string | null>(null)
   const [overKey, setOverKey] = useState<string | null>(null)
-  const groups = phaseGroups(course)
+  const [moved, setMoved] = useState<CourseAdminSection[] | null>(null)
+  const sections = moved ?? course.sections
+  const shown = moved ? { ...course, sections: moved } : course
+  const groups = phaseGroups(shown)
   const phased = course.phases.length > 0
 
-  const order = (ids: string[]) => mutate('sections/order', 'PUT', { ids })
-  const moveToPhase = async (id: string, phaseId: string | null) => {
-    const section = course.sections.find((item) => item.id === id)
-    if (section && section.phaseId !== phaseId) await assignPhase(id, phaseId)
+  // Shows the cards where they were put, saves, then shows the course the save answered with.
+  async function move(next: CourseAdminSection[], save: () => Promise<boolean>) {
+    setMoved(next)
+    try {
+      await save()
+    } finally {
+      setMoved(null)
+    }
+  }
+  const order = (ids: string[]) => arrange('sections/order', 'PUT', { ids })
+  const intoPhase = (id: string, phaseId: string | null) => {
+    if (moved || sections.find((item) => item.id === id)?.phaseId === phaseId) return
+    void move(withPhase(sections, id, phaseId), () => assignPhase(id, phaseId))
   }
   const shift = (id: string, step: -1 | 1) => {
-    const neighbour = phaseNeighbour(course.sections, id, step)
-    if (neighbour) void order(reorderedIds(course.sections, id, neighbour))
+    const neighbour = moved ? null : phaseNeighbour(sections, id, step)
+    if (!neighbour) return
+    const ids = reorderedIds(sections, id, neighbour)
+    void move(inOrder(sections, ids), () => order(ids))
   }
-  const dropOnCard = async (event: DragEvent, targetId: string, phaseId: string | null) => {
+  const dropOnCard = (event: DragEvent, targetId: string, phaseId: string | null) => {
     event.preventDefault()
     event.stopPropagation()
     const id = dragId
     setDragId(null)
     setOverKey(null)
-    if (!id || id === targetId) return
-    await moveToPhase(id, phaseId)
-    await order(reorderedIds(course.sections, id, targetId))
+    if (!id || id === targetId || moved) return
+    const ids = reorderedIds(sections, id, targetId)
+    const samePhase = sections.find((item) => item.id === id)?.phaseId === phaseId
+    void move(inOrder(withPhase(sections, id, phaseId), ids), async () =>
+      (samePhase || (await assignPhase(id, phaseId))) && order(ids)
+    )
   }
-  const dropOnPhase = async (event: DragEvent, phaseId: string | null) => {
+  const dropOnPhase = (event: DragEvent, phaseId: string | null) => {
     event.preventDefault()
     const id = dragId
     setDragId(null)
     setOverKey(null)
-    if (id) await moveToPhase(id, phaseId)
+    if (id) intoPhase(id, phaseId)
   }
   const allowDrop = (event: DragEvent, key: string) => {
     if (!dragId) return
@@ -87,7 +106,7 @@ export default function CourseSectionsPanel({
           {course.sections.length} khóa
           {phased && ` · ${course.phases.length} giai đoạn`}
         </p>
-        {course.sections.length > 0 && phased && <RoadmapCoverage course={course} />}
+        {course.sections.length > 0 && phased && <RoadmapCoverage course={shown} />}
         {course.sections.length === 0 ? (
           <p className="text-sm text-text-tertiary">
             Lộ trình chưa có khóa nào. Phần này là tùy chọn: lộ trình vẫn bán được nếu có chương đã
@@ -102,7 +121,7 @@ export default function CourseSectionsPanel({
                 aria-label={group.name}
                 onDragOver={(event) => allowDrop(event, group.key)}
                 onDragLeave={() => setOverKey((key) => (key === group.key ? null : key))}
-                onDrop={(event) => void dropOnPhase(event, group.phaseId)}
+                onDrop={(event) => dropOnPhase(event, group.phaseId)}
                 className={`flex flex-col gap-3 rounded-xl p-2 transition-colors ${overKey === group.key ? 'bg-badge-blue-background/60' : ''}`}
               >
                 {phased && (
@@ -122,7 +141,7 @@ export default function CourseSectionsPanel({
                     {group.sections.map((section, index) => (
                       <RoadmapCourseCard
                         key={section.id}
-                        course={course}
+                        course={shown}
                         section={section}
                         readOnly={readOnly}
                         busy={busy}
@@ -136,8 +155,8 @@ export default function CourseSectionsPanel({
                           setOverKey(null)
                         }}
                         onDragOver={(event) => allowDrop(event, section.id)}
-                        onDrop={(event) => void dropOnCard(event, section.id, group.phaseId)}
-                        onMovePhase={(phaseId) => void moveToPhase(section.id, phaseId)}
+                        onDrop={(event) => dropOnCard(event, section.id, group.phaseId)}
+                        onMovePhase={(phaseId) => intoPhase(section.id, phaseId)}
                         onShift={(step) => shift(section.id, step)}
                         onRemove={() => remove(`sections/${section.id}`, section.title)}
                       />
@@ -153,7 +172,7 @@ export default function CourseSectionsPanel({
           course={course}
           busy={busy}
           onAdd={(sectionCourseId, phaseId) =>
-            mutate('sections', 'POST', { sectionCourseId, phaseId })
+            arrange('sections', 'POST', { sectionCourseId, phaseId })
           }
           onClose={() => setAdding(false)}
         />

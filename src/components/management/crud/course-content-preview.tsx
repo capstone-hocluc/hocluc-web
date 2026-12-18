@@ -161,7 +161,7 @@ export default function CourseContentPreview({
           Chương &amp; bài học ({draft.chapters.length})
         </ConsoleSubTabsTrigger>
         <ConsoleSubTabsTrigger value="outcomes">
-          Chuẩn đầu ra (CLO) ({draft.outcomes.length})
+          Mục tiêu đạt được ({draft.outcomes.length})
         </ConsoleSubTabsTrigger>
       </ConsoleSubTabsList>
 
@@ -343,7 +343,7 @@ export default function CourseContentPreview({
 
       <ConsoleTabsContent value="outcomes">
         {draft.outcomes.length === 0 ? (
-          <p className="text-sm text-text-tertiary">File không có CLO.</p>
+          <p className="text-sm text-text-tertiary">File không có mục tiêu đạt được.</p>
         ) : (
           <ul className="divide-y divide-card-border">
             {draft.outcomes.map((outcome, index) => {
@@ -356,7 +356,7 @@ export default function CourseContentPreview({
                   <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                     <EditableText
                       value={outcome.description}
-                      label={`Mô tả CLO ${index + 1}`}
+                      label={`Mô tả mục tiêu ${index + 1}`}
                       editing={editing === id}
                       onDone={done}
                       onChange={(description) =>
@@ -386,13 +386,13 @@ export default function CourseContentPreview({
                   <div className="flex shrink-0 items-center gap-1">
                     <IconAction
                       hover="info"
-                      label={`Sửa CLO ${index + 1}`}
+                      label={`Sửa mục tiêu ${index + 1}`}
                       icon={Pencil}
                       disabled={busy}
                       onClick={() => setEditing(id)}
                     />
                     <IconAction
-                      label={`Xóa CLO ${index + 1}`}
+                      label={`Xóa mục tiêu ${index + 1}`}
                       icon={Trash2}
                       variant="danger"
                       disabled={busy}

@@ -249,7 +249,7 @@ export default function CourseContentField({
       {!reading && draft && draft.errors.length === 0 && counts && (
         <>
           <p className="text-sm text-text-secondary">
-            {counts.outcomes} CLO · {counts.chapters} chương · {counts.lessons} bài
+            {counts.outcomes} mục tiêu · {counts.chapters} chương · {counts.lessons} bài
             {appending && ' · thêm sau các chương đang có'}
             {counts.missingFiles > 0 && ` · ${counts.missingFiles} bài chưa chọn file video`}
             {counts.incompleteLessons > 0 &&

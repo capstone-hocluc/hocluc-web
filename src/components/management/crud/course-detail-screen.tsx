@@ -8,8 +8,6 @@ import ConfirmDialog from '../../console/confirm-dialog'
 import DetailHeader from '../../console/detail/detail-header'
 import {
   ConsoleTabs,
-  ConsoleSubTabsList,
-  ConsoleSubTabsTrigger,
   ConsoleTabsContent,
   ConsoleTabsList,
   ConsoleTabsTrigger,
@@ -133,8 +131,9 @@ export default function CourseDetailScreen({
   const sectionsResource = useScheduleResource(`content-sections:${id}`, () =>
     getContentSections(id)
   )
-  const [tab, setTab] = useState<CourseStepTab | 'instructors' | 'students' | 'reviews'>(initialTab)
-  const [overviewTab, setOverviewTab] = useState('info')
+  const [tab, setTab] = useState<
+    CourseStepTab | 'outcomes' | 'instructors' | 'students' | 'reviews'
+  >(initialTab)
   // Teachers teach; moderating what students wrote is for staff, managers and administrators.
   const canModerateReviews = profile?.role !== undefined && profile.role !== 'TEACHER'
   // Staff, managers and administrators see who studies every course; teachers read their own classes elsewhere.
@@ -170,16 +169,23 @@ export default function CourseDetailScreen({
   )
   const blocker = firstBlocker(steps)
 
-  // Runs one request; a stale copy (409) or an unknown outcome reloads so the next click is on fresh data.
-  async function run<T>(request: () => Promise<T>, success: string) {
+  // A save answers with the whole course, so the page shows it at once instead of loading it again.
+  // The answer leaves out canReview, which only the reader's own copy carries and no save here changes.
+  const showSaved = (saved: CourseAdmin) =>
+    resource.replace({ ...saved, canReview: saved.canReview ?? resource.data?.canReview })
+
+  // Runs one request, then shows what it answered or loads the course again. A stale copy (409) or an
+  // unknown outcome reloads so the next click is on fresh data. No success line when `success` is empty.
+  async function run<T>(request: () => Promise<T>, success: string, show?: (result: T) => void) {
     if (busy) return false
     setBusy(true)
     setError('')
     setNotice('')
     try {
-      await request()
+      const result = await request()
       setNotice(success)
-      resource.reload()
+      if (show) show(result)
+      else resource.reload()
       return true
     } catch (err) {
       setError(crudError(err))
@@ -198,7 +204,10 @@ export default function CourseDetailScreen({
   }
 
   const mutate: CourseMutation = (target, method, body) =>
-    run(() => mutateCourse(id, target, method, body), 'Đã lưu thay đổi.')
+    run(() => mutateCourse(id, target, method, body), 'Đã lưu thay đổi.', showSaved)
+  // Adding or moving a roadmap's courses: the cards are the answer, and a line over the page would push it down.
+  const arrange: CourseMutation = (target, method, body) =>
+    run(() => mutateCourse(id, target, method, body), '', showSaved)
   const remove = (target: string, label: string) => {
     setError('')
     setRemoving({ resource: target, label })
@@ -376,6 +385,7 @@ export default function CourseDetailScreen({
             <ConsoleTabs value={tab} onValueChange={(value) => setTab(value as typeof tab)}>
               <ConsoleTabsList aria-label="Nội dung khóa học">
                 <ConsoleTabsTrigger value="overview">Tổng quan</ConsoleTabsTrigger>
+                <ConsoleTabsTrigger value="outcomes">Mục tiêu đạt được</ConsoleTabsTrigger>
                 <ConsoleTabsTrigger value="content">Nội dung</ConsoleTabsTrigger>
                 {isMain && (
                   <ConsoleTabsTrigger value="gifts">Khóa trong lộ trình</ConsoleTabsTrigger>
@@ -388,62 +398,53 @@ export default function CourseDetailScreen({
               </ConsoleTabsList>
 
               <ConsoleTabsContent value="overview">
-                <ConsoleTabs value={overviewTab} onValueChange={setOverviewTab} className="flex flex-col">
-                  <ConsoleSubTabsList aria-label="Tổng quan khóa học">
-                    <ConsoleSubTabsTrigger value="info">Thông tin khóa</ConsoleSubTabsTrigger>
-                    <ConsoleSubTabsTrigger value="outcomes">
-                      Chuẩn đầu ra (CLO)
-                    </ConsoleSubTabsTrigger>
-                  </ConsoleSubTabsList>
-                  <ConsoleTabsContent value="info">
-                    <Panel>
-                      <dl className="grid gap-4 text-sm sm:grid-cols-2 xl:grid-cols-3">
-                        <div>
-                          <dt className="text-text-tertiary">Thời lượng dự kiến</dt>
-                          <dd className="mt-1 font-medium text-text-primary">
-                            {course.estimatedDurationMinutes
-                              ? formatDuration(course.estimatedDurationMinutes * 60)
-                              : 'Chưa nhập'}
-                          </dd>
-                        </div>
-                        {(course.examSession || course.examSessionDate) && (
-                          <div>
-                            <dt className="text-text-tertiary">Đợt thi</dt>
-                            <dd className="mt-1 font-medium text-text-primary">
-                              {course.examSession
-                                ? (course.examSessions?.length
-                                    ? course.examSessions
-                                    : [course.examSession]
-                                  ).map((session) => (
-                                    <span key={session.id} className="block">
-                                      {examSessionLabel(session)}
-                                    </span>
-                                  ))
-                                : formatExamDate(course.examSessionDate)}
-                            </dd>
-                          </div>
-                        )}
-                      </dl>
-                      {course.shortIntroduction && (
-                        <p className="mt-4 max-w-prose text-sm text-text-secondary">
-                          {course.shortIntroduction}
-                        </p>
-                      )}
-                      {course.description && course.description !== course.shortIntroduction && (
-                        <p className="mt-3 max-w-prose whitespace-pre-line text-sm text-text-secondary">
-                          {course.description}
-                        </p>
-                      )}
-                    </Panel>
-                  </ConsoleTabsContent>
-                  <ConsoleTabsContent value="outcomes">
-                    <CourseOutcomesPanel
-                      courseId={course.id}
-                      readOnly={readOnly}
-                      onImported={refreshImportedContent}
-                    />
-                  </ConsoleTabsContent>
-                </ConsoleTabs>
+                <Panel>
+                  <dl className="grid gap-4 text-sm sm:grid-cols-2 xl:grid-cols-3">
+                    <div>
+                      <dt className="text-text-tertiary">Thời lượng dự kiến</dt>
+                      <dd className="mt-1 font-medium text-text-primary">
+                        {course.estimatedDurationMinutes
+                          ? formatDuration(course.estimatedDurationMinutes * 60)
+                          : 'Chưa nhập'}
+                      </dd>
+                    </div>
+                    {(course.examSession || course.examSessionDate) && (
+                      <div>
+                        <dt className="text-text-tertiary">Đợt thi</dt>
+                        <dd className="mt-1 font-medium text-text-primary">
+                          {course.examSession
+                            ? (course.examSessions?.length
+                                ? course.examSessions
+                                : [course.examSession]
+                              ).map((session) => (
+                                <span key={session.id} className="block">
+                                  {examSessionLabel(session)}
+                                </span>
+                              ))
+                            : formatExamDate(course.examSessionDate)}
+                        </dd>
+                      </div>
+                    )}
+                  </dl>
+                  {course.shortIntroduction && (
+                    <p className="mt-4 max-w-prose text-sm text-text-secondary">
+                      {course.shortIntroduction}
+                    </p>
+                  )}
+                  {course.description && course.description !== course.shortIntroduction && (
+                    <p className="mt-3 max-w-prose whitespace-pre-line text-sm text-text-secondary">
+                      {course.description}
+                    </p>
+                  )}
+                </Panel>
+              </ConsoleTabsContent>
+
+              <ConsoleTabsContent value="outcomes">
+                <CourseOutcomesPanel
+                  courseId={course.id}
+                  readOnly={readOnly}
+                  onImported={refreshImportedContent}
+                />
               </ConsoleTabsContent>
 
               <ConsoleTabsContent value="content">
@@ -492,12 +493,12 @@ export default function CourseDetailScreen({
                 <ConsoleTabsContent value="gifts">
                   <CourseSectionsPanel
                     assignPhase={(linkId, phaseId) =>
-                      run(() => assignSectionPhase(id, linkId, phaseId), 'Đã lưu thay đổi.')
+                      run(() => assignSectionPhase(id, linkId, phaseId), '', showSaved)
                     }
                     course={course}
                     readOnly={readOnly}
                     busy={busy}
-                    mutate={mutate}
+                    arrange={arrange}
                     remove={remove}
                   />
                 </ConsoleTabsContent>
