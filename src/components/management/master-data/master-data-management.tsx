@@ -48,7 +48,8 @@ import MasterDataTable, { type Selection } from './master-data-tables'
 import MasterDataDetail from './master-data-detail'
 import MasterDataImportDialog from './master-data-import-dialog'
 import MasterDataDiffDialog from './master-data-diff-dialog'
-import MasterDataStructure, { MasterDataStructureSkeleton } from './master-data-structure'
+import MasterDataStructure from './master-data-structure'
+import MasterDataStructureSkeleton from './master-data-structure-skeleton'
 import MasterDataEditorDialog, { type EditTarget } from './master-data-editor-dialog'
 import MasterDataDeleteDialog, { type DeleteTarget } from './master-data-delete-dialog'
 import MasterDataCloneDialog from './master-data-clone-dialog'
@@ -677,6 +678,7 @@ export default function MasterDataManagement({
                         <MasterDataStructure
                           key={contentKey}
                           content={shownContent}
+                          selected={stack[stack.length - 1] ?? null}
                           onOpen={(selection) => setStack([selection])}
                         />
                       )}
