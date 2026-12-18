@@ -169,16 +169,23 @@ export default function CourseDetailScreen({
   )
   const blocker = firstBlocker(steps)
 
-  // Runs one request; a stale copy (409) or an unknown outcome reloads so the next click is on fresh data.
-  async function run<T>(request: () => Promise<T>, success: string) {
+  // A save answers with the whole course, so the page shows it at once instead of loading it again.
+  // The answer leaves out canReview, which only the reader's own copy carries and no save here changes.
+  const showSaved = (saved: CourseAdmin) =>
+    resource.replace({ ...saved, canReview: saved.canReview ?? resource.data?.canReview })
+
+  // Runs one request, then shows what it answered or loads the course again. A stale copy (409) or an
+  // unknown outcome reloads so the next click is on fresh data. No success line when `success` is empty.
+  async function run<T>(request: () => Promise<T>, success: string, show?: (result: T) => void) {
     if (busy) return false
     setBusy(true)
     setError('')
     setNotice('')
     try {
-      await request()
+      const result = await request()
       setNotice(success)
-      resource.reload()
+      if (show) show(result)
+      else resource.reload()
       return true
     } catch (err) {
       setError(crudError(err))
@@ -197,7 +204,10 @@ export default function CourseDetailScreen({
   }
 
   const mutate: CourseMutation = (target, method, body) =>
-    run(() => mutateCourse(id, target, method, body), 'Đã lưu thay đổi.')
+    run(() => mutateCourse(id, target, method, body), 'Đã lưu thay đổi.', showSaved)
+  // Adding or moving a roadmap's courses: the cards are the answer, and a line over the page would push it down.
+  const arrange: CourseMutation = (target, method, body) =>
+    run(() => mutateCourse(id, target, method, body), '', showSaved)
   const remove = (target: string, label: string) => {
     setError('')
     setRemoving({ resource: target, label })
@@ -483,12 +493,12 @@ export default function CourseDetailScreen({
                 <ConsoleTabsContent value="gifts">
                   <CourseSectionsPanel
                     assignPhase={(linkId, phaseId) =>
-                      run(() => assignSectionPhase(id, linkId, phaseId), 'Đã lưu thay đổi.')
+                      run(() => assignSectionPhase(id, linkId, phaseId), '', showSaved)
                     }
                     course={course}
                     readOnly={readOnly}
                     busy={busy}
-                    mutate={mutate}
+                    arrange={arrange}
                     remove={remove}
                   />
                 </ConsoleTabsContent>

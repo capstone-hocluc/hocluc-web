@@ -55,6 +55,14 @@ export function reorderedIds(sections: CourseAdminSection[], id: string, target:
   return ids
 }
 
+/** The roadmap's courses with one of them moved into a phase (null: across the roadmap). */
+export const withPhase = (sections: CourseAdminSection[], id: string, phaseId: string | null) =>
+  sections.map((section) => (section.id === id ? { ...section, phaseId } : section))
+
+/** The roadmap's courses in the order of `ids`. */
+export const inOrder = (sections: CourseAdminSection[], ids: string[]) =>
+  ids.flatMap((id) => sections.filter((section) => section.id === id))
+
 /** The neighbour of a course within its phase, one step up or down, or null at either end. */
 export function phaseNeighbour(sections: CourseAdminSection[], id: string, step: -1 | 1) {
   const self = sections.find((section) => section.id === id)
