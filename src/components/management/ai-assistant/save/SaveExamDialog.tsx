@@ -16,12 +16,12 @@ import { useSaveExam, type SaveExamInput } from './use-save-exam'
 interface SaveExamDialogProps extends SaveExamInput {
   role: UserRole | null
   onClose: () => void
-  /** Closes the dialog and shows the question on the sheet. */
-  onShowQuestion: (id: string) => void
+  /** Closes the dialog and pages through the questions one at a time, from the one given (else the first). */
+  onReview: (id?: string) => void
 }
 
 /** "Lưu đề": one save of the written exam, as a mock exam, a quiz, a placement test or only into the bank. */
-export default function SaveExamDialog({ role, onClose, onShowQuestion, ...input }: SaveExamDialogProps) {
+export default function SaveExamDialog({ role, onClose, onReview, ...input }: SaveExamDialogProps) {
   const form = useSaveExam(input)
   const { outcome } = form
 
@@ -69,6 +69,9 @@ export default function SaveExamDialog({ role, onClose, onShowQuestion, ...input
       }}
       footer={
         <>
+          <Button appearance="ghost" className="mr-auto" onClick={() => onReview()} disabled={form.busy}>
+            Xem từng câu
+          </Button>
           <Button appearance="outline" onClick={onClose} disabled={form.busy}>
             Huỷ
           </Button>
@@ -131,12 +134,9 @@ export default function SaveExamDialog({ role, onClose, onShowQuestion, ...input
                 <Button
                   appearance="ghost"
                   size="sm"
-                  onClick={() => {
-                    onClose()
-                    onShowQuestion(firstFlagged.id)
-                  }}
+                  onClick={() => onReview(firstFlagged.id)}
                 >
-                  Tới câu {firstFlagged.number}
+                  Xem câu {firstFlagged.number}
                 </Button>
               </Notice>
             )}

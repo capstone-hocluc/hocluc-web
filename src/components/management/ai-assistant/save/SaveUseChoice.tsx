@@ -1,7 +1,7 @@
 import { RadioGroup, RadioGroupItem } from '../../../ui/RadioGroup'
 import { SAVE_USES, type SaveUse } from './save-exam'
 
-/** "Dùng cho": the uses the viewer may save the exam for, one card each. */
+/** "Dùng cho": the uses the viewer may save the exam for, in one short row; each use's note shows on hover. */
 export default function SaveUseChoice({ uses, value, onChange, disabled }: {
   uses: readonly SaveUse[]
   value: SaveUse
@@ -10,7 +10,7 @@ export default function SaveUseChoice({ uses, value, onChange, disabled }: {
 }) {
   const shown = SAVE_USES.filter((use) => uses.includes(use.id))
   return (
-    <div className="flex flex-col gap-2 text-sm font-medium text-text-primary">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm font-medium text-text-primary">
       <span>Dùng cho</span>
       <RadioGroup
         aria-label="Dùng cho"
@@ -20,14 +20,11 @@ export default function SaveUseChoice({ uses, value, onChange, disabled }: {
           const use = shown.find((item) => item.id === next)
           if (use) onChange(use.id)
         }}
-        className="grid grid-cols-2 gap-2 sm:grid-cols-4"
+        className="flex flex-1 flex-row flex-wrap gap-2"
       >
         {shown.map((use) => (
-          <RadioGroupItem key={use.id} value={use.id} className="items-start px-3">
-            <span className="flex min-w-0 flex-col gap-0.5">
-              <span>{use.label}</span>
-              <span className="text-xs font-normal text-text-tertiary">{use.note}</span>
-            </span>
+          <RadioGroupItem key={use.id} value={use.id} title={use.note} className="gap-2 rounded-lg px-3 py-1.5">
+            {use.label}
           </RadioGroupItem>
         ))}
       </RadioGroup>
