@@ -12,7 +12,7 @@ import { HEAD_COLUMNS, TREE_WIDTHS } from './structure-tree-columns'
  * The version as a tree in a table: Domain → Dạng câu always on show, and the expanded domain carried on to
  * Kỹ năng → Lỗi sai. Each record's colour is on its node, so the heads are plain column names with their counts.
  * A search keeps the domains it finds whole, and elsewhere the question types whose chain it finds, all carried
- * on. A record's text opens in the detail sheet, like a row of the other tables.
+ * on. A record's text opens in the detail pop-up, like a row of the other tables.
  */
 export default function MasterDataStructure({
   content,
@@ -20,7 +20,7 @@ export default function MasterDataStructure({
   onOpen,
 }: {
   content: MasterDataContent
-  /** The record the detail sheet shows, marked on the tree. */
+  /** The record the detail pop-up shows, marked on the tree. */
   selected: Selection | null
   onOpen: (selection: Selection) => void
 }) {

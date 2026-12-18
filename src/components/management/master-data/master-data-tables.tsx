@@ -48,7 +48,7 @@ function actionColumn<T>(edit: (row: T) => void, remove: (row: T) => void): Colu
 }
 
 export type RecordKind = Exclude<MasterDataTab, 'history' | 'mappings' | 'structure'>
-/** The record a detail sheet shows, by its kind and code. */
+/** The record a detail pop-up shows, by its kind and code. */
 export interface Selection {
   kind: RecordKind
   code: string

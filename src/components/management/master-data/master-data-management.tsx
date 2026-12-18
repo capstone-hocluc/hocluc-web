@@ -307,7 +307,7 @@ export default function MasterDataManagement({
   const [deleting, setDeleting] = useState<DeleteTarget | null>(null)
   const [cloning, setCloning] = useState(false)
   const [addingPattern, setAddingPattern] = useState(false)
-  // The detail sheet steps aside while a form opened from it is up, and comes back after.
+  // The detail pop-up steps aside while a form opened from it is up, and comes back after.
   const [parked, setParked] = useState<Selection[] | null>(null)
 
   function unpark(without?: Selection) {
