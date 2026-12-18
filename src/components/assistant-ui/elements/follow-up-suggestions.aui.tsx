@@ -3,6 +3,9 @@
 import { AuiIf, useAuiState, ThreadPrimitive } from "@assistant-ui/react";
 import { type FC } from "react";
 
+const chip =
+  "border-foreground/10 hover:bg-foreground/[0.03] hover:border-foreground/25 rounded-md border px-2.5 py-1 max-w-full text-start text-sm whitespace-normal [overflow-wrap:anywhere] transition-colors ease-in motion-reduce:transition-none";
+
 const FollowupSuggestionsRow: FC = () => {
   const suggestions = useAuiState((s) => s.thread.suggestions);
   return (
@@ -10,7 +13,7 @@ const FollowupSuggestionsRow: FC = () => {
       {suggestions.map((suggestion) => (
         <ThreadPrimitive.Suggestion
           key={suggestion.prompt}
-          className="aui-thread-followup-suggestion border-foreground/10 hover:bg-foreground/[0.03] hover:border-foreground/25 rounded-md border px-2.5 py-1 max-w-full text-start text-sm whitespace-normal [overflow-wrap:anywhere] transition-colors ease-in motion-reduce:transition-none"
+          className={`aui-thread-followup-suggestion ${chip}`}
           prompt={suggestion.prompt}
           send
         >

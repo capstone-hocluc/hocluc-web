@@ -6,6 +6,7 @@ import { useCurrentUser, useHydrateCurrentUser } from '../../../hooks/useCurrent
 import { useLearnerTheme } from '../../../hooks/useLearnerTheme'
 import { useTransientMessage } from '../../../hooks/useTransientMessage'
 import StudentToast from '../common/StudentToast'
+import CourseTutorMascot from '../course/CourseTutorMascot'
 import { useCredits } from '../../../lib/credits'
 import { getAccessToken } from '../../../lib/api'
 import { getStudentNavKeyForPath } from '../../../lib/studentNav'
@@ -16,6 +17,7 @@ import styles from './StudentLayout.module.css'
 interface StudentLayoutProps {
   currentPath: string
   onNavigate: (path: string) => void
+  onOpenTutor?: () => void
   onLogout?: () => void
   logoutLoading?: boolean
   children: ReactNode
@@ -30,6 +32,7 @@ interface StudentLayoutProps {
 function StudentLayout({
   currentPath,
   onNavigate,
+  onOpenTutor,
   onLogout,
   logoutLoading = false,
   children,
@@ -113,6 +116,9 @@ function StudentLayout({
       >
         <LearningProfileFlow currentPath={currentPath} onNavigate={onNavigate}>{children}</LearningProfileFlow>
       </main>
+      {!/^\/student\/courses\/[^/]+\/study\/lessons\/[^/]+\/?$/.test(workspacePath) && workspacePath !== studentRoutes.tutor() && onOpenTutor && (
+        <CourseTutorMascot onOpenTutor={onOpenTutor} />
+      )}
       <StudentToast message={message} />
     </div>
   )

@@ -225,14 +225,15 @@ export async function getActiveContent(categoryId: string): Promise<MasterDataCo
       `/api/v1/master-data/${name}?categoryId=${encodeURIComponent(categoryId)}`,
       'Không thể tải dữ liệu khung đề thi.'
     )
-  const [domains, patterns, skills, microSkills, errorCodes] = await Promise.all([
+  const [domains, patterns, skills, microSkills, mappings, errorCodes] = await Promise.all([
     part<MdDomain>('domains'),
     part<MdPattern>('patterns'),
     part<MdSkill>('skills'),
     part<MdMicroSkill>('micro-skills'),
+    part<MdMapping>('mappings'),
     part<MdErrorCode>('error-codes'),
   ])
-  return { domains, patterns, skills, microSkills, mappings: [], errorCodes }
+  return { domains, patterns, skills, microSkills, mappings, errorCodes }
 }
 
 export function validateVersion(versionId: string): Promise<MasterDataReport> {

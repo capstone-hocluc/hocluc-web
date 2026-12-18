@@ -48,7 +48,8 @@ import MasterDataTable, { type Selection } from './master-data-tables'
 import MasterDataDetail from './master-data-detail'
 import MasterDataImportDialog from './master-data-import-dialog'
 import MasterDataDiffDialog from './master-data-diff-dialog'
-import MasterDataStructure, { MasterDataStructureSkeleton } from './master-data-structure'
+import MasterDataStructure from './master-data-structure'
+import MasterDataStructureSkeleton from './master-data-structure-skeleton'
 import MasterDataEditorDialog, { type EditTarget } from './master-data-editor-dialog'
 import MasterDataDeleteDialog, { type DeleteTarget } from './master-data-delete-dialog'
 import MasterDataCloneDialog from './master-data-clone-dialog'
@@ -306,7 +307,7 @@ export default function MasterDataManagement({
   const [deleting, setDeleting] = useState<DeleteTarget | null>(null)
   const [cloning, setCloning] = useState(false)
   const [addingPattern, setAddingPattern] = useState(false)
-  // The detail sheet steps aside while a form opened from it is up, and comes back after.
+  // The detail pop-up steps aside while a form opened from it is up, and comes back after.
   const [parked, setParked] = useState<Selection[] | null>(null)
 
   function unpark(without?: Selection) {
@@ -368,7 +369,6 @@ export default function MasterDataManagement({
     }
   }
 
-  const tabs = viewOnly ? TABLE_TABS.filter((t) => t.id !== 'mappings') : TABLE_TABS
   // Only a draft changes; the version in use is copied into one first.
   const actions = !reader && isDraft ? { onEdit: setEditing, onDelete: setDeleting } : undefined
   const sheetActions = actions && {
@@ -579,7 +579,7 @@ export default function MasterDataManagement({
                   </div>
                   {shownContent && (
                     <p className="text-sm text-text-secondary">
-                      {contentSummary(shownContent, !viewOnly)}
+                      {contentSummary(shownContent)}
                     </p>
                   )}
                   {combined && (
@@ -653,7 +653,7 @@ export default function MasterDataManagement({
                   <ConsoleTabsTrigger value="structure" className="px-3">
                     Cấu trúc
                   </ConsoleTabsTrigger>
-                  {tabs.map((t) => (
+                  {TABLE_TABS.map((t) => (
                     <ConsoleTabsTrigger key={t.id} value={t.id} className="px-3">
                       {TAB_LABELS[t.id] ?? t.label}
                     </ConsoleTabsTrigger>
@@ -677,13 +677,14 @@ export default function MasterDataManagement({
                         <MasterDataStructure
                           key={contentKey}
                           content={shownContent}
+                          selected={stack[stack.length - 1] ?? null}
                           onOpen={(selection) => setStack([selection])}
                         />
                       )}
                     </ScheduleResourceState>
                   )}
                 </ConsoleTabsContent>
-                {tabs.map((t) => (
+                {TABLE_TABS.map((t) => (
                   <ConsoleTabsContent key={t.id} value={t.id}>
                     <ScheduleResourceState
                       status={contentStatus}

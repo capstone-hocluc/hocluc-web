@@ -4,6 +4,8 @@ import { cn } from '../../lib/cn'
 
 const Popover = PopoverPrimitive.Root
 const PopoverTrigger = PopoverPrimitive.Trigger
+// Places the popover by an element it does not wrap (`virtualRef`), such as a mark drawn inside an editor.
+const PopoverAnchor = PopoverPrimitive.Anchor
 
 function PopoverContent({
   className,
@@ -26,4 +28,4 @@ function PopoverContent({
   )
 }
 
-export { Popover, PopoverTrigger, PopoverContent }
+export { Popover, PopoverTrigger, PopoverAnchor, PopoverContent }

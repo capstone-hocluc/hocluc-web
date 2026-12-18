@@ -13,6 +13,14 @@ export interface ChatActions {
   /** Answers the question "Bạn muốn soạn môn nào?" with a subject (null: the whole paper). */
   onChooseSubject: (messageId: string, subjectName: string | null) => void
   onAnswerReadingPermission?: (messageId: string, allow: boolean) => void
+  /** The questions of the exam marked for the teacher to check, by the number the sheet prints. */
+  reviewQuestions?: { id: string; number: number }[]
+  /** Shows a question of the exam on the sheet. */
+  onShowQuestion?: (id: string) => void
+  /** The exam's questions the AI rewrote that keep the words they had before, by the number the sheet prints, each with the last reply that rewrote it. */
+  changedQuestions?: { id: string; number: number; messageId: string }[]
+  /** Shows rewritten questions beside the words they had before, from `startId`. */
+  onShowChanges?: (ids: string[], startId: string) => void
 }
 
 export const ChatActionsContext = createContext<ChatActions | null>(null)

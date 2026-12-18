@@ -5,11 +5,13 @@ import StudentPageHeader from '../../components/student/layout/StudentPageHeader
 import RoadmapCourseSelector from '../../components/student/roadmap/RoadmapCourseSelector'
 import RoadmapNextStepCard from '../../components/student/roadmap/RoadmapNextStepCard'
 import RoadmapPhaseCard from '../../components/student/roadmap/RoadmapPhaseCard'
-import RoadmapReviewQueue from '../../components/student/roadmap/RoadmapReviewQueue'
+import RoadmapProgressPanel from '../../components/student/roadmap/RoadmapProgressPanel'
 import RoadmapSkeleton from '../../components/student/roadmap/RoadmapSkeleton'
-import RoadmapWeakSkillsPanel from '../../components/student/roadmap/RoadmapWeakSkillsPanel'
+import RoadmapReviewDialog from '../../components/student/roadmap/RoadmapReviewDialog'
 import Notice from '../../components/ui/Notice'
 import { useStudentRoadmap } from '../../hooks/useStudentRoadmap'
+import { useRoadmapLessonActions } from '../../hooks/useRoadmapLessonActions'
+import { BookOpen, FileText, BookOpenCheck } from '../../components/console/icons'
 import styles from './StudentRoadmapPage.module.css'
 
 interface StudentRoadmapPageProps {
@@ -27,13 +29,19 @@ export default function StudentRoadmapPage({
 }: StudentRoadmapPageProps) {
   const { roadmap, status, errorMessage, reload, selectedCourseId, selectCourse } =
     useStudentRoadmap()
+  const studyLessons = useRoadmapLessonActions(roadmap?.selectedCourseId)
 
 
   return (
     <StudentPageContainer width="fluid" spacing="stack" className="pb-8">
+      <div className={styles.banner}>
+      <div className={styles.decoration} aria-hidden="true">
+        <BookOpen size={58} /><FileText size={50} /><BookOpenCheck size={60} />
+      </div>
       <StudentPageHeader
         title="Lộ trình học"
-        className="mb-0"
+        description="Theo dõi và tiếp tục học theo lộ trình phù hợp với bạn."
+        className={styles.heading}
         actions={
           roadmap && roadmap.enrolledCourses.length > 1 ? (
             <RoadmapCourseSelector
@@ -44,6 +52,7 @@ export default function StudentRoadmapPage({
           ) : undefined
         }
       />
+      </div>
 
       <ResourceState
         imageSrc="/mascot/03.png"
@@ -74,10 +83,10 @@ export default function StudentRoadmapPage({
                 onAction={onOpenCourses}
               />
               {(roadmap.weakSkills.length > 0 || roadmap.reviewQueue.length > 0) && (
-                <div className="grid gap-5 min-[900px]:grid-cols-2">
-                  <RoadmapWeakSkillsPanel weakSkills={roadmap.weakSkills} />
-                  <RoadmapReviewQueue
-                    items={roadmap.reviewQueue}
+                <div>
+                  <RoadmapReviewDialog
+                    weakSkills={roadmap.weakSkills}
+                    reviewQueue={roadmap.reviewQueue}
                     onOpenLesson={onOpenLesson}
                     onOpenQuiz={onOpenQuiz}
                   />
@@ -101,8 +110,11 @@ export default function StudentRoadmapPage({
                   ) : (
                     roadmap.phases.map((phase, index) => (
                       <RoadmapPhaseCard
-                        key={phase.phaseId ?? `${phase.name}-${index}`}
+                        key={`${roadmap.selectedCourseId}:${phase.phaseId ?? `${phase.name}-${index}`}`}
                         phase={phase}
+                        index={index}
+                        initiallyExpanded={index === roadmap.phases.findIndex(item => item.remainingLessons > 0)}
+                        studyLessons={studyLessons}
                         onOpenLesson={onOpenLesson}
                         onOpenQuiz={onOpenQuiz}
                       />
@@ -110,9 +122,10 @@ export default function StudentRoadmapPage({
                   )}
                 </div>
                 <aside className={styles.aside}>
-                  <RoadmapWeakSkillsPanel weakSkills={roadmap.weakSkills} />
-                  <RoadmapReviewQueue
-                    items={roadmap.reviewQueue}
+                  <RoadmapProgressPanel phases={roadmap.phases} />
+                  <RoadmapReviewDialog
+                    weakSkills={roadmap.weakSkills}
+                    reviewQueue={roadmap.reviewQueue}
                     onOpenLesson={onOpenLesson}
                     onOpenQuiz={onOpenQuiz}
                   />

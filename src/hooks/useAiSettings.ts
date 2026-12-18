@@ -17,6 +17,7 @@ function makeForm(provider: AiProvider, settings?: AiSettings): AiSettingsForm {
     model: settings?.model ?? '',
     reviewModel: settings?.reviewModel ?? '',
     secondReviewModel: settings?.secondReviewModel ?? '',
+    photoPreviewModel: settings?.photoPreviewModel ?? '',
     baseUrl: settings?.baseUrl ?? '',
     region: settings?.region ?? '',
     accountId: settings?.accountId ?? '',

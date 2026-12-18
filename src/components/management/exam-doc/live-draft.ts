@@ -10,6 +10,8 @@ export interface LiveDraft {
   positions: number[]
   /** The model's answer so far (raw JSON, cut anywhere). */
   text: string
+  /** All the words are written and the questions are being checked. */
+  checking?: boolean
 }
 
 export interface LiveDraftQuestion {
@@ -70,11 +72,8 @@ export function parsePartial(text: string): unknown {
   return null
 }
 
-const words = (value: unknown) =>
-  (typeof value === 'string' ? value : '')
-    // formulas read without their $…$ marks while they are being written
-    .replace(/\$+/g, '')
-    .trim()
+// Formulas keep their $…$ marks: the sheet typesets a closed one and hides the mark of one still being written.
+const words = (value: unknown) => (typeof value === 'string' ? value : '').trim()
 
 /** What can already be shown of the unit. */
 export function liveDraftView(text: string): LiveDraftView {

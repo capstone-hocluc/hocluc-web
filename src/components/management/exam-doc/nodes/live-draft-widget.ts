@@ -4,6 +4,7 @@ import { Plugin, PluginKey } from '@tiptap/pm/state'
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
 import { questionInsertPos } from '../exam-tags'
 import type { LiveDraftView } from '../live-draft'
+import { renderWords } from './render-words'
 
 /** What the sheet shows of the unit being written: its part and the words so far; null shows nothing. */
 export interface LiveDraftShown {
@@ -11,6 +12,8 @@ export interface LiveDraftShown {
   view: LiveDraftView
   /** The line above the words; "Trợ lý AI đang viết…" when not given. */
   label?: string
+  /** The words are all written and the questions are being checked: the line says so and no caret blinks. */
+  checking?: boolean
   /** The printed number of each question, when it is known (a paper being read); "…" otherwise. */
   numbers?: number[]
 }
@@ -58,20 +61,28 @@ export function writingCaret() {
   return text('span', 'inline-block h-[1em] w-[2px] bg-primary-text motion-safe:animate-pulse', '')
 }
 
-function draftElement({ view, label = 'Trợ lý AI đang viết…', numbers }: LiveDraftShown) {
-  const box = writingBox(label)
+function draftElement({ view, label = 'Trợ lý AI đang viết…', numbers, checking = false }: LiveDraftShown) {
+  const box = writingBox(checking ? 'Đang kiểm tra câu…' : label)
+  if (checking) box.firstElementChild?.classList.add('motion-safe:animate-pulse')
   box.setAttribute('data-live-draft', '')
-  if (view.passage) box.append(text('p', 'mb-1 whitespace-pre-line', view.passage))
+  // The words are still being written: their underlines, bold words and formulas show as the sheet prints them.
+  if (view.passage) {
+    const passage = text('p', 'mb-1 whitespace-pre-line', '')
+    renderWords(passage, view.passage, { partial: true })
+    box.append(passage)
+  }
   view.questions.forEach((question, index) => {
     const stem = text('p', 'mb-0.5', '')
-    stem.append(text('strong', '', numbers?.[index] !== undefined ? `Câu ${numbers[index]}. ` : 'Câu … '), document.createTextNode(question.stem))
+    stem.append(text('strong', '', numbers?.[index] !== undefined ? `Câu ${numbers[index]}. ` : 'Câu … '))
+    renderWords(stem, question.stem, { partial: true })
     box.append(stem)
     question.options.forEach((option, at) => {
       const line = text('p', 'mb-0.5 pl-4', '')
-      line.append(text('strong', '', `${String.fromCharCode(65 + at)}. `), document.createTextNode(option))
+      line.append(text('strong', '', `${String.fromCharCode(65 + at)}. `))
+      renderWords(line, option, { partial: true })
       box.append(line)
     })
-    if (index === view.questions.length - 1) {
+    if (index === view.questions.length - 1 && !checking) {
       const caret = writingCaret()
       caret.classList.add('ml-0.5', 'translate-y-[2px]')
       ;(box.lastElementChild ?? box).append(caret)

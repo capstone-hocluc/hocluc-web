@@ -65,6 +65,9 @@ export function offersExam(message: AiChatMessage, examCard = true) {
   )
 }
 
+/** The sentence of a finished run's reply that says how many of its questions the teacher should check. */
+const REVIEW_NOTE = /\d+ câu cần thầy cô xem lại/
+
 /** The page's message behind a turn assistant-ui renders. */
 export function sourceOf(custom: Record<string, unknown> | undefined): AiChatMessage | null {
   return (custom?.source as AiChatMessage | undefined) ?? null
@@ -148,13 +151,23 @@ function convertMessage(message: AiChatMessage, examCard: boolean, askedAt: numb
     status: { type: 'complete', reason: 'stop' },
     metadata: {
       // The page's own reply (a piece rewritten on the sheet) has nothing to copy or ask again.
-      custom: { source: message, stageHeads: stageHeads(message.stages), ...(message.pageReply ? { actionsHidden: true } : {}) },
+      custom: {
+        source: message,
+        stageHeads: stageHeads(message.stages),
+        ...(message.pageReply ? { actionsHidden: true } : {}),
+      },
     },
     content: [
       ...stepParts(message, askedAt, runTime),
       ...(body || (!exam && !stoppedChip && !message.permission && !message.files?.length && (!message.subjectChoices || message.subjectChoices.answered))
         ? [{ type: 'text' as const, text: body || 'Trợ lý chưa có câu trả lời, bạn hãy thử lại.' }]
         : []),
+      // A question to the teacher: its answers, under it.
+      ...(message.asksTeacher && message.suggestions?.length ? [{ type: 'data-answers' as const, data: null }] : []),
+      // The questions this turn rewrote, each a click away from the words it had before.
+      ...(message.changedItems?.length ? [{ type: 'data-changes' as const, data: null }] : []),
+      // "Có 2 câu cần thầy cô xem lại": the questions, a click away on the sheet.
+      ...(REVIEW_NOTE.test(body) ? [{ type: 'data-review' as const, data: null }] : []),
       ...(message.permission?.kind === 'READING_PASSAGES' ? [{
         type: 'data-reading-permission' as const,
         data: { messageId: message.id, parts: message.permission.parts ?? [], state: permissionState } satisfies ReadingPermissionPart,
@@ -357,9 +370,11 @@ function asksFollowUps(message: AiChatMessage | undefined, assistant: boolean): 
     message &&
       message.role === 'assistant' &&
       (message.mode === 'ask' || (assistant && message.mode === 'compose')) &&
-      !message.error &&
       !message.permission &&
-      !/^(local|subject|error|summary)-/.test(message.id)
+      // A question to the teacher carries its answers under it.
+      !message.asksTeacher &&
+      // A failed reply offers only what its run left to do (the questions it could not write), none asked for.
+      (message.error || /^(local|subject|error|summary)-/.test(message.id) ? Boolean(message.suggestions?.length) : true)
   )
 }
 

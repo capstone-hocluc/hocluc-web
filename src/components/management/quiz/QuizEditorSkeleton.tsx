@@ -11,7 +11,7 @@ export default function QuizEditorSkeleton() {
     <header
       className={cn(
         'flex shrink-0 items-center gap-4',
-        workspace ? 'h-14 bg-card-background px-2 sm:px-3' : 'border-b border-card-border px-4 py-2.5 sm:px-6'
+        workspace ? 'h-12 bg-card-background px-2 sm:px-3' : 'border-b border-card-border px-4 py-2.5 sm:px-6'
       )}
     >
       <div className="flex flex-1 items-center gap-2">
@@ -39,7 +39,7 @@ export default function QuizEditorSkeleton() {
       header={header}
       label="Đang tải bài kiểm tra"
       busy
-      toolbar={<Skeleton className="h-9 w-full" />}
+      toolbar={<Skeleton className="h-8 w-full" />}
       rail={(
         <div className="flex flex-col gap-2 p-4">
           <Skeleton className="h-5 w-32" />

@@ -2,19 +2,24 @@ import Button from '../../ui/Button'
 import StatusBadge from '../../ui/StatusBadge'
 import { LESSON_STATE_LABELS, LESSON_STATE_TONES } from '../../../lib/roadmapFormat'
 import type { RoadmapLessonItem } from '../../../services/roadmapService'
+import type { CourseStudyLesson } from '../../../services/courseService'
+import { roadmapLessonAction } from '../../../lib/roadmapLessonAction'
 
 interface RoadmapLessonRowProps {
   lesson: RoadmapLessonItem
+  study?: CourseStudyLesson
   onOpenLesson: (courseId: string, lessonId: string) => void
   onOpenQuiz: (quizId: string) => void
 }
 
 export default function RoadmapLessonRow({
   lesson,
+  study,
   onOpenLesson,
   onOpenQuiz,
 }: RoadmapLessonRowProps) {
   const showStateBadge = lesson.state !== 'PENDING'
+  const action = roadmapLessonAction(lesson, study)
   const weakSet = new Set(lesson.weakSkillCodes)
   const locationParts = [
     lesson.contentSectionTitle,
@@ -68,19 +73,10 @@ export default function RoadmapLessonRow({
         <Button
           size="sm"
           appearance={lesson.state === 'PRIORITY_WEAK' ? 'fill' : 'outline'}
-          onClick={() => onOpenLesson(lesson.courseId, lesson.lessonId)}
+          onClick={() => action.quizId ? onOpenQuiz(action.quizId) : onOpenLesson(lesson.courseId, lesson.lessonId)}
         >
-          Học
+          {action.label}
         </Button>
-        {lesson.quizId && (
-          <Button
-            size="sm"
-            appearance="outline"
-            onClick={() => onOpenQuiz(lesson.quizId!)}
-          >
-            Làm bài
-          </Button>
-        )}
       </div>
     </div>
   )

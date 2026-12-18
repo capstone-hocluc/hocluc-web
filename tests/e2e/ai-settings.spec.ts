@@ -71,6 +71,7 @@ function installAiSettingsRoutes(page: Page, options: AiSettingsRouteOptions = {
           consecutiveFailureLimit: 3,
           similarityThreshold: 0.7,
           parallelism: 3,
+          perTeacher: 2,
           maxTokensPerJob: 3000000,
           mathSandboxUrl: '',
         },
@@ -209,6 +210,7 @@ function installAiSettingsRoutes(page: Page, options: AiSettingsRouteOptions = {
         model: (state.saved.model as string | undefined) ?? null,
         reviewModel: (state.saved.reviewModel as string | undefined) ?? null,
         secondReviewModel: (state.saved.secondReviewModel as string | undefined) ?? null,
+        photoPreviewModel: (state.saved.photoPreviewModel as string | undefined) ?? null,
         baseUrl: (state.saved.baseUrl as string | undefined) ?? null,
         region: (state.saved.region as string | undefined) ?? null,
         accountId: (state.saved.accountId as string | undefined) ?? null,
@@ -230,6 +232,7 @@ function installAiSettingsRoutes(page: Page, options: AiSettingsRouteOptions = {
         model: null,
         reviewModel: null,
         secondReviewModel: null,
+        photoPreviewModel: null,
         baseUrl: null,
         region: null,
         accountId: null,
@@ -252,6 +255,7 @@ function installAiSettingsRoutes(page: Page, options: AiSettingsRouteOptions = {
         model: compatible.model,
         reviewModel: null,
         secondReviewModel: null,
+        photoPreviewModel: compatible.photoPreviewModel,
         baseUrl: compatible.baseUrl,
         region: null,
         accountId: null,
@@ -270,6 +274,7 @@ function installAiSettingsRoutes(page: Page, options: AiSettingsRouteOptions = {
       model: hasSavedOpenAi ? 'saved-model' : null,
       reviewModel: null,
       secondReviewModel: null,
+      photoPreviewModel: hasSavedOpenAi ? 'saved-reader' : null,
       baseUrl: null,
       region: null,
       accountId: null,
@@ -282,6 +287,23 @@ function installAiSettingsRoutes(page: Page, options: AiSettingsRouteOptions = {
 
   return state
 }
+
+test('administrator sets how many exams one person may compose at the same time', async ({ page }) => {
+  await installQuizFixture(page, 'ADMINISTRATOR')
+  const state = installAiSettingsRoutes(page, { modelsUnsupported: false })
+
+  await page.goto('/console/admin/ai-settings')
+  await page.getByRole('tab', { name: 'Soạn đề' }).click()
+  const row = page.getByRole('row').filter({ hasText: 'Số đề mỗi người soạn cùng lúc' })
+  await expect(row.getByRole('cell')).toHaveText(['Số đề mỗi người soạn cùng lúc', '2', '1 – 20 · bộ câu ngắn và sửa câu không tính', ''])
+  await row.getByRole('button', { name: 'Sửa Số đề mỗi người soạn cùng lúc', exact: true }).click()
+  const edit = page.getByRole('dialog', { name: 'Sửa cấu hình' })
+  await edit.getByRole('spinbutton', { name: 'Số đề mỗi người soạn cùng lúc' }).fill('3')
+  await edit.getByRole('button', { name: 'Lưu', exact: true }).click()
+  await expect(page.getByText('Đã lưu thông số soạn đề.')).toBeVisible()
+  await expect(row.getByRole('cell').nth(1)).toHaveText('3')
+  expect(state.composeSaved).toMatchObject({ perTeacher: 3, parallelism: 3 })
+})
 
 test('administrator loads, switches, tests and saves provider settings', async ({ page }) => {
   await installQuizFixture(page, 'ADMINISTRATOR')
@@ -386,6 +408,7 @@ test('administrator loads, switches, tests and saves provider settings', async (
     apiKey: 'fake-token-5678',
     model: 'fake-model',
     reviewModel: 'typed-review',
+    photoPreviewModel: '',
     vision: false,
   })
   await expect(
@@ -404,7 +427,12 @@ test('administrator loads, switches, tests and saves provider settings', async (
 
   await page.getByRole('switch', { name: 'Dùng OpenAI', exact: true }).click()
   await expect(page.getByText('Đã bật nhà cung cấp này.')).toBeVisible()
-  expect(state.saved).toMatchObject({ provider: 'openai', model: 'saved-model', apiKey: '' })
+  expect(state.saved).toMatchObject({
+    provider: 'openai',
+    model: 'saved-model',
+    photoPreviewModel: 'saved-reader',
+    apiKey: '',
+  })
   await expect(page.getByRole('switch', { name: 'Dùng OpenAI', exact: true })).toBeChecked()
 
   await page.getByRole('switch', { name: 'Dùng Google Gemini', exact: true }).click()
@@ -416,6 +444,7 @@ test('administrator loads, switches, tests and saves provider settings', async (
   await expect(page.getByRole('button', { name: 'TypeSafe Jev' })).toBeHidden()
 
   await page.getByRole('tab', { name: 'Thêm nhãn' }).click()
+  await page.getByRole('button', { name: 'TypeSafe Jev' }).click()
   await expect(page.getByLabel('Khóa API Jev')).toHaveAttribute('placeholder', 'Đã lưu ••••9999')
   // A saved value reads gray until it is edited.
   await expect(page.getByLabel('Model Jev')).toHaveClass(/text-text-tertiary/)
@@ -428,10 +457,12 @@ test('administrator loads, switches, tests and saves provider settings', async (
   await expect(page.getByLabel('Số phần chạy song song')).toBeVisible()
   await expect(page.getByRole('switch', { name: 'Dùng OpenAI', exact: true })).toBeHidden()
   await expect(page.getByRole('cell', { name: '1 – 20', exact: true })).toBeVisible()
-  await expect(page.getByLabel('Số phần chạy song song')).toHaveClass(/text-text-tertiary/)
-  await page.getByLabel('Số phần chạy song song').fill('5')
-  await expect(page.getByLabel('Số phần chạy song song')).not.toHaveClass(/text-text-tertiary/)
-  await page.getByRole('button', { name: 'Lưu thông số' }).click()
+  await page.getByRole('button', { name: 'Sửa Số phần chạy song song' }).click()
+  const edit = page.getByRole('dialog', { name: 'Sửa cấu hình' })
+  const parallelism = edit.getByRole('spinbutton', { name: 'Số phần chạy song song' })
+  await expect(parallelism).toHaveValue('3')
+  await parallelism.fill('5')
+  await edit.getByRole('button', { name: 'Lưu', exact: true }).click()
   await expect(page.getByText('Đã lưu thông số soạn đề.')).toBeVisible()
   expect(state.composeSaved).toMatchObject({ parallelism: 5 })
   expect(state.jevSaved).toMatchObject({
@@ -439,6 +470,31 @@ test('administrator loads, switches, tests and saves provider settings', async (
     model: 'jev-test',
     apiKey: '',
   })
+})
+
+test('administrator can change and disable the saved photo preview model', async ({ page }) => {
+  await installQuizFixture(page, 'ADMINISTRATOR')
+  const state = installAiSettingsRoutes(page)
+  await page.goto('/console/admin/ai-settings')
+  await page.getByRole('button', { name: 'OpenAI', exact: true }).click()
+  const label = 'Model đọc đề ảnh (xem trước)'
+  await expect(page.getByLabel(label)).toHaveValue('saved-reader')
+
+  await page.getByRole('button', { name: 'Lấy danh sách model' }).click()
+  const picker = page.getByRole('button', { name: label })
+  const save = page.getByRole('button', { name: 'Lưu', exact: true })
+  await picker.click()
+  await page.getByRole('option', { name: 'fake-reader' }).click()
+  await save.click()
+  await expect(page.getByText('Đã lưu và đang dùng nhà cung cấp này.')).toBeVisible()
+  expect(state.saved).toMatchObject({ provider: 'openai', photoPreviewModel: 'fake-reader' })
+  await expect(picker).toContainText('fake-reader')
+
+  await picker.click()
+  await page.getByRole('option', { name: 'Không dùng' }).click()
+  await save.click()
+  await expect(page.getByText('Đã lưu và đang dùng nhà cung cấp này.')).toBeVisible()
+  expect(state.saved).toMatchObject({ provider: 'openai', photoPreviewModel: '' })
 })
 
 test('administrator keeps several OpenAI-compatible providers side by side', async ({ page }) => {
@@ -671,6 +727,7 @@ test('all three AI settings tabs display table-shaped loading skeletons while lo
   await expect(jevSkeleton).toBeVisible()
   releaseJev()
   await expect(jevSkeleton).toHaveCount(0)
+  await page.getByRole('button', { name: 'TypeSafe Jev' }).click()
   await expect(page.getByLabel('Model Jev')).toBeVisible()
 })
 

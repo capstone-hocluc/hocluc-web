@@ -78,7 +78,7 @@ export default function CourseOutcomesPanel({
 
   return (
     <Panel
-      title="Chuẩn đầu ra (CLO)"
+      title="Mục tiêu đạt được (CLO)"
       action={
         readOnly || drafts ? undefined : (
           <div className="flex flex-wrap justify-end gap-2">
@@ -94,7 +94,7 @@ export default function CourseOutcomesPanel({
               onClick={() => setDrafts((resource.data ?? []).map(toDraft))}
             >
               <Pencil size={16} />
-              Sửa chuẩn đầu ra
+              Sửa mục tiêu
             </Button>
           </div>
         )
@@ -113,7 +113,7 @@ export default function CourseOutcomesPanel({
               className="grid gap-3 rounded-lg border border-card-border p-4 sm:grid-cols-[8rem_1fr_auto]"
             >
               <input
-                aria-label={`Mã chuẩn đầu ra ${index + 1}`}
+                aria-label={`Mã mục tiêu ${index + 1}`}
                 className={fieldControlClass}
                 placeholder={`CLO${index + 1}`}
                 value={draft.code}
@@ -123,7 +123,7 @@ export default function CourseOutcomesPanel({
               />
               <div className="flex flex-col gap-3">
                 <textarea
-                  aria-label={`Mô tả chuẩn đầu ra ${index + 1}`}
+                  aria-label={`Mô tả mục tiêu ${index + 1}`}
                   className={textareaControlClass}
                   placeholder="Học xong, học sinh có thể…"
                   value={draft.description}
@@ -132,7 +132,7 @@ export default function CourseOutcomesPanel({
                   onChange={(e) => update(index, { description: e.target.value })}
                 />
                 <input
-                  aria-label={`Kỹ năng đo chuẩn đầu ra ${index + 1}`}
+                  aria-label={`Kỹ năng đo mục tiêu ${index + 1}`}
                   className={fieldControlClass}
                   placeholder="Mã kỹ năng, cách nhau bằng dấu phẩy (TV.S12, TV.S13)"
                   value={draft.skills}
@@ -144,7 +144,7 @@ export default function CourseOutcomesPanel({
                 size="sm"
                 appearance="ghost"
                 variant="danger"
-                aria-label={`Xóa chuẩn đầu ra ${index + 1}`}
+                aria-label={`Xóa mục tiêu ${index + 1}`}
                 disabled={busy}
                 onClick={() => setDrafts(drafts.filter((_, i) => i !== index))}
               >
@@ -153,7 +153,7 @@ export default function CourseOutcomesPanel({
             </div>
           ))}
           <p className="text-xs text-text-tertiary">
-            Mã kỹ năng lấy từ bộ nhãn đang dùng của môn. Để trống mã CLO thì hệ thống tự đặt theo
+            Mã kỹ năng lấy từ bộ nhãn đang dùng của môn. Để trống mã thì hệ thống tự đặt theo
             thứ tự.
           </p>
           <div className="flex flex-wrap justify-between gap-3">
@@ -163,7 +163,7 @@ export default function CourseOutcomesPanel({
               onClick={() => setDrafts([...drafts, { code: '', description: '', skills: '' }])}
             >
               <Plus size={16} />
-              Thêm chuẩn đầu ra
+              Thêm mục tiêu
             </Button>
             <div className="flex gap-2">
               <Button
@@ -193,7 +193,7 @@ export default function CourseOutcomesPanel({
         >
           {!resource.data?.length ? (
             <p className="text-sm text-text-tertiary">
-              Chưa có chuẩn đầu ra. Mỗi chuẩn đầu ra nói học sinh làm được gì sau khóa, và gắn với
+              Chưa có mục tiêu đạt được. Mỗi mục tiêu nói học sinh làm được gì sau khóa, và gắn với
               kỹ năng trong khung đề thi để sau này đo mức đạt.
             </p>
           ) : (

@@ -112,7 +112,8 @@ export function ConsoleSubTabsTrigger({ className, onPointerDown, onKeyDown, onB
       className={cn(
         'inline-flex h-8 shrink-0 cursor-pointer items-center gap-2 rounded-md px-3 text-sm font-medium whitespace-nowrap text-text-tertiary transition-colors hover:text-text-primary',
         TAB_RING,
-        'data-[state=active]:bg-card-background data-[state=active]:text-brand-500 data-[state=active]:shadow-xs',
+        // In dark the card colour is as dark as the track, so the active tab takes the next grey up.
+        'data-[state=active]:bg-card-background data-[state=active]:text-brand-500 data-[state=active]:shadow-xs dark:data-[state=active]:bg-background-gray-tertiary',
         className
       )}
       {...props}

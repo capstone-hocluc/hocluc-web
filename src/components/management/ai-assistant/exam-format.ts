@@ -51,6 +51,15 @@ export interface AiChatMessage {
   parentId?: string | null
   /** What the teacher might ask after this ask answer, as the server kept them. */
   suggestions?: string[]
+  /** This reply asks the teacher a question: its suggestions are the answers to pick from, or they type their own. */
+  asksTeacher?: boolean
+  /** The teacher may pick several of the answers at once. */
+  asksMultiple?: boolean
+  /** The first answer is the one the assistant recommends, `recommendReason` saying why. */
+  asksRecommended?: boolean
+  recommendReason?: string
+  /** The draft questions this reply's run rewrote; each keeps the words it had before. */
+  changedItems?: string[]
   /** The images and PDFs the teacher attached to this question. */
   attachments?: AiAttachment[]
   role: 'user' | 'assistant'
@@ -96,6 +105,15 @@ export interface ExamPaperOption {
   correct: boolean
 }
 
+/** A question's words as they were before the AI rewrote it, read as the paper reads the question now. */
+export interface ExamQuestionVersion {
+  prompt: string
+  passage: string | null
+  options: ExamPaperOption[]
+  /** The method line and the worked solution, as the answer section shows them. */
+  solution: string
+}
+
 export interface ExamPaperQuestion {
   id: string
   partId: string
@@ -134,6 +152,8 @@ export interface ExamPaperQuestion {
   warnings?: string[]
   /** How many times the AI rewrote the question on this page ("Sửa câu 2"); 0 when it never did. */
   revision: number
+  /** The words the question had before the AI last rewrote it; null when it never did. */
+  previous?: ExamQuestionVersion | null
   /** Why the AI could not write the question, which holds its place and number; null for a written one. */
   failure: string | null
 }
@@ -256,6 +276,27 @@ function optionsOf(item: AiDraftItem) {
     })
 }
 
+/** The answer section's words: the method line, then the worked solution. */
+export function solutionOf(method: string | null | undefined, explanation: string | null | undefined): string {
+  return [method, explanation].map((part) => part?.trim() ?? '').filter(Boolean).join('\n')
+}
+
+function versionOf(item: AiDraftItem): ExamQuestionVersion | null {
+  const before = item.question.previousVersion
+  if (!before || !before.text?.trim()) return null
+  return {
+    prompt: before.text,
+    passage: before.passage?.trim() ? before.passage : null,
+    options: (before.options ?? [])
+      .filter((option) => option && typeof option.label === 'string')
+      .map((option, index) => {
+        const label = option.label || String.fromCharCode(65 + index)
+        return { id: `${item.id}-before-${label}`, label, text: withoutLabel(option.text ?? '', label), correct: option.correct === true }
+      }),
+    solution: solutionOf(before.method, before.explanation),
+  }
+}
+
 function eliminationsOf(value: Record<string, string> | null | undefined): Record<string, string> {
   if (!value || typeof value !== 'object') return {}
   return Object.fromEntries(
@@ -266,13 +307,10 @@ function eliminationsOf(value: Record<string, string> | null | undefined): Recor
 const FAILED_REASON = 'trợ lý AI chưa soạn được'
 
 /**
- * What the exam prints in place of a question the AI could not write: why, and how to get it written. It keeps its
- * number, so no question goes missing unnoticed.
+ * What the exam prints in place of a question the AI could not write. It keeps its number, so no question goes missing
+ * unnoticed; one short line, since a run that broke off leaves many: the chat says why once, and offers to write them.
  */
-export function failedPrompt(failure: string | null | undefined) {
-  const reason = failure?.trim() || FAILED_REASON
-  return `⚠ CHƯA SOẠN ĐƯỢC CÂU NÀY (${reason}). Nhắn "Sửa câu" kèm số câu này để trợ lý soạn lại.`
-}
+export const FAILED_PROMPT = '⚠ Chưa soạn được câu này.'
 
 /** The group id of a question's own passage (one that belongs to no shared group). */
 export const soloGroupId = (itemId: string) => `solo:${itemId}`
@@ -315,12 +353,23 @@ function wholeFormat(config: Record<string, unknown> | null | undefined, written
 /**
  * The time of a full paper, and of an exam cut down from it at the same pace (60 of 120 questions: 75 minutes), as the
  * server gives it. An exam imitating a loaded paper keeps the full time: its length is that paper's, not the count's.
+ * A set of questions prints no time: it is not the format's paper, and the questions it grows by would leave a time
+ * written for its first ones wrong.
  */
-function examMinutes(config: Record<string, unknown> | null | undefined): number {
+function examMinutes(config: Record<string, unknown> | null | undefined, whole: boolean): number | null {
+  if (!whole) return null
   const count = config?.questionCount
-  return typeof count === 'number' && !config?.bankSourceId && wholeFormat(config)
+  return typeof count === 'number' && !config?.bankSourceId
     ? Math.ceil((FULL_MINUTES * Math.min(count, FULL_QUESTIONS)) / FULL_QUESTIONS)
     : FULL_MINUTES
+}
+
+// "2.1. Toán học", "Phần 2. Toán học": the format's number before a part's name.
+const FORMAT_NUMBER = /^(?:phần\s+)?\d+(?:\.\d+)*\.?\s*/i
+
+/** A part of a set of questions: its name without the format's number, and no section above it. */
+function setPart(part: ExamPaperPart): ExamPaperPart {
+  return { ...part, title: part.title.replace(FORMAT_NUMBER, '').trim() || part.title, code: null, parentTitle: null }
 }
 
 /** The draft the backend stores, as the A4 paper prints it. */
@@ -336,20 +385,21 @@ export function buildPaper(
     const name = item.question.partName?.trim()
     if (name && !partNames.has(item.sectionCode)) partNames.set(item.sectionCode, name)
   }
+  const whole = wholeFormat(record?.config, items.length)
+  // A set of questions ("10 câu Toán", then "thêm 2 câu Tiếng Anh") is not the format's paper: its parts are headed by
+  // their subject alone, not by the format's numbers and sections ("2.1. Toán học", "Phần 2. Toán học"). An exam that
+  // a small request added to ("Thêm 1 câu Toán") holds more than a set and keeps them.
+  const smallSet = !whole && items.length <= SET_MAX
   const parts = [...layoutParts(format)]
   const known = new Set(parts.map((part) => part.id))
 
-  for (const item of items) {
-    if (known.has(item.sectionCode)) continue
-    known.add(item.sectionCode)
-    parts.push({
-      id: item.sectionCode,
-      title: partNames.get(item.sectionCode) ?? item.sectionCode,
-      code: null,
-      parentTitle: null,
-      firstNumber: null,
-      targetCount: null,
-    })
+  // A format this screen has no part list for: its parts in the order of their codes (P1.2 before P2.1), not in the
+  // order their questions arrived.
+  const unlisted = [...new Set(items.map((item) => item.sectionCode))]
+    .filter((id) => !known.has(id))
+    .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+  for (const id of unlisted) {
+    parts.push({ id, title: partNames.get(id) ?? id, code: null, parentTitle: null, firstNumber: null, targetCount: null })
   }
 
   const groupMap = new Map<string, ExamPaperGroup>()
@@ -364,6 +414,8 @@ export function buildPaper(
     const passageChart = item.question.passageChart ?? null
     const group = groupMap.get(item.groupKey)
     if (group) {
+      // A question still unwritten carries no passage: the group's comes from one that has it.
+      if (!group.passage && item.question.passage?.trim()) group.passage = item.question.passage
       if (!group.passageImageUrl && passageImageUrl) group.passageImageUrl = passageImageUrl
       if (!group.chart && passageChart) group.chart = passageChart
       continue
@@ -388,7 +440,7 @@ export function buildPaper(
       partId: item.sectionCode,
       groupId: item.groupKey ?? (groupMap.has(soloGroupId(item.id)) ? soloGroupId(item.id) : null),
       position: item.position ?? 0,
-      prompt: item.question.failed ? failedPrompt(item.question.failure) : (item.question.text ?? ''),
+      prompt: item.question.failed ? FAILED_PROMPT : (item.question.text ?? ''),
       passage: item.question.passage?.trim() ? item.question.passage : null,
       options: optionsOf(item),
       explanation: item.question.explanation ?? '',
@@ -409,16 +461,17 @@ export function buildPaper(
       faults: findings(item.checkResult?.reasons),
       warnings: findings(item.checkResult?.warnings),
       revision: item.revision ?? 0,
+      previous: versionOf(item),
       failure: item.question.failed ? item.question.failure?.trim() || FAILED_REASON : null,
     }))
 
   return {
     id: record?.id ?? 'draft',
     title: title || record?.name || 'Đề thi mới',
-    durationMinutes: examMinutes(record?.config),
+    durationMinutes: examMinutes(record?.config, whole),
     examFormat: format,
-    whole: wholeFormat(record?.config, questions.length),
-    parts,
+    whole,
+    parts: smallSet ? parts.map(setPart) : parts,
     groups: [...groupMap.values()],
     questions,
   }

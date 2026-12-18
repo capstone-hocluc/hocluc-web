@@ -220,10 +220,16 @@ export function stepStages(
   }
   const stageId = mode === 'ask' ? 'lookup' : event.data.stage
   if (stageId === 'queue') {
-    // Queued behind other teachers' runs: shown first, the run's own steps wait until it starts.
+    // Queued behind other teachers' runs, or while no worker runs: shown first, the run's own steps wait until it starts.
     const queued = stages.find((stage) => stage.id === 'queue')
     return [
-      { id: 'queue', title: STAGE_TITLES.queue, state: 'running', detail: event.data.summary ?? undefined, startedAt: queued?.startedAt ?? at },
+      {
+        id: 'queue',
+        title: event.data.paused ? 'AI đang tạm ngừng' : STAGE_TITLES.queue,
+        state: 'running',
+        detail: event.data.summary ?? undefined,
+        startedAt: queued?.startedAt ?? at,
+      },
       ...stages
         .filter((stage) => stage.id !== 'queue')
         .map((stage) => (stage.state === 'running' ? { ...stage, state: 'pending' as const, startedAt: undefined } : stage)),

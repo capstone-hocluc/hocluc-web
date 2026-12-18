@@ -1,0 +1,39 @@
+.card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 22px;
+  border: 1px solid var(--color-line-brand);
+  border-radius: 18px;
+  background: linear-gradient(135deg, var(--color-surface-brand), var(--color-surface));
+}
+
+.label {
+  color: var(--color-primary-text);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.action {
+  position: relative;
+  flex-shrink: 0;
+  padding-top: 32px;
+}
+
+.mascot {
+  position: absolute;
+  left: 50%;
+  top: -22px;
+  width: 68px;
+  height: 68px;
+  transform: translateX(-50%);
+  object-fit: contain;
+  pointer-events: none;
+}
+
+@media (max-width: 640px) {
+  .card { padding: 12px; }
+  .mascot { display: none; }
+  .action { padding-top: 0; }
+}

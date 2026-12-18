@@ -43,7 +43,7 @@ export default function LearningProfileBanner({ profile, result, resultStatus, o
         </dl>
       </section>
       <section className="min-w-0 rounded-3xl bg-surface p-4" aria-labelledby="profile-entry-heading">
-        <h3 id="profile-entry-heading" className="mb-2 text-base font-bold text-text-heading">Năng lực theo khóa đang chọn</h3>
+        <h3 id="profile-entry-heading" className="mb-2 text-base font-bold text-text-heading">{result?.courseId ? 'Năng lực theo khóa đang chọn' : 'Năng lực đánh giá chung'}</h3>
         <dl className={styles.metrics}>
           <BannerMetric label="Tỷ lệ điểm tổng hợp" value={resultStatus === 'ready' && result?.overallPercentage != null ? `${result.overallPercentage}%` : resultPlaceholder} />
           <BannerMetric label="Mức năng lực" value={resultStatus === 'ready' && result?.level ? levels[result.level] ?? result.level : resultPlaceholder} />

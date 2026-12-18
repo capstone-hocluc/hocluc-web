@@ -52,6 +52,9 @@ export function applySheetEdit(editor: Editor, edit: AiSheetEdit, items?: Readon
       renumber(tr, items)
       reordered = true
     }
+  } else if (edit.op === 'renumber') {
+    renumber(tr, items)
+    reordered = true
   } else {
     changeWords(tr, edit, items)
   }

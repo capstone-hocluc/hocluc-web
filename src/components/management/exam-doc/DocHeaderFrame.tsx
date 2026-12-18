@@ -27,7 +27,7 @@ export default function DocHeaderFrame({ backHref, onBack, backLabel, title, men
 }) {
   const arrow = <ArrowLeft size={17} strokeWidth={1.7} className="shrink-0" />
   return (
-    <header className={cn('exam-doc-ui flex h-14 shrink-0 items-center gap-1.5 bg-card-background px-2 sm:gap-2 sm:px-3', className)}>
+    <header className={cn('exam-doc-ui flex h-12 shrink-0 items-center gap-1.5 bg-card-background px-2 sm:gap-2 sm:px-3', className)}>
       {backHref ? (
         <a
           href={backHref}

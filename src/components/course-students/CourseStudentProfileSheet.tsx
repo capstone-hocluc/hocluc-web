@@ -1,11 +1,11 @@
 import { useScheduleResource } from '../../hooks/useScheduleResource'
 import { getCourseStudentProfile, type CourseStudent, type CourseStudentScope } from '../../services/courseStudentService'
-import ConsoleSheet from '../console/sheet'
+import ConsoleDialog from '../console/dialog'
 import ScheduleResourceState from '../console/schedule/schedule-resource-state'
 import CourseStudentProgress from './CourseStudentProgress'
 import TeacherStudentProfileDialog from './TeacherStudentProfileDialog'
 
-/** One student's learning profile in a course, beside the course's student list. */
+/** One student's learning profile in a course, in a pop-up over the course's student list. */
 export default function CourseStudentProfileSheet({
   scope,
   courseId,
@@ -29,7 +29,7 @@ export default function CourseStudentProfileSheet({
   }
 
   return (
-    <ConsoleSheet open={!!student} onClose={onClose} title="Hồ sơ học tập">
+    <ConsoleDialog open={!!student} onClose={onClose} title="Hồ sơ học tập" maxWidth={640}>
       <ScheduleResourceState
         skeleton="detail"
         status={profile ? 'ready' : resource.status === 'ready' ? 'loading' : resource.status}
@@ -38,6 +38,6 @@ export default function CourseStudentProfileSheet({
       >
         {profile && <CourseStudentProgress profile={profile} showIdentity />}
       </ScheduleResourceState>
-    </ConsoleSheet>
+    </ConsoleDialog>
   )
 }

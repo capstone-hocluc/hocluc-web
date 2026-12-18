@@ -26,7 +26,7 @@ function WorkspaceSkeleton() {
       <div
         role="status"
         aria-label="Đang mở trình soạn đề"
-        className="flex h-dvh w-full flex-col overflow-hidden bg-background-gray-secondary_alt_2"
+        className="flex h-dvh w-full flex-col overflow-hidden bg-background-gray-secondary_alt_2 dark:bg-background-gray-secondary"
       >
         <div className="flex h-12 shrink-0 items-center gap-3 px-3">
           <Skeleton className="size-7 rounded-lg" />

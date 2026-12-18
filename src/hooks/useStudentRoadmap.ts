@@ -8,7 +8,8 @@ export function useStudentRoadmap() {
 
   const selectCourse = useCallback((courseId: string) => {
     setSelectedCourseId(courseId)
-  }, [])
+    resource.reload()
+  }, [resource.reload])
 
   return {
     roadmap: resource.data,
