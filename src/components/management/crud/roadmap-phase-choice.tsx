@@ -27,9 +27,7 @@ export default function RoadmapPhaseChoice({
       className={cn(
         'rounded-lg p-2 transition-colors',
         dashed && 'border border-dashed border-card-border',
-        checked
-          ? 'border-transparent bg-card-background shadow-xs ring-1 ring-brand-500'
-          : 'hover:bg-card-background/70'
+        checked ? 'border-transparent bg-card-background shadow-xs' : 'hover:bg-card-background/70'
       )}
     >
       <RadioGroup.Item
