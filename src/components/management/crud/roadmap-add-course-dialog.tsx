@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react'
 import ConsoleDialog from '../../console/dialog'
 import Button from '../../console/button'
-import Field, { fieldControlClass } from '../../console/form-field'
-import SelectField from '../../console/select-field'
+import { fieldControlClass } from '../../console/form-field'
 import Status from '../../console/status'
 import ScheduleResourceState from '../../console/schedule/schedule-resource-state'
 import ChatFilterTabs from '../../console/chat/chat-filter-tabs'
@@ -12,12 +11,14 @@ import { getCategories } from '../../../services/categoryService'
 import { getAdminCourses, type CourseAdmin } from '../../../services/courseAdminService'
 import { subjectRows } from '../../../lib/subject-rows'
 import { ACROSS, phaseName, sectionSubject } from './roadmap-courses'
+import RoadmapPhaseSteps from './roadmap-phase-steps'
 
 const ALL = 'ALL'
 
 /**
  * Finds a course to add to the roadmap: by name and subject, each with its cover, and into the phase
- * picked here. Courses already in the roadmap stay listed, dimmed, with the phase they are in.
+ * picked on the roadmap's steps. Courses already in the roadmap stay listed, dimmed, with the phase
+ * they are in. The dialog stays open, so several courses can go in one after another.
  */
 export default function RoadmapAddCourseDialog({
   course,
@@ -64,32 +65,22 @@ export default function RoadmapAddCourseDialog({
       height={720}
     >
       <div className="flex flex-col gap-4">
-        <div className="grid items-end gap-3 sm:grid-cols-[minmax(0,1fr)_14rem]">
-          <div className="relative">
-            <Search
-              size={16}
-              className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-text-tertiary"
-            />
-            <input
-              type="search"
-              aria-label="Tìm khóa"
-              placeholder="Tìm theo tên khóa"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              className={`${fieldControlClass} pl-9`}
-            />
-          </div>
-          <Field label="Thêm vào">
-            <SelectField
-              ariaLabel="Giai đoạn"
-              value={phase}
-              onChange={setPhase}
-              options={[
-                ...course.phases.map((item) => ({ id: item.id, label: item.name })),
-                { id: ACROSS, label: 'Xuyên suốt lộ trình' },
-              ]}
-            />
-          </Field>
+        {course.phases.length > 0 && (
+          <RoadmapPhaseSteps course={course} value={phase} onChange={setPhase} />
+        )}
+        <div className="relative">
+          <Search
+            size={16}
+            className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-text-tertiary"
+          />
+          <input
+            type="search"
+            aria-label="Tìm khóa"
+            placeholder="Tìm theo tên khóa"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            className={`${fieldControlClass} pl-9`}
+          />
         </div>
         <ChatFilterTabs
           label="Lọc theo môn"
