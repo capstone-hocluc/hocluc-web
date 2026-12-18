@@ -84,8 +84,7 @@ test('existing course imports all sheets from the outline and shows duplicate CL
   await expect(dialog).toBeHidden()
   await expect(page.getByText(draft.chapters[0].title, { exact: true })).toBeVisible()
 
-  await page.getByRole('tab', { name: 'Tổng quan' }).click()
-  await page.getByRole('tab', { name: 'Chuẩn đầu ra (CLO)', exact: true }).click()
+  await page.getByRole('tab', { name: 'Chuẩn đầu ra', exact: true }).click()
   await expect(page.getByText(draft.outcomes[0].description)).toBeVisible()
   await page.getByRole('button', { name: 'Nhập từ Excel', exact: true }).click()
   await selectWorkbook(dialog)
