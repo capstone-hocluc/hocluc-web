@@ -375,7 +375,7 @@ export default function CourseDetailScreen({
             <ConsoleTabs value={tab} onValueChange={(value) => setTab(value as typeof tab)}>
               <ConsoleTabsList aria-label="Nội dung khóa học">
                 <ConsoleTabsTrigger value="overview">Tổng quan</ConsoleTabsTrigger>
-                <ConsoleTabsTrigger value="outcomes">Chuẩn đầu ra</ConsoleTabsTrigger>
+                <ConsoleTabsTrigger value="outcomes">Mục tiêu đạt được</ConsoleTabsTrigger>
                 <ConsoleTabsTrigger value="content">Nội dung</ConsoleTabsTrigger>
                 {isMain && (
                   <ConsoleTabsTrigger value="gifts">Khóa trong lộ trình</ConsoleTabsTrigger>
