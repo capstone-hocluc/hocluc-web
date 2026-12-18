@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import CourseOverview from '../../components/student/course/CourseOverview'
 import StudyCurriculum from '../../components/student/course/StudyCurriculum'
 import CourseLiveClassesTab from '../../components/student/course/CourseLiveClassesTab'
-import CourseTutorMascot from '../../components/student/course/CourseTutorMascot'
 import CourseExamsTab from '../../components/student/course/CourseExamsTab'
 import LiveStrip from '../../components/student/live/LiveStrip'
 import StudyReviewButton from '../../components/course/reviews/StudyReviewButton'
@@ -24,7 +23,6 @@ interface CourseStudyPageProps {
   onViewCourseInfo: () => void
   onOpenLesson: (lessonId: string, courseId?: string) => void
   onOpenQuiz: (quizId: string, tab?: 'exams') => void
-  onOpenTutor: () => void
 }
 
 type StudyTab = 'content' | 'exams' | 'live'
@@ -49,7 +47,6 @@ function CourseStudyPage({
   onViewCourseInfo,
   onOpenLesson,
   onOpenQuiz,
-  onOpenTutor,
 }: CourseStudyPageProps) {
   const {
     data: study,
@@ -176,7 +173,6 @@ function CourseStudyPage({
 
           </div>
           </div>
-          <CourseTutorMascot onOpenTutor={onOpenTutor} />
         </Tabs>
       )}
     </StudentPageContainer>

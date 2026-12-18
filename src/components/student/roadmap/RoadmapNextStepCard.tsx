@@ -1,6 +1,5 @@
 import { ArrowRight } from '../../console/icons'
 import Button from '../../ui/Button'
-import StatusBadge from '../../ui/StatusBadge'
 import { NEXT_ACTION_LABELS } from '../../../lib/roadmapFormat'
 import type { RoadmapNextAction } from '../../../services/roadmapService'
 import styles from './RoadmapNextStepCard.module.css'
@@ -67,16 +66,19 @@ export default function RoadmapNextStepCard({
   return (
     <section className={styles.card} aria-label={meta.title}>
       <div className={styles.content}>
-        <StatusBadge tone={tone} size="sm">
+        <span className={styles.label} data-tone={tone}>
           {meta.title}
-        </StatusBadge>
+        </span>
         <h2 className={styles.title}>{targetTitle}</h2>
         {nextAction.reason && <p className={styles.reason}>{nextAction.reason}</p>}
       </div>
+      <div className={styles.action}>
+      <img className={styles.mascot} src="/mascot/07.png" alt="" aria-hidden="true" />
       <Button shape="pill" onClick={handleAction}>
         {meta.cta}
         <ArrowRight size={16} />
       </Button>
+      </div>
     </section>
   )
 }

@@ -19,6 +19,7 @@ export default function RoadmapCourseSelector({
   return (
     <div className="w-full min-w-[260px] sm:w-80">
       <DropdownField
+        triggerClassName="rounded-full border-primary/45 bg-surface shadow-[0_3px_12px_rgba(30,136,255,0.16)] hover:border-primary focus-visible:ring-2 focus-visible:ring-primary/30"
         ariaLabel="Chọn khóa học trong lộ trình"
         value={activeId}
         onChange={(value) => {

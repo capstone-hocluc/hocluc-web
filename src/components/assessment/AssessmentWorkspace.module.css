@@ -14,7 +14,29 @@
   background-size: 64px 64px, 64px 64px, 100% 100%;
 }
 .introBanner > header, .introBanner > p, .introBanner > .metadata { grid-column: 1; }
-.introAction { grid-column: 2; grid-row: 1 / span 3; align-self: center; max-width: 240px; }
+.introAction { grid-column: 2; grid-row: 1 / span 3; align-self: center; max-width: 280px; }
+.lockNotice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border: 1px solid var(--color-line-card);
+  border-radius: 16px;
+  background: var(--color-surface);
+  color: var(--color-text-heading);
+}
+.lockIcon {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 11px;
+  background: var(--color-surface-brand);
+  color: var(--color-primary-text);
+}
+.lockNotice strong { display: block; font-size: 14px; line-height: 1.4; }
+.lockNotice p { margin-top: 2px; font-size: 12px; line-height: 1.45; color: var(--color-text-secondary); }
 .intro > .history { border-top: 0; padding: 24px; }
 .introTitle { display: flex; align-items: flex-start; gap: 12px; }
 .introIcon { display: grid; place-items: center; flex-shrink: 0; width: 40px; height: 40px; color: var(--color-primary-text); background: var(--color-surface); border-radius: 14px; }

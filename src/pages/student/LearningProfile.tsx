@@ -5,7 +5,7 @@ import StreakCard from '../../components/credits/StreakCard'
 import SavedLearningGoals from '../../components/student/learning-profile/SavedLearningGoals'
 import PlacementPlanPanel from '../../components/student/learning-profile/placement-plan/PlacementPlanPanel'
 import { SegmentedTabs } from '../../components/student/learning-profile/controls'
-import { CourseDistribution, CourseMockExamResults, LearningCourseList, type ProfileNavigate } from '../../components/student/learning-profile/LearningCoursePanel'
+import { CourseDistribution, LearningCourseList, type ProfileNavigate } from '../../components/student/learning-profile/LearningCoursePanel'
 import CourseLearningAnalytics from '../../components/student/learning-profile/CourseLearningAnalytics'
 import CourseCompetencyPanel from '../../components/student/learning-profile/CourseCompetencyPanel'
 import SkillMasterySummaryCard from '../../components/student/learning-profile/SkillMasterySummaryCard'
@@ -19,8 +19,7 @@ import StudentPageContainer from '../../components/student/layout/StudentPageCon
 import StudentPageHeader from '../../components/student/layout/StudentPageHeader'
 import Button from '../../components/ui/Button'
 import Skeleton from '../../components/ui/Skeleton'
-import LiveStrip from '../../components/student/live/LiveStrip'
-import { useStudentLiveStrip } from '../../hooks/useStudentLiveStrip'
+import Card from '../../components/ui/Card'
 import { useCurrentUser } from '../../hooks/useCurrentUser'
 import { usePageResource } from '../../hooks/usePageResource'
 import { studentRoutes } from '../../lib/studentRoutes'
@@ -67,7 +66,6 @@ function LearningProfile({ onNavigate }: LearningProfileProps) {
     scrollToPanel.current = false
     panelRef.current?.scrollIntoView({ block: 'start', behavior: 'instant' })
   }, [activeTab])
-  const liveStrip = useStudentLiveStrip('student-learning-profile')
   const competency = useCourseCompetency()
   const courses = usePageResource(getLearningProfileCourses, [])
   useEffect(() => {
@@ -98,7 +96,6 @@ function LearningProfile({ onNavigate }: LearningProfileProps) {
   return (
     <StudentPageContainer width="fluid" className="space-y-4 pb-8">
       <StudentPageHeader title="Hồ sơ năng lực" description="Theo dõi quá trình học tập và sự tiến bộ của bạn." className={`${bannerStyles.pageHeading} mb-0 border-b-0 pb-0`} />
-      <LiveStrip classes={liveStrip.classes} loading={liveStrip.loading} onChanged={liveStrip.reload} />
       <LearningProfileBanner profile={profile} result={competency.data} resultStatus={competency.status} onEdit={() => onNavigate(studentRoutes.profile())} />
       <div ref={tabsRef} className={bannerStyles.stickyTabs}><SegmentedTabs variant="profile" ariaLabel="Hồ sơ năng lực" tabs={tabs} active={activeTab} onChange={changeTab} idPrefix="hl-profile" /></div>
       <section ref={panelRef} role="tabpanel" id={`hl-profile-panel-${activeTab}`} aria-labelledby={`hl-profile-tab-${activeTab}`} className="space-y-4">
@@ -108,11 +105,17 @@ function LearningProfile({ onNavigate }: LearningProfileProps) {
               {courseList(true)}
             </div>
             <aside className="min-w-0">
-              <section aria-labelledby="profile-streak-heading" className="min-w-0 space-y-3"><h2 id="profile-streak-heading" className="flex min-h-11 items-center text-lg font-bold">Chuỗi học tập</h2><StreakCard /></section>
+              <section aria-labelledby="profile-streak-heading" className="flex min-w-0 flex-col gap-3"><h2 id="profile-streak-heading" className="flex min-h-11 items-center text-xl font-bold text-primary-text">Chuỗi học tập</h2><StreakCard /></section>
             </aside>
           </div>
-          <CourseCompetencyPanel competency={competency} onNavigate={onNavigate} compact />
-          <SkillMasterySummaryCard onOpenRoadmap={() => onNavigate(studentRoutes.roadmap())} />
+          <Card as="section" aria-label="Năng lực và kỹ năng" className="space-y-4 rounded-3xl p-5 max-[640px]:p-4" padding="none">
+            <CourseCompetencyPanel competency={competency} onNavigate={onNavigate} compact embedded />
+            {competency.status === 'ready' && Boolean(competency.data?.examCount) &&
+              <details className="border-t border-line pt-3">
+                <summary className="cursor-pointer text-sm font-semibold text-primary-text">Chi tiết mức độ nắm vững kỹ năng</summary>
+                <div className="mt-3"><SkillMasterySummaryCard onOpenRoadmap={() => onNavigate(studentRoutes.roadmap())} embedded /></div>
+              </details>}
+          </Card>
           <SavedLearningGoals />
           <PlacementPlanPanel onNavigate={onNavigate} />
           <SuggestedCourses compact onOpen={course => onNavigate(course.purchased ? studentRoutes.courseStudy(course.id) : `/courses/${encodeURIComponent(course.id)}`)} />
@@ -123,12 +126,16 @@ function LearningProfile({ onNavigate }: LearningProfileProps) {
             <section aria-label="Khóa học của bạn" className="min-w-0">{courseList()}</section>
             {courses.status === 'ready' && items.length > 0 && <CourseDistribution courses={items} />}
           </div>
+          {courses.status === 'loading' && <Card as="section" className="space-y-2 rounded-3xl p-4">
+            <h2 className="text-lg font-bold text-text-heading">Tiến bộ học tập</h2>
+            <p role="status" className="text-sm text-text-secondary">Đang tải kết quả học tập…</p>
+            <Skeleton className="h-10 rounded-xl" />
+          </Card>}
           {courses.status === 'ready' && <CourseLearningAnalytics courses={items} onNavigate={onNavigate} onRetry={courses.reload} />}
           <section ref={assessmentRef} aria-label="Năng lực và luyện đề" className="space-y-4 pt-4">
           <div><h2 className="text-xl font-bold text-primary-text">Đánh giá năng lực và luyện đề</h2><p className="mt-1 text-sm text-text-body">Theo dõi năng lực tổng hợp theo khóa và tiếp tục làm đề miễn phí.</p></div>
           <CourseCompetencyPanel competency={competency} onNavigate={onNavigate} />
-          <LearningPracticePanel onNavigate={onNavigate} />
-          {courses.status === 'ready' && <CourseMockExamResults courses={items} onNavigate={onNavigate} />}
+          <LearningPracticePanel onNavigate={onNavigate} competency={competency} />
           </section>
         </>}
       </section>

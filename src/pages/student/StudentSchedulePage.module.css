@@ -1,0 +1,42 @@
+.banner {
+  position: relative;
+  isolation: isolate;
+  padding: 8px 20px 0;
+}
+
+.heading {
+  position: relative;
+  align-items: center;
+  margin-bottom: 0;
+  padding-bottom: 0;
+  border: 0;
+}
+
+.heading h1 {
+  color: var(--color-primary-text);
+}
+
+.decoration {
+  position: absolute;
+  z-index: -1;
+  inset: -24px -24px 0 auto;
+  display: flex;
+  width: min(48%, 620px);
+  align-items: center;
+  justify-content: space-evenly;
+  color: #bcecff;
+  opacity: .55;
+  pointer-events: none;
+  background-image: linear-gradient(#dcf2ff 1px, transparent 1px), linear-gradient(90deg, #dcf2ff 1px, transparent 1px);
+  background-size: 72px 72px;
+  mask-image: linear-gradient(90deg, transparent, #000 40%);
+}
+
+.decoration svg:nth-child(2) {
+  transform: rotate(-12deg) translateY(12px);
+}
+
+@media (max-width: 640px) {
+  .banner { padding: 4px 0 0; }
+  .decoration { opacity: .25; }
+}
