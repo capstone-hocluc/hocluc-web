@@ -2,7 +2,7 @@ import { cn } from '../../../lib/cn'
 import { Skeleton } from '../../tailgrids/core/skeleton'
 import { HEAD_COLUMNS, TREE_WIDTHS } from './structure-tree-columns'
 
-/** Mirrors the structure tree: the heads, then domain rows, the first carried on to skills and mistakes. */
+/** Mirrors the structure tree: the search, the heads, then domain rows, the first carried on to skills and mistakes. */
 export default function MasterDataStructureSkeleton() {
   return (
     <div
@@ -13,6 +13,9 @@ export default function MasterDataStructureSkeleton() {
         TREE_WIDTHS
       )}
     >
+      <div className="border-b border-card-border px-4 py-3">
+        <Skeleton className="h-9 w-full rounded-lg sm:max-w-md" />
+      </div>
       <div
         className={cn(
           'grid border-b border-card-border bg-background-gray-secondary px-4 py-3.5',

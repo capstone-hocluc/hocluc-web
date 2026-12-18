@@ -2,6 +2,7 @@ import type {
   MasterDataContent,
   MdErrorCode,
   MdMicroSkill,
+  MdPattern,
   MdSkill,
 } from '../../../services/masterDataService'
 
@@ -37,6 +38,19 @@ export interface PatternChain {
   supporting: boolean
   micro: MdMicroSkill | null
   mistake: MdErrorCode | null
+}
+
+/** What a search can find a question type by: its own name and code, and every record on its chains. */
+export function patternSearchText(content: MasterDataContent, pattern: MdPattern): string {
+  const chains = patternChains(content, pattern.code).flatMap((chain) => [
+    chain.skillCode,
+    chain.skill?.nameVi,
+    chain.micro?.code,
+    chain.micro?.nameVi,
+    chain.mistake?.code,
+    chain.mistake?.nameVi,
+  ])
+  return [pattern.code, pattern.nameVi, ...chains].filter(Boolean).join(' ')
 }
 
 /** The skills a question type needs, each carried on to its micro-skill and the mistake that micro-skill points to. */

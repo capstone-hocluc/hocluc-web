@@ -1,14 +1,18 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { cn } from '../../../lib/cn'
+import { matchesSearch, normalizeSearchText } from '../../../lib/search'
 import type { MasterDataContent } from '../../../services/masterDataService'
+import { FilterToolbar, SearchInput } from '../../console/filter-toolbar'
 import type { Selection } from './master-data-tables'
 import StructureDomainRow from './structure-domain-row'
+import { patternSearchText } from './structure-pattern-skills'
 import { HEAD_COLUMNS, TREE_WIDTHS } from './structure-tree-columns'
 
 /**
  * The version as a tree in a table: Domain → Dạng câu always on show, and the expanded domain carried on to
- * Kỹ năng → Lỗi sai. Each record's colour sits on its node, so the heads are plain column names with their counts.
- * A record's text opens in the detail sheet, like a row of the other tables.
+ * Kỹ năng → Lỗi sai. Each record's colour is on its node, so the heads are plain column names with their counts.
+ * A search keeps the domains it finds whole, and elsewhere the question types whose chain it finds, all carried
+ * on. A record's text opens in the detail sheet, like a row of the other tables.
  */
 export default function MasterDataStructure({
   content,
@@ -21,6 +25,21 @@ export default function MasterDataStructure({
   onOpen: (selection: Selection) => void
 }) {
   const [expanded, setExpanded] = useState(content.domains[0]?.code ?? null)
+  const [query, setQuery] = useState('')
+  const searching = normalizeSearchText(query) !== ''
+
+  const rows = useMemo(() => {
+    const all = content.domains.map((domain) => ({
+      domain,
+      patterns: content.patterns.filter((pattern) => pattern.domainCode === domain.code),
+    }))
+    if (!searching) return all
+    return all.flatMap(({ domain, patterns }) => {
+      if (matchesSearch(query, domain.code, domain.nameVi)) return [{ domain, patterns }]
+      const found = patterns.filter((pattern) => matchesSearch(query, patternSearchText(content, pattern)))
+      return found.length ? [{ domain, patterns: found }] : []
+    })
+  }, [content, query, searching])
 
   if (!content.domains.length) {
     return (
@@ -38,41 +57,50 @@ export default function MasterDataStructure({
   ]
 
   return (
-    <div
-      className={cn(
-        'overflow-x-auto rounded-xl border border-card-border bg-card-background',
-        TREE_WIDTHS
-      )}
-    >
-      <div className="min-w-[40rem]">
-        <div
-          className={cn(
-            'grid border-b border-card-border bg-background-gray-secondary px-4 py-3 text-xs font-semibold text-text-secondary',
-            HEAD_COLUMNS
+    <section className="overflow-hidden rounded-xl border border-card-border bg-card-background">
+      <FilterToolbar>
+        <SearchInput
+          value={query}
+          onChange={setQuery}
+          placeholder="Tìm domain, dạng câu, kỹ năng, lỗi sai..."
+        />
+      </FilterToolbar>
+      <div className={cn('overflow-x-auto', TREE_WIDTHS)}>
+        <div className="min-w-[40rem]">
+          <div
+            className={cn(
+              'grid border-b border-card-border bg-background-gray-secondary px-4 py-3 text-xs font-semibold text-text-secondary',
+              HEAD_COLUMNS
+            )}
+          >
+            {heads.map(([label, count]) => (
+              <span key={label} className="flex items-baseline gap-1.5 pl-2.5">
+                {label}
+                <span className="font-medium text-text-tertiary tabular-nums">{count}</span>
+              </span>
+            ))}
+          </div>
+          {rows.length === 0 ? (
+            <p className="px-4 py-7 text-center text-sm text-text-tertiary">Không có mục nào khớp.</p>
+          ) : (
+            <ul className="divide-y divide-card-border">
+              {rows.map(({ domain, patterns }) => (
+                <li key={domain.code} className="px-4 py-2">
+                  <StructureDomainRow
+                    content={content}
+                    domain={domain}
+                    patterns={patterns}
+                    expanded={searching || expanded === domain.code}
+                    selected={selected}
+                    onExpand={() => setExpanded(domain.code)}
+                    onOpen={onOpen}
+                  />
+                </li>
+              ))}
+            </ul>
           )}
-        >
-          {heads.map(([label, count]) => (
-            <span key={label} className="flex items-baseline gap-1.5 pl-2.5">
-              {label}
-              <span className="font-medium text-text-tertiary tabular-nums">{count}</span>
-            </span>
-          ))}
         </div>
-        <ul className="divide-y divide-card-border">
-          {content.domains.map((domain) => (
-            <li key={domain.code} className="px-4 py-2">
-              <StructureDomainRow
-                content={content}
-                domain={domain}
-                expanded={expanded === domain.code}
-                selected={selected}
-                onExpand={() => setExpanded(domain.code)}
-                onOpen={onOpen}
-              />
-            </li>
-          ))}
-        </ul>
       </div>
-    </div>
+    </section>
   )
 }

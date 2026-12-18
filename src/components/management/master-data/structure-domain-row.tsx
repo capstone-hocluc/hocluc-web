@@ -1,4 +1,4 @@
-import type { MasterDataContent, MdDomain } from '../../../services/masterDataService'
+import type { MasterDataContent, MdDomain, MdPattern } from '../../../services/masterDataService'
 import type { RecordKind, Selection } from './master-data-tables'
 import { patternChains } from './structure-pattern-skills'
 import StructureTreeBranch from './structure-tree-branch'
@@ -13,6 +13,7 @@ import StructureTreeNode from './structure-tree-node'
 export default function StructureDomainRow({
   content,
   domain,
+  patterns,
   expanded,
   selected,
   onExpand,
@@ -20,13 +21,14 @@ export default function StructureDomainRow({
 }: {
   content: MasterDataContent
   domain: MdDomain
+  /** The domain's question types to show: all of them, or those a search found. */
+  patterns: MdPattern[]
   expanded: boolean
   selected: Selection | null
   onExpand: () => void
   onOpen: (selection: Selection) => void
 }) {
   const isOn = (kind: RecordKind, code: string) => selected?.kind === kind && selected.code === code
-  const patterns = content.patterns.filter((pattern) => pattern.domainCode === domain.code)
 
   const kids = patterns.map((pattern) => {
     const lit = expanded && isOn('patterns', pattern.code)
