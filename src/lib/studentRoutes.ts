@@ -2,7 +2,7 @@
 // path used to be concatenated by hand), a parser (used by StudentRoutes to
 // pick the page), and legacy-URL normalisation.
 //
-//   /student/dashboard | learning-profile | profile
+//   /student/learning-profile | profile
 //   /student/courses[/:courseId/study[/lessons/:lessonId]]
 //   /student/assessments/quizzes/:quizId[/attempts/:attemptId]
 //   /student/assessments/attempts/:attemptId/review
@@ -11,7 +11,6 @@
 const enc = encodeURIComponent
 
 export const studentRoutes = {
-  dashboard: () => '/student/dashboard',
   schedule: () => '/student/schedule',
   liveRoom: (liveClassId: string) => `/student/live-classes/${enc(liveClassId)}/room`,
   chat: (id?: string) => id ? `/student/chat/${enc(id)}` : '/student/chat',
@@ -45,7 +44,6 @@ export const studentRoutes = {
 }
 
 export type StudentRoute =
-  | { name: 'dashboard' }
   | { name: 'schedule' }
   | { name: 'live-room'; liveClassId: string }
   | { name: 'chat'; conversationId?: string }
@@ -75,6 +73,7 @@ function segmentsOf(path: string) {
 //   /assessments/...                   ->  /student/assessments/...
 // /courses/:id (public course detail) is deliberately NOT mapped.
 export function toStudentPath(path: string) {
+  if (/^\/student\/dashboard\/?(?:[?#].*)?$/.test(path)) return '/student/learning-profile'
   const oldCoursePath = path.match(/^(\/student\/courses\/[^/?#]+)\/?([?#].*)?$/)
   if (oldCoursePath) return `${oldCoursePath[1]}/study${oldCoursePath[2] ?? ''}`
 
@@ -99,8 +98,6 @@ export function parseStudentRoute(path: string): StudentRoute | null {
   if (root !== 'student') return null
 
   switch (area) {
-    case 'dashboard':
-      return rest.length === 0 ? { name: 'dashboard' } : null
     case 'chat':
       if (rest.length === 0) return { name: 'chat' }
       return rest.length === 1 && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(a)

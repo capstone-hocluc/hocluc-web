@@ -5,7 +5,7 @@ import StudentOnboarding from '../StudentOnboarding'
 import Button from '../../ui/Button'
 import { roleHome } from '../../../lib/role-home'
 
-const HOME_PATHS = new Set([roleHome('STUDENT'), '/student/dashboard'])
+const HOME_PATHS = new Set([roleHome('STUDENT')])
 
 export default function LearningProfileFlow({ currentPath, onNavigate, children }: {
   currentPath: string
@@ -18,7 +18,7 @@ export default function LearningProfileFlow({ currentPath, onNavigate, children 
   const [restoreFocus, setRestoreFocus] = useState<HTMLElement | null>(null)
   const state = profile?.onboardingState
   const student = profile?.role === 'STUDENT'
-  // The student's home: where sign-in lands (the learning profile) and the dashboard the logo opens.
+  // The learning profile is the student's home after sign-in.
   const home = HOME_PATHS.has(currentPath.split('?')[0])
   const autoOpen = student && state === 'NOT_SHOWN' && dismissedUser !== profile.id &&
     (home || currentPath === '/student/assessments/placement')
