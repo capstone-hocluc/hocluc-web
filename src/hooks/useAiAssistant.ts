@@ -248,6 +248,7 @@ function mapMessage(message: AiMessage): AiChatMessage {
     ...(message.asksMultiple ? { asksMultiple: true } : {}),
     ...(message.asksRecommended ? { asksRecommended: true } : {}),
     ...(message.recommendReason ? { recommendReason: message.recommendReason } : {}),
+    ...(message.changedItems?.length ? { changedItems: message.changedItems } : {}),
     ...(message.attachments?.length ? { attachments: message.attachments } : {}),
     ...(message.files?.length ? { files: message.files } : {}),
     ...(message.agreed ? { agreed: true } : {}),

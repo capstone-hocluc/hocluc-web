@@ -164,6 +164,8 @@ function convertMessage(message: AiChatMessage, examCard: boolean, askedAt: numb
         : []),
       // A question to the teacher: its answers, under it.
       ...(message.asksTeacher && message.suggestions?.length ? [{ type: 'data-answers' as const, data: null }] : []),
+      // The questions this turn rewrote, each a click away from the words it had before.
+      ...(message.changedItems?.length ? [{ type: 'data-changes' as const, data: null }] : []),
       // "Có 2 câu cần thầy cô xem lại": the questions, a click away on the sheet.
       ...(REVIEW_NOTE.test(body) ? [{ type: 'data-review' as const, data: null }] : []),
       ...(message.permission?.kind === 'READING_PASSAGES' ? [{
