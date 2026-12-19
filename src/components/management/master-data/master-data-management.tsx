@@ -55,6 +55,9 @@ import MasterDataDeleteDialog, { type DeleteTarget } from './master-data-delete-
 import MasterDataCloneDialog from './master-data-clone-dialog'
 import MasterDataPatternBundleDialog from './master-data-pattern-bundle-dialog'
 import { codePrefix } from './master-data-rules'
+import { deleteAction, editAction, type ResolvedDraftAction } from './draft-action'
+import { useDraftAction } from './use-draft-action'
+import { importSubjects } from './import-subjects'
 import ReportTable from '../../console/report-table'
 
 interface SubjectOption {
@@ -327,6 +330,7 @@ export default function MasterDataManagement({
     setStack([])
     setError('')
     setNotice('')
+    draftAction.cancel()
   }
 
   function chooseVersion(id: string) {
@@ -369,8 +373,35 @@ export default function MasterDataManagement({
     }
   }
 
-  // Only a draft changes; the version in use is copied into one first.
-  const actions = !reader && isDraft ? { onEdit: setEditing, onDelete: setDeleting } : undefined
+  function openOnDraft(action: ResolvedDraftAction) {
+    if (action.type === 'edit') setEditing(action.target)
+    else if (action.type === 'delete') setDeleting(action.target)
+    else if (action.type === 'addPattern') setAddingPattern(true)
+    else {
+      setParked(null)
+      setNotice(action.message)
+    }
+  }
+  // Only a draft changes. A change asked for on the version in use waits while that version is
+  // copied into a draft, then opens on the draft's copy of the record.
+  const draftAction = useDraftAction({
+    version,
+    content: !viewOnly && isDraft ? content.data : null,
+    onReady: openOnDraft,
+  })
+  const activeEditable = !viewOnly && version?.status === 'ACTIVE'
+  const actions =
+    !reader && isDraft
+      ? { onEdit: setEditing, onDelete: setDeleting }
+      : activeEditable && shownContent
+        ? {
+            onEdit: (target: EditTarget) => draftAction.queue(editAction(target)),
+            onDelete: (target: DeleteTarget) => {
+              const action = deleteAction(target, shownContent)
+              if (action) draftAction.queue(action)
+            },
+          }
+        : undefined
   const sheetActions = actions && {
     onEdit: (target: EditTarget) => {
       setParked(stack)
@@ -388,7 +419,12 @@ export default function MasterDataManagement({
   // A subject with no version starts its first draft with the first pattern; one with versions
   // adds to its draft, and copies the active version into a draft only when a person asks.
   const canAddPattern =
-    !viewOnly && !!categoryId && (isDraft || (!versionsLoading && versionList.length === 0))
+    !viewOnly &&
+    !!categoryId &&
+    (isDraft || activeEditable || (!versionsLoading && versionList.length === 0))
+  const addPattern = () =>
+    activeEditable ? draftAction.queue({ type: 'addPattern' }) : setAddingPattern(true)
+  const importChoice = importSubjects(categories.data ?? [], categoryId)
 
   const historyColumns = useMemo<ColumnDef<MasterDataVersion>[]>(
     () => [
@@ -453,7 +489,7 @@ export default function MasterDataManagement({
           !reader && (
             <div className="flex flex-wrap gap-2">
               {canAddPattern && (
-                <Button onClick={() => setAddingPattern(true)}>
+                <Button onClick={addPattern}>
                   <Plus size={16} />
                   Thêm dạng câu
                 </Button>
@@ -584,7 +620,7 @@ export default function MasterDataManagement({
                   )}
                   {combined && (
                     <p className="text-sm text-text-secondary">
-                      Gồm khung đề thi của{' '}
+                      Phiên bản và chỉnh sửa nằm ở từng môn:{' '}
                       {childSubjects.map((child, index) => (
                         <span key={child.id}>
                           {index > 0 && ', '}
@@ -597,6 +633,7 @@ export default function MasterDataManagement({
                           </button>
                         </span>
                       ))}
+                      .
                     </p>
                   )}
                   {isDraft && !reader && version && (
@@ -785,18 +822,26 @@ export default function MasterDataManagement({
         />
       )}
 
-      {cloning && version && (
+      {(cloning || draftAction.asking) && version && (
         <MasterDataCloneDialog
           version={version}
           versions={versionList}
-          onClose={() => setCloning(false)}
+          onClose={() => {
+            setCloning(false)
+            if (draftAction.asking) {
+              draftAction.cancel()
+              unpark()
+            }
+          }}
           onOpenDraft={(id) => {
             setCloning(false)
             chooseVersion(id)
+            draftAction.target(id)
           }}
           onCloned={(draft) => {
             setCloning(false)
             chooseVersion(draft.id)
+            draftAction.target(draft.id)
             setNotice(`Đã tạo bản nháp v${draft.version}. Sửa xong thì so sánh và kích hoạt.`)
             versions.reload()
           }}
@@ -835,8 +880,8 @@ export default function MasterDataManagement({
 
       {importing && (
         <MasterDataImportDialog
-          categories={(categories.data ?? []).map((c) => ({ id: c.id, name: c.label }))}
-          initialCategoryId={categoryId}
+          categories={importChoice.subjects}
+          initialCategoryId={importChoice.initialId}
           onClose={() => setImporting(false)}
           onImported={(importedCategory, result) => {
             setImporting(false)
