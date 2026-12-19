@@ -1,6 +1,11 @@
 import type { Page, Route } from '@playwright/test'
 import type { UserRole } from '../../src/services/userService'
-import type { MasterDataIssue, MasterDataReport, MasterDataVersion } from '../../src/services/masterDataService'
+import type {
+  MasterDataContent,
+  MasterDataIssue,
+  MasterDataReport,
+  MasterDataVersion,
+} from '../../src/services/masterDataService'
 import { installQuizFixture } from './quiz-permissions-fixture'
 
 export const issue = (
@@ -46,6 +51,19 @@ interface MasterDataOptions {
   /** POST activate answers with this rejection instead of activating the draft. */
   activateRejection?: { status: number; report: MasterDataReport }
   importAnswer?: 'ok' | 'invalid'
+  /** The subjects of /api/v1/categories, in place of the quiz fixture's single "Toán". */
+  categories?: { id: string; name: string; parentId?: string }[]
+  /** The rows of each version, by version id; a table left out is empty. */
+  content?: Record<string, Partial<MasterDataContent>>
+}
+
+const SEGMENT_KEYS: Record<string, keyof MasterDataContent> = {
+  domains: 'domains',
+  patterns: 'patterns',
+  skills: 'skills',
+  'micro-skills': 'microSkills',
+  mappings: 'mappings',
+  'error-codes': 'errorCodes',
 }
 
 /** Subject, draft version and validation endpoints behind the master data screen, for browser tests. */
@@ -87,11 +105,29 @@ export async function installMasterData(page: Page, options: MasterDataOptions =
       versions = [version('DRAFT')]
       return ok({ versionId: 'v-1', version: '1.0', status: 'DRAFT', summary: { Domains: 2 }, warnings: [] })
     }
+    if (path.endsWith('/clone') && request.method() === 'POST') {
+      const body = request.postDataJSON() as { version: string }
+      const draft = { ...version('DRAFT'), id: `v-${versions.length + 1}`, version: body.version }
+      versions = [...versions, draft]
+      return ok(draft)
+    }
     if (path.endsWith('/versions')) return ok(versions)
+    const rows = path.match(/\/versions\/([^/]+)\/(domains|patterns|skills|micro-skills|mappings|error-codes)(\/[^/]+)?$/)
+    if (rows && request.method() !== 'GET') return ok({ id: rows[3]?.slice(1) ?? 'new' })
+    if (rows) return ok(options.content?.[rows[1]]?.[SEGMENT_KEYS[rows[2]]] ?? [])
     if (/\/(domains|patterns|skills|micro-skills|mappings|error-codes)$/.test(path)) return ok([])
     return route.fulfill({ status: 404, json: { success: false, status: 404, message: 'unmatched' } })
   }
 
+  if (options.categories) {
+    const categories = options.categories.map((c, index) => ({
+      id: c.id, name: c.name, active: true, parentId: c.parentId ?? null, sortOrder: index + 1,
+    }))
+    await page.route(
+      (url) => url.pathname === '/api/v1/categories',
+      (route) => route.fulfill({ json: { success: true, status: 200, data: categories } })
+    )
+  }
   await page.route('**/api/v1/admin/master-data/**', handle)
   await page.route('**/api/v1/master-data/**', handle)
   return { state, calls, validationRequests }
