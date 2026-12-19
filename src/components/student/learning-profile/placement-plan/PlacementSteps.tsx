@@ -8,12 +8,12 @@ interface PlacementStepsProps {
   onOpenCourse: (courseId: string, owned?: boolean) => void
 }
 
-/** The suggested order as a timeline: one node per subject, the course to take beside it. */
+/** The suggested route as one row of course cards, numbered in the order to take them; it wraps on narrow screens. */
 export default function PlacementSteps({ steps, adding, onAdd, onOpenCourse }: PlacementStepsProps) {
   return (
-    <ol className="space-y-0" aria-label="Thứ tự học đề xuất">
-      {steps.map((step, index) => (
-        <PlacementStepItem key={step.categoryId} step={step} last={index === steps.length - 1} adding={adding} onAdd={onAdd} onOpenCourse={onOpenCourse} />
+    <ol className="grid grid-cols-[repeat(auto-fill,minmax(11.5rem,1fr))] gap-3" aria-label="Lộ trình đề xuất">
+      {steps.map((step) => (
+        <PlacementStepItem key={step.categoryId} step={step} adding={adding} onAdd={onAdd} onOpenCourse={onOpenCourse} />
       ))}
     </ol>
   )
