@@ -21,6 +21,7 @@ export type CreditEntryType =
   | 'ADMIN_ADJUST'
   | 'EXPIRE'
   | 'MIGRATION_GRANT'
+  | 'EARN_REWARD'
 
 export interface CreditEntry {
   id: string

@@ -11,6 +11,7 @@ import Skeleton from '../../components/ui/Skeleton'
 import StatusBadge from '../../components/ui/StatusBadge'
 import { CreditAmount, CreditIcon } from '../../components/credits/CreditIcon'
 import PurchaseArrival from '../../components/credits/PurchaseArrival'
+import { packBonus, usePackOffers } from '../../components/credits/use-pack-offers'
 import { useShownBalance } from '../../components/credits/use-shown-balance'
 import { usePageResource } from '../../hooks/usePageResource'
 import { ApiError } from '../../lib/api'
@@ -99,6 +100,7 @@ function Packs({ onOpenPayment }: StudentWalletPageProps) {
     forbidden: false,
     notFound: false,
   })
+  const offers = usePackOffers()
   const [buying, setBuying] = useState<string | null>(null)
   const [error, setError] = useState<{ message: string; activeOrderId?: string } | null>(null)
 
@@ -158,6 +160,7 @@ function Packs({ onOpenPayment }: StudentWalletPageProps) {
                 tier={Math.min(index, 2) + 1}
                 saving={dearest > 0 ? Math.round((1 - perStar(pack) / dearest) * 100) : 0}
                 best={best?.id === pack.id}
+                bonus={packBonus(pack, offers)}
                 buying={buying}
                 onBuy={() => void buy(pack)}
               />
@@ -188,6 +191,7 @@ function PackCard({
   tier,
   saving,
   best,
+  bonus,
   buying,
   onBuy,
 }: {
@@ -195,6 +199,8 @@ function PackCard({
   tier: number
   saving: number
   best: boolean
+  /** Extra Stars a running offer adds to this pack. */
+  bonus: number
   buying: string | null
   onBuy: () => void
 }) {
@@ -224,6 +230,11 @@ function PackCard({
           {pack.credits.toLocaleString('vi-VN')}
           <span className="ml-1.5 text-base font-semibold">{CREDIT_UNIT}</span>
         </p>
+        {bonus > 0 && (
+          <p className="text-sm font-semibold text-success">
+            +{bonus.toLocaleString('vi-VN')} {CREDIT_UNIT} tặng thêm
+          </p>
+        )}
         {name && <p className="text-sm text-text-body">{name}</p>}
         <p className="flex flex-wrap justify-center gap-x-1.5 text-xs whitespace-nowrap text-text-muted max-[760px]:justify-start">
           <span>
@@ -234,7 +245,7 @@ function PackCard({
       </div>
       <Button
         size="sm"
-        className="w-full max-[760px]:w-auto max-[760px]:shrink-0"
+        className="w-full min-[761px]:mt-auto max-[760px]:w-auto max-[760px]:shrink-0"
         appearance={best ? 'fill' : 'outline'}
         disabled={buying !== null}
         onClick={onBuy}
