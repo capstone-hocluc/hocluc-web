@@ -252,23 +252,6 @@ test('the AI tutor sends a photo and shows the worked solution', async ({ page }
   expect(state.pageErrors).toEqual([])
 })
 
-test('the dashboard shows the streak and buys a freeze with stars', async ({ page }) => {
-  const state = await install(page)
-  await page.goto('/student/dashboard')
-  await expect(page.getByRole('heading', { name: 'Chuỗi học tập' })).toBeVisible()
-  await expect(page.getByText('Chuỗi học tập 5 ngày')).toBeVisible()
-  await expect(page.getByText('Dài nhất 9 ngày')).toBeVisible()
-  await expect(page.getByLabel('1 lượt đóng băng')).toBeVisible()
-  await page.screenshot({ path: 'test-results/credits-dashboard.png', fullPage: true })
-
-  await page.getByRole('button', { name: 'Mua đóng băng chuỗi' }).click()
-  await page.getByRole('dialog').getByRole('button', { name: 'Mua', exact: true }).click()
-  await expect(page.getByRole('button', { name: 'Đã đủ lượt đóng băng' })).toBeDisabled()
-  await expect(page.getByRole('button', { name: '32 Star' })).toBeVisible()
-  expect(state.freezeBought).toBe(1)
-  expect(state.pageErrors).toEqual([])
-})
-
 test('the learning profile manages the shared streak and freeze balance on desktop and mobile', async ({ page }, testInfo) => {
   const state = await install(page)
   await page.goto('/student/learning-profile')

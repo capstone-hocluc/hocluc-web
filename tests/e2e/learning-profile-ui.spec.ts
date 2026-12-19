@@ -1099,7 +1099,7 @@ test('Learning profile saves goals without leaving the page, persists them after
   await page.screenshot({ path: testInfo.outputPath('competency-mobile.png'), fullPage: true })
 })
 
-test('Finishing the goals the dashboard asks for opens the learning profile, not the exam list', async ({ page }, testInfo) => {
+test('An old dashboard link opens the learning profile, and finishing the goals it asks for stays there', async ({ page }, testInfo) => {
   const state = await installProfile(page)
   state.student.onboardingState = 'NOT_SHOWN'
   await page.goto('/student/dashboard', { waitUntil: 'domcontentloaded' })

@@ -132,7 +132,7 @@ function App() {
   const [authMode, setAuthMode] = useState(getAuthMode)
   const [currentPath, setCurrentPath] = useState(() => {
     const rawPath = window.location.pathname.replace(/\/$/, '') || '/'
-    const path = rawPath === '/onboarding' ? '/student/dashboard' : rawPath
+    const path = rawPath === '/onboarding' ? studentRoutes.learningProfile() : rawPath
     const existingIndex = getAppHistoryIndex(window.history.state)
     const index = existingIndex ?? 0
     if (existingIndex === null) {
@@ -197,7 +197,7 @@ function App() {
   // returned by GET endpoints and would otherwise be lost on navigation.
   // `replace` swaps the current entry instead, for a redirect that Back must skip.
   const navigateTo = useCallback((rawPath, state = {}, { replace = false } = {}) => {
-    const path = toConsolePath(toStudentPath(rawPath === '/onboarding' ? '/student/dashboard' : rawPath))
+    const path = toConsolePath(toStudentPath(rawPath === '/onboarding' ? studentRoutes.learningProfile() : rawPath))
     runWithUnsavedActionGuard(() => {
       const isRoom = (value: string) => /^\/(?:console\/teacher|student)\/live-classes\/[^/]+\/room\/?$/.test(value.split(/[?#]/, 1)[0])
       if (isRoom(path) || isRoom(window.location.pathname)) {
@@ -352,8 +352,9 @@ function App() {
       setCurrentSearch(window.location.search)
       setAuthMode(getAuthMode())
       const path = window.location.pathname.replace(/\/$/, '') || '/'
-      if (path === '/onboarding') replaceCurrentHistoryEntry({}, '/student/dashboard')
-      setCurrentPath(path === '/onboarding' ? '/student/dashboard' : path)
+      const target = path === '/onboarding' ? studentRoutes.learningProfile() : toStudentPath(path)
+      if (target !== path) replaceCurrentHistoryEntry(window.history.state, target)
+      setCurrentPath(target)
     }
     const onPopState = (event: PopStateEvent) => {
       if (historyRestoreInProgressRef.current) {

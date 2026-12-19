@@ -95,7 +95,7 @@ function StudentLayout({
         sidebarCollapsed={sidebarCollapsed}
         onOpenNavigation={() => setMobileNavigationOpen(true)}
         mobileNavigationOpen={mobileNavigationOpen}
-        onNavigateHome={() => onNavigate(studentRoutes.dashboard())}
+        onNavigateHome={() => onNavigate('/')}
         onNavigateLearningProfile={() => onNavigate(studentRoutes.learningProfile())}
         onNavigateProfile={() => onNavigate(studentRoutes.profile())}
         onLogout={onLogout}

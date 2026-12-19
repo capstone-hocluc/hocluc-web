@@ -11,7 +11,6 @@ import {
 import { parseStudentRoute, studentRoutes, type StudentRoute } from './studentRoutes'
 
 export type StudentNavKey =
-  | 'dashboard'
   | 'roadmap'
   | 'courses'
   | 'schedule'
@@ -46,13 +45,13 @@ export const studentNavGroups: StudentNavGroup[] = [
       { key: 'learning-profile', label: 'Hồ sơ năng lực', icon: BarChart3, path: studentRoutes.learningProfile() },
       { key: 'roadmap', label: 'Lộ trình học', icon: Target, path: studentRoutes.roadmap() },
       { key: 'courses', label: 'Khóa học', icon: BookOpen, path: studentRoutes.courses() },
-      { key: 'schedule', label: 'Lịch học', icon: CalendarDays, path: studentRoutes.schedule() },
     ],
   },
   {
     label: 'Luyện tập',
     items: [
       { key: 'assessments', label: 'Luyện đề', icon: FileText, path: studentRoutes.assessments() },
+      { key: 'schedule', label: 'Lịch học', icon: CalendarDays, path: studentRoutes.schedule() },
       { key: 'chat', label: 'Hỏi Mentor', icon: MailQuestion, path: studentRoutes.chat() },
     ],
   },
@@ -69,8 +68,6 @@ export const studentNavGroups: StudentNavGroup[] = [
 // "Khóa học của tôi"; the placement test is the learner's test entry.
 export function getStudentNavKey(route: StudentRoute | null): StudentNavKey | null {
   switch (route?.name) {
-    case 'dashboard':
-      return 'dashboard'
     case 'roadmap':
       return 'roadmap'
     case 'tutor':

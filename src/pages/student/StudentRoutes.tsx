@@ -9,7 +9,6 @@ import StudentChatPage from './StudentChatPage'
 import StudentAiSolvePage from './StudentAiSolvePage'
 import ChatFeatureGate from '../../components/chat-feature-gate'
 import StudentRoadmapPage from './StudentRoadmapPage'
-import StudentDashboard from './StudentDashboard'
 import MyCourses from './MyCourses'
 import StudentAssessments from './StudentAssessments'
 import LearningProfile from './LearningProfile'
@@ -94,19 +93,6 @@ function StudentRoutes({
     switch (route.name) {
       case 'assessments':
         return <StudentAssessments onOpenQuiz={quizId => navigateQuiz(studentRoutes.quiz(quizId), `${window.location.pathname}${window.location.search}`)} />
-      case 'dashboard':
-        return (
-          <StudentDashboard
-            onOpenLearningProfile={() => navigate(studentRoutes.learningProfile())}
-            onOpenMyCourses={() => navigate(studentRoutes.courses())}
-            onOpenCourse={(courseId) => navigate(studentRoutes.courseStudy(courseId))}
-            onContinueLearning={(courseId, lessonId) =>
-              navigate(
-                lessonId ? studentRoutes.lesson(courseId, lessonId) : studentRoutes.courseStudy(courseId)
-              )
-            }
-          />
-        )
       case 'chat':
         return <ChatFeatureGate><StudentChatPage conversationId={route.conversationId} onSelectConversation={(id) => navigate(studentRoutes.chat(id))} /></ChatFeatureGate>
       case 'schedule':
