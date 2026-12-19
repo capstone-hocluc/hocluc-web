@@ -973,7 +973,7 @@ test('Learning profile builds a child-course roadmap from the placement result a
   await expect(panel.getByRole('button', { name: 'Đã hết lượt làm bài' })).toBeDisabled()
   await expect(panel.getByText('Bài được nộp khi hết giờ, câu chưa làm tính là sai.')).toBeVisible()
   await expect(panel.getByRole('list', { name: 'Kết quả theo môn' })).toContainText('Tiếng Anh · 50% (1/2, ít câu)')
-  const steps = panel.getByRole('list', { name: 'Thứ tự học đề xuất' }).getByRole('listitem')
+  const steps = panel.getByRole('list', { name: 'Lộ trình đề xuất' }).getByRole('listitem')
   await expect(steps).toHaveCount(2)
   await expect(steps.first()).toContainText('Toán học · 30%')
   await expect(steps.first()).toContainText('300.000 ₫')
