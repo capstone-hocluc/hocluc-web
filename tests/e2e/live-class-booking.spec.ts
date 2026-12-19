@@ -115,6 +115,8 @@ test('course live cards show the three join states and no seat booking UI', asyn
       courseId: ROADMAP_IDS.main,
       courseTitle: 'MAIN Lộ trình kiểm thử',
       next: null,
+      phases: [],
+      currentPhaseId: null,
       upcoming: [
         liveClass('scheduled', { status: 'SCHEDULED', joinable: false, joinPrice: 2 }),
         liveClass('paid-live', { ...liveTimes, status: 'LIVE', joinable: true, joinPrice: 2, admitted: false }),

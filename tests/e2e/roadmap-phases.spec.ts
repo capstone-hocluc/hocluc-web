@@ -255,8 +255,6 @@ test('a small course shows each part of its description as its own section', asy
     title: 'Cloze & Đọc hiểu Tiếng Anh',
     price: 490000,
     giftCount: 0,
-    accessMode: 'DAYS_FROM_PURCHASE',
-    accessDays: 180,
     description:
       'Khóa kỹ năng · 14 giờ · Phần 1B Tiếng Anh\n\n' +
       'Khóa dành cho ai\n• Bạn đã học Nền tảng Tiếng Anh\n• Bạn hay sai câu phủ định\n\n' +
