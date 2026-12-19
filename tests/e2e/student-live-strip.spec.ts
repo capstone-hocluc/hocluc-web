@@ -47,8 +47,10 @@ function answer(route: Route, data: unknown) {
 }
 
 interface StripOptions {
-  /** The home strip's source, called again on every refresh so it can change between calls. */
-  home?: () => ConsoleLiveClass[]
+  /** The course's upcoming classes, read again on every refresh so they can change between calls. */
+  classes?: () => ConsoleLiveClass[]
+  /** Every course's classes, as the schedule reads them; the course strip must leave other courses out. */
+  others?: () => ConsoleLiveClass[]
   course?: CourseLiveClasses | null
 }
 
@@ -57,7 +59,7 @@ async function installStrip(page: Page, options: StripOptions = {}) {
   await installRoadmapFixture(page, { studies: { [ROADMAP_IDS.main]: roadmapStudy() } })
   // Registered after the fixture's catch-all, so these win.
   await page.route((url) => url.pathname === '/api/v1/live-classes', (route) =>
-    answer(route, options.home ? options.home() : [])
+    answer(route, options.others ? options.others() : [])
   )
   await page.route('**/api/v1/live-classes/**', (route) => {
     const request = route.request()
@@ -87,7 +89,15 @@ async function installStrip(page: Page, options: StripOptions = {}) {
     return answer(route, null)
   })
   await page.route(`**/api/v1/courses/${ROADMAP_IDS.main}/live-classes`, (route) =>
-    answer(route, options.course ?? { courseId: ROADMAP_IDS.main, courseTitle: 'MAIN Lộ trình kiểm thử', next: null, upcoming: [], past: [], phases: [], currentPhaseId: null })
+    answer(route, options.course ?? {
+      courseId: ROADMAP_IDS.main,
+      courseTitle: 'MAIN Lộ trình kiểm thử',
+      next: null,
+      upcoming: (options.classes ? options.classes() : []).map((item) => item as CourseStudyLiveClass),
+      past: [],
+      phases: [],
+      currentPhaseId: null,
+    })
   )
   return { rooms }
 }
@@ -96,10 +106,10 @@ function strip(page: Page) {
   return page.getByRole('region', { name: 'Đang live và sắp live' })
 }
 
-test('the home strip puts the live class first, with its picture, badge and the upcoming dates', async ({ page }) => {
+test('the course strip puts the live class first, with its picture, badge and the upcoming dates', async ({ page }) => {
   const now = Date.now()
   await installStrip(page, {
-    home: () => [
+    classes: () => [
       stripClass('soon', {
         startTime: new Date(now + 3 * HOUR).toISOString(),
         endTime: new Date(now + 4.5 * HOUR).toISOString(),
@@ -121,7 +131,7 @@ test('the home strip puts the live class first, with its picture, badge and the 
     ],
   })
 
-  await page.goto(studentRoutes.dashboard(), { waitUntil: 'domcontentloaded' })
+  await page.goto(studentRoutes.courseStudy(ROADMAP_IDS.main), { waitUntil: 'domcontentloaded' })
   const cards = strip(page).locator('article')
   await expect(cards).toHaveCount(3)
   await expect(cards.nth(0).locator('h3')).toHaveText('Buổi on-air')
@@ -142,18 +152,18 @@ test('the home strip puts the live class first, with its picture, badge and the 
 
 test('a class without a picture shows the teacher initials', async ({ page }) => {
   await installStrip(page, {
-    home: () => [stripClass('no-photo', { teacherName: 'Lê Minh Anh', teacherAvatarUrl: null })],
+    classes: () => [stripClass('no-photo', { teacherName: 'Lê Minh Anh', teacherAvatarUrl: null })],
   })
 
-  await page.goto(studentRoutes.dashboard(), { waitUntil: 'domcontentloaded' })
+  await page.goto(studentRoutes.courseStudy(ROADMAP_IDS.main), { waitUntil: 'domcontentloaded' })
   const card = strip(page).locator('article')
   await expect(card.getByRole('img')).toHaveCount(0)
   await expect(card.getByText('LA', { exact: true })).toBeVisible()
 })
 
-test('without a class the home page renders no strip at all', async ({ page }) => {
+test('without a class the course page renders no strip at all', async ({ page }) => {
   await installStrip(page, {
-    home: () => [
+    classes: () => [
       stripClass('finished', { status: 'COMPLETED', startTime: new Date(Date.now() - 3 * DAY).toISOString(), endTime: new Date(Date.now() - 3 * DAY + HOUR).toISOString() }),
       stripClass('cancelled', { status: 'CANCELLED' }),
       stripClass('far', { startTime: new Date(Date.now() + 30 * DAY).toISOString(), endTime: new Date(Date.now() + 30 * DAY + HOUR).toISOString() }),
@@ -161,15 +171,15 @@ test('without a class the home page renders no strip at all', async ({ page }) =
     ],
   })
 
-  await page.goto(studentRoutes.dashboard(), { waitUntil: 'domcontentloaded' })
-  await expect(page.getByRole('heading', { name: 'Mỗi ngày học, một bước tiến.' })).toBeVisible()
+  await page.goto(studentRoutes.courseStudy(ROADMAP_IDS.main), { waitUntil: 'domcontentloaded' })
+  await expect(page.getByRole('tablist', { name: 'Nội dung khóa học' })).toBeVisible()
   await expect(strip(page)).toHaveCount(0)
   await expect(page.getByRole('status', { name: 'Đang tải lớp học trực tuyến' })).toHaveCount(0)
 })
 
 test('the course page shows only that course, above the tabs', async ({ page }) => {
   await installStrip(page, {
-    home: () => [stripClass('other-course', { title: 'Buổi ngoài khóa' })],
+    others: () => [stripClass('other-course', { title: 'Buổi ngoài khóa' })],
     course: {
       courseId: ROADMAP_IDS.main,
       courseTitle: 'MAIN Lộ trình kiểm thử',
@@ -218,7 +228,7 @@ test('a scheduled class turns live on the minute refresh', async ({ page }) => {
   let onAir = false
   await page.clock.install()
   await installStrip(page, {
-    home: () => {
+    classes: () => {
       calls += 1
       return [
         stripClass('starting', {
@@ -233,7 +243,7 @@ test('a scheduled class turns live on the minute refresh', async ({ page }) => {
     },
   })
 
-  await page.goto(studentRoutes.dashboard(), { waitUntil: 'domcontentloaded' })
+  await page.goto(studentRoutes.courseStudy(ROADMAP_IDS.main), { waitUntil: 'domcontentloaded' })
   await expect(strip(page).getByText('Sắp live')).toBeVisible()
   await expect(strip(page).getByText('Đang live')).toHaveCount(0)
 
@@ -246,7 +256,7 @@ test('a scheduled class turns live on the minute refresh', async ({ page }) => {
 
 test('the strip actions answer: a live card opens the room, a scheduled card offers its seat', async ({ page }) => {
   const { rooms } = await installStrip(page, {
-    home: () => [
+    classes: () => [
       stripClass('book-me', {
         startTime: new Date(Date.now() + 2 * DAY).toISOString(),
         endTime: new Date(Date.now() + 2 * DAY + 90 * MINUTE).toISOString(),
@@ -261,7 +271,7 @@ test('the strip actions answer: a live card opens the room, a scheduled card off
     ],
   })
 
-  await page.goto(studentRoutes.dashboard(), { waitUntil: 'domcontentloaded' })
+  await page.goto(studentRoutes.courseStudy(ROADMAP_IDS.main), { waitUntil: 'domcontentloaded' })
   const cards = strip(page).locator('article')
   await expect(cards).toHaveCount(2)
 
@@ -272,5 +282,6 @@ test('the strip actions answer: a live card opens the room, a scheduled card off
   await expect(page.getByRole('alertdialog')).toHaveCount(0)
 
   await cards.nth(0).getByRole('button', { name: /Vào lớp|Tham gia/ }).click()
-  await expect.poll(() => rooms).toContain('on-air')
+  // Entering the room reloads the whole app, which the dev server can take longer than the default wait to serve.
+  await expect.poll(() => rooms, { timeout: 15_000 }).toContain('on-air')
 })
