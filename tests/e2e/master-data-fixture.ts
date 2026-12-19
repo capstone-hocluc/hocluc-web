@@ -29,11 +29,12 @@ export const report = (
   sheetRowCounts: { Domains: 2 },
 })
 
-const version = (status: MasterDataVersion['status']): MasterDataVersion => ({
-  id: 'v-1',
+/** The version at `index` of the list: v-1 is 1.0, v-2 is 1.1. */
+const version = (status: MasterDataVersion['status'], index = 0): MasterDataVersion => ({
+  id: `v-${index + 1}`,
   categoryId: 'category-1',
   categoryName: 'Toán',
-  version: '1.0',
+  version: `1.${index}`,
   codePrefix: 'MA',
   status,
   importedAt: '2026-10-20T08:00:00Z',
@@ -69,7 +70,7 @@ const SEGMENT_KEYS: Record<string, keyof MasterDataContent> = {
 /** Subject, draft version and validation endpoints behind the master data screen, for browser tests. */
 export async function installMasterData(page: Page, options: MasterDataOptions = {}) {
   const state = await installQuizFixture(page, options.role ?? 'STAFF')
-  let versions = (options.versions ?? ['DRAFT']).map(version)
+  let versions = (options.versions ?? ['DRAFT']).map((status, index) => version(status, index))
   const answers = [...(options.validations ?? [report()])]
   const calls: string[] = []
   const validationRequests: string[] = []

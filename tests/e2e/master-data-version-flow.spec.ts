@@ -109,3 +109,99 @@ test('closing the draft dialog opens no form', async ({ page }) => {
   expect(state.unmatched).toEqual([])
   expect(state.pageErrors).toEqual([])
 })
+
+test('editing from the detail pop-up of the version in use goes through a draft, and closing the draft dialog brings the pop-up back', async ({
+  page,
+}) => {
+  const { state, calls } = await installMasterData(page, {
+    versions: ['ACTIVE'],
+    content: { 'v-1': { domains: [domain('d-active')] }, 'v-2': { domains: [domain('d-draft')] } },
+  })
+  // The pop-up lists the chapters that use the domain.
+  await page.route(
+    (url) => url.pathname === '/api/v1/admin/chapters/by-domain',
+    (route) => route.fulfill({ json: { success: true, status: 200, data: [] } })
+  )
+  await page.goto('/console/staff/taxonomy')
+  await page.getByRole('tab', { name: 'Domain', exact: true }).click()
+  await page.getByRole('row', { name: /MA\.D01/ }).getByText('Đại số').click()
+
+  const detail = page.getByRole('dialog', { name: 'Domain' })
+  const clone = page.getByRole('dialog', { name: 'Tạo bản nháp từ v1.0' })
+  await detail.getByRole('button', { name: 'Sửa', exact: true }).click()
+  await expect(clone).toBeVisible()
+  await clone.getByRole('button', { name: 'Hủy' }).click()
+  await expect(clone).toBeHidden()
+  await expect(detail).toBeVisible()
+
+  await detail.getByRole('button', { name: 'Sửa', exact: true }).click()
+  await clone.getByRole('button', { name: 'Tạo bản nháp' }).click()
+  const editor = page.getByRole('dialog', { name: 'Sửa domain' })
+  await expect(editor.getByRole('textbox', { name: 'Tên domain' })).toHaveValue('Đại số')
+  await editor.getByRole('button', { name: 'Lưu thay đổi' }).click()
+  await expect(editor).toBeHidden()
+
+  expect(calls).toContain('PUT /api/v1/admin/master-data/versions/v-2/domains/d-draft')
+  expect(calls.some((call) => call.startsWith('PUT') && call.includes('/v-1/'))).toBe(false)
+  expect(state.unmatched).toEqual([])
+  expect(state.pageErrors).toEqual([])
+})
+
+test('editing a row of the version in use can continue an existing draft', async ({ page }) => {
+  const { state, calls } = await installMasterData(page, {
+    versions: ['ACTIVE', 'DRAFT'],
+    content: { 'v-1': { domains: [domain('d-active')] }, 'v-2': { domains: [domain('d-draft')] } },
+  })
+  await page.goto('/console/staff/taxonomy')
+  await page.getByRole('tab', { name: 'Domain', exact: true }).click()
+  await page.getByRole('row', { name: /MA\.D01/ }).getByRole('button', { name: 'Sửa' }).click()
+
+  const clone = page.getByRole('dialog', { name: 'Tạo bản nháp từ v1.0' })
+  await clone.getByRole('button', { name: 'Sửa tiếp v1.1' }).click()
+
+  const editor = page.getByRole('dialog', { name: 'Sửa domain' })
+  await expect(editor.getByRole('textbox', { name: 'Tên domain' })).toHaveValue('Đại số')
+  await editor.getByRole('button', { name: 'Lưu thay đổi' }).click()
+  await expect(editor).toBeHidden()
+
+  expect(calls.some((call) => call.includes('/clone'))).toBe(false)
+  expect(calls).toContain('PUT /api/v1/admin/master-data/versions/v-2/domains/d-draft')
+  expect(state.unmatched).toEqual([])
+  expect(state.pageErrors).toEqual([])
+})
+
+test('deleting from the detail pop-up of the version in use deletes only the draft record', async ({
+  page,
+}) => {
+  const { state, calls } = await installMasterData(page, {
+    versions: ['ACTIVE'],
+    content: { 'v-1': { domains: [domain('d-active')] }, 'v-2': { domains: [domain('d-draft')] } },
+  })
+  await page.route(
+    (url) => url.pathname === '/api/v1/admin/chapters/by-domain',
+    (route) => route.fulfill({ json: { success: true, status: 200, data: [] } })
+  )
+  await page.goto('/console/staff/taxonomy')
+  await page.getByRole('tab', { name: 'Domain', exact: true }).click()
+  await page.getByRole('row', { name: /MA\.D01/ }).getByText('Đại số').click()
+
+  const detail = page.getByRole('dialog', { name: 'Domain', exact: true })
+  const clone = page.getByRole('dialog', { name: 'Tạo bản nháp từ v1.0' })
+  await detail.getByRole('button', { name: 'Xóa', exact: true }).click()
+  await expect(clone).toBeVisible()
+  await clone.getByRole('button', { name: 'Hủy' }).click()
+  await expect(detail).toBeVisible()
+
+  await detail.getByRole('button', { name: 'Xóa', exact: true }).click()
+  await clone.getByRole('button', { name: 'Tạo bản nháp' }).click()
+  const confirmation = page.getByRole('dialog', { name: 'Xóa domain "Đại số"?' })
+  await expect(confirmation).toBeVisible()
+  await confirmation.getByRole('button', { name: 'Xóa', exact: true }).click()
+  await expect(confirmation).toBeHidden()
+  await expect(detail).toBeHidden()
+
+  expect(calls).toContain('DELETE /api/v1/admin/master-data/versions/v-2/domains/d-draft')
+  expect(calls.some((call) => call.startsWith('DELETE') && call.includes('/v-1/'))).toBe(false)
+  expect(state.unmatched).toEqual([])
+  expect(state.pageErrors).toEqual([])
+})
