@@ -390,28 +390,39 @@ export default function MasterDataManagement({
     onReady: openOnDraft,
   })
   const activeEditable = !viewOnly && version?.status === 'ACTIVE'
-  const actions =
+  // onDelete says whether anything opened or was queued, so the detail pop-up steps aside only then.
+  const actions:
+    | { onEdit: (target: EditTarget) => void; onDelete: (target: DeleteTarget) => boolean }
+    | undefined =
     !reader && isDraft
-      ? { onEdit: setEditing, onDelete: setDeleting }
+      ? {
+          onEdit: setEditing,
+          onDelete: (target) => {
+            setDeleting(target)
+            return true
+          },
+        }
       : activeEditable && shownContent
         ? {
-            onEdit: (target: EditTarget) => draftAction.queue(editAction(target)),
-            onDelete: (target: DeleteTarget) => {
+            onEdit: (target) => draftAction.queue(editAction(target)),
+            onDelete: (target) => {
               const action = deleteAction(target, shownContent)
               if (action) draftAction.queue(action)
+              return !!action
             },
           }
         : undefined
+  const park = () => {
+    setParked(stack)
+    setStack([])
+  }
   const sheetActions = actions && {
     onEdit: (target: EditTarget) => {
-      setParked(stack)
-      setStack([])
-      setEditing(target)
+      park()
+      actions.onEdit(target)
     },
     onDelete: (target: DeleteTarget) => {
-      setParked(stack)
-      setStack([])
-      setDeleting(target)
+      if (actions.onDelete(target)) park()
     },
   }
   const hasData = viewOnly ? !!categoryId : versionList.length > 0
