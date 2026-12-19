@@ -56,6 +56,8 @@ interface MasterDataOptions {
   categories?: { id: string; name: string; parentId?: string }[]
   /** The rows of each version, by version id; a table left out is empty. */
   content?: Record<string, Partial<MasterDataContent>>
+  /** Content returned by the active endpoints, including a parent subject's combined view. */
+  activeContent?: Partial<MasterDataContent>
 }
 
 const SEGMENT_KEYS: Record<string, keyof MasterDataContent> = {
@@ -86,7 +88,10 @@ export async function installMasterData(page: Page, options: MasterDataOptions =
 
     if (path === '/api/v1/master-data/categories')
       return ok([{ categoryId: 'category-1', categoryName: 'Toán', codePrefix: 'MA', versionId: 'v-1', version: '1.0' }])
-    if (path.startsWith('/api/v1/master-data/')) return ok([])
+    if (path.startsWith('/api/v1/master-data/')) {
+      const key = SEGMENT_KEYS[path.split('/').at(-1)!]
+      return ok(options.activeContent?.[key] ?? [])
+    }
 
     if (path.endsWith('/validation')) {
       validationRequests.push(path)
