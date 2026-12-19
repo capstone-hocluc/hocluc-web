@@ -26,9 +26,15 @@ export function usePackOffers(): RewardOffer[] {
 export function packBonus(pack: CreditPack, offers: RewardOffer[]): number {
   return offers
     .filter((offer) => offer.minOrderAmount === null || pack.price >= offer.minOrderAmount)
-    .reduce((sum, offer) => {
-      if (offer.calculation === 'PERCENT_OF_PACK') return sum + Math.floor((pack.credits * offer.amount) / 100)
-      if (offer.calculation === 'FIXED') return sum + offer.amount
-      return sum
-    }, 0)
+    .map((offer) => {
+      const bonus =
+        offer.calculation === 'PERCENT_OF_PACK'
+          ? Math.floor((pack.credits * offer.amount) / 100)
+          : offer.calculation === 'FIXED'
+            ? offer.amount
+            : 0
+      // A campaign whose budget cannot pay the whole bonus pays none of it, so it is not promised.
+      return offer.remainingBudget !== null && bonus > offer.remainingBudget ? 0 : bonus
+    })
+    .reduce((sum, bonus) => sum + bonus, 0)
 }

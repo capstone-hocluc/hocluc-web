@@ -138,10 +138,11 @@ async function install(page: Page, role = 'STUDENT') {
       return answer({ current: 5, longest: 9, doneToday: true, freezesAvailable: 2, maxFreezes: 2, freezePrice: 10,
         today: '2026-11-05', days: [] })
     }
-    // A pack offer of 20% from 50.000đ: only the larger packs earn it.
+    // A pack offer of 20% from 50.000đ with 40 Star of budget left: the 120 Star pack earns it, the 300 Star pack
+    // (60 Star) is more than the budget can pay.
     if (path === '/api/v1/rewards/pack-offers')
       return answer([{ id: 'r2', name: 'Mua gói tặng thêm', trigger: 'CREDIT_PACK_PURCHASED', calculation: 'PERCENT_OF_PACK',
-        amount: 20, perVnd: null, minOrderAmount: 50000, endsAt: null }])
+        amount: 20, perVnd: null, minOrderAmount: 50000, remainingBudget: 40, endsAt: null }])
     const campaign = { id: 'r1', name: 'Mua khóa đầu tiên', trigger: 'COURSE_PURCHASED', calculation: 'FIXED', amount: 50,
       perVnd: null, firstPurchaseOnly: true, oncePerStudent: true, minOrderAmount: null, budget: 5000, grantedTotal: 350,
       grantedCount: 7, validDays: 90, startsAt: null, endsAt: null, active: true, running: true, createdAt: stamp }
@@ -182,10 +183,9 @@ test('wallet shows the balance, the packs and the history, and a pack opens its 
   await expect(page.getByText('Tạm giữ · Hỏi mentor')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Xem thêm' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: '99.000đ' })).toBeVisible()
-  // 20% of the 120 and 300 Star packs; the 49.000đ pack is under the offer's minimum.
+  // 20% of the 120 Star pack; the 49.000đ pack is under the minimum and the 300 Star pack over the budget left.
   await expect(page.getByText('+24 Star tặng thêm')).toBeVisible()
-  await expect(page.getByText('+60 Star tặng thêm')).toBeVisible()
-  await expect(page.getByText(/Star tặng thêm/)).toHaveCount(2)
+  await expect(page.getByText(/Star tặng thêm/)).toHaveCount(1)
   await page.screenshot({ path: 'test-results/credits-wallet.png', fullPage: true })
 
   await page.getByRole('button', { name: '99.000đ' }).click()

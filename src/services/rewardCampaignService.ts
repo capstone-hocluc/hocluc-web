@@ -53,6 +53,8 @@ export interface RewardOffer {
   amount: number
   perVnd: number | null
   minOrderAmount: number | null
+  /** Stars the campaign can still grant; null when it has no budget. */
+  remainingBudget: number | null
   endsAt: string | null
 }
 
