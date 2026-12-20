@@ -25,7 +25,7 @@ export function creditColumns(s: ReturnType<typeof useCreditSettings>): ColumnDe
         return (
           <span className="text-text-secondary">
             {f.key === 'milestones'
-              ? 'Ngày: 1 – 3650; Star: 0 – 1000000'
+              ? 'Ngày: 1 – 3650. Star: 0 – 1000000'
               : `${f.min ?? 0} – ${f.max}`}
           </span>
         )

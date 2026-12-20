@@ -313,7 +313,7 @@ export const domains: Domain[] = [
         level: 'Kỹ năng',
         hours: 16,
         summary:
-          'Đọc văn học, nghị luận và văn bản thông tin; ý chính, chi tiết, quy chiếu, suy luận, thái độ, giọng điệu và bằng chứng.',
+          'Đọc văn học, nghị luận và văn bản thông tin. Ý chính, chi tiết, quy chiếu, suy luận, thái độ, giọng điệu và bằng chứng.',
       },
       {
         code: 'TV03',
@@ -465,7 +465,7 @@ export const practiceOperations: PracticeOperation[] = [
     hours: 12,
     title: 'Phân tích lỗi & Khắc phục điểm yếu',
     summary:
-      'Phân loại lỗi kiến thức, kỹ năng, thời gian và bất cẩn; liên kết lỗi với bài học, bài luyện và lịch ôn giãn cách.',
+      'Phân loại lỗi kiến thức, kỹ năng, thời gian và bất cẩn. Liên kết lỗi với bài học, bài luyện và lịch ôn giãn cách.',
   },
   {
     id: 'SP00',
@@ -550,12 +550,12 @@ export const faq = {
     {
       question: 'Bài đánh giá đầu vào có mất phí không?',
       answer:
-        'Không. Bài đánh giá đầu vào của Hocluc miễn phí; bạn chỉ cần đăng nhập để làm bài và xem lộ trình gợi ý.',
+        'Không. Bài đánh giá đầu vào của Hocluc miễn phí. Bạn chỉ cần đăng nhập để làm bài và xem lộ trình gợi ý.',
     },
     {
       question: 'Chưa mua khóa học thì bạn xem được những gì?',
       answer:
-        'Bạn vẫn xem được danh mục, thông tin chi tiết và các bài học mở xem trước. Lộ trình gợi ý có thể gồm cả khóa học bạn chưa mua; muốn học toàn bộ nội dung, bạn cần sở hữu khóa học đó.',
+        'Bạn vẫn xem được danh mục, thông tin chi tiết và các bài học mở xem trước. Lộ trình gợi ý có thể gồm cả khóa học bạn chưa mua. Muốn học toàn bộ nội dung, bạn cần sở hữu khóa học đó.',
     },
     {
       question: 'Kết quả đánh giá có phải điểm thi ĐGNL chính thức không?',

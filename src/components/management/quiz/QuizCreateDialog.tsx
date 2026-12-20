@@ -59,7 +59,7 @@ export default function QuizCreateDialog({ onClose, onCreated }: {
     } catch (createError) {
       if (isAmbiguousCreateFailure(createError)) {
         setAmbiguous(true)
-        setError('Máy chủ có thể đã tạo bài kiểm tra nhưng phản hồi bị gián đoạn. Đừng tạo lại; hãy đóng hộp thoại và kiểm tra danh sách trước.')
+        setError('Máy chủ có thể đã tạo bài kiểm tra nhưng phản hồi bị gián đoạn. Đừng tạo lại. Hãy đóng hộp thoại và kiểm tra danh sách trước.')
         return
       }
       const validation = createError instanceof ApiError ? mapTeacherQuizValidationErrors(createError.errors ?? {}) : { fields: {}, unmapped: [] }

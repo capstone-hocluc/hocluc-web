@@ -62,8 +62,8 @@ export function validateExamSettings(settings: ExamSettings, placement: boolean,
     new Date(settings.availableUntil).getTime() <= new Date(settings.availableFrom).getTime()) {
     return 'Thời hạn làm bài phải sau thời điểm bắt đầu.'
   }
-  if (saved?.availableFrom && !settings.availableFrom) return 'API hiện tại không hỗ trợ xóa thời điểm bắt đầu đã lưu; hãy chọn thời điểm mới.'
-  if (saved?.availableUntil && !settings.availableUntil) return 'API hiện tại không hỗ trợ xóa hạn làm bài đã lưu; hãy chọn hạn mới.'
+  if (saved?.availableFrom && !settings.availableFrom) return 'API hiện tại không hỗ trợ xóa thời điểm bắt đầu đã lưu. Hãy chọn thời điểm mới.'
+  if (saved?.availableUntil && !settings.availableUntil) return 'API hiện tại không hỗ trợ xóa hạn làm bài đã lưu. Hãy chọn hạn mới.'
   return ''
 }
 

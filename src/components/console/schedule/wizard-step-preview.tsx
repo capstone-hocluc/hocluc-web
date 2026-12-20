@@ -229,7 +229,7 @@ export default function WizardStepPreview({
       </div>
 
       {hasAttention && (
-        <Notice tone="warning">Buổi ngoài giờ rảnh vẫn tạo được; giảng viên sẽ thấy cảnh báo trên lịch của mình</Notice>
+        <Notice tone="warning">Buổi ngoài giờ rảnh vẫn tạo được. Giảng viên sẽ thấy cảnh báo trên lịch của mình</Notice>
       )}
     </div>
   )

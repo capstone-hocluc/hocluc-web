@@ -105,7 +105,7 @@ export default function CourseLabelEditorDialog({ label, onClose, onSaved }: Pro
           Đang dùng
         </Checkbox>
         {!active && (
-          <p className="text-sm text-text-secondary">Khóa đã có loại này vẫn giữ nó; khóa mới không chọn được.</p>
+          <p className="text-sm text-text-secondary">Khóa đã có loại này vẫn giữ nó. Khóa mới không chọn được.</p>
         )}
       </fieldset>
     </ConsoleDialog>

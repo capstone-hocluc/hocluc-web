@@ -130,7 +130,7 @@ function AttemptWorkspace({ session, questions, sections, groups, title = 'Bài 
           {unanswered > 0 ? <>, còn <strong>{unanswered} câu chưa làm</strong>.</> : '.'}
         </span>
         <span className="mt-2 block">{attempt.deadlineAt
-          ? 'Bài chưa nộp và đồng hồ vẫn chạy khi bạn rời đi. Đáp án đã chọn được giữ lại; hết giờ hệ thống sẽ tự nộp bài.'
+          ? 'Bài chưa nộp và đồng hồ vẫn chạy khi bạn rời đi. Đáp án đã chọn được giữ lại. Hết giờ hệ thống sẽ tự nộp bài.'
           : 'Bài chưa nộp. Đáp án đã chọn được giữ lại để bạn quay lại làm tiếp.'}</span>
       </>}
       cancelLabel="Tiếp tục làm bài" confirmLabel="Rời đi" variant="danger"

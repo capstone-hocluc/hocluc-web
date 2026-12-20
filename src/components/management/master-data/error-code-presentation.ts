@@ -6,7 +6,7 @@ type ErrorCodeCopy = { name?: string; diagnostic: string; support: string }
 const COPY: Record<string, ErrorCodeCopy> = {
   'TV.E.LEX': {
     diagnostic: 'Chọn nghĩa đúng trong từ điển nhưng không khớp với ngữ cảnh của đoạn văn.',
-    support: 'Dựa vào các câu xung quanh để xác định nghĩa; luyện nhận diện từ theo ngữ cảnh.',
+    support: 'Dựa vào các câu xung quanh để xác định nghĩa. Luyện nhận diện từ theo ngữ cảnh.',
   },
   'TV.E.GRA': {
     diagnostic: 'Thường sai khi phân tích thành phần câu, quan hệ từ hoặc cấu trúc gây mơ hồ.',
@@ -18,7 +18,7 @@ const COPY: Record<string, ErrorCodeCopy> = {
   },
   'TV.E.INF': {
     diagnostic: 'Chọn kết luận nghe hợp lý nhưng đoạn văn không cung cấp đủ bằng chứng.',
-    support: 'Đối chiếu từng lựa chọn với câu bằng chứng; tránh suy diễn vượt quá nội dung bài.',
+    support: 'Đối chiếu từng lựa chọn với câu bằng chứng. Tránh suy diễn vượt quá nội dung bài.',
   },
   'TV.E.ARG': {
     diagnostic: 'Chưa xác định đúng luận điểm, lý do và dẫn chứng trong đoạn lập luận.',
@@ -90,7 +90,7 @@ const COPY: Record<string, ErrorCodeCopy> = {
   },
   'MA.E.CALC': {
     diagnostic: 'Nhập sai biểu thức, chọn sai chế độ máy tính hoặc chưa kiểm tra nghiệm.',
-    support: 'Kiểm tra chế độ và dữ liệu nhập; đối chiếu kết quả bằng ước lượng hoặc cách khác.',
+    support: 'Kiểm tra chế độ và dữ liệu nhập. Đối chiếu kết quả bằng ước lượng hoặc cách khác.',
   },
   'MA.E.METHOD': {
     diagnostic: 'Chọn cách giải dài khiến thời gian làm bài vượt đáng kể.',
@@ -167,7 +167,7 @@ const COPY: Record<string, ErrorCodeCopy> = {
   'SR.E.TIME': {
     name: 'Đọc đoạn khoa học từ đầu đến cuối quá lâu',
     diagnostic: 'Mất nhiều thời gian đọc lại phần mô tả thí nghiệm hoặc đoạn khoa học.',
-    support: 'Xem hình, bảng và thiết kế thí nghiệm trước; sau đó đọc theo câu hỏi.',
+    support: 'Xem hình, bảng và thiết kế thí nghiệm trước. Sau đó đọc theo câu hỏi.',
   },
   'SR.E.GEN': {
     name: 'Lỗi suy luận khoa học chung',

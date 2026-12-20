@@ -122,7 +122,7 @@ export default function QuizScreen({ navigation, onAction, startCreating = false
                           onEditorChange(copy.id)
                           return copy
                         }),
-                        'Đã tạo bản nháp để chỉnh sửa; quiz gốc chưa bị thay đổi.'
+                        'Đã tạo bản nháp để chỉnh sửa. Quiz gốc chưa bị thay đổi.'
                       )
                     }}
                   />

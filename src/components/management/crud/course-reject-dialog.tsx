@@ -62,7 +62,7 @@ export default function CourseRejectDialog({
             value={note}
             onChange={(event) => setNote(event.target.value)}
             className={textareaControlClass}
-            placeholder="Ví dụ: Chương 2 thiếu bài học đã xuất bản; học phí chưa đúng bảng giá."
+            placeholder="Ví dụ: Chương 2 thiếu bài học đã xuất bản. Học phí chưa đúng bảng giá."
           />
         </Field>
       </fieldset>
