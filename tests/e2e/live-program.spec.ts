@@ -265,6 +265,8 @@ async function pick(page: Page, trigger: string, option: string) {
   const button = panel(page).getByRole('button', { name: new RegExp(`${trigger}$`) })
   // Under load a click can land while the previous list is still closing, so confirm the value took.
   for (let attempt = 0; attempt < 3; attempt += 1) {
+    // A list still closing from the last choice would offer the same option twice, so wait until none is open.
+    await expect(page.locator('[data-hocluc-select-menu]')).toHaveCount(0)
     await button.click()
     await page.getByRole('option', { name: option, exact: true }).click()
     if ((await button.textContent())?.includes(option)) return
