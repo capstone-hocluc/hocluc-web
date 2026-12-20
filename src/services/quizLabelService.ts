@@ -11,7 +11,30 @@ export interface QuizQuestionLabel {
   counts: boolean
 }
 
+export interface QuizAreaChoice {
+  id: string
+  name: string
+}
+
+/** The area a placement-exam question counts under: its top-level subject. */
+export interface QuizQuestionArea {
+  questionId: string
+  areaId: string | null
+  areaName: string | null
+  /** AUTO: the AI chose it (or, with no area, was unsure); MANUAL: a person; null: the question came with its subject. */
+  source: 'AUTO' | 'MANUAL' | null
+  /** False while the AI has still to look at the question. */
+  checked: boolean
+}
+
+export interface QuizAreas {
+  choices: QuizAreaChoice[]
+  questions: QuizQuestionArea[]
+}
+
 export interface QuizLabels {
+  /** Only a placement exam has areas. */
+  areas?: QuizAreas | null
   labels: QuizQuestionLabel[]
   patterns: { code: string; name: string; subject: string }[]
   status: 'PENDING' | 'RUNNING' | 'DONE' | 'FAILED' | 'CANCELLED' | null
@@ -36,5 +59,12 @@ export function setQuestionLabel(quizId: string, questionId: string, patternCode
   return requireData<QuizQuestionLabel>(`${path(quizId)}/${questionId}`, 'Không thể lưu nhãn kỹ năng.', {
     method: 'PUT',
     body: { patternCode },
+  })
+}
+
+export function setQuestionArea(quizId: string, questionId: string, areaId: string) {
+  return requireData<QuizQuestionArea>(`${path(quizId)}/${questionId}/area`, 'Không thể lưu lĩnh vực.', {
+    method: 'PUT',
+    body: { areaId },
   })
 }
