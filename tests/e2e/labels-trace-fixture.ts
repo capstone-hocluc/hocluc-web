@@ -552,6 +552,9 @@ export async function installLabelsTrace(page: Page, options: Options = {}) {
       ])
     }
 
+    // The course kinds the course screens offer; these tests never pick one.
+    if (path === '/api/v1/course-labels' && method === 'GET') return ok([])
+
     if (path === '/api/v1/admin/courses' && method === 'GET') {
       own()
       if (url.searchParams.get('reviewState') === 'PENDING') return ok(pageOf([], 0))
