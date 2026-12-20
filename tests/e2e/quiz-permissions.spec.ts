@@ -892,7 +892,7 @@ test('a picture and a table on a sheet that takes typing stay as they are', asyn
   expect(state.pageErrors).toEqual([])
 })
 
-test('a shared passage keeps its table, its bold words and its picture through the sheet saves', async ({ page }) => {
+test('a shared passage keeps its lead, table, bold words and picture through the sheet saves', async ({ page }) => {
   test.setTimeout(60_000)
   const state = await installQuizFixture(page, 'STAFF')
   const picture = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='
@@ -906,12 +906,13 @@ test('a shared passage keeps its table, its bold words and its picture through t
   await expect(sheet.locator('td', { hasText: /^3$/ })).toBeVisible()
   await expect(sheet.locator('strong', { hasText: 'Chú ý' })).toBeVisible()
   await expect(sheet.locator('img')).toHaveCount(1)
+  await expect(sheet.getByText('Dựa vào thông tin dưới đây để trả lời câu 1', { exact: true })).toBeVisible()
   // The passage goes back as the sheet shows it: a table with its rule, the bold words bold, and no words for its picture.
+  // The lead printed for a passage without one is not stored as its lead.
   await expect.poll(() => sheetSaves(state, QUIZ_IDS.exam).length).toBe(1)
-  expect(sheetSaves(state, QUIZ_IDS.exam)[0].body.groups).toMatchObject([
-    { id: 'group-1', passage: 'Đọc bảng sau\n| a | b |\n| --- | --- |\n| 3 | 4 |\n<b>Chú ý</b> đơn vị' },
-  ])
-  expect(state.groups).toMatchObject([{ id: 'group-1', imageUrl: picture, questionIds: [QUIZ_IDS.question] }])
+  const [sent] = sheetSaves(state, QUIZ_IDS.exam)[0].body.groups as Array<Record<string, unknown>>
+  expect(sent).toEqual({ id: 'group-1', passage: 'Đọc bảng sau\n| a | b |\n| --- | --- |\n| 3 | 4 |\n<b>Chú ý</b> đơn vị' })
+  expect(state.groups).toMatchObject([{ id: 'group-1', instruction: null, imageUrl: picture, questionIds: [QUIZ_IDS.question] }])
   expect(state.questions[0].groupId).toBe('group-1')
   expect(state.unmatched).toEqual([])
   expect(state.pageErrors).toEqual([])

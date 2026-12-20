@@ -10,7 +10,7 @@ import type {
   TeacherQuizSectionSpec,
 } from '../../../../services/teacherQuizService'
 import { blockText } from '../../exam-doc/doc-snapshot'
-import { END_LINE, QUESTION_LINE, TAIL_HEADING } from '../../exam-doc/exam-lines'
+import { DEFAULT_LEAD, END_LINE, QUESTION_LINE, TAIL_HEADING } from '../../exam-doc/exam-lines'
 import { OPTION_LINE } from '../../exam-doc/nodes/answer-marks'
 import { pipeTablePieces, pipeTableText } from '../../../ui/pipe-tables'
 import { runText } from '../paper/sheet-words'
@@ -170,6 +170,7 @@ export function readQuizSheet(doc: ProseMirrorNode, saved: TeacherQuizEditor): R
   doc.forEach((node, pos) => blocks.push({ node, pos }))
   const known = new Map(saved.questions.map((question) => [question.id, question]))
   const knownGroups = new Set(saved.groups.map((group) => group.id))
+  const savedLeads = new Map(saved.groups.map((group) => [group.id, group.instruction?.trim() ?? '']))
   const parentOf = new Map<string, { id: string; title: string } | null>()
   // The sheet writes a part's heading only: its subject and suggested minutes go back as saved, or the save clears them.
   const unwritten = new Map<string, Pick<TeacherQuizSectionSpec, 'categoryId' | 'suggestedMinutes'>>()
@@ -422,7 +423,9 @@ export function readQuizSheet(doc: ProseMirrorNode, saved: TeacherQuizEditor): R
       questions,
       groups: groups.filter((item) => item.members > 0).map((item) => ({
         ...(isKey(item.ref) ? { key: item.ref } : { id: item.ref }),
-        instruction: item.instruction,
+        // A passage without a lead of its own is shown one naming its questions as they are numbered then; the lead the
+        // sheet printed for it goes back as none, not as words that keep today's numbers.
+        ...(DEFAULT_LEAD.test(item.instruction) && !savedLeads.get(item.ref) ? {} : { instruction: item.instruction }),
         passage: item.passage.join('\n'),
       })),
       sections,
