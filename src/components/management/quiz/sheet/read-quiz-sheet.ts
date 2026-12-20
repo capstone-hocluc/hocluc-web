@@ -6,11 +6,13 @@ import type {
   TeacherQuestionType,
   TeacherQuizEditor,
   TeacherQuizQuestion,
+  TeacherQuizSection,
   TeacherQuizSectionSpec,
 } from '../../../../services/teacherQuizService'
 import { blockText } from '../../exam-doc/doc-snapshot'
 import { END_LINE, QUESTION_LINE, TAIL_HEADING } from '../../exam-doc/exam-lines'
 import { OPTION_LINE } from '../../exam-doc/nodes/answer-marks'
+import { pipeTablePieces, pipeTableText } from '../../../ui/pipe-tables'
 import { runText } from '../paper/sheet-words'
 
 /*
@@ -122,9 +124,35 @@ function typeOf(options: ReadQuestion['options'], saved: TeacherQuizQuestion | n
   return saved && !CHOICE.has(saved.questionType) ? saved.questionType : 'LONG_ANSWER'
 }
 
+/**
+ * A block as the text a question or passage stores, the way the sheet was written from it: a paragraph with its marks
+ * and formulas, a table as a Markdown pipe table with its `|---|` rule (without it the rows read back as plain lines).
+ */
+function storedText(node: ProseMirrorNode): string {
+  if (node.type.name === 'paragraph') return runText(node)
+  if (node.type.name !== 'table') return blockText(node)
+  const rows: string[][] = []
+  node.forEach((row) => {
+    const cells: string[] = []
+    row.forEach((cell) => {
+      const lines: string[] = []
+      cell.forEach((block) => lines.push(storedText(block)))
+      cells.push(lines.join(' ').replace(/\n/g, ' ').trim())
+    })
+    rows.push(cells)
+  })
+  return pipeTableText(rows)
+}
+
+/** Text as the sheet shows it: a table reads the same however its rows and rule were spaced. */
+const asShown = (text: string) => pipeTablePieces(text.trim())
+  .map((piece) => (piece.kind === 'table' ? pipeTableText([piece.header, ...piece.body]) : piece.text))
+  .join('\n')
+
 /** Whether the saved question already says this; then the save sends its id alone and its skill labels stay. */
 function unchanged(saved: TeacherQuizQuestion, next: SaveTeacherQuestionRequest) {
-  if (saved.questionText.trim() !== next.questionText || saved.questionType !== next.questionType) return false
+  const sameWords = saved.questionText.trim() === next.questionText || asShown(saved.questionText) === asShown(next.questionText)
+  if (!sameWords || saved.questionType !== next.questionType) return false
   if ((next.imageUrl ?? null) !== (saved.imageUrl ?? null) && next.imageUrl !== undefined) return false
   if (!next.options) return true
   const options = [...saved.options].sort((a, b) => a.sequence - b.sequence)
@@ -143,9 +171,28 @@ export function readQuizSheet(doc: ProseMirrorNode, saved: TeacherQuizEditor): R
   const known = new Map(saved.questions.map((question) => [question.id, question]))
   const knownGroups = new Set(saved.groups.map((group) => group.id))
   const parentOf = new Map<string, { id: string; title: string } | null>()
+  // The sheet writes a part's heading only: its subject and suggested minutes go back as saved, or the save clears them.
+  const unwritten = new Map<string, Pick<TeacherQuizSectionSpec, 'categoryId' | 'suggestedMinutes'>>()
+  const savedTitles = new Map<string, string>()
+  const keep = (section: TeacherQuizSection) => {
+    unwritten.set(section.id, {
+      ...(section.categoryId ? { categoryId: section.categoryId } : {}),
+      ...(section.suggestedMinutes ? { suggestedMinutes: section.suggestedMinutes } : {}),
+    })
+    savedTitles.set(section.id, section.title)
+  }
+  // A part's heading is printed in capitals: while it still reads as the saved title, that title goes back unchanged.
+  const titleOf = (ref: string, heading: string) => {
+    const title = savedTitles.get(ref)
+    return title !== undefined && heading === title.toUpperCase().trim() ? title : heading
+  }
   for (const section of saved.sections) {
     parentOf.set(section.id, null)
-    for (const child of section.children) parentOf.set(child.id, { id: section.id, title: section.title })
+    keep(section)
+    for (const child of section.children) {
+      parentOf.set(child.id, { id: section.id, title: section.title })
+      keep(child)
+    }
   }
 
   const retags: SheetRetag[] = []
@@ -202,10 +249,11 @@ export function readQuizSheet(doc: ProseMirrorNode, saved: TeacherQuizEditor): R
     }
     const match = questionLine(node)
     if (!match) {
-      // Before its first question a passage is the words under its lead; after them, a line ends it.
-      const text = blockText(node).trim()
+      // Before its first question a passage is the words under its lead (its picture stays on the server, never words
+      // of the passage); after them, a line ends it.
+      const text = storedText(node).trim()
       if (group && group.seen === 0) {
-        if (text) group.passage.push(text)
+        if (text && node.type.name !== 'image') group.passage.push(text)
       } else if (text) {
         group = null
       }
@@ -246,7 +294,7 @@ export function readQuizSheet(doc: ProseMirrorNode, saved: TeacherQuizEditor): R
       if (next.type.name === 'image') {
         imageUrl ??= storedPicture(next.attrs.src)
       } else {
-        stem.push(next.type.name === 'paragraph' ? runText(next) : blockText(next))
+        stem.push(storedText(next))
       }
       end++
     }
@@ -347,8 +395,8 @@ export function readQuizSheet(doc: ProseMirrorNode, saved: TeacherQuizEditor): R
     partTitles.set(item.ref, item.title)
     const range = ranges.get(item.ref)
     const spec: TeacherQuizSectionSpec = {
-      ...(isKey(item.ref) ? {} : { id: item.ref }),
-      title: item.title,
+      ...(isKey(item.ref) ? {} : { id: item.ref, ...unwritten.get(item.ref) }),
+      title: titleOf(item.ref, item.title),
       ...(range ? { fromQuestion: range.from, toQuestion: range.to } : {}),
     }
     if (!item.parent) {
@@ -358,7 +406,7 @@ export function readQuizSheet(doc: ProseMirrorNode, saved: TeacherQuizEditor): R
     const parentId = item.parent.id
     let parent = tops.find((top) => top.ref === parentId)
     if (!parent) {
-      parent = { spec: { id: parentId, title: item.parent.title }, ref: parentId, children: [] }
+      parent = { spec: { id: parentId, title: item.parent.title, ...unwritten.get(parentId) }, ref: parentId, children: [] }
       tops.push(parent)
     }
     parent.children.push({ spec, ref: item.ref })
