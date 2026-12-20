@@ -528,6 +528,8 @@ export async function saveEditor(page: Page) {
 
 export async function publishEditor(page: Page) {
   await (await editorMenuItem(page, 'Tệp', 'Lưu và xuất bản')).click()
+  // A placement test shows how many questions each area has before it goes out.
+  await page.getByRole('dialog', { name: 'Xuất bản đề đánh giá đầu vào?' }).getByRole('button', { name: 'Xuất bản', exact: true }).click()
 }
 
 /** Every quiz editor keeps its settings in a dialog, opened from the Công cụ menu; open it before touching a setting. */

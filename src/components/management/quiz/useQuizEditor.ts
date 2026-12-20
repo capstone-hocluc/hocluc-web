@@ -324,7 +324,15 @@ export function useQuizEditor(initial: TeacherQuizEditor, onSaved: (message: str
   const targetChanged = !courseQuiz && (kind !== savedKind || (Boolean(settings.courseId) && settings.courseId !== quiz.courseId))
   const publishConfirmation = targetChanged ? null : quizPublishConfirmation(quiz)
 
-  /** Publishing stops to ask only when the quiz takes the place of one learners are using. */
+  // A placement test is analysed by area, so publishing it shows how many questions each area has.
+  const placementPublish = !courseQuiz && kind === 'PLACEMENT'
+
+  /** The sheet's unsaved words go to the server; false when that failed. */
+  async function flushSheet() {
+    return sheetFlush.current ? (await sheetFlush.current()) !== null : true
+  }
+
+  /** Publishing stops to ask when the quiz takes the place of one learners are using, or is a placement test. */
   function requestPublish() {
     if (!access.canWrite || busy || published || ambiguousQuestionSave || settingsLocked) return
     // Written on the sheet, the checks run in save, once the sheet is saved.
@@ -335,7 +343,7 @@ export function useQuizEditor(initial: TeacherQuizEditor, onSaved: (message: str
       selectPaperItem(unanswerable.question.clientId)
       return
     }
-    if (publishConfirmation) {
+    if (publishConfirmation || placementPublish) {
       setError('')
       setPublishConfirmOpen(true)
       return
@@ -377,7 +385,7 @@ export function useQuizEditor(initial: TeacherQuizEditor, onSaved: (message: str
     quiz, courseQuiz, kind, updateKind, settings, sections, numbered, selectedId, setSelectedId, focusQuestion, settingsOpen, showSettings,
     chatOpen, chatMounted, closeChat, closePanel, toggleChat, error, busy, setBusy, fieldErrors, ambiguousQuestionSave,
     settingsLocked, published, canEditContent, canEditQuestions, hasUnsavedChanges, importBlockedReason, appendBlockedReason,
-    publishConfirmation, publishConfirmOpen, requestPublish, confirmPublish, cancelPublish,
+    publishConfirmation, placementPublish, flushSheet, publishConfirmOpen, requestPublish, confirmPublish, cancelPublish,
     selectPaperItem, updateSettings, updateSection, updateQuestion, addSection, addQuestion, deleteQuestion,
     moveSection, removeSection, moveQuestion, reorderQuestion, shiftQuestion, save, adoptSaved, attachSheet,
   }

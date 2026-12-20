@@ -20,6 +20,7 @@ import QuizLabelStatus from './QuizLabelStatus'
 import QuizQuestionSkill from './QuizQuestionSkill'
 import QuizSectionControls from './QuizSectionControls'
 import QuizSettingsDialog from './QuizSettingsDialog'
+import PlacementPublishDialog from './PlacementPublishDialog'
 import QuizEditorHeader from './QuizEditorHeader'
 import QuizMenubar from './QuizMenubar'
 import { CHOICE_TYPES, type DraftQuestion, type DraftSection } from './exam-draft'
@@ -35,6 +36,7 @@ import type { SheetAccess, SheetEdit } from './paper/sheet-words'
 import { useQuizEditor } from './useQuizEditor'
 import { useQuizLabels } from './useQuizLabels'
 import { useQuizLabelRun } from './use-quiz-label-run'
+import { useQuestionAreas } from './use-question-areas'
 
 const QuizAssistantDock = lazy(() => import('./QuizAssistantDock'))
 
@@ -68,7 +70,7 @@ export default function QuizEditorForm({
     quiz, courseQuiz, kind, updateKind, settings, sections, numbered, selectedId, focusQuestion, settingsOpen, showSettings,
     chatOpen, chatMounted, closeChat, closePanel, toggleChat, error, busy, setBusy, fieldErrors, ambiguousQuestionSave,
     settingsLocked, published, canEditContent, canEditQuestions, hasUnsavedChanges, importBlockedReason, appendBlockedReason,
-    publishConfirmation, publishConfirmOpen, requestPublish, confirmPublish, cancelPublish,
+    publishConfirmation, placementPublish, flushSheet, publishConfirmOpen, requestPublish, confirmPublish, cancelPublish,
     selectPaperItem, updateSettings, updateSection, updateQuestion, addSection, addQuestion, deleteQuestion,
     moveSection, removeSection, moveQuestion, reorderQuestion, shiftQuestion, save, adoptSaved, attachSheet,
   } = useQuizEditor(initial, onSaved, refreshing || Boolean(refreshError))
@@ -97,6 +99,12 @@ export default function QuizEditorForm({
   const serverQuizId = quiz.id
   const quizLabels = useQuizLabels(serverQuizId)
   const labelRun = useQuizLabelRun(serverQuizId, quizLabels)
+  const areas = useQuestionAreas(serverQuizId, quizLabels, placementPublish)
+  // A save may queue the labelling job (new or edited words), so the label view is read again to follow it.
+  function adoptSavedSheet(saved: TeacherQuizEditor) {
+    adoptSaved(saved)
+    if (placementPublish) quizLabels.reloadInBackground()
+  }
   const paper = useMemo(
     () => draftQuizToPaper(initial, sections, settings.title, Number(settings.duration) || null),
     [initial, sections, settings.title, settings.duration],
@@ -221,7 +229,7 @@ export default function QuizEditorForm({
   // In the drawer every choice also closes it, so the question it leads to is in view. Over a sheet written freely the
   // list is its outline: a choice shows the question on the sheet, and new questions and parts are written there.
   const rail = (afterChoice?: () => void) => freeSheet ? (
-    <ExamQuestionRail sections={sections} selectedId={null} canEditStructure={Boolean(sheetEditor)} busy={busy}
+    <ExamQuestionRail sections={sections} selectedId={null} canEditStructure={Boolean(sheetEditor)} busy={busy} areas={areas}
       onCollapse={afterChoice ? undefined : () => setRailHidden(true)}
       onSelect={(clientId) => { if (sheetEditor) showOnSheet(sheetEditor, clientId); afterChoice?.() }}
       onAddQuestion={(sectionId) => {
@@ -230,7 +238,7 @@ export default function QuizEditorForm({
       }}
       onAddSection={() => { if (sheetEditor) addPartOnSheet(sheetEditor); afterChoice?.() }} />
   ) : (
-    <ExamQuestionRail sections={sections} selectedId={railSelectedId} canEditStructure={canEditQuestions} busy={busy}
+    <ExamQuestionRail sections={sections} selectedId={railSelectedId} canEditStructure={canEditQuestions} busy={busy} areas={areas}
       onCollapse={afterChoice ? undefined : () => setRailHidden(true)}
       onSelect={(clientId) => { selectPaperItem(clientId); afterChoice?.() }}
       onAddQuestion={(sectionId) => { addQuestion(sectionId); afterChoice?.() }}
@@ -319,7 +327,7 @@ export default function QuizEditorForm({
       <ScrollArea aria-label={courseQuiz ? 'Nội dung bài kiểm tra' : 'Nội dung đề'} className="min-h-0 flex-1">
         {freeSheet ? (
           <QuizDocSheet quizId={serverQuizId} saved={initial} label={courseQuiz ? 'Trang giấy bài kiểm tra' : 'Trang giấy đề thi'}
-            chrome={sheetChrome} status={<QuizLabelStatus run={labelRun} />} onSaved={adoptSaved} onReady={onSheetReady}
+            chrome={sheetChrome} status={<QuizLabelStatus run={labelRun} />} onSaved={adoptSavedSheet} onReady={onSheetReady}
             onStateChange={setSheetState}
             menubar={<QuizMenubar save={saveCommand} publish={publishCommand} settings={settingsCommand} labelling={labelling}
               importFile={importFile} back={back} chat={chat}
@@ -358,7 +366,11 @@ export default function QuizEditorForm({
         />
       )}
 
-      {publishConfirmOpen && publishConfirmation && (
+      {publishConfirmOpen && placementPublish && (
+        <PlacementPublishDialog quizId={serverQuizId} beforeRead={freeSheet ? flushSheet : undefined}
+          note={publishConfirmation?.description} busy={busy} onCancel={cancelPublish} onConfirm={() => void confirmPublish()} />
+      )}
+      {publishConfirmOpen && !placementPublish && publishConfirmation && (
         <ConfirmDialog
           title={publishConfirmation.title}
           description={publishConfirmation.description}

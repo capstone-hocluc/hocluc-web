@@ -7,6 +7,8 @@ import PageHeading from '../../console/page-heading'
 import Status from '../../console/status'
 import { EXAM_KINDS, examKind, isCourseQuizType, quizTypeLabel, quizRequirement } from '../../../lib/quiz-types'
 import ScheduleResourceState from '../../console/schedule/schedule-resource-state'
+import QuizAreaList from './QuizAreaList'
+import { usePlacementAreaPicker } from './use-placement-area-picker'
 import QuizQuestionsView from './paper/QuizQuestionsView'
 import { quizToPaper } from './paper/quiz-to-paper'
 
@@ -23,6 +25,7 @@ export default function QuizDetails({ quizId, onBack, expectedType }: { quizId: 
   const quiz = editor?.quiz
   // Built once per loaded quiz: the sheet lays its pages out again whenever it is handed a new paper.
   const paper = useMemo(() => (editor ? quizToPaper(editor) : null), [editor])
+  const areas = usePlacementAreaPicker(quizId, quiz?.type === 'PLACEMENT')
   return (
     <section className="flex min-w-0 flex-col gap-5">
       <PageHeading onBack={onBack} backLabel="Quay lại danh sách" parent="Bài kiểm tra" title="Nội dung bài kiểm tra" readOnly />
@@ -53,6 +56,7 @@ export default function QuizDetails({ quizId, onBack, expectedType }: { quizId: 
             </dl>
             {quiz.description && <p className="mt-4 whitespace-pre-wrap text-sm leading-6 text-text-secondary">{quiz.description}</p>}
           </Card>
+          {areas && <QuizAreaList paper={paper} areas={areas} />}
           {editor.questions.length === 0
             ? <Card><p className="py-5 text-center text-sm text-text-tertiary">Chưa có câu hỏi.</p></Card>
             : <QuizQuestionsView paper={paper} label={`Đề ${quiz.title} (chỉ đọc)`} />}
