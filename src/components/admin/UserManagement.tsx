@@ -468,11 +468,12 @@ function UserManagement({ audience, title, navigation, readOnly = false, canCrea
           title="Xóa tài khoản?"
           description={
             <>
-              Tài khoản <strong>{deletingUser.email}</strong> sẽ ngừng hoạt động và bị thu hồi phiên đăng nhập.
+              Tài khoản <strong>{deletingUser.email}</strong> sẽ bị xóa vĩnh viễn và không mở lại được. Email này có
+              thể dùng để tạo tài khoản mới.
             </>
           }
           cancelLabel="Hủy"
-          confirmLabel="Xóa"
+          confirmLabel="Xóa vĩnh viễn"
           busy={deleteUserLoading}
           busyLabel="Đang xóa..."
           variant="danger"
