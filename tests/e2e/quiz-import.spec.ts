@@ -74,6 +74,58 @@ test('unsaved changes block append', async ({ page }) => {
   await expect(await entry(page)).toBeEnabled(); await closeEditorMenu(page)
 })
 
+test('words typed on the sheet are saved before a file is appended, and neither is lost', async ({ page }) => {
+  test.setTimeout(60_000)
+  const state = await installQuizFixture(page, 'STAFF')
+  let uploads = 0
+  await page.route(importUrl, route => {
+    uploads++
+    state.questions.push({ ...state.questions[0], id: 'imported-question', sequence: 2, questionText: 'Câu hỏi vừa nhập' })
+    state.quizzes[0].questionCount = 2
+    return route.fulfill({ json: { success: true, data: result } })
+  })
+  await page.goto(editUrl)
+  await waitForEditor(page)
+  await expect.poll(() => sheetSaves(state, QUIZ_IDS.quiz).length).toBe(1)
+  // The sheet's next save is held on its way, as on a slow line.
+  let release!: () => void
+  const held = new Promise<void>(resolve => { release = resolve })
+  await page.route(`**/api/v1/teacher/quizzes/${QUIZ_IDS.quiz}/sheet`, async route => {
+    if (route.request().method() === 'PUT') await held
+    return route.fallback()
+  })
+  await retypeSheetStem(page, 1, 'Câu hỏi được phân công', 'Câu hỏi vừa gõ')
+  await choose(page)
+  await page.getByRole('button', { name: 'Nhập vào bản nháp', exact: true }).click()
+  // No file is sent while the typed words are still on their way: a save landing after the import would remove it.
+  await page.waitForTimeout(1500)
+  expect(uploads).toBe(0)
+  release()
+  await page.getByRole('button', { name: 'Tải lại bài để kiểm tra' }).click()
+  await expect(sheetQuestionLines(page)).toHaveText(['Câu 1. Câu hỏi vừa gõ', 'Câu 2. Câu hỏi vừa nhập'])
+  expect(uploads).toBe(1)
+  expect(state.questions.map(question => question.questionText)).toEqual(['Câu hỏi vừa gõ', 'Câu hỏi vừa nhập'])
+  expect(state.pageErrors).toEqual([])
+})
+
+test('an import is not sent while the sheet cannot be saved', async ({ page }) => {
+  const state = await installQuizFixture(page, 'STAFF')
+  let uploads = 0
+  await page.route(importUrl, route => { uploads++; return route.fulfill({ json: { success: true, data: result } }) })
+  await page.goto(editUrl)
+  await waitForEditor(page)
+  await expect.poll(() => sheetSaves(state, QUIZ_IDS.quiz).length).toBe(1)
+  await page.route(`**/api/v1/teacher/quizzes/${QUIZ_IDS.quiz}/sheet`, route => route.request().method() === 'PUT'
+    ? route.fulfill({ status: 500, json: { success: false, message: 'Máy chủ đang bận.' } })
+    : route.fallback())
+  await retypeSheetStem(page, 1, 'Câu hỏi được phân công', 'Câu hỏi chưa lưu')
+  await choose(page)
+  await page.getByRole('button', { name: 'Nhập vào bản nháp', exact: true }).click()
+  await expect(page.getByRole('dialog').getByText('Trang đề chưa lưu được. Xem thông báo dưới trang giấy rồi thử lại.')).toBeVisible()
+  expect(uploads).toBe(0)
+  expect(state.questions.map(question => question.questionText)).toEqual(['Câu hỏi được phân công'])
+})
+
 for (const status of ['PUBLISHED', 'ARCHIVED', 'ATTEMPT'] as const) {
   test(`${status}: import disabled on initial server state`, async ({ page }) => {
     const state = await installQuizFixture(page, 'STAFF')

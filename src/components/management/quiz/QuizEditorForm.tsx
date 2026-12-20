@@ -343,7 +343,8 @@ export default function QuizEditorForm({
         </SheetContent>
       </SheetOverlay>
 
-      <QuizImportDialog quizId={serverQuizId} open={importOpen} onClose={() => setImportOpen(false)} onReload={onReload} onBusyChange={setBusy} />
+      <QuizImportDialog quizId={serverQuizId} open={importOpen} onClose={() => setImportOpen(false)} onReload={onReload} onBusyChange={setBusy}
+        beforeImport={freeSheet && sheetHandle ? async () => (await sheetHandle.flush()) !== null : undefined} />
 
       {leaveConfirmOpen && (
         <ConfirmDialog
