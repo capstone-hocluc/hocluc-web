@@ -16,7 +16,7 @@ const messages: Record<string, string> = {
   'Move sections out of this phase before deleting it.':
     'Chuyển các phần học ra khỏi giai đoạn trước khi xóa.',
   'Send the course for review: a manager or the leader of its subject puts it on sale.':
-    'Khóa cần được duyệt trước khi bán. Hãy gửi duyệt; quản lý hoặc trưởng bộ môn sẽ đưa khóa lên bán.',
+    'Khóa cần được duyệt trước khi bán. Hãy gửi duyệt. Quản lý hoặc trưởng bộ môn sẽ đưa khóa lên bán.',
   "Only a manager or the leader of the course's subject reviews it.":
     'Chỉ quản lý hoặc trưởng bộ môn của khóa mới được duyệt.',
   'The course is not waiting for review.': 'Khóa không ở trạng thái chờ duyệt.',

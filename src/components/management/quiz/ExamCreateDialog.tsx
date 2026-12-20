@@ -58,7 +58,7 @@ export default function ExamCreateDialog({ onClose, onCreated }: {
       } catch (creationError) {
         if (!isAmbiguousCreateFailure(creationError)) throw creationError
         setAmbiguous(true)
-        throw new Error('Không xác định được máy chủ đã tạo đề hay chưa. Đừng gửi tạo lại; hãy kiểm tra danh sách thủ công trước.',
+        throw new Error('Không xác định được máy chủ đã tạo đề hay chưa. Đừng gửi tạo lại. Hãy kiểm tra danh sách thủ công trước.',
           { cause: creationError })
       }
       pendingRef.current = null
@@ -76,7 +76,7 @@ export default function ExamCreateDialog({ onClose, onCreated }: {
     try {
       const candidates = findPendingExamCreateCandidates(await getTeacherQuizzes(), pendingRef.current)
       setError(candidates.length === 0
-        ? 'Chưa thấy đề phù hợp trong danh sách. Kết quả tạo vẫn chưa xác định; đừng gửi tạo lại. Hãy quay về danh sách và kiểm tra sau.'
+        ? 'Chưa thấy đề phù hợp trong danh sách. Kết quả tạo vẫn chưa xác định. Đừng gửi tạo lại. Hãy quay về danh sách và kiểm tra sau.'
         : candidates.length === 1
           ? 'Có một đề phù hợp nhưng chưa xác nhận được đây là đúng lần gửi này. Hãy đóng hộp thoại và tự kiểm tra trong danh sách trước khi mở đề đó.'
           : `Có ${candidates.length} đề phù hợp nên không thể xác định đề vừa tạo. Hãy đóng hộp thoại và kiểm tra thủ công.`)

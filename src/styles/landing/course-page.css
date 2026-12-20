@@ -18,6 +18,27 @@
   color: var(--ink);
   font-weight: 600;
 }
+.course-page .cd-back-row {
+  margin: 0;
+}
+.course-page .cd-back-button {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--blue-soft);
+  color: var(--blue-text);
+  cursor: pointer;
+  transition: color 150ms, background-color 150ms, border-color 150ms;
+}
+.course-page .cd-back-button:hover,
+.course-page .cd-back-button:focus-visible {
+  color: var(--blue-text);
+  border-color: var(--blue);
+  background: var(--blue-soft, var(--paper));
+}
 .course-page .cd-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 360px;
@@ -86,6 +107,116 @@
 }
 .course-page .cd-hero-jump {
   margin-top: 28px;
+}
+
+/* The introduction sits directly on the page; only the purchase card is framed. */
+.course-page .cd-overview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 360px);
+  align-items: stretch;
+  gap: clamp(24px, 4vw, 64px);
+  margin-top: 28px;
+}
+.course-page .cd-overview > .cd-hero {
+  min-width: 0;
+  padding: 0;
+}
+.course-page .cd-hero-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.course-page .cd-small-heading {
+  flex-wrap: wrap;
+}
+.course-page .cd-small-heading .sc-tags {
+  margin: 0;
+  align-items: center;
+}
+.course-page .cd-small-heading .sc-tags .is-exam {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: var(--blue-soft);
+  color: var(--blue-text);
+  font-size: 14px;
+  font-weight: 700;
+}
+.course-page .cd-hero-heading > .eyebrow {
+  display: inline-flex;
+  margin: 0;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: var(--blue-soft);
+  color: var(--blue-text);
+  font-size: 14px;
+  font-weight: 700;
+}
+.course-page .cd-overview > .cd-hero h1 {
+  font-size: clamp(28px, 3.1vw, 44px);
+  line-height: 1.2;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  overflow-wrap: anywhere;
+}
+.course-page .cd-overview .cd-lead {
+  margin-top: 14px;
+  max-width: 72ch;
+  font-size: 16px;
+  line-height: 1.65;
+}
+.course-page .cd-overview .cd-facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 24px;
+  padding: 0;
+  border: 0;
+  overflow: visible;
+}
+.course-page .cd-overview .cd-facts > div {
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--blue) 5%, var(--paper));
+}
+.course-page .cd-overview .cd-facts > div::before { display: none; }
+.course-page .cd-overview .cd-facts dt { margin-bottom: 3px; }
+.course-page .cd-overview .cd-facts dd { font-size: 16px; line-height: 1.4; }
+.course-page .cd-overview .cd-hero-jump {
+  margin-top: 20px;
+  min-height: 44px;
+  padding-inline: 18px;
+}
+.course-page .cd-overview .cd-aside {
+  position: static;
+  display: block;
+  min-width: 0;
+}
+.course-page .cd-overview .cd-buy {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.course-page .cd-overview .cd-buy-cover { flex: none; }
+.course-page .cd-overview .cd-buy-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+.course-page .cd-overview .cd-buy-body .btn { margin-top: auto; }
+@media (max-width: 760px) {
+  .course-page .cd-overview {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+    margin-top: 16px;
+  }
+  .course-page .cd-overview .cd-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .course-page .cd-overview .cd-buy { height: auto; }
 }
 
 /* Sections */
@@ -498,8 +629,8 @@
 }
 .course-page .cd-buy-body {
   display: grid;
-  gap: 16px;
-  padding: 24px;
+  gap: 14px;
+  padding: 20px;
 }
 .course-page .cd-price span {
   display: block;
@@ -513,6 +644,14 @@
 }
 .course-page .cd-buy .btn {
   width: 100%;
+  min-height: 48px;
+}
+.course-page .cd-buy .btn-primary {
+  background: var(--blue);
+  color: white;
+}
+.course-page .cd-overview .cd-buy .btn-primary:hover {
+  background: var(--blue-text);
 }
 .course-page .cd-buy-note {
   font-size: var(--small);

@@ -142,7 +142,7 @@ export default function StudentOnboarding({ onClose, onComplete, restoreFocus }:
               </div>
               <Button appearance="ghost" size="icon" aria-label={completed ? 'Đóng' : 'Đóng và lưu bản nháp'} disabled={saving} onClick={defer}><X size={20} /></Button>
             </div>
-            <Dialog.Description id="learning-profile-description" className="mt-2 text-sm text-text-body">Mục tiêu và môn học giúp cá nhân hóa lộ trình; bạn có thể cập nhật sau.</Dialog.Description>
+            <Dialog.Description id="learning-profile-description" className="mt-2 text-sm text-text-body">Mục tiêu và môn học giúp cá nhân hóa lộ trình. Bạn có thể cập nhật sau.</Dialog.Description>
             <ol aria-label="Tiến trình thiết lập hồ sơ" className="mt-4 grid grid-cols-2 gap-3">
               {['Mục tiêu', 'Môn học'].map((label, index) => <li key={label} aria-current={step === index + 1 ? 'step' : undefined} className="min-w-0">
                 <div className={`mb-1.5 h-1 rounded-full ${step >= index + 1 ? 'bg-primary' : 'bg-line'}`} />

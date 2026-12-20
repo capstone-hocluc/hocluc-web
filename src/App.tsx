@@ -554,6 +554,10 @@ function App() {
         courseId={publicCourseId}
         onBackToHome={backToLanding}
         onBackToCatalog={() => navigateTo('/courses')}
+        onGoBack={() => {
+          if ((getAppHistoryIndex(window.history.state) ?? 0) > 0) window.history.back()
+          else navigateTo('/courses')
+        }}
         onStartLearning={(id) => navigateTo(studentRoutes.courseStudy(id))}
         onGoToCart={() => navigateTo('/cart')}
       />

@@ -5,8 +5,10 @@ import { chatService } from '../../services/chatService'
 import { ApiError } from '../../lib/api'
 import { refreshCredits } from '../../lib/credits'
 import type { ChatSubjectOption, CreateChatConversation } from '../../types/chat'
+import * as Dialog from '@radix-ui/react-dialog'
+import { ImagePlus } from 'lucide-react'
+import { X } from '../console/icons'
 import Button from '../ui/Button'
-import Modal from '../ui/Modal'
 import Notice from '../ui/Notice'
 import FormulaTextarea from '../ui/math/FormulaTextarea'
 import FormulaPreview from './FormulaPreview'
@@ -42,12 +44,18 @@ function extractSubjects(data: unknown): ChatSubjectOption[] {
 export default function ChatNewRequestDialog({
   price,
   balance,
+  attachmentsEnabled = false,
+  maxFileBytes = 10 * 1024 * 1024,
+  maxAttachments = 3,
   onCancel,
   onCreated,
 }: {
   /** Credits the question costs and the student's balance, from the chat capabilities. */
   price?: number
   balance?: number | null
+  attachmentsEnabled?: boolean
+  maxFileBytes?: number
+  maxAttachments?: number
   onCancel: () => void
   onCreated: (id: string) => void
 }) {
@@ -58,6 +66,10 @@ export default function ChatNewRequestDialog({
   const [blockedNoMentor, setBlockedNoMentor] = useState(false)
   const [title, setTitle] = useState('')
   const [body, setBody] = useState('')
+  const [files, setFiles] = useState<File[]>([])
+  const createdConversation = useRef<string | null>(null)
+  const uploadedIds = useRef<string[]>([])
+  const attachmentMessageId = useRef(crypto.randomUUID())
   const [error, setError] = useState('')
   const [errorTone, setErrorTone] = useState<'danger' | 'warning'>('danger')
   const [busy, setBusy] = useState(false)
@@ -70,6 +82,22 @@ export default function ChatNewRequestDialog({
     initialMessage: string
     clientRequestId: string
   } | null>(null)
+  function chooseFiles(selection: FileList | null) {
+    if (!selection?.length) return
+    const chosen = Array.from(selection)
+    if (files.length + chosen.length > maxAttachments) {
+      setError(`Chỉ được đính kèm tối đa ${maxAttachments} ảnh.`)
+      setErrorTone('danger')
+      return
+    }
+    if (chosen.some(file => !['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size <= 0 || file.size > maxFileBytes)) {
+      setError('Chỉ nhận ảnh JPG, PNG hoặc WebP trong giới hạn dung lượng.')
+      setErrorTone('danger')
+      return
+    }
+    setError('')
+    setFiles(previous => [...previous, ...chosen])
+  }
   const alive = useRef(true)
   const scope = useRef(chatIdentity())
   useEffect(() => {
@@ -116,12 +144,35 @@ export default function ChatNewRequestDialog({
     setError('')
     let completed = false
     try {
-      const result = await chatService.createConversation(payload)
-      if (alive.current && scope.current === chatIdentity()) {
+      if (!createdConversation.current) {
+        const result = await chatService.createConversation(payload)
+        if (!alive.current || scope.current !== chatIdentity()) return
         if (!result.data) throw new Error('Yêu cầu chưa được xác nhận.')
-        completed = true
+        createdConversation.current = result.data.id
         void refreshCredits()
-        onCreated(result.data.id)
+      }
+      const conversationId = createdConversation.current
+      for (const file of files.slice(uploadedIds.current.length)) {
+        const reservation = await chatService.reserveAttachment(conversationId, {
+          name: file.name, mimeType: file.type, sizeBytes: file.size,
+        })
+        if (!alive.current || scope.current !== chatIdentity()) return
+        if (!reservation.data) throw new Error('Không nhận được đường dẫn tải ảnh.')
+        await chatService.uploadAttachment(reservation.data, file)
+        if (!alive.current || scope.current !== chatIdentity()) return
+        const attachment = await chatService.completeAttachment(conversationId, reservation.data.attachmentId)
+        if (!alive.current || scope.current !== chatIdentity()) return
+        if (!attachment.data) throw new Error('Ảnh chưa được xác nhận.')
+        uploadedIds.current.push(attachment.data.id)
+      }
+      if (uploadedIds.current.length) {
+        await chatService.sendMessage(conversationId, {
+          body: 'Ảnh đính kèm', clientMessageId: attachmentMessageId.current, attachmentIds: uploadedIds.current,
+        })
+      }
+      if (alive.current && scope.current === chatIdentity()) {
+        completed = true
+        onCreated(conversationId)
       }
     } catch (cause) {
       if (!alive.current || scope.current !== chatIdentity()) return
@@ -144,7 +195,7 @@ export default function ChatNewRequestDialog({
         setError(chatError(cause))
         setErrorTone('danger')
       } else {
-        setError(chatError(cause))
+        setError(createdConversation.current ? `Yêu cầu đã được tạo nhưng ảnh chưa gửi xong. ${chatError(cause)} Bạn có thể thử lại.` : chatError(cause))
         setErrorTone('danger')
       }
     } finally {
@@ -155,14 +206,20 @@ export default function ChatNewRequestDialog({
     }
   }
   return (
-    <Modal
-      open
-      title="Tạo yêu cầu hỗ trợ"
-      maxWidth={560}
-      onClose={() => {
-        if (!busy) onCancel()
-      }}
-    >
+    <Dialog.Root open onOpenChange={(open) => {
+      if (!open) {
+        if (!busy) {
+          if (createdConversation.current) onCreated(createdConversation.current)
+          else onCancel()
+        }
+      }
+    }}>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-80 bg-surface-overlay backdrop-blur-[5px]" />
+        <Dialog.Content aria-describedby={undefined}
+          className="fixed left-1/2 top-1/2 z-80 grid max-h-[90dvh] w-[min(560px,calc(100%-32px))] -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto rounded-2xl border border-border-primary bg-surface-elevated p-6 text-text-heading shadow-[0_28px_70px_rgba(10,16,35,0.25)] outline-none">
+        <Dialog.Title className="m-0 pr-8 text-xl font-semibold">Tạo yêu cầu hỗ trợ</Dialog.Title>
+        <Dialog.Close aria-label="Đóng" disabled={busy} className="absolute right-4 top-4 text-text-subtle"><X size={19} /></Dialog.Close>
       <form
         onSubmit={(event) => {
           event.preventDefault()
@@ -206,6 +263,21 @@ export default function ChatNewRequestDialog({
           </div>
         </label>
         <FormulaPreview text={body} className="border-line font-normal text-text-heading" />
+          <div className="space-y-2">
+            <label className={`inline-flex items-center gap-2 rounded-lg border border-line px-3 py-2 text-sm font-semibold text-text-heading focus-within:ring-2 focus-within:ring-primary/30 ${attachmentsEnabled ? 'cursor-pointer hover:bg-primary-soft' : 'opacity-60'}`}>
+              <ImagePlus size={16} aria-hidden="true" /> Đính kèm ảnh
+              <input type="file" className="sr-only" aria-label="Đính kèm ảnh" accept="image/jpeg,image/png,image/webp" multiple
+                disabled={!attachmentsEnabled || busy || locked || files.length >= maxAttachments}
+                onChange={event => { chooseFiles(event.target.files); event.target.value = '' }} />
+            </label>
+            {!attachmentsEnabled && <p className="text-sm text-text-secondary">Máy chủ hiện chưa bật tính năng đính kèm ảnh.</p>}
+            {files.length > 0 && <ul className="space-y-1 text-sm text-text-secondary">
+              {files.map((file, index) => <li key={`${file.name}-${index}`} className="flex items-center justify-between gap-2">
+                <span className="truncate">{file.name}</span>
+                <button type="button" className="text-primary" disabled={busy || locked} onClick={() => setFiles(previous => previous.filter((_, i) => i !== index))}>Bỏ ảnh</button>
+              </li>)}
+            </ul>}
+          </div>
         {needsSubject && (
           <SubjectChipGroup
             subjects={subjects}
@@ -217,7 +289,7 @@ export default function ChatNewRequestDialog({
         )}
         <ChatStarNotice variant="price" price={price} balance={balance} />
         <div className="flex justify-end gap-3">
-          <Button appearance="outline" disabled={busy} onClick={onCancel}>
+          <Button appearance="outline" disabled={busy} onClick={() => createdConversation.current ? onCreated(createdConversation.current) : onCancel()}>
             Hủy
           </Button>
           <Button
@@ -242,6 +314,8 @@ export default function ChatNewRequestDialog({
           </Button>
         </div>
       </form>
-    </Modal>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   )
 }

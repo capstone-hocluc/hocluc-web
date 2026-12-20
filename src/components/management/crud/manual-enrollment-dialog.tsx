@@ -78,7 +78,7 @@ export default function ManualEnrollmentDialog({
       onSubmit={submit}
     >
       <div className="flex flex-col gap-4">
-        <Picker label="Học viên" hint="Tìm theo tên hoặc email; chỉ tài khoản có vai trò đang hoạt động là STUDENT.">
+        <Picker label="Học viên" hint="Tìm theo tên hoặc email. Chỉ tài khoản STUDENT đang hoạt động.">
           <SearchSelectField
             ariaLabel="Học viên"
             value={studentId}
@@ -100,7 +100,7 @@ export default function ManualEnrollmentDialog({
             }
           />
         </Picker>
-        <Picker label="Khóa học" hint="Lộ trình mở cả các khóa bên trong; khóa lẻ chỉ mở chính nó.">
+        <Picker label="Khóa học" hint="Lộ trình mở cả các khóa bên trong. Khóa lẻ chỉ mở chính nó.">
           <SearchSelectField
             ariaLabel="Khóa học"
             value={courseId}

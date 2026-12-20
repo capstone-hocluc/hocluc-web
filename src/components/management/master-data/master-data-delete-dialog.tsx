@@ -107,7 +107,7 @@ export default function MasterDataDeleteDialog({
               câu có lại một kỹ năng chính.
             </span>
           )}
-          <span>Chỉ bản nháp này thay đổi; phiên bản đang dùng giữ nguyên.</span>
+          <span>Chỉ bản nháp này thay đổi. Phiên bản đang dùng giữ nguyên.</span>
           {error && (
             <Notice tone="danger">
               <span role="alert">{error}</span>

@@ -70,7 +70,7 @@ export default function QuizSettingsDialog({ open, onClose, quiz, values, onChan
           </div>
         </div>
         <QuizAnswerReviewSetting enabled={values.showAnswers} onChange={(checked) => onChange('showAnswers', checked)} disabled={nameDisabled} />
-        {locked && <Notice tone="warning">Quiz đã có lượt thi; câu hỏi và quy định làm bài đang khóa.</Notice>}
+        {locked && <Notice tone="warning">Quiz đã có lượt thi. Câu hỏi và quy định làm bài đang khóa.</Notice>}
       </div>
     </ConsoleDialog>
   )

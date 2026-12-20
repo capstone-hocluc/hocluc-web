@@ -178,7 +178,7 @@ export default function PaymentInstructionsPage({
                 <section className="purchase-panel">
                   <p role="status">
                     {seconds === 0
-                      ? 'Đã hết thời gian hiển thị mã. Đang kiểm tra trạng thái đơn với máy chủ; nếu bạn đã chuyển khoản, vui lòng chờ xác nhận.'
+                      ? 'Đã hết thời gian hiển thị mã. Đang kiểm tra trạng thái đơn với máy chủ. Nếu bạn đã chuyển khoản, vui lòng chờ xác nhận.'
                       : 'Chưa có đủ thông tin chuyển khoản. Vui lòng kiểm tra lại hoặc mở chi tiết đơn.'}
                   </p>
                   <button className="btn is-secondary" onClick={() => setReload((v) => v + 1)}>
@@ -197,7 +197,7 @@ export default function PaymentInstructionsPage({
                 )}
               </p>
               <p className="purchase-muted">
-                Nếu đã chuyển khoản nhưng chưa được xác nhận, không chuyển thêm lần nữa; hãy giữ
+                Nếu đã chuyển khoản nhưng chưa được xác nhận, không chuyển thêm lần nữa. Hãy giữ
                 chứng từ để đối chiếu.
               </p>
             </>

@@ -355,7 +355,7 @@ function AdjustDialog({ studentId, onClose, onDone }: { studentId: string; onClo
     const form = new FormData(event.currentTarget)
     const amount = Number(form.get('amount'))
     if (!Number.isInteger(amount) || amount === 0) {
-      setError('Nhập một số khác 0; số âm để trừ.')
+      setError('Nhập một số khác 0. Số âm để trừ.')
       return
     }
     setBusy(true)
