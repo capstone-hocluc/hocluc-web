@@ -128,15 +128,9 @@ for (const combined of [false, true]) {
       .filter({ has: page.getByRole('button', { name: 'Miền B', exact: true }) })
     const aError = a.getByRole('button', { name: 'Lỗi trên chuỗi A', exact: true })
     const loneError = a.getByRole('button', { name: 'Đọc sai yêu cầu câu hỏi', exact: true })
-    await expect(a.getByRole('button', { name: 'Miền A', exact: true })).toHaveAttribute(
-      'aria-expanded',
-      'true'
-    )
-    await expect(b.getByRole('button', { name: 'Miền B', exact: true })).toHaveAttribute(
-      'aria-expanded',
-      'false'
-    )
+    // Every domain is carried on, not only the first.
     await expect(a.getByRole('button', { name: 'Kỹ năng nhỏ A', exact: true })).toBeVisible()
+    await expect(b.getByRole('button', { name: 'Dạng câu B', exact: true })).toBeVisible()
     await expect(aError).toHaveCount(1)
     await expect(aError).toBeVisible()
     await expect(loneError).toBeVisible()
@@ -155,15 +149,17 @@ for (const combined of [false, true]) {
     expect(Math.abs(bBox!.x - chainBox!.x)).toBeLessThan(1)
     expect(loneBox!.y).toBeGreaterThanOrEqual(chainBox!.y + chainBox!.height)
 
-    // Expanding B collapses A without hiding any of A's applicable errors.
-    await b.getByRole('button', { name: 'Miền B', exact: true }).click()
-    await expect(a.getByRole('button', { name: 'Kỹ năng nhỏ A', exact: true })).toHaveCount(0)
-    await expect(aError).toBeVisible()
-    await expect(loneError).toBeVisible()
+    // The micro-skill hangs under its skill, a little in, and the line on to its mistake leaves from it.
+    const skillBox = await a.getByRole('button', { name: 'Kỹ năng A', exact: true }).boundingBox()
+    const microBox = await a.getByRole('button', { name: 'Kỹ năng nhỏ A', exact: true }).boundingBox()
+    expect(microBox!.y).toBeGreaterThanOrEqual(skillBox!.y + skillBox!.height)
+    expect(microBox!.x).toBeGreaterThan(skillBox!.x)
+    expect(
+      Math.abs(chainBox!.y + chainBox!.height / 2 - (microBox!.y + microBox!.height / 2))
+    ).toBeLessThan(2)
     await expect(tree.getByRole('button', { name: 'Lỗi chưa phân loại', exact: true })).toHaveCount(
       2
     )
-    await a.getByRole('button', { name: 'Miền A', exact: true }).click()
 
     await loneError.click()
     const detail = page.getByRole('dialog', { name: 'Chi tiết lỗi sai thường gặp' })
