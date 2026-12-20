@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Course } from '../../src/services/courseService'
+import type { CourseCompetency } from '../../src/services/freeExamService'
 import { CHAT_ID, installChatFixture } from './chat-fixture'
 import { fixtureProblems, IDS, installCrudFixture } from './core-crud-fixture'
 import {
@@ -30,16 +31,21 @@ test('student navigates via menu entry and sees populated personal roadmap with 
   await expect(nextStep).toContainText('Kỹ năng Hàm số bậc hai đang dưới ngưỡng đạt.')
   await expect(nextStep.getByRole('button', { name: 'Học ngay', exact: true })).toBeVisible()
 
-  await expect(page.getByRole('heading', { name: 'Giai đoạn 1: Nền tảng', exact: true })).toBeVisible()
-  await expect(page.getByText('2/3 bài', { exact: true })).toBeVisible()
-  await expect(page.getByText('Bài 1: Khảo sát hàm số bậc hai', { exact: true }).nth(1)).toBeVisible()
-  await expect(page.getByText('Cần củng cố', { exact: true }).first()).toBeVisible()
-  await expect(page.getByText('Bài 2: Tập xác định và tính đơn điệu', { exact: true })).toBeVisible()
-  await expect(page.getByText('Hoàn thành', { exact: true })).toBeVisible()
+  // Each phase folds; the first one with lessons left starts open and counts mastered lessons as done.
+  const firstPhase = page.getByRole('button', { name: '01 Giai đoạn 1: Nền tảng 2/3 bài · 67% (gồm bài đã vững)', exact: true })
+  await expect(firstPhase).toHaveAttribute('aria-expanded', 'true')
+  const lesson = (title: string) => page.getByRole('article').filter({ has: page.getByRole('heading', { name: title, exact: true }) })
+  await expect(lesson('Bài 1: Khảo sát hàm số bậc hai')).toContainText('Cần củng cố')
+  await expect(lesson('Bài 2: Tập xác định và tính đơn điệu')).toContainText('Hoàn thành')
 
-  // PENDING lesson is shown without a state badge, while SKIPPED_MASTERED starts collapsed.
-  await expect(page.getByText('Bài 4: Đề tổng hợp chương', { exact: true })).toBeVisible()
-  await expect(page.getByText('Chưa học', { exact: true })).toHaveCount(0)
+  // A later phase starts folded; its lesson not yet learnt says so once opened.
+  const secondPhase = page.getByRole('button', { name: '02 Giai đoạn 2: Luyện đề 0/1 bài · 0%', exact: true })
+  await expect(secondPhase).toHaveAttribute('aria-expanded', 'false')
+  await expect(page.getByText('Bài 4: Đề tổng hợp chương', { exact: true })).toHaveCount(0)
+  await secondPhase.click()
+  await expect(lesson('Bài 4: Đề tổng hợp chương')).toContainText('Chưa học')
+
+  // Lessons skipped because their skills are mastered start collapsed.
   await expect(page.getByText('Bài 3: Hoán vị và tổ hợp', { exact: true })).toHaveCount(0)
   await page.getByRole('button', { name: 'Đã vững (1 bài bỏ qua)', exact: true }).click()
   await expect(page.getByText('Bài 3: Hoán vị và tổ hợp', { exact: true })).toBeVisible()
@@ -47,21 +53,22 @@ test('student navigates via menu entry and sees populated personal roadmap with 
     page.getByText('Bạn đã vững toàn bộ kỹ năng trong bài này.', { exact: true })
   ).toBeVisible()
 
-  const weakPanel = page.locator('aside section', {
-    has: page.getByRole('heading', { name: 'Kỹ năng cần củng cố', exact: true }),
-  })
-  await expect(weakPanel).toContainText('Hàm số bậc hai')
-  await expect(weakPanel).toContainText('35%')
-  await expect(weakPanel).toContainText('Chặn 1 kỹ năng')
-  await expect(weakPanel).toContainText('Nền: TOAN-DAISO-00')
-  await expect(weakPanel).toContainText('Sai 7/10 câu khảo sát parabol và cực trị.')
+  // Weak skills and skills due for review open in their own dialogs, grouped by subject.
+  await page.getByRole('button', { name: 'Kỹ năng cần củng cố', exact: true }).click()
+  const weakDialog = page.getByRole('dialog', { name: 'Kỹ năng cần củng cố' })
+  await expect(weakDialog.getByRole('button', { name: 'Toán học 2 kỹ năng', exact: true })).toHaveAttribute('aria-expanded', 'true')
+  await expect(weakDialog.getByRole('listitem').filter({ hasText: 'Hàm số bậc hai' }).getByLabel('Độ chính xác: 35%')).toBeVisible()
+  await expect(weakDialog.getByRole('listitem').filter({ hasText: 'Bất phương trình bậc hai' }).getByLabel('Độ chính xác: 40%')).toBeVisible()
+  await weakDialog.getByRole('button', { name: 'Đóng', exact: true }).click()
+  await expect(weakDialog).toHaveCount(0)
 
-  const reviewPanel = page.locator('aside section', {
-    has: page.getByRole('heading', { name: 'Cần ôn tập', exact: true }),
-  })
-  await expect(reviewPanel).toContainText('Biến đổi đại số cơ bản')
-  await expect(reviewPanel).toContainText('Nguy cơ quên 72%')
-  await expect(reviewPanel.getByRole('button', { name: 'Ôn ngay', exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Kỹ năng cần ôn tập', exact: true }).click()
+  const reviewDialog = page.getByRole('dialog', { name: 'Kỹ năng cần ôn tập' })
+  const reviewRow = reviewDialog.getByRole('listitem').filter({ hasText: 'Biến đổi đại số cơ bản' })
+  await expect(reviewRow.getByLabel('Nguy cơ quên: 72%')).toBeVisible()
+  await expect(reviewRow.getByRole('button', { name: 'Ôn', exact: true })).toBeVisible()
+  await reviewDialog.getByRole('button', { name: 'Đóng', exact: true }).click()
+  await expect(reviewDialog).toHaveCount(0)
 
   // Switching enrolled course requests the roadmap for that courseId.
   await page.getByRole('button', { name: 'Chọn khóa học trong lộ trình', exact: true }).click()
@@ -114,7 +121,7 @@ test('student roadmap renders empty state when student has no enrolled course or
   await expect(page.getByText('Bạn chưa đăng ký khóa học nào', { exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Khám phá khóa học', exact: true })).toBeVisible()
 
-  // Enrolled course with no phases or graded attempts shows empty notices in both panels.
+  // An enrolled course with no phases and nothing weak or due offers neither skill dialog.
   roadmap.roadmap = buildPersonalRoadmap({
     phases: [],
     weakSkills: [],
@@ -133,8 +140,8 @@ test('student roadmap renders empty state when student has no enrolled course or
   })
   await page.reload({ waitUntil: 'domcontentloaded' })
   await expect(page.getByText('Khóa học này chưa có bài học nào.', { exact: true })).toBeVisible()
-  await expect(page.getByText('Chưa phát hiện kỹ năng cần củng cố.', { exact: true })).toBeVisible()
-  await expect(page.getByText('Chưa có kỹ năng đến hạn ôn tập.', { exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Tiến độ học', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Kỹ năng cần (củng cố|ôn tập)$/ })).toHaveCount(0)
 
   expect(quiz.pageErrors).toEqual([])
 })
@@ -217,8 +224,23 @@ test('learning profile shows skill mastery summary card and suggested courses sh
     route.fulfill({ json: { success: true, status: 200, data: suggested } })
   )
 
+  // The skill details sit under the general assessment, so the student needs a graded general result first.
+  const general: CourseCompetency = {
+    courseId: null, courseTitle: 'Đánh giá chung', studentId: QUIZ_IDS.user,
+    examCount: 1, totalQuestions: 10, correctCount: 6, wrongCount: 4, score: 6, maxScore: 10, overallPercentage: 60,
+    timeSpentSeconds: 600, level: 'INTERMEDIATE', weakCategoryId: 'cat-math', weakCategoryName: 'Toán học',
+    strongCategoryId: 'cat-math', strongCategoryName: 'Toán học',
+    categories: [{ categoryId: 'cat-math', categoryName: 'Toán học', correctCount: 6, wrongCount: 4, totalCount: 10, score: 6, percentage: 60 }],
+    exams: [{ quizId: 'placement-general', quizTitle: 'Đề đánh giá QA', attemptId: 'attempt-general', submittedAt: '2026-12-01T08:00:00Z', score: 6, maxScore: 10, percentage: 60 }],
+    pendingExams: [],
+  }
+  await page.route('**/api/v1/assessments/competency/me', (route) =>
+    route.fulfill({ json: { success: true, status: 200, data: general } })
+  )
+
   await page.goto('/student/learning-profile', { waitUntil: 'domcontentloaded' })
 
+  await page.getByText('Chi tiết mức độ nắm vững kỹ năng', { exact: true }).click()
   const masteryCard = page.getByRole('region', { name: 'Mức độ nắm vững kỹ năng', exact: true })
   await expect(masteryCard).toBeVisible()
   await expect(masteryCard).toContainText('Đã vững')

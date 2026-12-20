@@ -172,8 +172,10 @@ export async function installQuizFixture(page: Page, role: UserRole, { authentic
       const placement = state.quizzes.filter(q => q.type === 'PLACEMENT' && q.status === 'PUBLISHED')
         .sort((a,b) => Date.parse(b.createdAt!) - Date.parse(a.createdAt!))[0]
       if (path === '/api/v1/assessments/placement') return placement ? answer({ ...placement,
+      // The server has no aggregate competency yet and answers 404; the screen then works it out from the free exams.
+      if (path === '/api/v1/assessments/competency/me') return answer(null, 404, 'No static resource api/v1/assessments/competency/me.')
         questions: state.questions.map(q => ({ ...q, options: q.options.map(o => ({ ...o, optionText: o.text })) })) }) : answer(null, 404, 'No placement quiz has been published yet.')
-      if (path === '/api/v1/assessments/placement/attempts/me') return answer(state.studentStatus === 'GRADED' ? [{ attemptId: QUIZ_IDS.attempt, status: 'GRADED', attemptNumber: 1, percentage: 100, startedAt: stamp, submittedAt: stamp }] : [])
+      if (path === '/api/v1/assessments/placement/attempts/me') return answer(state.studentStatus === 'GRADED' ? [{ attemptId: QUIZ_IDS.attempt, status: 'GRADED', mode: 'EXAM', attemptNumber: 1, percentage: 100, startedAt: stamp, submittedAt: stamp }] : [])
       if (path === '/api/v1/assessments/results/me') return answer({ id: 'result-fixture', totalQuestions: state.questions.length, correctCount: state.questions.length,
         wrongCount: 0, score: state.questions.length, overallPercentage: 100, timeSpentSeconds: 60, level: 'ADVANCED',
         categories: state.questions.some(q => q.categoryId) ? [{ categoryId: 'category-1', categoryName: 'Toán', correctCount: 1, wrongCount: 0, totalCount: 1, score: 1, percentage: 100 }] : [],
@@ -210,7 +212,7 @@ export async function installQuizFixture(page: Page, role: UserRole, { authentic
       return answer({ ...quiz, title: 'Quiz Student', sectionCourseId: quiz.courseId,
         locked: Boolean(state.studentLockReason), lockReason: state.studentLockReason, attemptsUsed: 0,
         showAnswers: state.studentShowAnswers, inProgressAttemptId: null,
-        attempts: state.studentStatus === 'GRADED' ? [{ attemptId: QUIZ_IDS.attempt, status: 'GRADED', attemptNumber: 1,
+        attempts: state.studentStatus === 'GRADED' ? [{ attemptId: QUIZ_IDS.attempt, status: 'GRADED', mode: 'EXAM', attemptNumber: 1,
           score: state.studentOption ? 1 : 0, maxScore: 1, percentage: state.studentOption ? 100 : 0, startedAt: stamp, submittedAt: stamp }] : [],
         questions: [{ id: QUIZ_IDS.question,
           questionText: 'Câu hỏi Student', questionType: 'SINGLE_CHOICE', sequence: 1, imageUrl: null,
