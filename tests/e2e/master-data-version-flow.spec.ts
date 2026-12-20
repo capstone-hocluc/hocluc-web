@@ -38,7 +38,6 @@ test('importing from a parent subject offers only the subjects under none, named
   const { state } = await installMasterData(page, { categories: subjects, versions: [] })
 
   await openImport(page, 'cat-tv')
-  await expect(page.getByText('Phiên bản và chỉnh sửa nằm ở từng môn:')).toBeVisible()
   await expect(subjectPicker(page)).toContainText('Tiếng Việt › Đọc hiểu')
   await subjectPicker(page).click()
   const options = page.getByRole('option')
@@ -53,11 +52,41 @@ test('importing from a parent subject offers only the subjects under none, named
   await page.getByRole('dialog').getByRole('button', { name: 'Hủy' }).click()
 
   await openImport(page, 'cat-en')
+  await expect(page.getByText('Phiên bản và chỉnh sửa nằm ở từng môn:')).toBeVisible()
   await expect(subjectPicker(page)).toContainText('Chọn môn')
   await page.getByRole('dialog').getByRole('button', { name: 'Hủy' }).click()
 
   await openImport(page, 'category-1')
   await expect(subjectPicker(page)).toContainText('Toán')
+  expect(state.unmatched).toEqual([])
+  expect(state.pageErrors).toEqual([])
+})
+
+test('a parent subject over one subject manages that subject’s label set on its own page', async ({
+  page,
+}) => {
+  const { state, calls } = await installMasterData(page, {
+    categories: subjects,
+    versions: ['ACTIVE'],
+    content: { 'v-1': { domains: [domain('d-active')] } },
+  })
+  await page.goto('/console/staff/taxonomy?categoryId=cat-tv')
+
+  await expect(page.getByRole('button', { name: 'Tạo bản nháp để chỉnh sửa' })).toBeVisible()
+  await expect(page.getByText('Phiên bản và chỉnh sửa nằm ở từng môn:')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Tiếng Việt', exact: true })).toHaveAttribute(
+    'aria-current',
+    'true'
+  )
+  await expect(page.getByRole('tab', { name: 'Lịch sử', exact: true })).toBeVisible()
+  await page.getByRole('tab', { name: 'Domain', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Thêm domain' })).toBeVisible()
+  await expect(
+    page.getByRole('row', { name: /MA\.D01/ }).getByRole('button', { name: 'Sửa' })
+  ).toBeVisible()
+
+  expect(calls).toContain('GET /api/v1/admin/master-data/versions?categoryId=cat-tv-read')
+  expect(calls.filter((call) => /categoryId=cat-tv(&|$)/.test(call))).toEqual([])
   expect(state.unmatched).toEqual([])
   expect(state.pageErrors).toEqual([])
 })

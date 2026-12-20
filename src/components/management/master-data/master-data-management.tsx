@@ -57,7 +57,7 @@ import MasterDataPatternBundleDialog from './master-data-pattern-bundle-dialog'
 import { codePrefix } from './master-data-rules'
 import { deleteAction, editAction, type ResolvedDraftAction } from './draft-action'
 import { useDraftAction } from './use-draft-action'
-import { importSubjects } from './import-subjects'
+import { importSubjects, labelSetSubject } from './import-subjects'
 import ReportTable from '../../console/report-table'
 
 interface SubjectOption {
@@ -213,11 +213,21 @@ export default function MasterDataManagement({
     new URLSearchParams(window.location.search).get('categoryId')
   )
   const categoryId = pickedCategory ?? categories.data?.[0]?.id ?? null
-  // A label set lives on a subject with none under it. A subject above shows, read only, the sets in use of the
-  // subjects under it; importing and editing stay on each of those.
+  // A label set lives on a subject with none under it. A subject over a single one manages that one's set here,
+  // versions and edits included. A subject over several shows, read only, the sets in use of all of them;
+  // importing and editing stay on each of those.
   const childSubjects = (categories.data ?? []).filter((c) => c.parentId && c.parentId === categoryId)
-  const combined = !reader && childSubjects.length > 0
+  const combined = !reader && childSubjects.length > 1
   const viewOnly = reader || combined
+  /**
+   * The subject whose label set is on screen; the rail and the address keep the one picked. None until the
+   * subjects arrive, so a parent picked in the address is never read as if it held a set itself.
+   */
+  const ownerId = !categories.data
+    ? null
+    : viewOnly
+      ? categoryId
+      : labelSetSubject(categories.data, categoryId)
   const subjectGroups = useMemo(() => {
     const toCategory = (c: SubjectOption) => ({ id: c.id, name: c.label, active: true }) as Category
     const all = categories.data ?? []
@@ -230,8 +240,8 @@ export default function MasterDataManagement({
   }, [categories.data])
 
   const versions = useScheduleResource(
-    !viewOnly && categoryId ? `md-versions:${categoryId}` : null,
-    () => getVersions(categoryId!)
+    !viewOnly && ownerId ? `md-versions:${ownerId}` : null,
+    () => getVersions(ownerId!)
   )
   const [pickedVersion, setPickedVersion] = useState<string | null>(null)
   /** The draft whose check warnings are opened under the version bar. */
@@ -272,14 +282,14 @@ export default function MasterDataManagement({
   }
 
   const contentKey = viewOnly
-    ? categoryId
-      ? `md-active:${categoryId}`
+    ? ownerId
+      ? `md-active:${ownerId}`
       : null
     : version
       ? `md-content:${version.id}`
       : null
   const content = useScheduleResource(contentKey, () =>
-    viewOnly ? getActiveContent(categoryId!) : getVersionContent(version!.id)
+    viewOnly ? getActiveContent(ownerId!) : getVersionContent(version!.id)
   )
   // A reload after an edit keeps the old rows on screen until the new ones arrive, so the diagram,
   // the open table and its search stay where they were.
@@ -425,13 +435,13 @@ export default function MasterDataManagement({
       if (actions.onDelete(target)) park()
     },
   }
-  const hasData = viewOnly ? !!categoryId : versionList.length > 0
+  const hasData = viewOnly ? !!ownerId : versionList.length > 0
   const versionsLoading = !viewOnly && versions.status !== 'ready'
   // A subject with no version starts its first draft with the first pattern; one with versions
   // adds to its draft, and copies the active version into a draft only when a person asks.
   const canAddPattern =
     !viewOnly &&
-    !!categoryId &&
+    !!ownerId &&
     (isDraft || activeEditable || (!versionsLoading && versionList.length === 0))
   const addPattern = () =>
     activeEditable ? draftAction.queue({ type: 'addPattern' }) : setAddingPattern(true)
@@ -859,14 +869,14 @@ export default function MasterDataManagement({
         />
       )}
 
-      {addingPattern && categoryId && (
+      {addingPattern && ownerId && (
         <MasterDataPatternBundleDialog
           target={
             isDraft && version
               ? { versionId: version.id }
               : {
-                  categoryId,
-                  categoryName: categories.data?.find((c) => c.id === categoryId)?.label ?? '',
+                  categoryId: ownerId,
+                  categoryName: categories.data?.find((c) => c.id === ownerId)?.label ?? '',
                 }
           }
           content={isDraft ? shownContent : null}
@@ -896,14 +906,15 @@ export default function MasterDataManagement({
           onClose={() => setImporting(false)}
           onImported={(importedCategory, result) => {
             setImporting(false)
-            setPickedCategory(importedCategory)
+            // The subject on screen stays when the file went into the set it shows.
+            if (importedCategory !== ownerId) setPickedCategory(importedCategory)
             setPickedVersion(result.versionId)
             setTab('structure')
             setStack([])
             setNotice(
               `Đã nhập phiên bản ${result.version} thành bản nháp. Kiểm tra rồi kích hoạt khi sẵn sàng.`
             )
-            if (importedCategory === categoryId) versions.reload()
+            if (importedCategory === ownerId) versions.reload()
           }}
         />
       )}

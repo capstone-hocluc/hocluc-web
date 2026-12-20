@@ -102,23 +102,30 @@ const content: MasterDataContent = {
   ],
 }
 
-for (const combined of [false, true]) {
-  test(`the structure shows every applicable error in ${combined ? 'the parent subject' : 'a version'}`, async ({
-    page,
-  }) => {
-    const { state } = await installMasterData(page, {
+const parent = { id: 'parent', name: 'Môn tổng hợp' }
+const child = { id: 'category-1', name: 'Môn con', parentId: 'parent' }
+/**
+ * A subject's own version; a parent over a single subject, which manages that one's version; a parent over two,
+ * which shows their sets in use read only.
+ */
+const views = [
+  { name: 'a version', categories: undefined, combined: false },
+  { name: 'a parent subject over one subject', categories: [parent, child], combined: false },
+  {
+    name: 'a parent subject over several subjects',
+    categories: [parent, child, { id: 'category-2', name: 'Môn con khác', parentId: 'parent' }],
+    combined: true,
+  },
+]
+
+for (const { name, categories, combined } of views) {
+  test(`the structure shows every applicable error in ${name}`, async ({ page }) => {
+    const { state, calls } = await installMasterData(page, {
       content: { 'v-1': content },
-      ...(combined
-        ? {
-            categories: [
-              { id: 'parent', name: 'Môn tổng hợp' },
-              { id: 'category-1', name: 'Môn con', parentId: 'parent' },
-            ],
-            activeContent: content,
-          }
-        : {}),
+      ...(categories ? { categories } : {}),
+      ...(combined ? { activeContent: content } : {}),
     })
-    await page.goto(`/console/staff/taxonomy${combined ? '?categoryId=parent' : ''}`)
+    await page.goto(`/console/staff/taxonomy${categories ? '?categoryId=parent' : ''}`)
     const tree = page.getByRole('tabpanel', { name: 'Cấu trúc', exact: true })
     const a = tree
       .getByRole('listitem')
@@ -165,8 +172,9 @@ for (const combined of [false, true]) {
     const detail = page.getByRole('dialog', { name: 'Chi tiết lỗi sai thường gặp' })
     await expect(detail.getByText('E-LONE', { exact: true })).toBeVisible()
     await expect(loneError).toHaveClass(/ring-2/)
-    if (combined)
-      await expect(detail.getByRole('button', { name: 'Sửa', exact: true })).toHaveCount(0)
+    await expect(detail.getByRole('button', { name: 'Sửa', exact: true })).toHaveCount(
+      combined ? 0 : 1
+    )
     await page.keyboard.press('Escape')
     await expect(detail).toBeHidden()
 
@@ -178,6 +186,10 @@ for (const combined of [false, true]) {
     await tree.getByRole('searchbox').fill('Lỗi chưa phân loại')
     await expect(a).toBeVisible()
     await expect(b).toBeVisible()
+    // No versions are read for a parent; one over a single subject reads that subject's.
+    expect(calls.some((call) => call.includes('/versions?categoryId=parent'))).toBe(false)
+    if (categories && !combined)
+      expect(calls).toContain('GET /api/v1/admin/master-data/versions?categoryId=category-1')
     expect(state.unmatched).toEqual([])
     expect(state.pageErrors).toEqual([])
   })
