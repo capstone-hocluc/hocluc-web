@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { installQuizFixture } from './quiz-permissions-fixture'
 
-test('admin loads and saves prices and rewards', async ({ page }) => {
+test('admin loads and saves the service prices', async ({ page }) => {
   await installQuizFixture(page, 'ADMINISTRATOR')
   let saved: Record<string, unknown> | undefined
   const values = {
@@ -36,20 +36,16 @@ test('admin loads and saves prices and rewards', async ({ page }) => {
   })
   await page.goto('/console/admin/credit-settings')
   await expect(page.getByRole('heading', { name: 'Giá và Star' })).toBeVisible()
-  const value = page.getByLabel('Hỏi Mentor (Star)', { exact: true })
-  await expect(value).toHaveClass(/text-text-tertiary/)
   await page.screenshot({ path: 'test-results/credit-settings.png', fullPage: true })
-  await value.fill('25')
-  await expect(value).not.toHaveClass(/text-text-tertiary/)
-
-  await page.getByLabel('Hỏi Mentor (Star)').fill('25')
-  await page.getByLabel('Mốc thưởng (ngày:Star)').fill('7:5, 30:20')
+  await page.getByRole('button', { name: 'Sửa Hỏi Mentor (Star)' }).click()
+  await page.getByLabel('Hỏi Mentor (Star)', { exact: true }).fill('25')
   await page.getByRole('button', { name: 'Lưu', exact: true }).click()
   await expect(page.getByText('Đã lưu cấu hình.')).toBeVisible()
-  expect(saved).toMatchObject({ mentorQuestionPrice: 25, milestones: { 7: 5, 30: 20 } })
-  await page.getByLabel('Mốc thưởng (ngày:Star)').fill('wrong')
-  await page.getByRole('button', { name: 'Lưu', exact: true }).click()
-  await expect(page.getByText(/Mốc thưởng phải có dạng/)).toBeVisible()
+  expect(saved).toMatchObject({ mentorQuestionPrice: 25 })
+  // The streak rules are saved on the streak tab; this page never sends them.
+  expect(saved).not.toHaveProperty('dailyReward')
+  expect(saved).not.toHaveProperty('milestones')
+  await expect(page.getByLabel('Mốc thưởng (ngày:Star)')).toHaveCount(0)
 })
 
 test('staff cannot open credit settings', async ({ page }) => {

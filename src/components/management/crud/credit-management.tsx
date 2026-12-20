@@ -23,25 +23,33 @@ import {
   type CreditPackInput,
   type CreditStudentBalance,
 } from '../../../services/creditAdminService'
+import RewardCampaignsTab from '../credits/reward-campaigns/RewardCampaignsTab'
+import StreakTab from '../credits/streak/StreakTab'
 import CreditStudentList from './credit-student-list'
 import { crudError } from './crud-errors'
 import { EMPTY, formatDateTime, formatVnd } from './crud-format'
 
 /**
- * Stars: the packs on sale and each learner's balance. Managers and administrators edit packs; only an
- * administrator corrects a balance or runs the one-time grant, the same split as the backend.
+ * Stars: the packs on sale, the reward campaigns, the learning streak and each learner's balance. Managers and
+ * administrators edit packs, campaigns and balances; only an administrator changes the streak rules or runs the
+ * one-time grant, the same split as the backend.
  */
 export default function CreditManagement({
   title,
   navigation,
   canEditPacks,
   canAdjust,
+  canGrant,
+  canEditStreak,
 }: {
   title: string
   /** Tab row of the page group, shown under the heading. */
   navigation?: ReactNode
   canEditPacks: boolean
   canAdjust: boolean
+  /** Runs the one-time grant to students who could ask mentors. */
+  canGrant: boolean
+  canEditStreak: boolean
 }) {
   return (
     <section className="flex flex-col gap-5">
@@ -50,13 +58,21 @@ export default function CreditManagement({
       <ConsoleTabs defaultValue="packs" className="flex flex-col gap-4">
         <ConsoleTabsList aria-label={title}>
           <ConsoleTabsTrigger value="packs">Gói {CREDIT_UNIT}</ConsoleTabsTrigger>
+          <ConsoleTabsTrigger value="rewards">Sự kiện thưởng</ConsoleTabsTrigger>
+          <ConsoleTabsTrigger value="streak">Chuỗi học</ConsoleTabsTrigger>
           <ConsoleTabsTrigger value="balances">Số dư học viên</ConsoleTabsTrigger>
         </ConsoleTabsList>
         <ConsoleTabsContent value="packs">
           <PackTable canEdit={canEditPacks} />
         </ConsoleTabsContent>
+        <ConsoleTabsContent value="rewards">
+          <RewardCampaignsTab canEdit={canEditPacks} />
+        </ConsoleTabsContent>
+        <ConsoleTabsContent value="streak">
+          <StreakTab canEdit={canEditStreak} />
+        </ConsoleTabsContent>
         <ConsoleTabsContent value="balances">
-          <Balances canAdjust={canAdjust} />
+          <Balances canAdjust={canAdjust} canGrant={canGrant} />
         </ConsoleTabsContent>
       </ConsoleTabs>
     </section>
@@ -211,7 +227,7 @@ function PackDialog({ pack, onClose, onSaved }: { pack: CreditPack | null; onClo
   )
 }
 
-function Balances({ canAdjust }: { canAdjust: boolean }) {
+function Balances({ canAdjust, canGrant }: { canAdjust: boolean; canGrant: boolean }) {
   const [student, setStudent] = useState<CreditStudentBalance | null>(null)
   const studentId = student?.userId
   const [page, setPage] = useState(0)
@@ -266,16 +282,18 @@ function Balances({ canAdjust }: { canAdjust: boolean }) {
             <h2 className="truncate text-base font-semibold text-text-primary">{student.displayName}</h2>
           </div>
         )}
-        {canAdjust && (
+        {(canAdjust || canGrant) && (
           <div className="ml-auto flex flex-wrap gap-2">
-            {studentId && (
+            {canAdjust && studentId && (
               <Button appearance="outline" size="sm" onClick={() => setAdjusting(true)}>
                 Điều chỉnh số dư
               </Button>
             )}
-            <Button appearance="outline" size="sm" onClick={() => setGranting(true)}>
-              Tặng {CREDIT_UNIT} cho người đang có quyền hỏi mentor
-            </Button>
+            {canGrant && (
+              <Button appearance="outline" size="sm" onClick={() => setGranting(true)}>
+                Tặng {CREDIT_UNIT} cho người đang có quyền hỏi mentor
+              </Button>
+            )}
           </div>
         )}
       </div>

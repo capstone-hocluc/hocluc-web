@@ -203,7 +203,6 @@ test('learning profile shows skill mastery summary card and suggested courses sh
       title: 'ĐGNL Toàn diện 2027',
       description: 'Khóa ôn tổng hợp',
       courseType: 'MAIN',
-      track: 'COMBINED',
       targetExam: 'VNUHCM_DGNL',
       price: 2990000,
       recommended: true,

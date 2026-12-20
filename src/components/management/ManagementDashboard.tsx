@@ -238,12 +238,14 @@ export function ManagementScreen({
         return <RevenueManagement title={title} />
       case 'credits':
         return (
-          // Packs: administrator and manager; balance corrections and the grant: administrator only.
+          // Packs, campaigns and balance corrections: administrator and manager; streak rules and the grant: administrator.
           <CreditManagement
             title={title}
             navigation={navigation}
             canEditPacks={role === 'ADMINISTRATOR' || role === 'MANAGER'}
             canAdjust={role === 'ADMINISTRATOR' || role === 'MANAGER'}
+            canGrant={role === 'ADMINISTRATOR'}
+            canEditStreak={role === 'ADMINISTRATOR'}
           />
         )
       case 'solution-queue':
