@@ -89,3 +89,25 @@ test('a course quiz shows no area', async ({ page }) => {
   await expect(rail(page).getByRole('button', { name: /^Lĩnh vực của câu/ })).toHaveCount(0)
   await expect(page.getByText('Chưa rõ lĩnh vực')).toHaveCount(0)
 })
+
+test('an exam students have taken still lets a person change a question area', async ({ page }) => {
+  const state = await installQuizFixture(page, 'STAFF')
+  placement(state)
+  Object.assign(state.quizzes[0], { locked: true, attemptCount: 1 })
+  let current = asked(null, null, true, 'AUTO')
+  await page.route(labelsUrl, route => ok(route, { status: 'DONE', areas: { choices, questions: [current] } }))
+  let picked: unknown = null
+  await page.route(`${labelsUrl}/${QUIZ_IDS.question}/area`, route => {
+    picked = route.request().postDataJSON()
+    current = asked('area-toan', 'Toán học', true, 'MANUAL')
+    return route.fulfill({ json: { success: true, data: current } })
+  })
+  await page.goto(`/console/staff/placements/${QUIZ_IDS.quiz}/edit`)
+  await waitForEditor(page)
+
+  await rail(page).getByRole('button', { name: 'Lĩnh vực của câu 1: Chưa rõ lĩnh vực' }).click()
+  await page.getByRole('menu').getByRole('menuitem', { name: 'Toán học', exact: true }).click()
+  await expect(rail(page).getByRole('button', { name: 'Lĩnh vực của câu 1: Toán học' })).toBeVisible()
+  expect(picked).toEqual({ areaId: 'area-toan' })
+  expect(state.unmatched).toEqual([])
+})
