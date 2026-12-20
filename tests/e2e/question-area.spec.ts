@@ -111,3 +111,36 @@ test('an exam students have taken still lets a person change a question area', a
   expect(picked).toEqual({ areaId: 'area-toan' })
   expect(state.unmatched).toEqual([])
 })
+
+test('a published placement exam read on the list lets staff place its questions and follows the job', async ({ page }) => {
+  test.setTimeout(45_000)
+  const state = await installQuizFixture(page, 'STAFF')
+  placement(state)
+  Object.assign(state.quizzes[0], { status: 'PUBLISHED' })
+  let reads = 0
+  let current = asked(null, null, false)
+  await page.route(labelsUrl, route => {
+    reads += 1
+    // the job is still looking at first, then leaves the question unplaced
+    return reads < 3
+      ? ok(route, { status: 'RUNNING', areas: { choices, questions: [current] } })
+      : ok(route, { status: 'DONE', areas: { choices, questions: [asked(null, null, true, 'AUTO')] } })
+  })
+  let picked: unknown = null
+  await page.route(`${labelsUrl}/${QUIZ_IDS.question}/area`, route => {
+    picked = route.request().postDataJSON()
+    current = asked('area-anh', 'Tiếng Anh', true, 'MANUAL')
+    return route.fulfill({ json: { success: true, data: current } })
+  })
+  await page.goto('/console/staff/mock-exams')
+  await page.getByRole('row').filter({ hasText: state.quizzes[0].title }).getByRole('button', { name: 'Xem nội dung' }).click()
+
+  const list = page.getByRole('list', { name: 'Lĩnh vực của từng câu' })
+  await expect(list.getByRole('button', { name: 'Lĩnh vực của câu 1: Đang xác định' })).toBeVisible()
+  await expect(list.getByRole('button', { name: 'Lĩnh vực của câu 1: Chưa rõ lĩnh vực' })).toBeVisible({ timeout: 15_000 })
+  await list.getByRole('button', { name: 'Lĩnh vực của câu 1: Chưa rõ lĩnh vực' }).click()
+  await page.getByRole('menu').getByRole('menuitem', { name: 'Tiếng Anh', exact: true }).click()
+  await expect(list.getByRole('button', { name: 'Lĩnh vực của câu 1: Tiếng Anh' })).toBeVisible()
+  expect(picked).toEqual({ areaId: 'area-anh' })
+  expect(state.unmatched).toEqual([])
+})

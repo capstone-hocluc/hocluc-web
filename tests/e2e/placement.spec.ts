@@ -104,6 +104,11 @@ for (const [role, area] of [['STAFF','staff'], ['MANAGER','manager'], ['ADMINIST
   test(`${role}: create standalone placement, publish, copy and delete draft`, async ({ page }) => {
     test.setTimeout(60_000)
     const state = await installQuizFixture(page, role)
+    // the label view of the new paper: the AI has looked at its one question and could not place it
+    await page.route(`**/api/v1/teacher/quizzes/${createdId}/labels`, route => route.fulfill({ json: { success: true, data: {
+      labels: [], patterns: [], progress: null, status: 'DONE',
+      areas: { choices: [{ id: 'area-toan', name: 'Toán học' }], questions: state.questions.map(item =>
+        ({ questionId: item.id, areaId: null, areaName: null, source: 'AUTO', checked: true })) } } } }))
     await createPlacement(page, area)
     const created = state.requests.find(r => r.method === 'POST' && r.path === '/api/v1/teacher/quizzes')!.body
     expect(created).toMatchObject({ type: 'PLACEMENT', title: 'Đầu vào QA', description: 'Đánh giá năng lực trước khi học' })
@@ -112,10 +117,14 @@ for (const [role, area] of [['STAFF','staff'], ['MANAGER','manager'], ['ADMINIST
     expect(sheetSaves(state, createdId).flatMap(save => save.body.questions as Array<Record<string, unknown>>).filter(item => item.key)).toMatchObject([{
       key: expect.stringMatching(/^new-/), question: { questionText: '2 + 2 bằng bao nhiêu?', questionType: 'SINGLE_CHOICE',
         options: [{ text: '4', correct: true }, { text: '5', correct: false }, { text: '6', correct: false }, { text: '7', correct: false }] } }])
-    // A placement result is scored per subject from the subject of each question, and the sheet gives a question none:
-    // the paper publishes, but its results would name no subject.
-    expect.soft(state.questions.map(item => item.categoryId), 'a placement question written on the sheet has no subject').toEqual(['category-1'])
+    // The area of a placement question comes from the AI or a person, never from the sheet: the sheet stores none.
+    expect(state.questions.map(item => item.categoryId)).toEqual([null])
     const row = examRow(page, 'Đầu vào QA')
+    // Read on the list, the paper names the area the label view gives: the AI could not place its question.
+    await row.getByRole('button', { name: 'Xem nội dung' }).click()
+    await expect(page.getByRole('list', { name: 'Lĩnh vực của từng câu' })
+      .getByRole('button', { name: 'Lĩnh vực của câu 1: Chưa rõ lĩnh vực' })).toBeVisible()
+    await page.getByRole('button', { name: 'Quay lại danh sách' }).click()
     await expect(row.getByText('Đánh giá đầu vào', { exact: true })).toBeVisible()
     await expect(row.getByRole('button').first()).toHaveAccessibleName('Xem nội dung')
     await row.getByRole('button', { name: 'Sao chép thành bản nháp' }).click()
