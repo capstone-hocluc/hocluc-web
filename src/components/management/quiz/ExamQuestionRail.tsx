@@ -118,7 +118,7 @@ export default function ExamQuestionRail({
                       const row = (
                         <ExamRailRow
                           {...sortable}
-                          key={areas ? undefined : question.clientId}
+                          key={question.clientId}
                           number={number}
                           text={question.questionText}
                           status={status}
@@ -128,15 +128,16 @@ export default function ExamQuestionRail({
                           onPointerUp={handle?.onPointerUp}
                           onKeyDown={handle?.onKeyDown}
                           aria-keyshortcuts={canDrag ? 'ArrowUp ArrowDown' : undefined}
-                          className={cn(sortable?.className, areas && (areas.ready ? question.serverId : true) && 'pr-36')}
+                          className={sortable?.className}
                         />
                       )
-                      if (!areas) return row
-                      // The menu sits beside the row's button, not in it: a button holds no other control.
+                      if (!areas || (areas.ready && !question.serverId)) return row
+                      // The menu sits on its own line under the row's button, not in it: a button holds no other
+                      // control, and the rail is too narrow for the stem and a long area name side by side.
                       return (
-                        <div key={question.clientId} className="relative">
+                        <div key={question.clientId} className="flex flex-col">
                           {row}
-                          <div className="absolute inset-y-0 right-1.5 flex max-w-36 items-center">
+                          <div className="flex min-w-0 pb-1 pl-3">
                             <QuestionAreaCell areas={areas} number={number} serverId={question.serverId} />
                           </div>
                         </div>
