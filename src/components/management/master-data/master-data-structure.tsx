@@ -5,7 +5,7 @@ import type { MasterDataContent } from '../../../services/masterDataService'
 import { FilterToolbar, SearchInput } from '../../console/filter-toolbar'
 import type { Selection } from './master-data-tables'
 import StructureDomainRow from './structure-domain-row'
-import { patternSearchText } from './structure-pattern-skills'
+import { domainErrors, patternSearchText } from './structure-pattern-skills'
 import { HEAD_COLUMNS, TREE_WIDTHS } from './structure-tree-columns'
 
 /**
@@ -32,12 +32,19 @@ export default function MasterDataStructure({
     const all = content.domains.map((domain) => ({
       domain,
       patterns: content.patterns.filter((pattern) => pattern.domainCode === domain.code),
+      errors: domainErrors(content, domain.code),
     }))
     if (!searching) return all
-    return all.flatMap(({ domain, patterns }) => {
-      if (matchesSearch(query, domain.code, domain.nameVi)) return [{ domain, patterns }]
-      const found = patterns.filter((pattern) => matchesSearch(query, patternSearchText(content, pattern)))
-      return found.length ? [{ domain, patterns: found }] : []
+    return all.flatMap(({ domain, patterns, errors }) => {
+      if (
+        matchesSearch(query, domain.code, domain.nameVi) ||
+        errors.some((error) => matchesSearch(query, error.code, error.nameVi))
+      )
+        return [{ domain, patterns, errors }]
+      const found = patterns.filter((pattern) =>
+        matchesSearch(query, patternSearchText(content, pattern))
+      )
+      return found.length ? [{ domain, patterns: found, errors }] : []
     })
   }, [content, query, searching])
 
@@ -81,15 +88,18 @@ export default function MasterDataStructure({
             ))}
           </div>
           {rows.length === 0 ? (
-            <p className="px-4 py-7 text-center text-sm text-text-tertiary">Không có mục nào khớp.</p>
+            <p className="px-4 py-7 text-center text-sm text-text-tertiary">
+              Không có mục nào khớp.
+            </p>
           ) : (
             <ul className="divide-y divide-card-border">
-              {rows.map(({ domain, patterns }) => (
+              {rows.map(({ domain, patterns, errors }) => (
                 <li key={domain.code} className="px-4 py-2">
                   <StructureDomainRow
                     content={content}
                     domain={domain}
                     patterns={patterns}
+                    errors={errors}
                     expanded={searching || expanded === domain.code}
                     selected={selected}
                     onExpand={() => setExpanded(domain.code)}

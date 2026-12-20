@@ -1,6 +1,13 @@
-import type { MasterDataContent, MdDomain, MdPattern } from '../../../services/masterDataService'
+import { cn } from '../../../lib/cn'
+import type {
+  MasterDataContent,
+  MdDomain,
+  MdErrorCode,
+  MdPattern,
+} from '../../../services/masterDataService'
 import type { RecordKind, Selection } from './master-data-tables'
-import { patternChains } from './structure-pattern-skills'
+import { errorsOutsideChains, patternChains } from './structure-pattern-skills'
+import { HEAD_COLUMNS } from './structure-tree-columns'
 import StructureTreeBranch from './structure-tree-branch'
 import StructureTreeKid from './structure-tree-kid'
 import StructureTreeNode from './structure-tree-node'
@@ -14,6 +21,7 @@ export default function StructureDomainRow({
   content,
   domain,
   patterns,
+  errors,
   expanded,
   selected,
   onExpand,
@@ -23,12 +31,14 @@ export default function StructureDomainRow({
   domain: MdDomain
   /** The domain's question types to show: all of them, or those a search found. */
   patterns: MdPattern[]
+  errors: MdErrorCode[]
   expanded: boolean
   selected: Selection | null
   onExpand: () => void
   onOpen: (selection: Selection) => void
 }) {
   const isOn = (kind: RecordKind, code: string) => selected?.kind === kind && selected.code === code
+  const extraErrors = expanded ? errorsOutsideChains(content, patterns, errors) : errors
 
   const kids = patterns.map((pattern) => {
     const lit = expanded && isOn('patterns', pattern.code)
@@ -67,7 +77,9 @@ export default function StructureDomainRow({
                         name={chain.skill?.nameVi ?? chain.skillCode}
                         tag={chain.supporting ? 'hỗ trợ' : undefined}
                         selected={isOn('skills', chain.skillCode)}
-                        onClick={() => chain.skill && onOpen({ kind: 'skills', code: chain.skillCode })}
+                        onClick={() =>
+                          chain.skill && onOpen({ kind: 'skills', code: chain.skillCode })
+                        }
                       />
                       {chain.micro && (
                         <StructureTreeNode
@@ -110,19 +122,45 @@ export default function StructureDomainRow({
   })
 
   return (
-    <StructureTreeBranch
-      level="domain"
-      node={
-        <StructureTreeNode
-          kind="domains"
-          name={domain.nameVi}
-          expanded={expanded}
-          selected={isOn('domains', domain.code)}
-          onClick={() => (expanded ? onOpen({ kind: 'domains', code: domain.code }) : onExpand())}
-        />
-      }
-    >
-      {kids.length > 0 && kids}
-    </StructureTreeBranch>
+    <div className={cn('grid items-start', HEAD_COLUMNS)}>
+      <div
+        className={cn('col-start-1 row-start-1 min-w-0', expanded ? 'col-span-4' : 'col-span-2')}
+      >
+        <StructureTreeBranch
+          level="domain"
+          node={
+            <StructureTreeNode
+              kind="domains"
+              name={domain.nameVi}
+              expanded={expanded}
+              selected={isOn('domains', domain.code)}
+              onClick={() =>
+                expanded ? onOpen({ kind: 'domains', code: domain.code }) : onExpand()
+              }
+            />
+          }
+        >
+          {kids.length > 0 && kids}
+        </StructureTreeBranch>
+      </div>
+      {extraErrors.length > 0 && (
+        <div
+          className={cn(
+            'col-start-4 flex min-w-0 flex-col items-start',
+            expanded ? 'row-start-2' : 'row-start-1'
+          )}
+        >
+          {extraErrors.map((error) => (
+            <StructureTreeNode
+              key={error.code}
+              kind="errorCodes"
+              name={error.nameVi}
+              selected={isOn('errorCodes', error.code)}
+              onClick={() => onOpen({ kind: 'errorCodes', code: error.code })}
+            />
+          ))}
+        </div>
+      )}
+    </div>
   )
 }
