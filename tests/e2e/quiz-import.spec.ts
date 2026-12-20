@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
-import { closeEditorMenu, closeEditorSettings, editorMenuItem, installQuizFixture, openEditorSettings, QUIZ_IDS, quizToken, saveEditor, waitForEditor } from './quiz-permissions-fixture'
+import { closeEditorMenu, closeEditorSettings, editorMenuItem, installQuizFixture, openEditorSettings, QUIZ_IDS, quizSheet, quizToken, retypeSheetStem,
+  saveEditor, sheetQuestionLines, sheetSaves, waitForEditor } from './quiz-permissions-fixture'
 
 const editUrl = `/console/staff/quizzes/${QUIZ_IDS.quiz}/edit`
 const importUrl = '**/api/v1/teacher/quizzes/*/import/file?mode=APPEND'
@@ -46,13 +47,9 @@ for (const [role, area, path, id, extension] of [
     await expect(dialog.getByText('Câu thiếu đáp án')).toBeVisible()
     await expect(dialog.getByText('Kiểm tra đáp án câu mới.')).toBeVisible()
     await dialog.getByRole('button', { name: 'Tải lại bài để kiểm tra' }).click()
-    if (path !== 'placements') {
-      await expect(page.locator('[data-exam-item]', { hasText: /^Câu 2\. Câu hỏi vừa nhập$/ })).toBeVisible()
-    } else {
-      await page.getByRole('navigation', { name: 'Danh sách câu hỏi' }).getByRole('button', { name: /^Câu 2(,|$)/ }).click()
-      // In the question's panel; the list beside the sheet shows the start of the stem too.
-      await expect(page.getByRole('article', { name: 'Câu 2', exact: true }).getByText('Câu hỏi vừa nhập', { exact: true })).toBeVisible()
-    }
+    // The sheet saved when the draft opened takes the imported question in, and saves it by the id the import gave it.
+    await expect(sheetQuestionLines(page)).toHaveText(['Câu 1. Câu hỏi được phân công', 'Câu 2. Câu hỏi vừa nhập'])
+    await expect.poll(() => sheetSaves(state, id).at(-1)?.body.questions).toEqual([{ id: QUIZ_IDS.question }, { id: 'imported-question' }])
     expect(uploads).toBe(1)
     expect(state.requests.filter(r => r.path.endsWith('/publish'))).toEqual([])
     expect(state.unmatched).toEqual([])
@@ -69,12 +66,12 @@ test('unsaved changes block append', async ({ page }) => {
   await title.fill('Chưa lưu')
   await closeEditorSettings(page)
   await expect(await entry(page)).toBeDisabled(); await closeEditorMenu(page)
+  // Back to the saved title, nothing waits to be saved: the file may be appended again. Words typed on the sheet save
+  // themselves, so they never hold an import back.
   await openEditorSettings(page)
   await title.fill('Quiz được giao')
   await closeEditorSettings(page)
-  await page.locator('[data-exam-item]', { hasText: /^Câu 1\. / }).click()
-  await page.getByRole('textbox', { name: 'Nội dung câu hỏi', exact: true }).fill('Câu hỏi chưa lưu')
-  await expect(await entry(page)).toBeDisabled(); await closeEditorMenu(page)
+  await expect(await entry(page)).toBeEnabled(); await closeEditorMenu(page)
 })
 
 for (const status of ['PUBLISHED', 'ARCHIVED', 'ATTEMPT'] as const) {
@@ -210,24 +207,27 @@ test('Teacher direct editor URL denies access before exposing import', async ({ 
 
 test('imported passage groups stay intact when editing questions after reload', async ({ page }) => {
   const state = await installQuizFixture(page, 'STAFF')
-  let imported = false
-  await page.route(`**/api/v1/teacher/quizzes/${QUIZ_IDS.quiz}`, route => {
-    if (!imported || route.request().method() !== 'GET') return route.fallback()
-    return route.fulfill({ json: { success: true, data: { quiz: state.quizzes[0], sections: [],
-      groups: [{ id: 'group-1', sectionId: null, passage: 'Đoạn văn dùng chung', questionIds: [QUIZ_IDS.question] }],
-      questions: state.questions.map(question => ({ ...question, groupId: 'group-1' })), pages: [] } } })
+  await page.route(importUrl, route => {
+    // The server appends the file's question under the passage it reads from.
+    state.questions.push({ ...state.questions[0], id: 'imported-question', sequence: 2, groupId: 'group-1', questionText: 'Câu hỏi vừa nhập' })
+    state.groups = [{ id: 'group-1', sectionId: null, instruction: null, passage: 'Đoạn văn dùng chung', imageUrl: null, sourcePage: null,
+      sequence: 2, firstQuestion: 2, lastQuestion: 2, questionIds: ['imported-question'] }]
+    state.quizzes[0].questionCount = 2
+    return route.fulfill({ json: { success: true, data: { ...result, groupsAdded: 1 } } })
   })
-  await page.route(importUrl, route => { imported = true; return route.fulfill({ json: { success: true, data: { ...result, groupsAdded: 1 } } }) })
   await page.goto(editUrl)
+  await waitForEditor(page)
+  await expect.poll(() => sheetSaves(state, QUIZ_IDS.quiz).length).toBe(1)
   await choose(page)
   await page.getByRole('button', { name: 'Nhập vào bản nháp', exact: true }).click()
   await page.getByRole('button', { name: 'Tải lại bài để kiểm tra' }).click()
-  await expect(page.getByText('Đoạn văn dùng chung', { exact: true })).toBeVisible()
+  // The saved sheet takes the imported passage and its question in; the question is typed over there.
+  await expect(quizSheet(page).getByText('Đoạn văn dùng chung', { exact: true })).toBeVisible()
   await expect(await entry(page)).toBeDisabled(); await closeEditorMenu(page)
-  await page.locator('[data-exam-item]', { hasText: /^Câu 1\. / }).click()
-  await page.getByRole('textbox', { name: 'Nội dung câu hỏi', exact: true }).fill('Câu hỏi sau khi sửa')
+  await retypeSheetStem(page, 2, 'Câu hỏi vừa nhập', 'Câu hỏi sau khi sửa')
   await saveEditor(page)
   await expect(page.getByRole('heading', { name: 'Bài kiểm tra', exact: true })).toBeVisible()
-  expect(state.questions[0]).toMatchObject({ questionText: 'Câu hỏi sau khi sửa', groupId: 'group-1' })
+  expect(state.questions[1]).toMatchObject({ id: 'imported-question', questionText: 'Câu hỏi sau khi sửa', groupId: 'group-1' })
+  expect(state.groups).toMatchObject([{ id: 'group-1', passage: 'Đoạn văn dùng chung', questionIds: ['imported-question'] }])
   expect(state.requests.filter(request => request.method === 'PUT' && /sections$|questions\/order$/.test(request.path))).toEqual([])
 })
