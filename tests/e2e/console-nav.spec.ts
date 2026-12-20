@@ -50,7 +50,7 @@ const EXPECTED_MENU: Record<MenuRole, SidebarGroup[]> = {
   // The administrator owns no classes of its own; the system is last for it too.
   ADMINISTRATOR: [
     { label: '', items: ['Tổng quan'] },
-    { label: 'Đào tạo', items: ['Khóa học', 'Bài kiểm tra', 'Ngân hàng câu hỏi'] },
+    { label: 'Đào tạo', items: ['Khóa học', 'Trường và ngành', 'Bài kiểm tra', 'Ngân hàng câu hỏi'] },
     { label: 'Học viên & thanh toán', items: ['Học viên', 'Thanh toán', 'Doanh thu'] },
     { label: 'Vận hành', items: ['Lịch dạy', 'KPI giảng viên', 'Phân công Mentor'] },
     { label: 'Hệ thống', items: ['Nhân sự & phân quyền'] },

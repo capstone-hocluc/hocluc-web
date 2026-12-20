@@ -41,6 +41,9 @@ export default function ChapterEditorDialog({
   const active = useScheduleResource(canLabel && categoryId ? `chapter-domains:${categoryId}` : null, () =>
     getActiveContent(categoryId!)
   )
+  // No domains means the subject (and those under it) has no active label set: nothing to choose,
+  // and the chapter keeps the domains it has, since saving an empty list would clear them.
+  const domains = active.data?.domains ?? []
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
@@ -57,7 +60,7 @@ export default function ChapterEditorDialog({
       await saveAdminChapter(courseId, chapter, {
         title: String(data.get('title') ?? '').trim(),
         description: String(data.get('description') ?? '').trim() || null,
-        ...(active.data ? { domainCodes } : {}),
+        ...(domains.length ? { domainCodes } : {}),
         // Only a course with sections shows the choice; without it the chapter is left where it is.
         ...(sections.length
           ? sectionId
@@ -153,9 +156,9 @@ export default function ChapterEditorDialog({
               </div>
             ) : active.status === 'error' ? (
               <Notice tone="danger">{active.errorMessage}</Notice>
-            ) : active.data ? (
+            ) : domains.length ? (
               <div className="grid max-h-64 gap-x-4 gap-y-2.5 overflow-y-auto rounded-lg border border-card-border p-3 sm:grid-cols-2">
-                {active.data.domains.map((domain) => (
+                {domains.map((domain) => (
                   <Checkbox
                     key={domain.code}
                     className="items-start text-sm text-text-primary"

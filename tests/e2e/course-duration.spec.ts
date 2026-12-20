@@ -14,7 +14,7 @@ test.afterEach(async ({ page }) => {
   })
 })
 
-// The pricing step takes hours from a person and the API stores minutes.
+// The form takes hours from a person and the API stores minutes.
 test('the course editor sends 1.5 hours as 90 minutes and null once cleared', async ({ page }) => {
   const state = await installCrudFixture(page)
   await page.goto('/staff/courses')
@@ -22,12 +22,10 @@ test('the course editor sends 1.5 hours as 90 minutes and null once cleared', as
   await page.getByRole('button', { name: 'Tạo khóa học', exact: true }).click()
   await selectOption(page, page, 'Loại khóa', 'Khóa nhỏ')
   await page.getByRole('textbox', { name: 'Tên khóa học', exact: true }).fill('SECTION Thời lượng')
-  // Hours are asked on the last step, with the price.
-  const next = page.getByRole('button', { name: 'Tiếp tục', exact: true })
-  await next.click()
-  await next.click()
+  await selectOption(page, page, 'Môn học khóa học', 'Toán')
+  // Hours are asked beside the subject, on the course's own tab.
   await page.getByLabel('Thời lượng học (giờ)').fill('1.5')
-  await page.getByRole('button', { name: 'Lưu khóa học', exact: true }).click()
+  await page.getByRole('button', { name: 'Tạo khóa học', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'SECTION Thời lượng', exact: true })).toBeVisible()
 
   expect(
@@ -38,8 +36,6 @@ test('the course editor sends 1.5 hours as 90 minutes and null once cleared', as
 
   await page.getByRole('button', { name: 'Sửa thông tin', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Sửa khóa học', exact: true })).toBeVisible()
-  await next.click()
-  await next.click()
   await expect(page.getByLabel('Thời lượng học (giờ)')).toHaveValue('1.5')
 
   await page.getByLabel('Thời lượng học (giờ)').fill('')

@@ -33,7 +33,9 @@ test('admin can check and save Zoom settings', async ({ page }) => {
   })
   await page.goto('/console/admin/zoom-settings')
   await expect(page.getByRole('heading', { name: 'Zoom', exact: true })).toBeVisible()
-  const value = page.getByLabel('OAuth client ID', { exact: true })
+  // The settings sit in a table; Sửa opens the service's form under its row.
+  await page.getByRole('row', { name: /^Zoom oauth-client sdk-key/ }).getByRole('button', { name: 'Sửa', exact: true }).click()
+  const value = page.getByRole('region', { name: 'Zoom', exact: true }).getByLabel('OAuth client ID', { exact: true })
   await expect(value).toHaveClass(/text-text-tertiary/)
   await page.screenshot({ path: 'test-results/zoom-settings.png', fullPage: true })
   await value.fill('Changed')

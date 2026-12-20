@@ -1,7 +1,8 @@
 import { signIn } from './support/sign-in'
 import { expect, type Page } from '@playwright/test'
 import type { UserRole } from '../../src/services/userService'
-import type { TeacherQuizRecord, TeacherQuizQuestion, TeacherQuizType, TeacherQuizSection } from '../../src/services/teacherQuizService'
+import type { TeacherQuizRecord, TeacherQuizQuestion, TeacherQuizType, TeacherQuizSection, QuizSheetSave, TeacherQuizSectionSpec,
+  TeacherQuizEditor, SaveTeacherQuestionRequest } from '../../src/services/teacherQuizService'
 
 export const QUIZ_IDS = {
   user: '40000000-0000-0000-0000-000000000001',
@@ -51,6 +52,11 @@ export async function installQuizFixture(page: Page, role: UserRole, { authentic
       record(QUIZ_IDS.otherQuiz, 'Quiz ngoài phân công', 'QUICK', QUIZ_IDS.otherCourse)],
     questions: [question()],
     sections: [] as TeacherQuizSection[],
+    /** Passages several questions read from. */
+    groups: [] as TeacherQuizEditor['groups'],
+    /** Each draft's free sheet as last saved, by quiz id; none until the editor first writes it. */
+    sheets: {} as Record<string, { content: Record<string, unknown>; version: number }>,
+    nextSection: 1, nextGroup: 1,
     activeStudentQuizId: QUIZ_IDS.quiz,
     writeGate: null as Promise<void> | null,
     studentStatus: 'IN_PROGRESS', studentOption: '', studentLockReason: null as string | null,
@@ -169,11 +175,13 @@ export async function installQuizFixture(page: Page, role: UserRole, { authentic
       }
     }
     if (activeRole === 'STUDENT' && path.startsWith('/api/v1/assessments/')) {
+      // The server has no aggregate competency yet and answers 404; the screen then works it out from the free exams.
+      if (path === '/api/v1/assessments/competency/me') return answer(null, 404, 'No static resource api/v1/assessments/competency/me.')
       const placement = state.quizzes.filter(q => q.type === 'PLACEMENT' && q.status === 'PUBLISHED')
         .sort((a,b) => Date.parse(b.createdAt!) - Date.parse(a.createdAt!))[0]
       if (path === '/api/v1/assessments/placement') return placement ? answer({ ...placement,
         questions: state.questions.map(q => ({ ...q, options: q.options.map(o => ({ ...o, optionText: o.text })) })) }) : answer(null, 404, 'No placement quiz has been published yet.')
-      if (path === '/api/v1/assessments/placement/attempts/me') return answer(state.studentStatus === 'GRADED' ? [{ attemptId: QUIZ_IDS.attempt, status: 'GRADED', attemptNumber: 1, percentage: 100, startedAt: stamp, submittedAt: stamp }] : [])
+      if (path === '/api/v1/assessments/placement/attempts/me') return answer(state.studentStatus === 'GRADED' ? [{ attemptId: QUIZ_IDS.attempt, status: 'GRADED', mode: 'EXAM', attemptNumber: 1, percentage: 100, startedAt: stamp, submittedAt: stamp }] : [])
       if (path === '/api/v1/assessments/results/me') return answer({ id: 'result-fixture', totalQuestions: state.questions.length, correctCount: state.questions.length,
         wrongCount: 0, score: state.questions.length, overallPercentage: 100, timeSpentSeconds: 60, level: 'ADVANCED',
         categories: state.questions.some(q => q.categoryId) ? [{ categoryId: 'category-1', categoryName: 'Toán', correctCount: 1, wrongCount: 0, totalCount: 1, score: 1, percentage: 100 }] : [],
@@ -210,7 +218,7 @@ export async function installQuizFixture(page: Page, role: UserRole, { authentic
       return answer({ ...quiz, title: 'Quiz Student', sectionCourseId: quiz.courseId,
         locked: Boolean(state.studentLockReason), lockReason: state.studentLockReason, attemptsUsed: 0,
         showAnswers: state.studentShowAnswers, inProgressAttemptId: null,
-        attempts: state.studentStatus === 'GRADED' ? [{ attemptId: QUIZ_IDS.attempt, status: 'GRADED', attemptNumber: 1,
+        attempts: state.studentStatus === 'GRADED' ? [{ attemptId: QUIZ_IDS.attempt, status: 'GRADED', mode: 'EXAM', attemptNumber: 1,
           score: state.studentOption ? 1 : 0, maxScore: 1, percentage: state.studentOption ? 100 : 0, startedAt: stamp, submittedAt: stamp }] : [],
         questions: [{ id: QUIZ_IDS.question,
           questionText: 'Câu hỏi Student', questionType: 'SINGLE_CHOICE', sequence: 1, imageUrl: null,
@@ -260,7 +268,8 @@ export async function installQuizFixture(page: Page, role: UserRole, { authentic
       const q = state.quizzes.find(item => item.id === match[1]), action = match[2]
       if (!q) return answer(null, 404, 'Not found')
       if (state.deniedQuiz === q.id || (!writer && q.courseId !== QUIZ_IDS.course)) return answer(null, 403, 'Không được phân công khóa này.')
-      if (!action && method === 'GET') return answer({ quiz: q, sections: q.type === 'PLACEMENT' ? state.sections : [], groups: [], questions: state.questions })
+      const editorOf = (quiz: TeacherQuizRecord): TeacherQuizEditor => ({ quiz, sections: state.sections, groups: state.groups, questions: state.questions, pages: [] })
+      if (!action && method === 'GET') return answer(editorOf(q))
       if (!action && method === 'PUT') { Object.assign(q, body); return answer(q) }
       if (!action && method === 'DELETE') { state.quizzes = state.quizzes.filter(item => item.id !== q.id); return answer(null) }
       if (action === 'publish' || action === 'unpublish') { q.status = action === 'publish' ? 'PUBLISHED' : q.attemptCount ? 'ARCHIVED' : 'DRAFT'; return answer(q) }
@@ -275,14 +284,140 @@ export async function installQuizFixture(page: Page, role: UserRole, { authentic
         q.questionCount = state.questions.length
         return answer(added)
       }
+      // A layout keeps the parts it names by id (an id of no part of the quiz is refused) and covers runs of questions by
+      // their numbers, the narrowest part first; a part keeps only the subject and minutes the layout gives it.
+      const layoutProblem = (specs: TeacherQuizSectionSpec[]) => {
+        const known = new Set(state.sections.flatMap(section => [section.id, ...section.children.map(child => child.id)]))
+        const named = specs.flatMap(spec => [spec, ...(spec.children ?? [])]).flatMap(spec => spec.id ? [spec.id] : [])
+        if (named.some(id => !known.has(id))) return answer(null, 404, 'Quiz section not found')
+        if (new Set(named).size !== named.length) return answer(null, 400, 'Quiz layout invalid')
+        return null
+      }
+      const placeSections = (specs: TeacherQuizSectionSpec[]) => {
+        const part = (spec: TeacherQuizSectionSpec, sequence: number, parentId: string | null): TeacherQuizSection => ({
+          id: spec.id ?? `section-${state.nextSection++}`, title: spec.title.trim(), sequence, parentId,
+          categoryId: spec.categoryId ?? null, categoryName: spec.categoryId === 'category-1' ? 'Toán' : null, suggestedMinutes: spec.suggestedMinutes ?? null,
+          children: [], firstQuestion: spec.fromQuestion ?? 0, lastQuestion: spec.toQuestion ?? 0,
+          questionCount: spec.fromQuestion && spec.toQuestion ? spec.toQuestion - spec.fromQuestion + 1 : 0,
+        })
+        state.sections = specs.map((spec, index) => {
+          const top = part(spec, index + 1, null)
+          top.children = (spec.children ?? []).map((child, childIndex) => part(child, childIndex + 1, top.id))
+          return top
+        })
+        const narrowestFirst = [...state.sections.flatMap(section => section.children), ...state.sections]
+        state.questions = state.questions.map(question => ({ ...question, sectionId: narrowestFirst.find(section =>
+          section.firstQuestion > 0 && question.sequence >= section.firstQuestion && question.sequence <= section.lastQuestion)?.id ?? null }))
+        state.groups = state.groups.map(group => ({ ...group, sectionId: state.questions.find(question => question.id === group.questionIds[0])?.sectionId ?? null }))
+      }
       if (action === 'sections' && method === 'PUT') {
-        state.sections = (body.sections as Array<{title: string; fromQuestion?: number; toQuestion?: number}>).map((section,index) => ({
-          id: `section-${index}`, title: section.title, sequence: index + 1, parentId: null, categoryId: null, categoryName: null, suggestedMinutes: null, children: [],
-          firstQuestion: section.fromQuestion ?? 0, lastQuestion: section.toQuestion ?? 0,
-          questionCount: section.fromQuestion && section.toQuestion ? section.toQuestion - section.fromQuestion + 1 : 0,
-        }))
-        state.questions = state.questions.map(question => ({ ...question, sectionId: state.sections.find(section => question.sequence >= section.firstQuestion && question.sequence <= section.lastQuestion)?.id ?? null }))
+        const specs = body.sections as TeacherQuizSectionSpec[]
+        const refused = layoutProblem(specs)
+        if (refused) return refused
+        placeSections(specs)
         return answer(state.sections)
+      }
+      // A draft is written as one free sheet, read once and then saved whole with its questions, passages and parts in one
+      // transaction, as the server's sheet save: nothing changes when any of it is refused.
+      if (action === 'sheet' && method === 'GET') {
+        const sheet = state.sheets[q.id]
+        return answer({ content: sheet?.content ?? null, version: sheet?.version ?? 0, ids: {}, editor: null })
+      }
+      if (action === 'sheet' && method === 'PUT') {
+        const save = body as unknown as QuizSheetSave
+        if (q.locked || q.attemptCount > 0) return answer(null, 409, 'Quiz đã có lượt làm.')
+        if (q.status !== 'DRAFT') return answer(null, 409, 'Chỉ sửa được câu hỏi của bài kiểm tra đang là bản nháp.')
+        const version = state.sheets[q.id]?.version ?? 0
+        if (save.version !== version) return answer(null, 409, 'Đề vừa được lưu ở nơi khác. Tải lại để xem bản mới nhất.')
+        const ids: Record<string, string> = {}
+        // Passages by the id or key the sheet gives them: a known one takes the sheet's words, one with a key is new.
+        const groups = new Map(state.groups.map(group => [group.id, { ...group }]))
+        const byRef = new Map<string, TeacherQuizEditor['groups'][number]>()
+        for (const spec of save.groups ?? []) {
+          let group = spec.id ? groups.get(spec.id) : undefined
+          if (spec.id && !group) return answer(null, 404, 'Question group not found')
+          if (!spec.id) {
+            if (!spec.key) return answer(null, 400, 'A new passage of the sheet needs a key.')
+            group = { id: `group-${state.nextGroup++}`, sectionId: null, instruction: null, passage: null, imageUrl: null, sourcePage: null,
+              sequence: 0, firstQuestion: 0, lastQuestion: 0, questionIds: [] }
+            groups.set(group.id, group)
+            if (ids[spec.key]) return answer(null, 400, `Two passages of the sheet share the name ${spec.key}.`)
+            ids[spec.key] = group.id
+          }
+          group!.instruction = spec.instruction?.trim() || null
+          group!.passage = spec.passage?.trim() || null
+          const ref = spec.id ?? spec.key!
+          if (byRef.has(ref)) return answer(null, 400, `Two passages of the sheet share the name ${ref}.`)
+          byRef.set(ref, group!)
+        }
+        // A question's words replace what it said; what a request leaves out it keeps, and options sent replace its options.
+        const apply = (before: TeacherQuizQuestion, request: SaveTeacherQuestionRequest, creating: boolean): TeacherQuizQuestion => {
+          const next = { ...before, questionText: request.questionText.trim() }
+          if (request.questionType) next.questionType = request.questionType
+          if (creating || request.explanation != null) next.explanation = request.explanation?.trim() || null
+          if (creating || request.imageUrl != null) next.imageUrl = request.imageUrl?.trim() || null
+          if (creating || request.categoryId != null) {
+            next.categoryId = request.categoryId ?? null
+            next.categoryName = request.categoryId === 'category-1' ? 'Toán' : null
+          }
+          if (request.options) {
+            next.options = request.options.map((option, index) => ({ id: `option-${index}`, label: String.fromCharCode(65 + index),
+              sequence: index + 1, text: option.text.trim(), correct: option.correct }))
+            if (next.questionType === 'SINGLE_CHOICE' && request.options.filter(option => option.correct).length > 1) next.questionType = 'MULTIPLE_CHOICE'
+            next.correctLabels = next.options.filter(option => option.correct).map(option => option.label).join('')
+          }
+          return next
+        }
+        const current = new Map(state.questions.map(item => [item.id, item]))
+        const paper: TeacherQuizQuestion[] = []
+        for (const item of save.questions) {
+          let next: TeacherQuizQuestion
+          if (item.id) {
+            const before = current.get(item.id)
+            if (!before) return answer(null, 404, 'A question of the sheet is not in this quiz, or is listed twice.')
+            current.delete(item.id)
+            next = item.question ? apply(before, item.question, false) : { ...before }
+          } else {
+            if (!item.key || !item.question) return answer(null, 400, 'A new question of the sheet needs a key and its words.')
+            if (ids[item.key]) return answer(null, 400, `Two items of the sheet share the key ${item.key}.`)
+            const blank: TeacherQuizQuestion = { ...question(), id: `60000000-0000-0000-0000-${String(state.nextQuestion++).padStart(12, '0')}`,
+              explanation: null, needsReview: false, reviewNote: null, options: [], correctLabels: '' }
+            next = apply(blank, item.question, true)
+            ids[item.key] = next.id
+          }
+          const group = item.group ? byRef.get(item.group) : undefined
+          if (item.group && !group) return answer(null, 404, 'Question group not found')
+          next.groupId = group?.id ?? null
+          paper.push(next)
+        }
+        const refused = layoutProblem(save.sections ?? [])
+        if (refused) return refused
+        // What the sheet no longer holds goes; a passage sits where its first question is, one left without questions goes.
+        paper.forEach((item, index) => { item.sequence = index + 1 })
+        state.questions = paper
+        state.groups = [...groups.values()].flatMap(group => {
+          const members = paper.filter(item => item.groupId === group.id)
+          return members.length ? [{ ...group, sequence: members[0].sequence, firstQuestion: members[0].sequence,
+            lastQuestion: members.at(-1)!.sequence, questionIds: members.map(member => member.id) }] : []
+        }).sort((a, b) => a.sequence - b.sequence)
+        placeSections(save.sections ?? [])
+        q.questionCount = state.questions.length
+        // The stored sheet names new questions and passages by the ids they got.
+        const renamed = (node: unknown): unknown => {
+          if (Array.isArray(node)) return node.map(renamed)
+          if (!node || typeof node !== 'object') return node
+          const copy: Record<string, unknown> = {}
+          for (const [key, value] of Object.entries(node)) copy[key] = renamed(value)
+          const attrs = copy.attrs as Record<string, unknown> | undefined
+          if (attrs) for (const tag of ['examItem', 'examGroup']) {
+            const value = attrs[tag]
+            if (typeof value === 'string' && ids[value]) attrs[tag] = ids[value]
+          }
+          return copy
+        }
+        const content = renamed(save.content) as Record<string, unknown>
+        state.sheets[q.id] = { content, version: version + 1 }
+        return answer({ content, version: version + 1, ids, editor: editorOf(q) })
       }
       if (action === 'questions/order' && method === 'PUT') {
         if (state.denyNextOrder) { state.denyNextOrder = false; return answer(null, 403, 'Không có quyền sắp xếp câu hỏi.') }
@@ -331,7 +466,7 @@ export async function waitForEditor(page: Page) {
  * An item of the editor's menus (Tệp, Xem, Công cụ), with its menu opened: saving, publishing, the settings and the
  * tools are there, as in the AI exam workspace. Close the menu with `closeEditorMenu` when the item is only read.
  */
-export async function editorMenuItem(page: Page, menu: 'Tệp' | 'Xem' | 'Công cụ', name: string | RegExp) {
+export async function editorMenuItem(page: Page, menu: 'Tệp' | 'Chỉnh sửa' | 'Xem' | 'Chèn' | 'Định dạng' | 'Công cụ', name: string | RegExp) {
   const trigger = page.getByRole('menubar').getByRole('menuitem', { name: menu, exact: true })
   if (await trigger.getAttribute('aria-expanded') !== 'true') await trigger.click()
   return page.getByRole('menu').getByRole('menuitem', { name, exact: true })
@@ -339,6 +474,52 @@ export async function editorMenuItem(page: Page, menu: 'Tệp' | 'Xem' | 'Công 
 
 export async function closeEditorMenu(page: Page) {
   await page.keyboard.press('Escape')
+}
+
+/** The A4 sheet a draft is written on freely. */
+export function quizSheet(page: Page) {
+  return page.getByRole('textbox', { name: /^Trang giấy (đề thi|bài kiểm tra)$/ })
+}
+
+/** The question lines of the sheet: "Câu n." and what follows it on that line. */
+export function sheetQuestionLines(page: Page) {
+  return quizSheet(page).locator(':scope > p[data-exam-item]').filter({ hasText: /^Câu \d+\./ })
+}
+
+/**
+ * Writes a question on the sheet as an author does: the empty "Câu n." a sheet offers, or a new one from Chèn → Câu hỏi;
+ * its words after the number, its four options, and the right one marked by clicking its letter.
+ */
+export async function writeSheetQuestion(page: Page, stem: string, options: [string, string, string, string], right: number) {
+  const empty = sheetQuestionLines(page).filter({ hasText: /^Câu \d+\.\s*$/ })
+  if (await empty.count() === 0) await (await editorMenuItem(page, 'Chèn', 'Câu hỏi')).click()
+  const line = empty.last()
+  await line.click()
+  await page.keyboard.press('End')
+  await page.keyboard.type(stem)
+  const grid = sheetQuestionLines(page).filter({ hasText: stem }).locator('xpath=following-sibling::*[1]')
+  for (const [index, text] of options.entries()) {
+    await grid.locator('.exam-choice-body').nth(index).click()
+    await page.keyboard.type(text)
+  }
+  await grid.locator('.exam-choice-label').nth(right).click()
+  await expect(grid.locator('[data-exam-correct="true"]')).toHaveCount(1)
+}
+
+/** Types a question's words over on the sheet: the caret after its last word, the old words taken back, the new typed. */
+export async function retypeSheetStem(page: Page, number: number, before: string, after: string) {
+  const line = sheetQuestionLines(page).filter({ hasText: new RegExp(`^Câu ${number}\\.`) })
+  await expect(line).toHaveText(`Câu ${number}. ${before}`)
+  await line.click()
+  await page.keyboard.press('End')
+  for (let typed = 0; typed < before.length; typed++) await page.keyboard.press('Backspace')
+  await page.keyboard.type(after)
+  await expect(line).toHaveText(`Câu ${number}. ${after}`)
+}
+
+/** The writes a test made, the sheet's saves among them. */
+export function sheetSaves(state: { requests: Array<{ method: string; path: string; body: Record<string, unknown> }> }, quizId: string) {
+  return state.requests.filter(request => request.method === 'PUT' && request.path === `/api/v1/teacher/quizzes/${quizId}/sheet`)
 }
 
 export async function saveEditor(page: Page) {

@@ -33,7 +33,9 @@ test('admin can check and save SePay settings', async ({ page }) => {
   })
   await page.goto('/console/admin/sepay-settings')
   await expect(page.getByRole('heading', { name: 'Thanh toán SePay' })).toBeVisible()
-  const value = page.getByLabel('Mã ngân hàng', { exact: true })
+  // The settings sit in a table; Sửa opens the service's form under its row.
+  await page.getByRole('row', { name: /^SePay MBBank 12345678/ }).getByRole('button', { name: 'Sửa', exact: true }).click()
+  const value = page.getByRole('region', { name: 'Thanh toán SePay' }).getByLabel('Mã ngân hàng', { exact: true })
   await expect(value).toHaveClass(/text-text-tertiary/)
   await page.screenshot({ path: 'test-results/sepay-settings.png', fullPage: true })
   await value.fill('Changed')

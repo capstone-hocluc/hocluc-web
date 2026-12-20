@@ -21,14 +21,22 @@ const LINKS = {
   c: '72000000-0000-0000-0000-000000000004',
 }
 
-async function selectOption(scope: Page | Locator, page: Page, label: string, option: string) {
-  await scope.getByRole('button', { name: new RegExp(label) }).click()
-  await page.getByRole('option', { name: option, exact: true }).click()
+// The roadmap's courses, grouped by phase on their own tab; each group is a region named after its phase.
+async function openRoadmapCourses(page: Page) {
+  await page.getByRole('button', { name: 'MAIN Toán', exact: true }).click()
+  await page.getByRole('tab', { name: 'Khóa trong lộ trình', exact: true }).click()
 }
 
-// The `<h3>` group heading is a direct child of its `<section>`.
 function giftGroup(page: Page, name: string) {
-  return page.getByRole('heading', { name, exact: true }).locator('..')
+  return page.getByRole('tabpanel', { name: 'Khóa trong lộ trình' }).getByRole('region', { name, exact: true })
+}
+
+const courseCard = (group: Locator, title: string) => group.getByRole('heading', { name: title, exact: true, level: 4 })
+
+// A course moves to another phase from its card's menu.
+async function moveToPhase(page: Page, title: string, phase: string) {
+  await page.getByRole('button', { name: `Thao tác với ${title}`, exact: true }).click()
+  await page.getByRole('menuitem', { name: `Chuyển sang ${phase}`, exact: true }).click()
 }
 
 function seedGiftLinks(state: Awaited<ReturnType<typeof installCrudFixture>>) {
@@ -54,15 +62,14 @@ test('admin groups gifts by phase and reassigns one to another phase', async ({ 
   const state = await installCrudFixture(page)
   seedGiftLinks(state)
   await page.goto('/staff/courses')
-  await page.getByRole('button', { name: 'MAIN Toán', exact: true }).click()
-  await page.getByRole('tab', { name: 'Khóa tặng kèm', exact: true }).click()
+  await openRoadmapCourses(page)
 
-  await expect(giftGroup(page, 'Nền tảng').getByRole('heading', { name: 'Quà A1', exact: true })).toBeVisible()
-  await expect(giftGroup(page, 'Nền tảng').getByRole('heading', { name: 'Quà A2', exact: true })).toBeVisible()
-  await expect(giftGroup(page, 'Luyện tập').getByRole('heading', { name: 'Quà B', exact: true })).toBeVisible()
-  await expect(giftGroup(page, 'Luyện tập').getByRole('heading', { name: 'Quà C', exact: true })).toBeVisible()
+  await expect(courseCard(giftGroup(page, 'Nền tảng'), 'Quà A1')).toBeVisible()
+  await expect(courseCard(giftGroup(page, 'Nền tảng'), 'Quà A2')).toBeVisible()
+  await expect(courseCard(giftGroup(page, 'Luyện tập'), 'Quà B')).toBeVisible()
+  await expect(courseCard(giftGroup(page, 'Luyện tập'), 'Quà C')).toBeVisible()
 
-  await selectOption(page, page, 'Giai đoạn của Quà B', 'Nền tảng')
+  await moveToPhase(page, 'Quà B', 'Nền tảng')
   await expect
     .poll(
       () =>
@@ -73,10 +80,10 @@ test('admin groups gifts by phase and reassigns one to another phase', async ({ 
         )?.body
     )
     .toEqual({ phaseId: IDS.phase1 })
-  await expect(giftGroup(page, 'Nền tảng').getByRole('heading', { name: 'Quà B', exact: true })).toBeVisible()
-  await expect(giftGroup(page, 'Luyện tập').getByRole('heading', { name: 'Quà B', exact: true })).toHaveCount(0)
+  await expect(courseCard(giftGroup(page, 'Nền tảng'), 'Quà B')).toBeVisible()
+  await expect(courseCard(giftGroup(page, 'Luyện tập'), 'Quà B')).toHaveCount(0)
 
-  await selectOption(page, page, 'Giai đoạn của Quà C', 'Xuyên suốt lộ trình')
+  await moveToPhase(page, 'Quà C', 'Xuyên suốt lộ trình')
   await expect
     .poll(
       () =>
@@ -87,22 +94,18 @@ test('admin groups gifts by phase and reassigns one to another phase', async ({ 
         )?.body
     )
     .toEqual({ phaseId: null })
-  await expect(
-    giftGroup(page, 'Xuyên suốt lộ trình').getByRole('heading', { name: 'Quà C', exact: true })
-  ).toBeVisible()
-  await expect(giftGroup(page, 'Luyện tập').getByRole('heading', { name: 'Quà C', exact: true })).toHaveCount(0)
+  await expect(courseCard(giftGroup(page, 'Xuyên suốt lộ trình'), 'Quà C')).toBeVisible()
+  await expect(courseCard(giftGroup(page, 'Luyện tập'), 'Quà C')).toHaveCount(0)
 })
 
-// The shared console SelectField currently invokes its onChange twice per choice (react-aria's
-// selection callback plus its hidden select's change event), so the panel sends the mutation twice.
+// One choice in the menu is one phase change, however often the screen renders.
 test('one phase choice sends one phase mutation', async ({ page }) => {
   const state = await installCrudFixture(page)
   seedGiftLinks(state)
   await page.goto('/staff/courses')
-  await page.getByRole('button', { name: 'MAIN Toán', exact: true }).click()
-  await page.getByRole('tab', { name: 'Khóa tặng kèm', exact: true }).click()
+  await openRoadmapCourses(page)
 
-  await selectOption(page, page, 'Giai đoạn của Quà B', 'Nền tảng')
+  await moveToPhase(page, 'Quà B', 'Nền tảng')
   await expect
     .poll(
       () =>
@@ -125,17 +128,17 @@ test('one phase choice sends one phase mutation', async ({ page }) => {
   ])
 })
 
-test('manager sees the gift grouping without the phase select', async ({ page }) => {
+// A manager runs the course screens in full, as staff do (src/lib/permissions.ts).
+test('manager arranges the roadmap courses like staff', async ({ page }) => {
   const state = await installCrudFixture(page, 'MANAGER')
   seedGiftLinks(state)
   await page.goto('/manager/courses')
-  await page.getByRole('button', { name: 'MAIN Toán', exact: true }).click()
-  await page.getByRole('tab', { name: 'Khóa tặng kèm', exact: true }).click()
+  await openRoadmapCourses(page)
 
-  await expect(giftGroup(page, 'Nền tảng').getByRole('heading', { name: 'Quà A1', exact: true })).toBeVisible()
-  await expect(giftGroup(page, 'Luyện tập').getByRole('heading', { name: 'Quà C', exact: true })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Giai đoạn của Quà A1', exact: true })).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Tặng kèm khóa', exact: true })).toHaveCount(0)
+  await expect(courseCard(giftGroup(page, 'Nền tảng'), 'Quà A1')).toBeVisible()
+  await expect(courseCard(giftGroup(page, 'Luyện tập'), 'Quà C')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Thao tác với Quà A1', exact: true })).toBeVisible()
+  // Looking changes nothing.
   expect(state.requests.filter((request) => request.method !== 'GET')).toHaveLength(0)
 })
 
@@ -294,7 +297,8 @@ test('a small course shows each part of its description as its own section', asy
   ])
   await expect(page.getByText('Khóa kỹ năng · 14 giờ')).toHaveCount(0)
   await expect(header.getByRole('term')).toHaveText(['Thời lượng', 'Chương', 'Hạn dùng'])
-  await expect(header.getByRole('definition')).toHaveText(['14 giờ', '1 chương', '180 ngày từ khi mua'])
+  // A bought course is the buyer's for good.
+  await expect(header.getByRole('definition')).toHaveText(['14 giờ', '1 chương', 'Vĩnh viễn'])
 
   // Each part is a section named by its heading, in the description's order.
   await expect(page.getByRole('heading', { name: 'Giới thiệu khóa học' })).toHaveCount(0)

@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { studentRoutes } from '../../src/lib/studentRoutes'
 import type { CourseLiveClasses, CourseStudyLiveClass } from '../../src/services/courseService'
+import type { LiveClassRules } from '../../src/services/liveBookingService'
 import { installRoadmapFixture, roadmapProblems, roadmapStudy, ROADMAP_IDS } from './roadmap-fixture'
 
 const HOUR = 60 * 60 * 1000
@@ -25,6 +26,31 @@ function liveClass(id: string, overrides: Partial<CourseStudyLiveClass> = {}): C
   }
 }
 
+/** The course's live classes as its Lớp học trực tuyến tab reads them. */
+function courseSchedule(upcoming: CourseStudyLiveClass[], past: CourseStudyLiveClass[]): CourseLiveClasses {
+  return { courseId: ROADMAP_IDS.main, courseTitle: 'MAIN Lộ trình kiểm thử', next: upcoming[0] ?? null, upcoming, past, phases: [], currentPhaseId: null }
+}
+
+/** A class live now that the student has not paid for yet. */
+function paidLiveClass() {
+  const liveNow = Date.now() - 10 * 60 * 1000
+  return liveClass('paid-next', {
+    startTime: new Date(liveNow).toISOString(),
+    endTime: new Date(liveNow + 2 * HOUR).toISOString(),
+    status: 'LIVE',
+    joinable: true,
+    joinPrice: 2,
+    admitted: false,
+  })
+}
+
+const LIVE_CLASS_RULES: LiveClassRules = {
+  bookingLeadDays: 7, bookingCloseMinutes: 60, studentCancelHours: 12, bookPrice: 2, walkInPrice: 2,
+  defaultWeeklyQuota: 3, weeklyCap: 5, minDurationMinutes: 30, maxDurationMinutes: 180, openBeforeMinutes: 15,
+  absentAfterMinutes: 15, makeupDays: 7, refundBelowPercent: 50, kpiMaxLateMinutes: 10, kpiMinTaughtPercent: 80,
+  minBookings: 1, maxSeats: 50, feedbackDays: 7,
+}
+
 interface FixtureOptions {
   schedule?: CourseLiveClasses
   balance?: number
@@ -47,12 +73,14 @@ async function installLiveClassRoutes(page: Page, options: FixtureOptions = {}) 
     route.fulfill(answer({ current: 1, longest: 1, doneToday: false, freezesAvailable: 0, maxFreezes: 2, freezePrice: 10, today: '2026-11-27', days: [] }))
   )
   await page.route('**/api/v1/credits/packs', (route) => route.fulfill(answer([])))
+  await page.route('**/api/v1/rewards/pack-offers', (route) => route.fulfill(answer([])))
   await page.route('**/api/v1/credits/me/history**', (route) => route.fulfill(answer({ content: [], last: true })))
 
   await page.route('**/api/v1/live-classes/**', async (route) => {
     const request = route.request()
     const [, id, ...rest] = new URL(request.url()).pathname.replace('/api/v1/live-classes', '').split('/')
     const action = rest.join('/')
+    if (id === 'rules' && request.method() === 'GET') return route.fulfill(answer(LIVE_CLASS_RULES))
     if (action === 'join' && request.method() === 'POST') {
       calls.join.push(id)
       if (options.insufficientCredits) {
@@ -103,7 +131,7 @@ test.afterEach(async ({ page }) => {
   expect(roadmapProblems(page)).toMatchObject({ unmatchedRequests: [], pageErrors: [], consoleErrors: [] })
 })
 
-test('course live cards show the three join states and no seat booking UI', async ({ page }) => {
+test('course live cards say when the room opens, show the join price and replay past classes', async ({ page }) => {
   const past = Date.now() - 72 * HOUR
   const pastTimes = { startTime: new Date(past).toISOString(), endTime: new Date(past + 2 * HOUR).toISOString() }
   const liveNow = Date.now() - 10 * 60 * 1000
@@ -111,99 +139,64 @@ test('course live cards show the three join states and no seat booking UI', asyn
 
   await installRoadmapFixture(page, { studies: { [ROADMAP_IDS.main]: roadmapStudy() } })
   const calls = await installLiveClassRoutes(page, {
-    schedule: {
-      courseId: ROADMAP_IDS.main,
-      courseTitle: 'MAIN Lộ trình kiểm thử',
-      next: null,
-      phases: [],
-      currentPhaseId: null,
-      upcoming: [
-        liveClass('scheduled', { status: 'SCHEDULED', joinable: false, joinPrice: 2 }),
-        liveClass('paid-live', { ...liveTimes, status: 'LIVE', joinable: true, joinPrice: 2, admitted: false }),
-        liveClass('free-live', { ...liveTimes, status: 'LIVE', joinable: true, joinPrice: 0, admitted: false }),
-        liveClass('admitted-live', { ...liveTimes, status: 'LIVE', joinable: true, joinPrice: 2, admitted: true }),
-      ],
-      past: [
-        liveClass('past-refunded', { ...pastTimes, status: 'COMPLETED', refunded: true }),
-        liveClass('past-normal', { ...pastTimes, status: 'COMPLETED', refunded: false }),
-      ],
-    },
+    schedule: courseSchedule([
+      liveClass('scheduled', { status: 'SCHEDULED', joinable: false, joinPrice: 2 }),
+      liveClass('paid-live', { ...liveTimes, status: 'LIVE', joinable: true, joinPrice: 2, admitted: false }),
+      liveClass('free-live', { ...liveTimes, status: 'LIVE', joinable: true, joinPrice: 0, admitted: false }),
+      liveClass('admitted-live', { ...liveTimes, status: 'LIVE', joinable: true, joinPrice: 2, admitted: true }),
+    ], [
+      liveClass('past-replay', { ...pastTimes, status: 'COMPLETED', recordingCount: 1 }),
+      liveClass('past-normal', { ...pastTimes, status: 'COMPLETED', recordingCount: 0 }),
+    ]),
   })
 
   await page.goto(`${studentRoutes.courseStudy(ROADMAP_IDS.main)}?tab=live`)
   const list = page.getByRole('list', { name: 'Danh sách lớp học trực tuyến', exact: true })
   const cards = list.getByRole('listitem')
 
-  await expect(page.getByRole('button', { name: /Giữ chỗ|Hủy giữ chỗ|Hết chỗ/ })).toHaveCount(0)
-  await expect(cards.nth(0).getByRole('button', { name: /^Bắt đầu / })).toBeDisabled()
-  await expect(cards.nth(1).getByRole('button', { name: 'Tham gia · 2 Star', exact: true })).toBeEnabled()
-  await expect(cards.nth(2).getByRole('button', { name: 'Tham gia', exact: true })).toBeEnabled()
-  await expect(cards.nth(3).getByRole('button', { name: 'Tham gia', exact: true })).toBeEnabled()
-  await expect(cards.nth(4).getByText('Đã hoàn Star', { exact: true })).toBeVisible()
-  await expect(cards.nth(4).getByRole('link', { name: 'Xem bản ghi', exact: true })).toHaveAttribute('href', REPLAY_URL)
+  // A class not yet open for seats says when its room opens and offers nothing to press.
+  await expect(cards.nth(0).getByText(/^Mở lớp lúc \d{2}:\d{2}$/)).toBeVisible()
+  await expect(cards.nth(0).getByRole('button')).toHaveCount(0)
+  await expect(cards.nth(1).getByRole('button', { name: 'Vào lớp · 2 Star', exact: true })).toBeEnabled()
+  await expect(cards.nth(2).getByRole('button', { name: 'Vào lớp', exact: true })).toBeEnabled()
+  await expect(cards.nth(3).getByRole('button', { name: 'Vào lớp', exact: true })).toBeEnabled()
+  // A past class offers its replay only when it has one.
+  await expect(cards.nth(4).getByRole('link', { name: 'Xem lại', exact: true })).toHaveAttribute('href', REPLAY_URL)
+  await expect(cards.nth(5).getByRole('link')).toHaveCount(0)
 
-  await cards.nth(3).getByRole('button', { name: 'Tham gia', exact: true }).click()
+  await cards.nth(3).getByRole('button', { name: 'Vào lớp', exact: true }).click()
   await expect(page).toHaveURL(new RegExp(`/student/live-classes/admitted-live/room$`))
   expect(calls.join).toEqual([])
-  expect(calls.room).toEqual(['admitted-live'])
+  await expect.poll(() => calls.room).toEqual(['admitted-live'])
 })
 
 test('first paid join confirms the price, deducts Star, refreshes balance and opens the room', async ({ page }) => {
-  const liveNow = Date.now() - 10 * 60 * 1000
-  await installRoadmapFixture(page, {
-    studies: {
-      [ROADMAP_IDS.main]: {
-        ...roadmapStudy(),
-        nextLiveClass: liveClass('paid-next', {
-          startTime: new Date(liveNow).toISOString(),
-          endTime: new Date(liveNow + 2 * HOUR).toISOString(),
-          status: 'LIVE',
-          joinable: true,
-          joinPrice: 2,
-          admitted: false,
-        }),
-      },
-    },
-  })
-  const calls = await installLiveClassRoutes(page, { balance: 20 })
-  await page.goto(studentRoutes.courseStudy(ROADMAP_IDS.main))
+  await installRoadmapFixture(page, { studies: { [ROADMAP_IDS.main]: roadmapStudy() } })
+  const calls = await installLiveClassRoutes(page, { balance: 20, schedule: courseSchedule([paidLiveClass()], []) })
+  await page.goto(`${studentRoutes.courseStudy(ROADMAP_IDS.main)}?tab=live`)
 
   await expect(page.getByText('20', { exact: true })).toBeVisible()
-  await page.getByRole('button', { name: 'Tham gia · 2 Star', exact: true }).click()
+  const card = page.getByRole('list', { name: 'Danh sách lớp học trực tuyến', exact: true }).getByRole('listitem').first()
+  await card.getByRole('button', { name: 'Vào lớp · 2 Star', exact: true }).click()
 
-  const dialog = page.getByRole('alertdialog')
+  const dialog = page.getByRole('alertdialog', { name: 'Vào lớp ngay?' })
   await expect(dialog).toBeVisible()
   await expect(dialog).toContainText('2 Star')
-  await dialog.getByRole('button', { name: 'Tham gia · 2 Star', exact: true }).click()
+  await dialog.getByRole('button', { name: 'Vào lớp · 2 Star', exact: true }).click()
 
   await expect(page).toHaveURL(/\/student\/live-classes\/paid-next\/room$/)
   expect(calls.join).toEqual(['paid-next'])
-  expect(calls.room).toEqual(['paid-next'])
+  await expect.poll(() => calls.room).toEqual(['paid-next'])
 })
 
 test('insufficient credits opens a dialog linking to the credit packs wallet page', async ({ page }) => {
-  const liveNow = Date.now() - 10 * 60 * 1000
-  await installRoadmapFixture(page, {
-    studies: {
-      [ROADMAP_IDS.main]: {
-        ...roadmapStudy(),
-        nextLiveClass: liveClass('paid-next', {
-          startTime: new Date(liveNow).toISOString(),
-          endTime: new Date(liveNow + 2 * HOUR).toISOString(),
-          status: 'LIVE',
-          joinable: true,
-          joinPrice: 2,
-          admitted: false,
-        }),
-      },
-    },
-  })
-  await installLiveClassRoutes(page, { balance: 0, insufficientCredits: true })
-  await page.goto(studentRoutes.courseStudy(ROADMAP_IDS.main))
+  await installRoadmapFixture(page, { studies: { [ROADMAP_IDS.main]: roadmapStudy() } })
+  await installLiveClassRoutes(page, { balance: 0, insufficientCredits: true, schedule: courseSchedule([paidLiveClass()], []) })
+  await page.goto(`${studentRoutes.courseStudy(ROADMAP_IDS.main)}?tab=live`)
 
-  await page.getByRole('button', { name: 'Tham gia · 2 Star', exact: true }).click()
-  const confirmDialog = page.getByRole('alertdialog')
-  await confirmDialog.getByRole('button', { name: 'Tham gia · 2 Star', exact: true }).click()
+  const card = page.getByRole('list', { name: 'Danh sách lớp học trực tuyến', exact: true }).getByRole('listitem').first()
+  await card.getByRole('button', { name: 'Vào lớp · 2 Star', exact: true }).click()
+  await page.getByRole('alertdialog', { name: 'Vào lớp ngay?' }).getByRole('button', { name: 'Vào lớp · 2 Star', exact: true }).click()
 
   const insufficientDialog = page.getByRole('alertdialog', { name: 'Không đủ Star' })
   await expect(insufficientDialog).toBeVisible()

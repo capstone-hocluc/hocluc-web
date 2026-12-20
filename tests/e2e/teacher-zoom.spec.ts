@@ -1,28 +1,25 @@
 import { expect, test, type Page } from '@playwright/test'
 import { fixtureProblems, IDS, installCrudFixture } from './core-crud-fixture'
+import type { TeacherZoomAccount } from '../../src/services/liveClassService'
 
-/** The teacher's Zoom account as the API holds it, plus the PUT bodies it was given. */
-async function installZoomAccount(page: Page, initial: string | null, refuseWith?: string) {
-  let zoomEmail = initial
-  const written: unknown[] = []
+// Each teacher connects their own Zoom from the teaching schedule; the account dialog only shows the connection.
+
+/** The teacher's Zoom connection as the API reports it, and any write the console tried. */
+async function installZoomAccount(page: Page, account: Partial<TeacherZoomAccount>) {
+  const writes: string[] = []
   await page.route(
     (url) => url.pathname === `/api/v1/users/${IDS.teacher}/zoom-account`,
     async (route) => {
       const request = route.request()
-      if (request.method() === 'PUT') {
-        written.push(request.postDataJSON())
-        if (refuseWith) {
-          return route.fulfill({
-            status: 409,
-            json: { success: false, status: 409, code: refuseWith, message: 'This Zoom account is already given to another teacher.' },
-          })
-        }
-        zoomEmail = (request.postDataJSON() as { zoomEmail: string }).zoomEmail || null
+      if (request.method() !== 'GET') writes.push(request.method())
+      const data: TeacherZoomAccount = {
+        connected: false, zoomEmail: null, planType: null, zoomEnabled: true, videoSdk: false, useForClasses: false,
+        status: null, lastError: null, ...account,
       }
-      await route.fulfill({ json: { success: true, status: 200, message: 'OK', data: { zoomEmail, zoomEnabled: true } } })
+      await route.fulfill({ json: { success: true, status: 200, message: 'OK', data } })
     }
   )
-  return { written }
+  return { writes }
 }
 
 async function openZoomTab(page: Page, path = '/admin/users') {
@@ -30,45 +27,45 @@ async function openZoomTab(page: Page, path = '/admin/users') {
   await page.getByRole('row', { name: /Giáo viên QA/ }).click()
   const dialog = page.getByRole('dialog', { name: 'Chi tiết tài khoản', exact: true })
   await dialog.getByRole('tab', { name: 'Zoom', exact: true }).click()
-  return dialog
+  return dialog.getByRole('tabpanel', { name: 'Zoom', exact: true })
 }
 
 test.afterEach(async ({ page }) => {
   expect(fixtureProblems(page)).toMatchObject({ unmatchedRequests: [], pageErrors: [] })
 })
 
-test('an administrator gives a teacher the Zoom account their classes are hosted on', async ({ page }) => {
+test('an administrator sees the Zoom account a teacher connected, without changing it', async ({ page }) => {
   await installCrudFixture(page, 'ADMINISTRATOR')
-  const { written } = await installZoomAccount(page, null)
-  const dialog = await openZoomTab(page)
+  const { writes } = await installZoomAccount(page, {
+    connected: true, zoomEmail: 'zoom1@hocluc.test', planType: 'LICENSED', status: 'CONNECTED',
+  })
+  const panel = await openZoomTab(page)
 
-  await expect(dialog.getByText('Giáo viên này chưa được cấp tài khoản Zoom.')).toBeVisible()
-  await dialog.getByLabel('Email tài khoản Zoom').fill('zoom1@hocluc.test')
-  await dialog.getByRole('button', { name: 'Lưu', exact: true }).click()
-
-  await expect(dialog.getByText('Đã lưu tài khoản Zoom.')).toBeVisible()
-  await expect(dialog.getByText('Giáo viên này chưa được cấp tài khoản Zoom.')).toBeHidden()
-  await expect(dialog.getByLabel('Email tài khoản Zoom')).toHaveValue('zoom1@hocluc.test')
-  expect(written).toEqual([{ zoomEmail: 'zoom1@hocluc.test' }])
+  await expect(panel.getByText('Đã kết nối', { exact: true })).toBeVisible()
+  await expect(panel.getByText('zoom1@hocluc.test', { exact: true })).toBeVisible()
+  await expect(panel.getByText('Trả phí (License)', { exact: true })).toBeVisible()
+  await expect(panel.getByRole('textbox')).toHaveCount(0)
+  await expect(panel.getByRole('button')).toHaveCount(0)
+  expect(writes).toEqual([])
 })
 
-test('a Zoom account already given to another teacher is refused in Vietnamese', async ({ page }) => {
+test('a teacher who has not connected Zoom is shown where to do it', async ({ page }) => {
   await installCrudFixture(page, 'ADMINISTRATOR')
-  await installZoomAccount(page, null, 'ZOOM_ACCOUNT_TAKEN')
-  const dialog = await openZoomTab(page)
+  await installZoomAccount(page, {})
+  const panel = await openZoomTab(page)
 
-  await dialog.getByLabel('Email tài khoản Zoom').fill('zoom1@hocluc.test')
-  await dialog.getByRole('button', { name: 'Lưu', exact: true }).click()
-
-  await expect(dialog.getByText('Tài khoản Zoom này đã được cấp cho giáo viên khác.')).toBeVisible()
+  await expect(panel.getByText('Chưa kết nối Zoom.', { exact: true })).toBeVisible()
+  await expect(panel.getByText('Giảng viên tự kết nối tài khoản Zoom cá nhân trong trang Lịch dạy.', { exact: true })).toBeVisible()
 })
 
 test('staff see the teacher Zoom account but cannot change it', async ({ page }) => {
   await installCrudFixture(page, 'STAFF')
-  const { written } = await installZoomAccount(page, 'zoom1@hocluc.test')
-  const dialog = await openZoomTab(page, '/console/staff/users')
+  const { writes } = await installZoomAccount(page, {
+    connected: true, zoomEmail: 'zoom1@hocluc.test', planType: 'BASIC', status: 'CONNECTED',
+  })
+  const panel = await openZoomTab(page, '/console/staff/users')
 
-  await expect(dialog.getByText('zoom1@hocluc.test', { exact: true })).toBeVisible()
-  await expect(dialog.getByLabel('Email tài khoản Zoom')).toHaveCount(0)
-  expect(written).toEqual([])
+  await expect(panel.getByText('zoom1@hocluc.test', { exact: true })).toBeVisible()
+  await expect(panel.getByRole('textbox')).toHaveCount(0)
+  expect(writes).toEqual([])
 })

@@ -1,8 +1,11 @@
 import { test, expect, type Page } from '@playwright/test'
-import { closeEditorSettings, installQuizFixture, openEditorSettings, publishEditor, QUIZ_IDS, quizToken, saveEditor } from './quiz-permissions-fixture'
+import { closeEditorSettings, installQuizFixture, openEditorSettings, publishEditor, QUIZ_IDS, quizSheet, quizToken, saveEditor, sheetSaves,
+  waitForEditor, writeSheetQuestion } from './quiz-permissions-fixture'
 import type { TeacherQuizRecord } from '../../src/services/teacherQuizService'
 
 const createdId = '50000000-0000-0000-0000-000000000004'
+const questionRail = (page: Page) => page.getByRole('navigation', { name: 'Danh sách câu hỏi' })
+const examRow = (page: Page, title: string) => page.getByRole('row').filter({ has: page.getByRole('heading', { name: title, exact: true }) })
 
 // Guest login, registration and selected-paper coverage lives in free-exams.spec.ts.
 test('Staff can browse free papers but cannot enter a Student sitting', async ({ page }) => {
@@ -15,43 +18,44 @@ test('Staff can browse free papers but cannot enter a Student sitting', async ({
   expect(state.requests.some(request => request.path.startsWith('/api/v1/assessments/'))).toBe(false)
 })
 
+// Mock exams and placement tests share the Đề thi tab: the kind is picked when an exam is made.
 for (const [role, area] of [['STAFF', 'staff'], ['MANAGER', 'manager'], ['ADMINISTRATOR', 'admin']] as const) {
-  test(`${role}: assessment tabs share one sidebar entry and preserve filters and URLs`, async ({ page }, testInfo) => {
+  test(`${role}: quiz tabs share one sidebar entry, both exam kinds share one tab, and filters are kept`, async ({ page }, testInfo) => {
     test.setTimeout(60_000)
     const state = await installQuizFixture(page, role)
     await page.setViewportSize({ width: 1440, height: 950 })
     await page.goto(`/console/${area}/quizzes`)
     await expect(page.getByRole('button', { name: 'Bài kiểm tra', exact: true }).and(page.locator('[aria-current="page"]'))).toHaveCount(1)
-    await expect(page.getByRole('button', { name: 'Bài thi thử', exact: true })).toHaveCount(0)
-    await expect(page.getByRole('button', { name: 'Đánh giá đầu vào', exact: true })).toHaveCount(0)
-    await expect(page.getByRole('button', { name: 'Bài làm học viên', exact: true })).toHaveCount(0)
-    await expect(page.getByRole('tab')).toHaveCount(4)
-    await expect(page.getByRole('tab', { name: 'Bài làm học viên', exact: true })).toBeVisible()
+    for (const entry of ['Bài thi thử', 'Đánh giá đầu vào', 'Bài làm học viên']) {
+      await expect(page.getByRole('button', { name: entry, exact: true })).toHaveCount(0)
+    }
+    await expect(page.getByRole('tablist', { name: 'Loại bài kiểm tra' }).getByRole('tab'))
+      .toHaveText(['Bài học / chương', 'Đề thi', 'Bài làm học viên'])
     await page.getByRole('searchbox', { name: 'Tìm bài kiểm tra, khóa học hoặc bài học...' }).fill('không có kết quả QA')
-    await page.getByRole('tab', { name: 'Đánh giá đầu vào', exact: true }).click()
-    await expect(page).toHaveURL(new RegExp(`/console/${area}/placements$`))
+    await page.getByRole('tab', { name: 'Đề thi', exact: true }).click()
+    await expect(page).toHaveURL(new RegExp(`/console/${area}/mock-exams$`))
     await expect(page.getByRole('heading', { name: 'Bài kiểm tra', exact: true })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Tạo đánh giá đầu vào', exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Tạo đề', exact: true })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Bài kiểm tra', exact: true })).toHaveAttribute('aria-current', 'page')
     await page.screenshot({ path: testInfo.outputPath('assessment-tabs-desktop.png'), fullPage: true })
     await page.setViewportSize({ width: 390, height: 900 })
-    await page.getByRole('searchbox', { name: 'Tìm bài đánh giá đầu vào...' }).fill('đầu vào QA')
+    await page.getByRole('searchbox', { name: 'Tìm đề thi hoặc khóa học...' }).fill('đầu vào QA')
     await page.getByRole('button', { name: /Lọc trạng thái$/ }).click()
     await page.getByRole('option', { name: 'Bản nháp', exact: true }).click()
     // the filter list is still fading out right after a choice; open the dialog once it has gone, as a person would
     await expect(page.locator('[data-hocluc-select-menu]')).toHaveCount(0)
-    await page.getByRole('button', { name: 'Tạo đánh giá đầu vào', exact: true }).click()
-    await expect(page.getByRole('dialog', { name: 'Tạo đánh giá đầu vào' })).toBeVisible()
+    await page.getByRole('button', { name: 'Tạo đề', exact: true }).click()
+    await expect(page.getByRole('dialog', { name: 'Tạo đề' })).toBeVisible()
     await page.getByRole('dialog').getByRole('button', { name: 'Hủy', exact: true }).click()
     await expect(page.getByRole('dialog')).toHaveCount(0)
-    await expect(page.getByRole('searchbox', { name: 'Tìm bài đánh giá đầu vào...' })).toHaveValue('đầu vào QA')
+    await expect(page.getByRole('searchbox', { name: 'Tìm đề thi hoặc khóa học...' })).toHaveValue('đầu vào QA')
     await expect(page.getByRole('button', { name: /Lọc trạng thái$/ })).toContainText('Bản nháp')
     await page.reload()
-    await expect(page.getByRole('tab', { name: 'Đánh giá đầu vào', exact: true })).toHaveAttribute('aria-selected', 'true')
+    await expect(page.getByRole('tab', { name: 'Đề thi', exact: true })).toHaveAttribute('aria-selected', 'true')
     await expect(page.getByRole('button', { name: /Lọc trạng thái$/ })).toContainText('Bản nháp')
-    await page.getByRole('tab', { name: 'Thi thử', exact: true }).click()
-    await expect(page).toHaveURL(new RegExp(`/console/${area}/mock-exams$`))
-    await expect(page.getByRole('button', { name: 'Tạo đề thi thử', exact: true })).toBeVisible()
+    // The placement tests' old address opens the same tab.
+    await page.goto(`/console/${area}/placements`)
+    await expect(page.getByRole('tab', { name: 'Đề thi', exact: true })).toHaveAttribute('aria-selected', 'true')
     await page.getByRole('tab', { name: 'Bài học / chương', exact: true }).click()
     await expect(page.getByRole('searchbox', { name: 'Tìm bài kiểm tra, khóa học hoặc bài học...' })).toHaveValue('không có kết quả QA')
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
@@ -72,27 +76,28 @@ function seedPlacement(base: TeacherQuizRecord, id: string, title: string, creat
   return { ...base, id, title, type: 'PLACEMENT', courseId: null, courseTitle: null, chapterId: null, chapterTitle: null,
     lessonId: null, lessonTitle: null, passingPercentage: null, status: 'PUBLISHED', createdAt }
 }
-async function createPlacement(page: Page, area: string) {
-  await page.goto(`/console/${area}/placements/new`)
-  const dialog = page.getByRole('dialog', { name: 'Tạo đánh giá đầu vào' })
+
+/** Tạo đề with the placement kind picked: a placement test may name a main course but needs none. */
+async function openPlacementCreate(page: Page, area: string) {
+  await page.goto(`/console/${area}/mock-exams/new`)
+  const dialog = page.getByRole('dialog', { name: 'Tạo đề' })
   await expect(dialog).toBeVisible()
-  await expect(dialog.getByRole('button', { name: /Khóa học chính$/ })).toHaveCount(0)
-  await dialog.getByLabel('Tên bài đánh giá đầu vào', { exact: true }).fill('Đầu vào QA')
+  await dialog.getByText('Đánh giá đầu vào', { exact: true }).click()
+  await expect(dialog.getByText('Khóa học chính (không bắt buộc)', { exact: true })).toBeVisible()
+  return dialog
+}
+
+async function createPlacement(page: Page, area: string) {
+  const dialog = await openPlacementCreate(page, area)
+  await dialog.getByLabel('Tên đề', { exact: true }).fill('Đầu vào QA')
   await dialog.getByLabel('Mô tả', { exact: true }).fill('Đánh giá năng lực trước khi học')
   await dialog.getByRole('button', { name: 'Tạo và soạn câu hỏi', exact: true }).click()
-  await expect(page.getByRole('heading', { level: 1, name: 'Đầu vào QA' })).toBeVisible()
-  await page.getByRole('button', { name: 'Thêm câu hỏi', exact: true }).click()
-  await page.getByRole('button', { name: 'Sửa', exact: true }).click()
-  await page.getByRole('textbox', { name: 'Nội dung câu hỏi', exact: true }).fill('2 + 2 bằng bao nhiêu?')
-  for (const [index, letter] of ['A','B','C','D'].entries()) {
-    await page.getByRole('textbox', { name: 'Lựa chọn ' + letter, exact: true }).fill(String(index + 4))
-  }
-  await page.getByLabel('Đánh dấu lựa chọn A là đáp án đúng', { exact: true }).check()
-  await page.getByRole('button', { name: /Môn cho câu 1 trong Phần 1$/ }).click()
-  await page.getByRole('option', { name: 'Toán', exact: true }).click()
+  await waitForEditor(page)
+  // A new paper is written on its sheet, which starts with an empty "Câu 1.".
+  await writeSheetQuestion(page, '2 + 2 bằng bao nhiêu?', ['4', '5', '6', '7'], 0)
   await publishEditor(page)
-  // back on the list, where the published paper is shown in the free catalog
-  await expect(page.getByText('Hiển thị trong đề thi miễn phí', { exact: true })).toBeVisible()
+  // back on the list, where the paper is published
+  await expect(examRow(page, 'Đầu vào QA').getByText('Đã xuất bản', { exact: true })).toBeVisible()
 }
 
 for (const [role, area] of [['STAFF','staff'], ['MANAGER','manager'], ['ADMINISTRATOR','admin']] as const) {
@@ -103,14 +108,19 @@ for (const [role, area] of [['STAFF','staff'], ['MANAGER','manager'], ['ADMINIST
     const created = state.requests.find(r => r.method === 'POST' && r.path === '/api/v1/teacher/quizzes')!.body
     expect(created).toMatchObject({ type: 'PLACEMENT', title: 'Đầu vào QA', description: 'Đánh giá năng lực trước khi học' })
     for (const key of ['courseId','chapterId','lessonId','practiceAllowed','availableFrom','availableUntil','passingPercentage']) expect(created).not.toHaveProperty(key)
-    expect(state.requests.some(r => r.path === '/api/v1/admin/courses')).toBe(false)
-    expect(state.requests.find(r => r.path.endsWith('/questions') && r.method === 'POST')?.body.questions).toMatchObject([{ questionType: 'SINGLE_CHOICE', categoryId: 'category-1' }])
-    await expect(page.getByText('Hiển thị trong đề thi miễn phí', { exact: true })).toBeVisible()
-    const row = page.getByRole('row').filter({ has: page.getByRole('heading', { name: 'Đầu vào QA', exact: true }) })
+    // The sheet's save creates the question it reads, its options in order and the first marked right.
+    expect(sheetSaves(state, createdId).flatMap(save => save.body.questions as Array<Record<string, unknown>>).filter(item => item.key)).toMatchObject([{
+      key: expect.stringMatching(/^new-/), question: { questionText: '2 + 2 bằng bao nhiêu?', questionType: 'SINGLE_CHOICE',
+        options: [{ text: '4', correct: true }, { text: '5', correct: false }, { text: '6', correct: false }, { text: '7', correct: false }] } }])
+    // A placement result is scored per subject from the subject of each question, and the sheet gives a question none:
+    // the paper publishes, but its results would name no subject.
+    expect.soft(state.questions.map(item => item.categoryId), 'a placement question written on the sheet has no subject').toEqual(['category-1'])
+    const row = examRow(page, 'Đầu vào QA')
+    await expect(row.getByText('Đánh giá đầu vào', { exact: true })).toBeVisible()
     await expect(row.getByRole('button').first()).toHaveAccessibleName('Xem nội dung')
     await row.getByRole('button', { name: 'Sao chép thành bản nháp' }).click()
-    const copy = page.getByRole('row').filter({ has: page.getByRole('heading', { name: 'Đầu vào QA bản sao', exact: true }) })
-    await copy.getByRole('button', { name: 'Xóa đề thi', exact: true }).click()
+    const copy = examRow(page, 'Đầu vào QA bản sao')
+    await copy.getByRole('button', { name: 'Xóa đề', exact: true }).click()
     await page.getByRole('dialog').getByRole('button', { name: /Xóa/ }).click()
     await expect(copy).toHaveCount(0)
     expect(state.unmatched).toEqual([]); expect(state.pageErrors).toEqual([])
@@ -155,44 +165,43 @@ test('Student without published placement sees an empty state', async ({ page })
 
 test('placement create 409 keeps the draft and does not retry or publish', async ({ page }) => {
   const state = await installQuizFixture(page, 'STAFF')
-  await page.goto('/console/staff/placements/new')
-  const dialog = page.getByRole('dialog', { name: 'Tạo đánh giá đầu vào' })
-  await dialog.getByLabel('Tên bài đánh giá đầu vào', { exact: true }).fill('Giữ bản nháp')
+  const dialog = await openPlacementCreate(page, 'staff')
+  await dialog.getByLabel('Tên đề', { exact: true }).fill('Giữ bản nháp')
   state.denyNextWrite = true
   state.denyWriteStatus = 409; state.denyWriteMessage = 'Thao tác này vướng dữ liệu đang được dùng hoặc vừa được thay đổi. Tải lại trang rồi thử lại.'
   await dialog.getByRole('button', { name: 'Tạo và soạn câu hỏi', exact: true }).click()
   await expect(dialog.getByText(state.denyWriteMessage, { exact: true })).toBeVisible()
-  await expect(dialog.getByLabel('Tên bài đánh giá đầu vào', { exact: true })).toHaveValue('Giữ bản nháp')
+  await expect(dialog.getByLabel('Tên đề', { exact: true })).toHaveValue('Giữ bản nháp')
   expect(state.requests.filter(r => r.method === 'POST' && r.path === '/api/v1/teacher/quizzes')).toHaveLength(1)
   expect(state.requests.some(r => r.path.endsWith('/publish'))).toBe(false)
 })
 
-test('all published papers are visible to Student; hiding one keeps the others available', async ({ page }) => {
+test('hiding one published placement test keeps the others published', async ({ page }) => {
   const state = await installQuizFixture(page, 'STAFF')
   state.quizzes.push(seedPlacement(state.quizzes[0], createdId, 'Bài cũ', '2026-10-18T00:00:00Z'),
     seedPlacement(state.quizzes[0], '50000000-0000-0000-0000-000000000009', 'Bài mới', '2026-10-20T00:00:00Z'))
-  await page.goto('/console/staff/placements')
-  const row = (title: string) => page.getByRole('row').filter({ has: page.getByRole('heading', { name: title, exact: true }) })
-  await expect(row('Bài mới').getByText('Hiển thị trong đề thi miễn phí', { exact: true })).toBeVisible()
+  await page.goto('/console/staff/mock-exams')
+  await expect(examRow(page, 'Bài mới').getByText('Đã xuất bản', { exact: true })).toBeVisible()
+  // the exam tab lists exams only, never a lesson quiz
   await expect(page.getByRole('heading', { name: 'Quiz được giao', exact: true })).toHaveCount(0)
-  await row('Bài mới').getByRole('button', { name: 'Ẩn bài', exact: true }).click()
-  await expect(row('Bài cũ').getByText('Hiển thị trong đề thi miễn phí', { exact: true })).toBeVisible()
-  await expect(row('Bài mới').getByText('Hiển thị trong đề thi miễn phí', { exact: true })).toHaveCount(0)
+  await examRow(page, 'Bài mới').getByRole('button', { name: 'Ẩn đề', exact: true }).click()
+  await expect(examRow(page, 'Bài mới').getByText('Bản nháp', { exact: true })).toBeVisible()
+  await expect(examRow(page, 'Bài cũ').getByText('Đã xuất bản', { exact: true })).toBeVisible()
   expect(state.unmatched).toEqual([])
 })
 
 test('existing placement with attempts only saves mutable metadata and keeps questions locked', async ({ page }) => {
   const state = await installQuizFixture(page, 'STAFF')
   state.quizzes.push({ ...seedPlacement(state.quizzes[0], createdId, 'Bài đã có lượt', '2026-10-20T00:00:00Z'), status: 'DRAFT', attemptCount: 1 })
-  await page.goto(`/console/staff/placements/${createdId}/edit`)
+  await page.goto(`/console/staff/mock-exams/${createdId}/edit`)
   await openEditorSettings(page)
   await expect(page.getByLabel('Thời gian làm bài (phút)', { exact: true })).toBeDisabled()
   await closeEditorSettings(page)
-  await expect(page.getByRole('button', { name: 'Thêm câu hỏi', exact: true })).toHaveCount(0)
+  await expect(questionRail(page).getByRole('button', { name: 'Thêm câu hỏi', exact: true })).toHaveCount(0)
+  await questionRail(page).getByRole('button', { name: /^Câu 1(,|$)/ }).click()
   await expect(page.getByRole('textbox', { name: 'Nội dung câu hỏi', exact: true })).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Sửa', exact: true })).toHaveCount(0)
   await openEditorSettings(page)
-  await page.getByLabel('Tên bài đánh giá đầu vào', { exact: true }).fill('Đổi tên')
+  await page.getByLabel('Tên đề', { exact: true }).fill('Đổi tên')
   await page.getByLabel('Mô tả', { exact: true }).fill('Mô tả mới')
   await closeEditorSettings(page)
   await saveEditor(page)
@@ -203,26 +212,30 @@ test('existing placement with attempts only saves mutable metadata and keeps que
   expect(state.unmatched).toEqual([]); expect(state.pageErrors).toEqual([])
 })
 
-test('placement editor rejects an EXAM id on its direct URL', async ({ page }) => {
+// Both exam kinds open in the one exam editor, also on the placement tests' old address; a lesson quiz does not.
+test('the exam editor opens a mock exam on the old placement address and refuses a lesson quiz', async ({ page }) => {
   const state = await installQuizFixture(page, 'STAFF')
   await page.goto(`/console/staff/placements/${QUIZ_IDS.exam}/edit`)
+  await waitForEditor(page)
+  // A draft never written as a sheet is written as one when it first opens, and only then.
+  await expect.poll(() => sheetSaves(state, QUIZ_IDS.exam).length).toBe(1)
+  await page.goto(`/console/staff/mock-exams/${QUIZ_IDS.quiz}/edit`)
   await expect(page.getByText('Bài kiểm tra không thuộc loại đang mở.', { exact: false })).toBeVisible()
-  await expect(page.getByLabel('Tên bài đánh giá đầu vào', { exact: true })).toHaveCount(0)
-  expect(state.requests.some(r => r.method !== 'GET')).toBe(false)
+  await expect(page.getByRole('menubar')).toHaveCount(0)
+  expect(state.requests.filter(r => r.method !== 'GET').map(r => `${r.method} ${r.path}`)).toEqual([`PUT /api/v1/teacher/quizzes/${QUIZ_IDS.exam}/sheet`])
 })
 
 test('placement editor fits mobile and hides the fixed question type', async ({ page }, testInfo) => {
   const state = await installQuizFixture(page, 'STAFF')
   await page.setViewportSize({ width: 390, height: 950 })
-  await page.goto('/console/staff/placements/new')
-  const dialog = page.getByRole('dialog', { name: 'Tạo đánh giá đầu vào' })
-  await dialog.getByLabel('Tên bài đánh giá đầu vào', { exact: true }).fill('Đầu vào di động')
+  const dialog = await openPlacementCreate(page, 'staff')
+  await dialog.getByLabel('Tên đề', { exact: true }).fill('Đầu vào di động')
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   await page.screenshot({ path: testInfo.outputPath('placement-create-dialog-mobile.png') })
   await dialog.getByRole('button', { name: 'Tạo và soạn câu hỏi', exact: true }).click()
-  await page.getByRole('button', { name: 'Danh sách câu', exact: true }).click()
-  await page.getByRole('button', { name: 'Thêm câu hỏi', exact: true }).click()
-  await expect(page.getByRole('article', { name: 'Câu 1' })).toBeVisible()
+  // The paper is written on its sheet on a phone too; a placement question is a choice question, so no type is asked.
+  await expect(quizSheet(page)).toBeVisible()
+  await writeSheetQuestion(page, '3 + 4 bằng bao nhiêu?', ['7', '8', '9', '10'], 0)
   await expect(page.getByRole('button', { name: /Loại câu hỏi$/ })).toHaveCount(0)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   await page.screenshot({ path: testInfo.outputPath('placement-mobile.png'), fullPage: true })
