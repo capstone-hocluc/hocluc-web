@@ -37,6 +37,11 @@ export const IDS = {
 }
 // Tokens are opaque strings: preserve all six PostgreSQL fractional-second digits.
 export const STAMP = '2026-10-10T00:00:00.123456Z'
+/** The course kinds an admin made: one sold as a roadmap, one sold on its own. */
+export const COURSE_KINDS = {
+  main: '23000000-0000-0000-0000-000000000001',
+  section: '23000000-0000-0000-0000-000000000002',
+} as const
 const course = (id: string, title: string, courseType: 'MAIN' | 'SECTION'): CourseAdmin => ({
   id,
   title,
@@ -416,8 +421,13 @@ export async function installCrudFixture(
         totalPages: 1,
         last: true,
       })
-    // The course screens read course labels for their filters; none are needed here.
-    if (path === '/api/v1/course-labels' && method === 'GET') return answer([])
+    // A course is created under one of the kinds an admin made.
+    if (path === '/api/v1/course-labels' && method === 'GET') return answer([
+      { id: COURSE_KINDS.main, name: 'Lộ trình', courseType: 'MAIN', active: true, sortOrder: 1, courseCount: 1, updatedAt: STAMP },
+      { id: COURSE_KINDS.section, name: 'Khóa nhỏ', courseType: 'SECTION', active: true, sortOrder: 2, courseCount: 1, updatedAt: STAMP },
+    ])
+    // Roadmap directions group roadmaps on the catalogue; none here.
+    if (path === '/api/v1/course-tracks' && method === 'GET') return answer([])
     if (path === '/api/v1/categories') {
       if (method === 'GET') {
         const gate = state.categoryReadGate

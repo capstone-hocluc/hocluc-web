@@ -428,6 +428,10 @@ export async function installRoadmapFixture(page: Page, seed: RoadmapSeed = {}) 
       return answer(state.reviewSummary)
     if (path.startsWith('/api/v1/courses/') && path.endsWith('/reviews') && method === 'GET')
       return answer({ content: [], pageNumber: 0, pageSize: 10, totalElements: 0, totalPages: 0, last: true })
+    if (path.startsWith('/api/v1/courses/') && path.endsWith('/live-classes') && method === 'GET') {
+      const id = decodeURIComponent(path.split('/')[4] ?? '')
+      return answer({ courseId: id, courseTitle: state.courses[id]?.title ?? '', next: null, upcoming: [], past: [], phases: [], currentPhaseId: null })
+    }
     if (path.startsWith('/api/v1/courses/') && path.endsWith('/study') && method === 'GET') {
       const id = decodeURIComponent(path.split('/')[4] ?? '')
       const parent = Object.values(state.studies).find((study) => study.phases.some((phase) => phase.gifts.some((item) => item.courseId === id)))
