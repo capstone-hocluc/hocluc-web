@@ -16,7 +16,7 @@ export const calendarNavButtonClass =
 
 /** One editable part of a date (day, month or year) inside a date input. */
 export const dateSegmentClass =
-  'rounded px-0.5 tabular-nums outline-none focus-visible:outline-none! data-[focused]:bg-primary data-[focused]:text-white data-[placeholder]:text-input-placeholder-text'
+  'rounded px-0.5 font-normal tabular-nums outline-none focus-visible:outline-none! data-[type=literal]:text-input-placeholder-text data-[placeholder]:text-input-placeholder-text data-[focused]:bg-primary/12 data-[focused]:text-primary!'
 
 /** The console input frame around a date field; `compact` matches the toolbar filters beside it. */
 export function dateGroupClass(compact?: boolean) {

@@ -17,6 +17,7 @@ export const CREDIT_ENTRY_LABELS: Record<CreditEntryType, string> = {
   ADMIN_ADJUST: 'Điều chỉnh',
   EXPIRE: 'Hết hạn',
   MIGRATION_GRANT: 'Quà tặng',
+  EARN_REWARD: 'Thưởng sự kiện',
 }
 
 /** What a ledger row was for, in the student's words. */

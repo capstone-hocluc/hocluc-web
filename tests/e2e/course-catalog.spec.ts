@@ -71,6 +71,25 @@ test.beforeEach(async ({ page }) => {
 const plan = (page: import('@playwright/test').Page, name: string) =>
   page.locator('.roadmap-plans > li', { has: page.getByRole('heading', { name }) })
 
+test('public catalog includes component courses once and filters by subject and search', async ({ page }) => {
+  const section = { sectionCourseId: 'math-section', title: 'Toán nền tảng', categoryName: 'Toán học', chapters: [] }
+  await page.route('**/api/v1/courses/main', route => respond(route, [long, short]))
+  for (const roadmap of [long, short]) {
+    await page.route(`**/api/v1/courses/${roadmap.id}`, route => respond(route, {
+      ...roadmap, giftCount: 0, phases: [{ id: null, name: null, gifts: [], sections: [section] }],
+    }))
+  }
+  await page.route('**/api/v1/courses/math-section', route => respond(route, { id: 'math-section', title: section.title, giftCount: 0 }))
+  await page.goto('/courses')
+  await expect(page.getByRole('heading', { name: 'Lộ trình trọn gói' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Toán nền tảng' })).toHaveCount(1)
+  await page.getByRole('button', { name: 'Nhóm khóa học' }).click()
+  await page.getByRole('option', { name: 'Toán học' }).click()
+  await expect(page.getByRole('heading', { name: 'Lộ trình trọn gói' })).toHaveCount(0)
+  await page.getByLabel('Tìm khóa học').fill('khong ton tai')
+  await expect(page.getByText('Không có khóa học phù hợp. Hãy đổi bộ lọc hoặc từ khóa.')).toBeVisible()
+})
+
 test('roadmaps compare as plans with facts from the data and a badge chosen by rule', async ({ page }) => {
   // Listed in an order that puts neither badged roadmap first.
   await page.route('**/api/v1/courses/main', (route) => respond(route, [owned, short, long]))

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 
 const STORAGE_KEY = 'hocluc.aiAssistant.panelWidths'
 export const PANEL_LIMITS = {
@@ -52,14 +52,22 @@ function measure(row: HTMLElement | null): RowSize {
  * what is shown is that, squeezed so the paper keeps MIN_PAPER_WIDTH on the current window.
  */
 export function usePanelWidths(chatOpen: boolean, outlineOpen: boolean) {
-  const row = useRef<HTMLDivElement>(null)
+  const row = useRef<HTMLDivElement | null>(null)
+  // The row is not always on screen (a loaded paper replaces the exam screen and its row), so it is measured and
+  // watched whenever an element attaches, not only on first render: a row that came later used to stay at width 0,
+  // which pinned both panels' maximum to their minimum and locked the dividers until a reload.
+  const [element, setElement] = useState<HTMLDivElement | null>(null)
+  const attachRow = useCallback((node: HTMLDivElement | null) => {
+    row.current = node
+    setElement(node)
+  }, [])
   const [preferred, setPreferred] = useState<Widths>(remembered)
   const [size, setSize] = useState<RowSize>({ width: 0, chatInline: false, outlineInline: false })
 
   useLayoutEffect(() => {
     const update = () =>
       setSize((previous) => {
-        const next = measure(row.current)
+        const next = measure(element)
         return previous.width === next.width &&
           previous.chatInline === next.chatInline &&
           previous.outlineInline === next.outlineInline
@@ -69,9 +77,9 @@ export function usePanelWidths(chatOpen: boolean, outlineOpen: boolean) {
     update()
     // The row spans the window, so observing it also catches window resizes.
     const observer = new ResizeObserver(update)
-    if (row.current) observer.observe(row.current)
+    if (element) observer.observe(element)
     return () => observer.disconnect()
-  }, [])
+  }, [element])
 
   const chatVisible = chatOpen && size.chatInline
   const outlineVisible = outlineOpen && size.outlineInline
@@ -106,5 +114,5 @@ export function usePanelWidths(chatOpen: boolean, outlineOpen: boolean) {
     }
   }
 
-  return { row, widths: { chat, outline }, max, change }
+  return { row, attachRow, widths: { chat, outline }, max, change }
 }

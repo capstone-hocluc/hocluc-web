@@ -1,23 +1,31 @@
 import { useState } from 'react'
 import { ChevronDown } from '../../console/icons'
-import Card, { CardTitle } from '../../ui/Card'
-import Progress from '../../ui/Progress'
+import Card from '../../ui/Card'
 import RoadmapLessonRow from './RoadmapLessonRow'
+import RoadmapLessonTile from './RoadmapLessonTile'
 import type { RoadmapPhase } from '../../../services/roadmapService'
+import type { CourseStudyLesson } from '../../../services/courseService'
 import styles from './RoadmapPhaseCard.module.css'
 
 interface RoadmapPhaseCardProps {
   phase: RoadmapPhase
+  index: number
+  initiallyExpanded: boolean
+  studyLessons: Map<string, CourseStudyLesson>
   onOpenLesson: (courseId: string, lessonId: string) => void
   onOpenQuiz: (quizId: string) => void
 }
 
 export default function RoadmapPhaseCard({
   phase,
+  index,
+  initiallyExpanded,
+  studyLessons,
   onOpenLesson,
   onOpenQuiz,
 }: RoadmapPhaseCardProps) {
   const [showSkipped, setShowSkipped] = useState(false)
+  const [expanded, setExpanded] = useState(initiallyExpanded)
 
   const activeLessons = phase.lessons.filter((lesson) => lesson.state !== 'SKIPPED_MASTERED')
   const skippedLessons = phase.lessons.filter((lesson) => lesson.state === 'SKIPPED_MASTERED')
@@ -26,21 +34,23 @@ export default function RoadmapPhaseCard({
 
   return (
     <Card as="section" padding="lg" radius="xl" className="space-y-3">
-      <div className={styles.header}>
-        <CardTitle className="mb-0 text-lg">{phase.name}</CardTitle>
-        <span className={styles.summary}>
-          {doneCount}/{phase.totalLessons} bài
+      <button type="button" className={styles.phaseButton} aria-expanded={expanded} onClick={() => setExpanded(value => !value)}>
+        <span className={styles.number}>{String(index + 1).padStart(2, '0')}</span>
+        <span className="min-w-0 flex-1 text-left">
+          <span className="block text-lg font-bold text-text-heading">{phase.name}</span>
+          <span className={styles.summary}>{doneCount}/{phase.totalLessons} bài · {percent}%{phase.skippedMasteredLessons > 0 ? ' (gồm bài đã vững)' : ''}</span>
         </span>
-      </div>
-
-      <Progress value={percent} size="sm" aria-label={`Tiến độ ${phase.name}`} />
-
+        <ChevronDown size={20} className={`${styles.chevron}${expanded ? ` ${styles.chevronOpen}` : ''}`} />
+      </button>
+      {expanded && <>
       {activeLessons.length > 0 && (
-        <div className="flex flex-col">
-          {activeLessons.map((lesson) => (
-            <RoadmapLessonRow
+        <div className="grid max-h-[640px] gap-3 overflow-y-auto pr-1 min-[740px]:grid-cols-2 min-[1350px]:grid-cols-3" tabIndex={activeLessons.length > 9 ? 0 : undefined} aria-label="Danh sách bài học">
+          {activeLessons.map((lesson, index) => (
+            <RoadmapLessonTile
               key={lesson.lessonId}
               lesson={lesson}
+              study={studyLessons.get(lesson.lessonId)}
+              index={index}
               onOpenLesson={onOpenLesson}
               onOpenQuiz={onOpenQuiz}
             />
@@ -68,6 +78,7 @@ export default function RoadmapPhaseCard({
                 <RoadmapLessonRow
                   key={lesson.lessonId}
                   lesson={lesson}
+                  study={studyLessons.get(lesson.lessonId)}
                   onOpenLesson={onOpenLesson}
                   onOpenQuiz={onOpenQuiz}
                 />
@@ -76,6 +87,7 @@ export default function RoadmapPhaseCard({
           )}
         </div>
       )}
+      </>}
     </Card>
   )
 }

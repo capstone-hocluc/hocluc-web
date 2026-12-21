@@ -6,13 +6,20 @@ import StudentNextClassCard from '../../components/student/schedule/StudentNextC
 import StudentAgendaCard from '../../components/student/schedule/StudentAgendaCard'
 import LiveScheduleSkeleton from '../../components/console/schedule/live-schedule-skeleton'
 import { useStudentSchedule } from '../../hooks/useStudentSchedule'
+import { BookOpen, CalendarDays, FileText } from '../../components/console/icons'
+import styles from './StudentSchedulePage.module.css'
 
 export default function StudentSchedulePage() {
   const s = useStudentSchedule()
 
   return (
-    <StudentPageContainer width="wide" className="max-w-[1040px] space-y-5">
-      <StudentPageHeader title="Lịch học" />
+    <StudentPageContainer width="fluid" className="space-y-5">
+      <div className={styles.banner}>
+        <div className={styles.decoration} aria-hidden="true">
+          <BookOpen size={58} /><FileText size={50} /><CalendarDays size={60} />
+        </div>
+        <StudentPageHeader className={styles.heading} title="Lịch học của bạn" description="Theo dõi các buổi học trực tiếp và lịch học sắp tới của bạn." />
+      </div>
 
       {s.status === 'loading' ? (
         <LiveScheduleSkeleton variant="student" />

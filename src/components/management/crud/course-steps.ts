@@ -2,7 +2,7 @@ import type { CourseAdmin } from '../../../services/courseAdminService'
 
 export type CourseStepTab = 'overview' | 'instructors' | 'content' | 'gifts'
 export interface CourseStep {
-  id: 'info' | 'teachers' | 'content' | 'review' | 'live'
+  id: 'info' | 'teachers' | 'content' | 'sell' | 'live'
   title: string
   /** done = finished; current = the next thing to do; todo = later; unknown = still loading, never blocks. */
   state: 'done' | 'current' | 'todo' | 'unknown'
@@ -27,8 +27,8 @@ export type CourseSaleFields = Pick<
 const blank = (value: string | null | undefined) => !value?.trim()
 
 /**
- * Names of the course fields still empty that the backend requires before the course is sent for
- * review or sold (CourseAdminServiceImpl.requireReady). Saving a draft never needs them.
+ * Names of the course fields still empty that the backend requires before the course is sold
+ * (CourseAdminServiceImpl.requireReady). Saving a draft never needs them.
  */
 export function courseSaleGaps(course: CourseSaleFields): CourseSaleGap[] {
   const gaps: CourseSaleGap[] = []
@@ -63,7 +63,7 @@ export interface CourseSaleGap {
 export function courseSteps(
   course: CourseAdmin,
   hasLessons: boolean | null,
-  canReview: boolean
+  canSell: boolean
 ): CourseStep[] {
   const gifts = course.courseType === 'MAIN' ? course.sections : []
   const unfinishedGifts = gifts.filter((gift) => gift.status === 'DRAFT').length
@@ -111,14 +111,11 @@ export function courseSteps(
             : 'Thêm ít nhất một bài học vào một chương ở tab Nội dung.',
     },
     {
-      id: 'review',
-      title: canReview ? 'Duyệt và bán' : 'Gửi duyệt',
+      id: 'sell',
+      title: 'Bán khóa',
       state: live ? 'done' : 'todo',
-      note: live
-        ? undefined
-        : course.reviewState === 'REJECTED'
-          ? 'Bị trả lại. Sửa theo góp ý rồi gửi lại.'
-          : undefined,
+      // Staff leave a ready course as a draft; selling it is not theirs to do.
+      note: live || canSell ? undefined : 'Quản lý hoặc trưởng bộ môn sẽ bán khóa.',
     },
     { id: 'live', title: 'Đang bán', state: live ? 'done' : 'todo' },
   ]
@@ -129,7 +126,7 @@ export function courseSteps(
   return steps
 }
 
-/** The first of the preparation steps that stops the course from being sent or sold. */
+/** The first of the preparation steps that stops the course from being sold. */
 export function firstBlocker(steps: CourseStep[]): CourseStep | undefined {
   return steps.slice(0, 3).find((step) => step.state === 'todo' || step.state === 'current')
 }

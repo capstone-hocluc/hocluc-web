@@ -14,6 +14,15 @@ function startsOther(node: ProseMirrorNode) {
   return node.type.name === 'paragraph' && END_LINE.test(node.textContent.trim())
 }
 
+/** Whether the passage lead at `lead` has something under it before its first question: words, a table, a figure. */
+function holdsPassage(blocks: Array<{ node: ProseMirrorNode }>, lead: number) {
+  for (let index = lead + 1; index < blocks.length && !startsOther(blocks[index].node); index++) {
+    const { node } = blocks[index]
+    if (node.textContent.trim() || ['table', 'image', 'chart'].includes(node.type.name)) return true
+  }
+  return false
+}
+
 /** `block` with "Câu n" (its first text run, or a passage lead's "câu n") reading `number`. */
 export function renumbered(block: JSONContent, number: number): JSONContent {
   const content = block.content ?? []
@@ -50,7 +59,12 @@ export function replaceQuestionBlocks(editor: Editor, paper: ExamPaper, question
     const lead = blocks.findIndex(({ node }) => node.attrs.examGroup === question.groupId)
     if (lead >= 0 && lead < line) start = lead
   }
-  // A shared passage is already on the sheet; the question's own passage is part of what is rewritten.
+  // A shared passage on the sheet stays; the question's own passage is part of what is rewritten. A group whose
+  // questions all failed has its lead on the sheet but no passage (they had none to print): the rewrite brings it.
+  const sharedLead = question.groupId && !solo
+    ? blocks.findIndex(({ node }) => node.attrs.examGroup === question.groupId)
+    : -1
+  const passageMissing = sharedLead >= 0 && sharedLead < line && !holdsPassage(blocks, sharedLead)
   const shownGroups = new Set(question.groupId && !solo ? [question.groupId] : [])
   const content = questionsToBlocks(paper, [question], { shownGroups, complete: true }).map((block) =>
     number > 0 && (block.attrs?.examItem === question.id || block.attrs?.examGroup) ? renumbered(block, number) : block
@@ -62,6 +76,16 @@ export function replaceQuestionBlocks(editor: Editor, paper: ExamPaper, question
     last.pos + last.node.nodeSize,
     content.map((block) => editor.schema.nodeFromJSON(block))
   )
+  if (passageMissing) {
+    // What the group prints between its lead (the sheet keeps its own) and the question, written under that lead.
+    const withGroup = questionsToBlocks(paper, [question])
+    const questionLine = withGroup.findIndex((block) => block.attrs?.examItem === question.id)
+    const passage = withGroup.slice(1, questionLine < 0 ? 1 : questionLine)
+    const lead = blocks[sharedLead]
+    if (passage.length > 0) {
+      tr.insert(lead.pos + lead.node.nodeSize, passage.map((block) => editor.schema.nodeFromJSON(block)))
+    }
+  }
   editor.view.dispatch(tr.setMeta('addToHistory', false))
   let at: number | null = null
   editor.state.doc.forEach((node, pos) => {

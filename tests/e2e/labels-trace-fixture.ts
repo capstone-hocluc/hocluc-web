@@ -54,25 +54,20 @@ const course = (
   videoUrl: null,
   categoryId: LABEL_IDS.subject,
   categoryName,
+  labelId: null,
+  labelName: null,
   status: 'DRAFT',
   paid: false,
   price: 0,
-  track: null,
+  trackId: null,
+  trackName: null,
   startDate: null,
   endDate: null,
   targetExam: null,
   examSessionDate: null,
-  accessMode: null,
-  accessDays: null,
   publishedAt: null,
   updatedAt: STAMP,
-  reviewState: 'NONE',
-  reviewNote: null,
-  reviewRequestedByName: null,
-  reviewRequestedAt: null,
-  reviewedByName: null,
-  reviewedAt: null,
-  canReview: false,
+  canSell: false,
   phases: [],
   sections: [],
   instructors: [],
@@ -219,7 +214,6 @@ const masterContent = (): MasterDataContent => ({
   errorCodes: [],
 })
 
-const publicContent = (): MasterDataContent => ({ ...masterContent(), mappings: [] })
 
 const version = (): MasterDataVersion => ({
   id: 'version-active',
@@ -552,9 +546,11 @@ export async function installLabelsTrace(page: Page, options: Options = {}) {
       ])
     }
 
+    // The course kinds the course screens offer; these tests never pick one.
+    if (path === '/api/v1/course-labels' && method === 'GET') return ok([])
+
     if (path === '/api/v1/admin/courses' && method === 'GET') {
       own()
-      if (url.searchParams.get('reviewState') === 'PENDING') return ok(pageOf([], 0))
       return ok(pageOf(state.courses))
     }
     const courseItem = path.match(/^\/api\/v1\/admin\/courses\/([^/]+)$/)
@@ -729,17 +725,18 @@ export async function installLabelsTrace(page: Page, options: Options = {}) {
       )
     }
     const activePart = path.match(
-      /^\/api\/v1\/master-data\/(domains|patterns|skills|micro-skills|error-codes)$/
+      /^\/api\/v1\/master-data\/(domains|patterns|skills|micro-skills|mappings|error-codes)$/
     )
     if (activePart && method === 'GET') {
       own()
       if (!active) return ok([])
-      const content = publicContent()
+      const content = masterContent()
       const key = {
         domains: 'domains',
         patterns: 'patterns',
         skills: 'skills',
         'micro-skills': 'microSkills',
+        mappings: 'mappings',
         'error-codes': 'errorCodes',
       } as const
       return ok(content[key[activePart[1] as keyof typeof key]])

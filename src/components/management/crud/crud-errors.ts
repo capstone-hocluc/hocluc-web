@@ -15,15 +15,11 @@ const messages: Record<string, string> = {
     'Khóa chưa đủ điều kiện để bán. Kiểm tra tên, học phí, chương có bài học và các khóa trong lộ trình.',
   'Move sections out of this phase before deleting it.':
     'Chuyển các phần học ra khỏi giai đoạn trước khi xóa.',
-  'Send the course for review: a manager or the leader of its subject puts it on sale.':
-    'Khóa cần được duyệt trước khi bán. Hãy gửi duyệt; quản lý hoặc trưởng bộ môn sẽ đưa khóa lên bán.',
-  "Only a manager or the leader of the course's subject reviews it.":
-    'Chỉ quản lý hoặc trưởng bộ môn của khóa mới được duyệt.',
-  'The course is not waiting for review.': 'Khóa không ở trạng thái chờ duyệt.',
+  "Only a manager or the leader of the course's subject puts it on sale.":
+    'Chỉ quản lý hoặc trưởng bộ môn của khóa mới được bán khóa.',
   'Invalid course state transition.': 'Không thể chuyển khóa sang trạng thái này.',
-  'The course is on sale: take it off sale (ARCHIVED) to change it, then send it for review.':
-    'Khóa đang bán. Hãy lưu trữ khóa để chỉnh sửa, rồi gửi duyệt lại.',
-  'The course is already on sale.': 'Khóa đã được bán.',
+  'The course is on sale: take it off sale (ARCHIVED) to change it; a manager puts it back on sale.':
+    'Khóa đang bán. Hãy lưu trữ khóa để chỉnh sửa, rồi nhờ quản lý hoặc trưởng bộ môn bán lại.',
   'Move or delete the chapters of this section first.':
     'Chuyển hoặc xóa các chương của phần học này trước.',
   'Classes or recordings of the schedule are for this section.':

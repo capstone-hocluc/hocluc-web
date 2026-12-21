@@ -1,3 +1,4 @@
+import AppLink from '../../landing-page/AppLink'
 import Avatar from '../../ui/Avatar'
 import Card from '../../ui/Card'
 import StatusBadge from '../../ui/StatusBadge'
@@ -68,7 +69,20 @@ export default function LiveStripCard({ liveClass, onChanged }: LiveStripCardPro
           <h3 className="truncate text-[15px] font-semibold text-text-heading" title={liveClass.title}>
             {liveClass.title}
           </h3>
-          {teacher && <p className="truncate text-sm text-text-body">{teacher}</p>}
+          {teacher && (
+            <p className="truncate text-sm text-text-body">
+              {liveClass.teacherId ? (
+                <AppLink
+                  href={`/teachers/${encodeURIComponent(liveClass.teacherId)}`}
+                  className="font-medium text-primary-text hover:underline"
+                >
+                  {teacher}
+                </AppLink>
+              ) : (
+                teacher
+              )}
+            </p>
+          )}
           {subject && <p className="truncate text-xs text-text-secondary">{subject}</p>}
         </div>
       </div>

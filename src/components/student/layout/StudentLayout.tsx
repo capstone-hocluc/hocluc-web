@@ -6,6 +6,7 @@ import { useCurrentUser, useHydrateCurrentUser } from '../../../hooks/useCurrent
 import { useLearnerTheme } from '../../../hooks/useLearnerTheme'
 import { useTransientMessage } from '../../../hooks/useTransientMessage'
 import StudentToast from '../common/StudentToast'
+import CourseTutorMascot from '../course/CourseTutorMascot'
 import { useCredits } from '../../../lib/credits'
 import { getAccessToken } from '../../../lib/api'
 import { getStudentNavKeyForPath } from '../../../lib/studentNav'
@@ -16,6 +17,7 @@ import styles from './StudentLayout.module.css'
 interface StudentLayoutProps {
   currentPath: string
   onNavigate: (path: string) => void
+  onOpenTutor?: () => void
   onLogout?: () => void
   logoutLoading?: boolean
   children: ReactNode
@@ -30,12 +32,14 @@ interface StudentLayoutProps {
 function StudentLayout({
   currentPath,
   onNavigate,
+  onOpenTutor,
   onLogout,
   logoutLoading = false,
   children,
 }: StudentLayoutProps) {
   const workspacePath = currentPath.split('?')[0]
   const isAccount = /^\/student\/(profile|wallet)\/?$/.test(workspacePath)
+  const isChat = /^\/student\/chat(\/[^/]+)?\/?$/.test(workspacePath)
   // Taking a quiz: the page alone on screen, no topbar or sidebar to wander off through.
   const isExamRoom = /^\/student\/assessments\/quizzes\/[^/]+\/attempts\/[^/]+\/?$/.test(workspacePath)
   const isLesson = /^\/student\/courses\/[^/]+\/study\/lessons\/[^/]+\/?$/.test(workspacePath)
@@ -92,7 +96,7 @@ function StudentLayout({
         sidebarCollapsed={sidebarCollapsed}
         onOpenNavigation={() => setMobileNavigationOpen(true)}
         mobileNavigationOpen={mobileNavigationOpen}
-        onNavigateHome={() => onNavigate(studentRoutes.dashboard())}
+        onNavigateHome={() => onNavigate('/')}
         onNavigateLearningProfile={() => onNavigate(studentRoutes.learningProfile())}
         onNavigateProfile={() => onNavigate(studentRoutes.profile())}
         onLogout={onLogout}
@@ -113,6 +117,13 @@ function StudentLayout({
       >
         <LearningProfileFlow currentPath={currentPath} onNavigate={onNavigate}>{children}</LearningProfileFlow>
       </main>
+      {/* The tutor launcher floats over the bottom-right corner. The account pages and the Mentor chat fill the
+          screen and keep their own controls there (the order pager, the send button), so it stays off them; a
+          lesson places its own, and the tutor page is the tutor. */}
+      {!/^\/student\/courses\/[^/]+\/study\/lessons\/[^/]+\/?$/.test(workspacePath) && workspacePath !== studentRoutes.tutor()
+        && !isAccount && !isChat && onOpenTutor && (
+        <CourseTutorMascot onOpenTutor={onOpenTutor} />
+      )}
       <StudentToast message={message} />
     </div>
   )

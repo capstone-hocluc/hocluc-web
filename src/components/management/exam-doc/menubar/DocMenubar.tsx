@@ -27,7 +27,7 @@ type MenuId = (typeof MENUS)[number]['id']
 
 interface DocMenubarProps {
   onNew: () => void
-  onExportQuiz?: () => void
+  onSave?: () => void
   outlineOpen: boolean
   onToggleOutline: () => void
   chatOpen: boolean
@@ -37,7 +37,7 @@ interface DocMenubarProps {
 /** Tệp / Chỉnh sửa / Xem / Chèn / Định dạng / Công cụ, over the exam document the assistant has open. */
 export default function DocMenubar({
   onNew,
-  onExportQuiz,
+  onSave,
   outlineOpen,
   onToggleOutline,
   chatOpen,
@@ -73,7 +73,7 @@ export default function DocMenubar({
   function renderMenu(id: MenuId) {
     switch (id) {
       case 'file':
-        return <FileMenu onNew={onNew} onExportQuiz={onExportQuiz} />
+        return <FileMenu onNew={onNew} onSave={onSave} />
       case 'edit':
         return <EditMenu run={run} />
       case 'view':

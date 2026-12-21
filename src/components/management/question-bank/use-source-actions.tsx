@@ -117,7 +117,7 @@ export function useSourceActions(
       {labelTarget && (
         <ConfirmDialog
           title={`Thêm nhãn đề ${labelTarget.title}?`}
-          description={`Trợ lý phân loại thêm nhãn ${labelTarget.unlabelledCount} câu chưa có nhãn theo khung đề thi đang dùng. Đề không bị đọc lại; Jev tốn ít token.`}
+          description={`Trợ lý phân loại thêm nhãn ${labelTarget.unlabelledCount} câu chưa có nhãn theo khung đề thi đang dùng. Đề không bị đọc lại nên tốn ít token.`}
           cancelLabel="Hủy"
           confirmLabel="Thêm nhãn"
           busy={labelBusy}

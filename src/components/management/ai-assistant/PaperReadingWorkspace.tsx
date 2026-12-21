@@ -10,6 +10,7 @@ import { SheetContent, SheetOverlay, SheetTitle } from '../../tailgrids/core/she
 import ResizeHandle from '../../ui/ResizeHandle'
 import DocHeader from '../exam-doc/DocHeader'
 import DocSheet from '../exam-doc/DocSheet'
+import DocRuler from '../exam-doc/DocRuler'
 import { scrollToPos } from '../exam-doc/doc-outline'
 import { EditorOutlineTree } from '../exam-doc/doc-tree'
 import { draftToDoc } from '../exam-doc/draft-to-doc'
@@ -75,6 +76,8 @@ interface PaperReadingWorkspaceProps {
   onReading: (turn: ReadingTurn | null) => void
   /** Dialogs and sheets of the workspace (the list of exams, the chat on a narrow screen). */
   children?: ReactNode
+  /** The signed-in person's menu in the header. */
+  account?: ReactNode
 }
 
 export default function PaperReadingWorkspace({
@@ -96,6 +99,7 @@ export default function PaperReadingWorkspace({
   labellingBlocker,
   onReading,
   children,
+  account,
 }: PaperReadingWorkspaceProps) {
   const { reading, error, view, streaming, busy } = usePaperReading(source.id, source.status)
   const [outlineOpen, setOutlineOpen] = useState(true)
@@ -103,7 +107,7 @@ export default function PaperReadingWorkspace({
   const [paperView, setPaperView] = useState<PaperView>('read')
   const [zoom, setZoom] = useState(1)
   const [showRuler, setShowRuler] = useState(true)
-  const { row, widths, max, change } = usePanelWidths(chatBeside, outlineOpen)
+  const { row, attachRow, widths, max, change } = usePanelWidths(chatBeside, outlineOpen)
 
   const read = useMemo(() => (reading ? readingToPaper(source.title, reading, view) : null), [reading, view, source.title])
   // The sheet is laid out again only when the questions on it change, not at every word being written.
@@ -215,7 +219,7 @@ export default function PaperReadingWorkspace({
   return (
     <ReadingActionsContext.Provider value={actions}>
     <ExamDocContext.Provider value={docContext}>
-      <div className="flex h-dvh w-full flex-col overflow-hidden bg-background-gray-secondary_alt_2 font-sans text-text-primary">
+      <div className="flex h-dvh w-full flex-col overflow-hidden bg-background-gray-secondary_alt_2 dark:bg-background-gray-secondary font-sans text-text-primary">
         <DocHeader
           variant="paper"
           title={source.title}
@@ -229,6 +233,7 @@ export default function PaperReadingWorkspace({
           outlineOpen={outlineOpen || outlineSheet}
           onToggleOutline={toggleOutline}
           onNew={onNew}
+          account={account}
           actions={
             onLabel && view.status === 'DONE' ? (
               <Button size="sm" onClick={onLabel}>
@@ -239,7 +244,7 @@ export default function PaperReadingWorkspace({
           }
         />
 
-        <div ref={row} className="flex min-h-0 min-w-0 flex-1">
+        <div ref={attachRow} className="flex min-h-0 min-w-0 flex-1">
             <div className="relative flex min-h-0 min-w-0 flex-1">
               <ShowExamListButton listOpen={outlineOpen} onClick={toggleOutline} />
               {outlineOpen && (
@@ -291,17 +296,18 @@ export default function PaperReadingWorkspace({
                   </ConsoleSubTabsList>
                 </div>
                 <ConsoleTabsContent value="read" className="min-h-0 min-w-0 flex-1 gap-0 pt-0">
+                  {!(error && !reading) && <DocRuler scroller={sheetScroller} />}
                   <main
                     ref={sheetScroller}
                     aria-label={`Đề ${source.title}`}
-                    className="relative min-h-0 min-w-0 flex-1 overflow-auto bg-background-gray-secondary [scrollbar-gutter:stable]"
+                    className="app-scroll relative min-h-0 min-w-0 flex-1 overflow-auto bg-background-gray-secondary [scrollbar-gutter:stable]"
                   >
                     {error && !reading ? (
                       <div className="mx-auto max-w-[560px] px-4 py-10">
                         <Notice tone="danger">{error}</Notice>
                       </div>
                     ) : (
-                      <DocSheet />
+                      <DocSheet stickyRuler={false} />
                     )}
                     {busy && view.live && !writing.following && (
                       <div className="pointer-events-none sticky bottom-5 z-20 flex justify-center">

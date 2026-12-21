@@ -5,7 +5,7 @@ import { IconAction, RowActions } from '../console/icon-action'
 import DataTable from '../console/data-table'
 import { FilterGroup, FilterSelect, FilterToolbar, SearchInput } from '../console/filter-toolbar'
 import ScheduleResourceState from '../console/schedule/schedule-resource-state'
-import ConsoleSheet from '../console/sheet'
+import ConsoleDialog from '../console/dialog'
 import StatCard from '../ui/StatCard'
 import Status from '../console/status'
 import { usePageResource } from '../../hooks/usePageResource'
@@ -73,7 +73,7 @@ function AttemptReviewSheet({ row, onClose }: { row: AttemptRow | null; onClose:
     [attemptId]
   )
   return (
-    <ConsoleSheet open={row !== null} onClose={onClose} title={row ? `Bài làm của ${row.student}` : 'Bài làm'}>
+    <ConsoleDialog open={row !== null} onClose={onClose} title={row ? `Bài làm của ${row.student}` : 'Bài làm'} maxWidth={640}>
       <ScheduleResourceState status={status} errorMessage={errorMessage} onRetry={reload} empty={status === 'ready' && !data} emptyMessage="Chưa có kết quả chấm cho bài làm này.">
         {data && (
           <div className="space-y-4">
@@ -115,7 +115,7 @@ function AttemptReviewSheet({ row, onClose }: { row: AttemptRow | null; onClose:
           </div>
         )}
       </ScheduleResourceState>
-    </ConsoleSheet>
+    </ConsoleDialog>
   )
 }
 

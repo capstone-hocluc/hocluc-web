@@ -9,7 +9,7 @@ export default function PlacementPlanSkeleton() {
         <div className="grid gap-3 sm:grid-cols-2">{[0, 1, 2, 3].map((row) => <Skeleton key={row} className="h-12 rounded-xl" />)}</div>
       </div>
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_360px]">
-        <div className="space-y-3">{[0, 1, 2].map((row) => <div key={row} className="flex gap-3"><Skeleton className="size-9 rounded-full" /><Skeleton className="h-24 flex-1 rounded-2xl" /></div>)}</div>
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(11.5rem,1fr))] content-start gap-3">{[0, 1, 2].map((card) => <Skeleton key={card} className="h-60 rounded-2xl" />)}</div>
         <Skeleton className="h-96 rounded-3xl" />
       </div>
     </div>

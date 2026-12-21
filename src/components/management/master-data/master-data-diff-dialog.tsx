@@ -106,7 +106,7 @@ export default function MasterDataDiffDialog({
             </div>
             {removedCount === 0 && (
               <p className="text-sm text-text-tertiary">
-                Không có mã nào bị bỏ; kích hoạt không ảnh hưởng bài học và câu hỏi đã gắn nhãn.
+                Không có mã nào bị bỏ. Kích hoạt không ảnh hưởng bài học và câu hỏi đã gắn nhãn.
               </p>
             )}
           </div>

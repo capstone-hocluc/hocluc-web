@@ -32,7 +32,7 @@ export default function ChatStarNotice({
         )}
       </span>
       <span className="text-text-muted">
-        Chỉ trừ khi mentor trả lời; sau 24 giờ chưa có trả lời sẽ hoàn lại.
+        Chỉ trừ khi mentor trả lời. Sau 24 giờ chưa có trả lời sẽ hoàn lại.
       </span>
     </div>
   )

@@ -396,7 +396,8 @@ export default function CourseEditorForm({
             )}
           </ConsoleTabsList>
           <Card padding="none" className="rounded-t-none border-t-0">
-            <fieldset disabled={busy} className="@container min-w-0 border-0 p-5">
+            {/* Every tab keeps the same height, so the buttons below stay put when a tab is short. */}
+            <fieldset disabled={busy} className="@container min-h-[29rem] min-w-0 border-0 p-5">
               <ConsoleTabsContent value="course" className="pt-0">
                 <div
                   id={sectionAnchor('info')}
@@ -694,15 +695,6 @@ export default function CourseEditorForm({
               <Button appearance="ghost" onClick={onClose} disabled={busy}>
                 {uncertain ? 'Quay lại và kiểm tra' : 'Hủy'}
               </Button>
-              {stageIndex > 0 && (
-                <Button
-                  appearance="outline"
-                  onClick={() => openStage(stages[stageIndex - 1])}
-                  disabled={busy}
-                >
-                  Quay lại
-                </Button>
-              )}
               <Button
                 type="submit"
                 appearance={lastStage ? 'fill' : 'outline'}

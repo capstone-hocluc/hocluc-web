@@ -34,7 +34,7 @@ export function UserProfileButton({ onOpenProfile, onLogout, logoutLoading = fal
   return (
     <div className="relative">
     <DropdownMenu>
-      <DropdownMenuTrigger className="group flex items-center gap-2.5 rounded-lg border-0 p-0 transition-all outline-none focus-visible:ring-4 focus-visible:ring-input-primary-focus-border/20 focus-visible:ring-offset-1">
+      <DropdownMenuTrigger className="group flex items-center gap-2.5 rounded-lg border-0 p-0 transition-all outline-none focus-visible:ring-4 focus-visible:ring-input-primary-focus-border/20">
         <Avatar>
           {profile.avatarUrl && <AvatarImage src={profile.avatarUrl} alt={name} className="size-10 rounded-lg" />}
           <AvatarFallback className="rounded-lg border border-border-secondary-alt bg-background-gray-secondary_alt">

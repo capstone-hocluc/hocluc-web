@@ -408,7 +408,7 @@ function LessonPage({
               </div>
             </div>
           </div>
-          {lesson.owned && <CourseTutorMascot onOpenTutor={() => void leaveLesson(onOpenTutor)} />}
+          <CourseTutorMascot onOpenTutor={() => void leaveLesson(onOpenTutor)} />
         </>
       )}
     </StudentPageContainer>

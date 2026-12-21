@@ -34,7 +34,10 @@ test('admin checks and saves SMTP settings', async ({ page }) => {
   })
   await page.goto('/console/admin/email-settings')
   await expect(page.getByRole('heading', { name: 'Email', exact: true })).toBeVisible()
-  const value = page.getByLabel('Máy chủ SMTP', { exact: true })
+  // The service is a row of the table, its server and port in view; "Sửa" opens its settings under it.
+  const row = page.getByRole('row', { name: /^Email smtp\.example\.com 587/ })
+  await row.getByRole('button', { name: 'Sửa', exact: true }).click()
+  const value = page.getByRole('region', { name: 'Email', exact: true }).getByLabel('Máy chủ SMTP', { exact: true })
   await expect(value).toHaveClass(/text-text-tertiary/)
   await page.screenshot({ path: 'test-results/email-settings.png', fullPage: true })
   await value.fill('changed.example.com')

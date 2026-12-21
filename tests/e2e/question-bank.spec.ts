@@ -312,7 +312,7 @@ test('a manager corrects a label and the screen asks the server to set the chose
   await page.getByRole('row', { name: /2021/ }).click()
   const dialog = page.getByRole('dialog')
   await expect(dialog.getByText('2 và 3')).toBeVisible()
-  await expect(dialog.getByText('Jev · 0.93')).toBeVisible()
+  await expect(dialog.getByText('Trợ lý phân loại · 0.93')).toBeVisible()
 
   await dialog.getByRole('button', { name: 'Sửa nhãn' }).click()
   await dialog.getByRole('button', { name: 'Dạng câu đúng' }).click()
@@ -323,15 +323,17 @@ test('a manager corrects a label and the screen asks the server to set the chose
   expect(fixture.state.unmatched).toEqual([]); expect(fixture.state.pageErrors).toEqual([])
 })
 
-test('a teacher has no bank page and reaches the assistant from the menu', async ({ page }) => {
+// A teacher only teaches: no bank, no exam framework and no AI assistant; the bank's address leads back to the teaching overview.
+test('a teacher has no bank page, no exam framework and no assistant', async ({ page }) => {
   const { state } = await install(page, 'TEACHER')
   await page.goto('/console/teacher/question-bank')
 
-  await expect(page.getByRole('heading', { name: '403 · Không có quyền truy cập', exact: true })).toBeVisible()
+  await expect(page).toHaveURL(/\/console\/teacher\/dashboard$/)
+  await expect(page.getByRole('heading', { name: 'Không gian giảng dạy', exact: true })).toBeVisible()
   const nav = page.locator('aside nav')
   await expect(nav.getByRole('button', { name: 'Ngân hàng câu hỏi', exact: true })).toHaveCount(0)
   await expect(nav.getByRole('button', { name: 'Khung đề thi', exact: true })).toHaveCount(0)
-  await expect(nav.getByRole('button', { name: 'Trợ lý AI', exact: true })).toBeVisible()
+  await expect(nav.getByRole('button', { name: 'Trợ lý AI', exact: true })).toHaveCount(0)
   expect(state.pageErrors).toEqual([])
 })
 
@@ -474,7 +476,9 @@ test('a failed paper opened in the workspace offers to load it again', async ({ 
   const fixture = await install(page, 'STAFF', () => [failed(true)], () => broken, () => storedStream('FAILED', failed(true).error as string))
   await openPaper(page)
   const panel = readingPanel(page)
-  await expect(panel.getByText(/AI trả về dữ liệu hỏng/)).toBeVisible()
+  // the reading says in plain words that it failed, not the model's raw error
+  await expect(panel.getByText('Không đọc được đề, hãy thử tải lại.', { exact: true })).toBeVisible()
+  await expect(panel.getByText(/AI trả về dữ liệu hỏng/)).toHaveCount(0)
   await panel.getByRole('button', { name: 'Nạp lại' }).click()
   await expect(page.getByRole('heading', { name: 'Nạp lại đề Đề mẫu 2021?' })).toBeVisible()
   expect(fixture.state.unmatched).toEqual([]); expect(fixture.state.pageErrors).toEqual([])
@@ -501,8 +505,8 @@ test('a finished paper with unlabelled questions is labelled after a confirmatio
   await page.getByRole('tab', { name: 'Đề đã nạp' }).click()
 
   await page.getByRole('button', { name: 'Thêm nhãn' }).click()
-  const confirm = page.getByRole('dialog')
-  await expect(confirm.getByText(/Jev thêm nhãn 3 câu/)).toBeVisible()
+  const confirm = page.getByRole('dialog', { name: 'Thêm nhãn đề Đề mẫu 2021?' })
+  await expect(confirm.getByText(/^Trợ lý phân loại thêm nhãn 3 câu chưa có nhãn/)).toBeVisible()
   await confirm.getByRole('button', { name: 'Thêm nhãn' }).click()
   await expect.poll(fixture.labelled).toBe(true)
   expect(fixture.state.unmatched).toEqual([]); expect(fixture.state.pageErrors).toEqual([])

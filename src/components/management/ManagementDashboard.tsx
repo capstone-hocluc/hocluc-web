@@ -14,6 +14,7 @@ import MasterDataManagement from './master-data/master-data-management'
 import ExamYearManagement from './crud/exam-year-management'
 import CourseLabelManagement from './crud/course-label-management'
 import CourseTrackManagement from './crud/course-track-management'
+import TeacherDocumentsManagement from './teacher-documents/TeacherDocumentsManagement'
 import VideoLibraryScreen from './video-library/video-library-screen'
 import LearningGoalManagement from './learning-goals/learning-goal-management'
 import OrderManagement from './crud/order-management'
@@ -28,6 +29,7 @@ import { AdminAuditLog, MentorSolutionQueue } from './role-screens'
 import QuizConsoleScreen from './quiz/QuizConsoleScreen'
 import QuestionBankScreen from './question-bank/QuestionBankScreen'
 import AiAssistantWorkspace from './ai-assistant/AiAssistantWorkspace'
+import { UserProfileButton } from '../console/layout/user-profile'
 import AiSettingsScreen from './ai-settings/AiSettingsScreen'
 import SePaySettingsScreen from './system-settings/SePaySettingsScreen'
 import EmailSettingsScreen from './system-settings/EmailSettingsScreen'
@@ -140,6 +142,8 @@ export function ManagementScreen({
             canCreateUsers={role === 'ADMINISTRATOR' || role === 'MANAGER'}
           />
         )
+      case 'teacher-documents':
+        return <TeacherDocumentsManagement title={title} canManageTypes={role === 'ADMINISTRATOR'} />
       case 'learners':
         return (
           <UserManagement
@@ -237,12 +241,14 @@ export function ManagementScreen({
         return <RevenueManagement title={title} />
       case 'credits':
         return (
-          // Packs: administrator and manager; balance corrections and the grant: administrator only.
+          // Packs, campaigns and balance corrections: administrator and manager; streak rules and the grant: administrator.
           <CreditManagement
             title={title}
             navigation={navigation}
             canEditPacks={role === 'ADMINISTRATOR' || role === 'MANAGER'}
             canAdjust={role === 'ADMINISTRATOR' || role === 'MANAGER'}
+            canGrant={role === 'ADMINISTRATOR'}
+            canEditStreak={role === 'ADMINISTRATOR'}
           />
         )
       case 'solution-queue':
@@ -305,6 +311,9 @@ function ManagementDashboard({
           canAccessPage(role, 'mock-exams') && role !== 'TEACHER'
             ? (id) => onNavigate(`mock-exams-edit-${id}`)
             : undefined
+        }
+        account={
+          <UserProfileButton onOpenProfile={() => onNavigate('profile')} onLogout={onLogout} logoutLoading={logoutLoading} />
         }
       />
     )

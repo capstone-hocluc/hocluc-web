@@ -161,7 +161,8 @@ const messageGroupBy = (
   const path = partGroupBy(part, context);
   if (part.type === "tool-call" && path.includes("group-tool")) {
     const stage = /^stage-\d+(?=:)/.exec(part.toolCallId)?.[0];
-    if (stage) return ["group-chainOfThought", `group-reasoning:${stage}`];
+    // Within its stage, calls that follow each other still form a tool group, so a long run of them can fold.
+    if (stage) return ["group-chainOfThought", `group-reasoning:${stage}`, "group-tool"];
   }
   if (part.type !== "reasoning" || !part.id) return path;
   return path.map((key) =>
@@ -275,7 +276,7 @@ const ThreadRoot: FC<{
       <ThreadPrimitive.Viewport
         turnAnchor="top"
         data-slot="aui_thread-viewport"
-        className="relative flex flex-1 flex-col overflow-x-auto overflow-y-scroll scroll-smooth"
+        className="app-scroll relative flex flex-1 flex-col overflow-x-auto overflow-y-auto scroll-smooth [scrollbar-gutter:stable]"
       >
         <div
           className={cn(
@@ -858,9 +859,10 @@ const AssistantMessage: FC = () => {
         <MessageError />
       </div>
 
+      {/* In the root's reserved bottom padding, out of flow: a turn whose bar is hidden (not the last) leaves no gap. */}
       <div
         data-slot="aui_assistant-message-footer"
-        className={cn("ms-2 flex items-center", ACTION_BAR_HEIGHT)}
+        className={cn("absolute start-2 end-0 bottom-0 flex items-center", ACTION_BAR_HEIGHT)}
       >
         {/* A turn that is not a reply (a paper being read) has nothing to copy, regenerate or switch. */}
         <AuiIf condition={(s) => s.message.metadata.custom?.actionsHidden !== true}>

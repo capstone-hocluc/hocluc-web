@@ -2,10 +2,9 @@ import { Extension, type Editor } from '@tiptap/core'
 import { Plugin, PluginKey, type EditorState, type Transaction } from '@tiptap/pm/state'
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
 import type { StepMap } from '@tiptap/pm/transform'
-import { splitText } from '../../../ui/math-split'
-import { loadKatex } from '../../../ui/katex-loader'
 import { inlineContent, textBlocks } from '../draft-to-doc'
 import { writingBox, writingCaret } from './live-draft-widget'
+import { renderWords } from './render-words'
 
 /*
  * What the AI would change on the sheet, shown before it is changed: the words it would replace struck through and
@@ -230,28 +229,6 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, te
   element.className = className
   if (text !== undefined) element.textContent = text
   return element
-}
-
-/** The suggested words as the sheet would print them: text runs and typeset formulas. */
-function renderWords(target: HTMLElement, words: string) {
-  for (const piece of splitText(words)) {
-    if ('text' in piece) {
-      let run: Node = document.createTextNode(piece.text)
-      for (const mark of piece.marks ?? []) {
-        const wrapper = document.createElement(mark === 'bold' ? 'strong' : 'u')
-        wrapper.append(run)
-        run = wrapper
-      }
-      target.append(run)
-      continue
-    }
-    const formula = el('span', 'relative', piece.display ? `$$${piece.formula}$$` : `$${piece.formula}$`)
-    target.append(formula)
-    loadKatex().then(
-      (katex) => katex.render(piece.formula, formula, { displayMode: piece.display, throwOnError: false, strict: 'ignore' }),
-      () => undefined
-    )
-  }
 }
 
 function button(label: string, text: string, className: string, onPress: () => void) {

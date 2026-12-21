@@ -9,6 +9,8 @@ import type { PlacementPlan } from '../../src/services/placementPlanService'
 const FREE_EXAM_ID = 'placement-qa'
 
 const profilePath = '/student/learning-profile'
+// The score chart reads as one group that is walked point by point with the arrow keys.
+const SCORE_CHART = 'Biểu đồ điểm. Dùng phím mũi tên để xem từng lượt.'
 
 test('Lesson workspace lists chapters and videos, saves the selected video and keeps course navigation', async ({ page }, testInfo) => {
   await installProfile(page)
@@ -31,7 +33,7 @@ test('Lesson workspace lists chapters and videos, saves the selected video and k
     const id = new URL(route.request().url()).pathname.split('/').at(-1)!
     const index = ids.indexOf(id)
     const lesson: LessonDetail = { id, title: titles[index], description: 'Nội dung được cấu hình từ BE.', contentType: index === 0 ? 'VIDEO' : index === 1 ? 'ARTICLE' : 'TEXT',
-      content: index === 1 ? 'Tài liệu đọc của bài học.\nNội dung thứ hai.\n' + Array.from({ length: 60 }, (_, part) => `Nội dung ôn tập phần ${part + 1}.`).join('\n') : index === 2 ? 'https://lesson-media.example.invalid/document.pdf' : null,
+      content: index === 1 ? 'Tài liệu đọc của bài học.\n\nNội dung thứ hai.\n\n' + Array.from({ length: 60 }, (_, part) => `Nội dung ôn tập phần ${part + 1}.`).join('\n\n') : index === 2 ? 'https://lesson-media.example.invalid/document.pdf' : null,
       videoUrl: null, durationSeconds: index === 0 ? 180 : null, sequence: index + 1, preview: false,
       chapterId: QUIZ_IDS.chapter, chapterTitle: 'Chương học thử', sectionCourseId: QUIZ_IDS.otherCourse, sectionCourseTitle: 'Khóa nhỏ học thử',
       owned: true, progress: progresses.get(id)!, quizzes: [], videos: index === 0 ? videos : [],
@@ -82,20 +84,30 @@ test('Lesson workspace lists chapters and videos, saves the selected video and k
   const lessonPath = `/student/courses/${QUIZ_IDS.otherCourse}/study/lessons`
   await page.goto(studyPath, { waitUntil: 'domcontentloaded' })
   await page.getByRole('button', { name: 'Tiếp tục học', exact: true }).click()
-  const menu = page.getByRole('navigation', { name: 'Danh sách nội dung học', exact: true })
-  await expect(menu.getByRole('button', { name: /Video phần 1/ })).toHaveAttribute('aria-current', 'true')
+  const menu = page.getByRole('navigation', { name: 'Nội dung khóa học', exact: true })
+  // A video lesson opens with the outline folded; its videos are chosen above the player.
+  const chooser = page.getByRole('region', { name: 'Video bài học', exact: true })
+  await expect(menu).toHaveCount(0)
+  await expect(chooser.getByRole('button', { name: 'Video phần 1', exact: true })).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByRole('button', { name: 'Bài trước', exact: true })).toBeDisabled()
-  await expect.poll(() => page.locator('video').evaluate((video: HTMLVideoElement) => video.readyState)).toBeGreaterThanOrEqual(1)
-  await page.locator('video').evaluate((video: HTMLVideoElement) => { Object.defineProperty(video, 'currentTime', { configurable: true, value: 15 }) })
-  await expect.poll(() => page.locator('video').evaluate((video: HTMLVideoElement) => video.currentTime)).toBe(15)
-  await page.locator('video').evaluate(video => { video.dispatchEvent(new Event('timeupdate')); video.dispatchEvent(new Event('pause')) })
+  // The player reports only the pause of a video that has started, as a learner's pause always is; muted, the video
+  // may start without a click. While it plays, the player reads the time on its own frames.
+  const pauseAt = async (seconds: number) => {
+    await expect.poll(() => page.locator('video').evaluate((video: HTMLVideoElement) => video.readyState)).toBeGreaterThanOrEqual(1)
+    await page.locator('video').evaluate(async (video: HTMLVideoElement, at: number) => {
+      video.muted = true
+      await video.play()
+      Object.defineProperty(video, 'currentTime', { configurable: true, value: at })
+      video.dispatchEvent(new Event('timeupdate'))
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+      video.pause()
+    }, seconds)
+  }
+  await pauseAt(15)
   await expect.poll(() => writes.some(write => write.videoId === 'video-one' && write.watchDurationSeconds === 15)).toBe(true)
-  await menu.getByRole('button', { name: /Video phần 2/ }).click()
-  await expect(menu.getByRole('button', { name: /Video phần 2/ })).toHaveAttribute('aria-current', 'true')
-  await expect.poll(() => page.locator('video').evaluate((video: HTMLVideoElement) => video.readyState)).toBeGreaterThanOrEqual(1)
-  await page.locator('video').evaluate((video: HTMLVideoElement) => { Object.defineProperty(video, 'currentTime', { configurable: true, value: 21 }) })
-  await expect.poll(() => page.locator('video').evaluate((video: HTMLVideoElement) => video.currentTime)).toBe(21)
-  await page.locator('video').evaluate(video => { video.dispatchEvent(new Event('timeupdate')); video.dispatchEvent(new Event('pause')) })
+  await chooser.getByRole('button', { name: 'Video phần 2', exact: true }).click()
+  await expect(chooser.getByRole('button', { name: 'Video phần 2', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await pauseAt(21)
   await expect.poll(() => writes.some(write => write.videoId === 'video-two' && write.watchDurationSeconds === 21)).toBe(true)
   await page.locator('video').evaluate((video: HTMLVideoElement) => {
     Object.defineProperty(video, 'currentTime', { configurable: true, value: 28 })
@@ -113,10 +125,14 @@ test('Lesson workspace lists chapters and videos, saves the selected video and k
   })
   await expect.poll(() => writes.filter(write => write.videoId === 'video-two' && write.watchDurationSeconds === 30).length).toBe(1)
   expect(streams).toContain('video-two')
+  // Opened, the outline lists the lesson's videos with the playing one marked, and takes over choosing them.
+  await page.getByRole('button', { name: 'Hiện danh sách bài học', exact: true }).click()
+  await expect(menu.getByRole('button', { name: /Video phần 2/ })).toHaveAttribute('aria-current', 'true')
+  await expect(chooser.getByRole('button', { name: /^Video phần \d$/ })).toHaveCount(0)
   await page.screenshot({ path: testInfo.outputPath('lesson-workspace-video.png'), fullPage: true })
   await page.getByRole('button', { name: 'Ẩn danh sách bài học', exact: true }).click()
   await expect(menu).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Video phần 1', exact: true })).toBeVisible()
+  await expect(chooser.getByRole('button', { name: 'Video phần 1', exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Bài tiếp theo', exact: true }).click()
   await expect(page).toHaveURL(`${lessonPath}/${ids[1]}`)
   await expect(page.getByText('Tài liệu đọc của bài học.', { exact: true })).toBeVisible()
@@ -154,7 +170,7 @@ test('Lesson workspace lists chapters and videos, saves the selected video and k
   await expect(menu.getByText(/Chưa tải được danh sách/)).toBeVisible()
   await expect(page.getByTitle('Tài liệu: Tài liệu PDF', { exact: true })).toBeVisible()
   studyStatus = 200
-  await menu.getByRole('button', { name: 'Thử lại danh sách', exact: true }).click()
+  await menu.getByRole('button', { name: 'Thử lại', exact: true }).click()
   await expect(menu.getByRole('button', { name: /Bài đọc tài liệu/ })).toBeVisible()
   lessonStatus = 403
   await page.reload({ waitUntil: 'domcontentloaded' })
@@ -234,9 +250,10 @@ test('Course live cards respect joinability, timezone, recordings, filters and p
         { ...base, id: 'session-paid-live', title: 'Buổi đang diễn ra có phí', status: 'LIVE', joinable: true, joinPrice: 2 },
         { ...base, id: 'session-free-live', title: 'Buổi miễn phí đang diễn ra', status: 'LIVE', joinable: true, joinPrice: 0 },
       ], past: [
-        { ...base, id: 'past-with-recording', title: 'Buổi có bản ghi', status: 'COMPLETED' },
-        { ...base, id: 'past-no-recording', title: 'Buổi chưa có bản ghi', status: 'COMPLETED' },
-        { ...base, id: 'past-multiple', title: 'Buổi có nhiều bản ghi', status: 'COMPLETED' },
+        // a past class asks for its replays only when it has some
+        { ...base, id: 'past-with-recording', title: 'Buổi có bản ghi', status: 'COMPLETED', recordingCount: 1 },
+        { ...base, id: 'past-no-recording', title: 'Buổi chưa có bản ghi', status: 'COMPLETED', recordingCount: 0 },
+        { ...base, id: 'past-multiple', title: 'Buổi có nhiều bản ghi', status: 'COMPLETED', recordingCount: 2 },
       ] } } : { success: false, message: 'Không lấy được lịch kiểm thử' },
   }))
   await page.setViewportSize({ width: 1440, height: 1000 })
@@ -249,12 +266,14 @@ test('Course live cards respect joinability, timezone, recordings, filters and p
   await expect(cards.nth(0).getByText('10:00 – 11:00', { exact: true })).toBeVisible()
   await expect(cards.nth(0).getByText('Giờ học · GMT+7', { exact: true })).toBeVisible()
   await expect(cards.nth(0).getByText('Giảng viên QA', { exact: true })).toBeVisible()
-  await expect(cards.nth(0).getByRole('button', { name: /^Bắt đầu / })).toBeDisabled()
-  await expect(cards.nth(1).getByRole('button', { name: 'Tham gia', exact: true })).toBeEnabled()
-  await expect(cards.nth(2).getByRole('button', { name: /^Bắt đầu / })).toBeDisabled()
-  await expect(cards.nth(3).getByRole('button', { name: 'Tham gia · 2 Star', exact: true })).toBeEnabled()
-  await expect(cards.nth(4).getByRole('button', { name: 'Tham gia', exact: true })).toBeEnabled()
-  await expect(cards.nth(5).getByRole('link', { name: 'Xem bản ghi', exact: true })).toHaveAttribute('href', 'https://example.invalid/recording')
+  // A class not yet open for seats says when its room opens (15 minutes before, by default) and offers no button.
+  await expect(cards.nth(0).getByText('Mở lớp lúc 09:45', { exact: true })).toBeVisible()
+  await expect(cards.nth(0).getByRole('button')).toHaveCount(0)
+  await expect(cards.nth(1).getByRole('button', { name: 'Vào lớp', exact: true })).toBeEnabled()
+  await expect(cards.nth(2).getByText('Mở lớp lúc 09:45', { exact: true })).toBeVisible()
+  await expect(cards.nth(3).getByRole('button', { name: 'Vào lớp · 2 Star', exact: true })).toBeEnabled()
+  await expect(cards.nth(4).getByRole('button', { name: 'Vào lớp', exact: true })).toBeEnabled()
+  await expect(cards.nth(5).getByRole('link', { name: 'Xem lại', exact: true })).toHaveAttribute('href', 'https://example.invalid/recording')
   await page.screenshot({ path: testInfo.outputPath('course-live-cards-desktop.png'), fullPage: true })
   await page.getByRole('button', { name: 'Trang lớp học sau', exact: true }).click()
   await expect(cards).toHaveCount(2)
@@ -263,7 +282,7 @@ test('Course live cards respect joinability, timezone, recordings, filters and p
   await expect(cards).toHaveCount(3)
   await expect(cards.nth(1).getByRole('link')).toHaveCount(0)
   // A class with several recordings replays the first one ready.
-  await expect(cards.nth(2).getByRole('link', { name: 'Xem bản ghi', exact: true })).toHaveAttribute('href', 'https://example.invalid/recording-one')
+  await expect(cards.nth(2).getByRole('link', { name: 'Xem lại', exact: true })).toHaveAttribute('href', 'https://example.invalid/recording-one')
   await page.reload({ waitUntil: 'domcontentloaded' })
   await expect(page.getByRole('tab', { name: /^Đã qua/ })).toHaveAttribute('aria-selected', 'true')
   await page.setViewportSize({ width: 390, height: 844 })
@@ -272,7 +291,7 @@ test('Course live cards respect joinability, timezone, recordings, filters and p
   await page.getByRole('tab', { name: /^Sắp tới/ }).click()
   liveNext = true
   await page.getByRole('button', { name: 'Tải lại lịch học trực tuyến', exact: true }).click()
-  await expect(cards.nth(0).getByRole('button', { name: 'Tham gia', exact: true })).toBeEnabled()
+  await expect(cards.nth(0).getByRole('button', { name: 'Vào lớp', exact: true })).toBeEnabled()
   status = 403
   await page.reload({ waitUntil: 'domcontentloaded' })
   await expect(page.getByText('Bạn chưa có quyền tham gia lớp học của khóa này', { exact: true })).toBeVisible()
@@ -473,7 +492,7 @@ test('Course gifts expand lessons inline, retain course context and keep mascot 
   expect(await page.evaluate(() => window.history.state.lessonStudyCourseId)).toBe(QUIZ_IDS.course)
 })
 
-test('Course analytics compares all chapter tests, keeps partial data and shows the empty mascot', async ({ page }, testInfo) => {
+test('Course analytics compares all chapter tests, keeps partial data and says when nothing is graded', async ({ page }, testInfo) => {
   await installCourseAnalytics(page)
   await page.route(url => url.pathname === `/api/v1/courses/${QUIZ_IDS.course}/study`, route => route.fulfill({ json: { success: true, data: {
     courseId: QUIZ_IDS.course, courseType: 'MAIN', totalLessons: 1, completedLessons: 0, progressPercentage: 0,
@@ -500,16 +519,24 @@ test('Course analytics compares all chapter tests, keeps partial data and shows 
   await page.setViewportSize({ width: 1440, height: 1000 })
   await page.goto(url, { waitUntil: 'domcontentloaded' })
   const analytics = page.getByRole('region', { name: 'Theo dõi kết quả khóa học', exact: true })
-  const chart = analytics.getByRole('img', { name: 'Biểu đồ điểm các lần làm bài trong khóa học, đơn vị phần trăm' })
+  const chart = analytics.getByRole('group', { name: SCORE_CHART, exact: true })
   await expect(chart.locator('circle')).toHaveCount(4)
   await expect(chart.locator('polyline')).toHaveCount(1)
   await expect(chart.locator('polyline')).toHaveAttribute('stroke', '#fd8945')
   await expect(analytics.getByRole('button', { name: 'Chọn bài kiểm tra xem biểu đồ', exact: true })).toContainText('Tất cả bài trong loại đã chọn')
-  expect(new Set(requests)).toEqual(new Set(['chapter-a', 'chapter-b']))
+  // Every test of the course is read once; the type picked only filters what is drawn.
+  expect(new Set(requests)).toEqual(new Set(['chapter-a', 'chapter-b', 'quick-outside-scope']))
   await expect(analytics.getByRole('table').getByText('Cuối chương 1', { exact: true })).toHaveCount(2)
   await expect(analytics.getByRole('table').getByText('Cuối chương 2', { exact: true })).toHaveCount(2)
   for (const line of await chart.locator('polyline').evaluateAll(elements => elements.map(element => element.getAttribute('points')!.split(' ')))) expect(line).toHaveLength(4)
-  await expect(chart.locator('circle title')).toContainText(['Cuối chương 1', 'Cuối chương 1', 'Cuối chương 2', 'Cuối chương 2'])
+  // Each point names its test as the keys walk the chart, oldest first.
+  await chart.focus()
+  await expect(analytics.getByRole('status')).toContainText('Cuối chương 1')
+  await chart.press('ArrowRight')
+  await chart.press('ArrowRight')
+  await expect(analytics.getByRole('status')).toContainText('Cuối chương 2')
+  await chart.blur()
+  await expect(analytics.getByRole('status')).toHaveCount(0)
   await analytics.screenshot({ path: testInfo.outputPath('all-chapter-tests.png') })
   await analytics.getByRole('button', { name: 'Lọc loại bài kiểm tra', exact: true }).click()
   await page.getByRole('option', { name: 'Tất cả loại bài', exact: true }).click()
@@ -522,23 +549,24 @@ test('Course analytics compares all chapter tests, keeps partial data and shows 
   await page.getByRole('option', { name: 'Cuối chương 1', exact: true }).click()
   await expect(chart.locator('circle')).toHaveCount(2)
   await expect(analytics.getByRole('button', { name: 'Xem bài kiểm tra', exact: true })).toBeVisible()
+  // A test whose history fails leaves the others drawn, under one warning that offers to load again.
   failure = true
   await page.goto(url, { waitUntil: 'domcontentloaded' })
-  await expect(analytics.getByText(/Đã tải 1\/2 bài/)).toBeVisible()
+  await expect(analytics.getByText('Một số nội dung hoặc lịch sử chưa tải được. Kết quả có thể chưa đầy đủ.')).toBeVisible()
   await expect(chart.locator('circle')).toHaveCount(2)
   failure = false
-  await analytics.getByRole('button', { name: 'Thử tải lại lịch sử', exact: true }).click()
+  await analytics.getByRole('button', { name: 'Thử lại', exact: true }).click()
   await expect(chart.locator('circle')).toHaveCount(4)
+  await expect(analytics.getByText('Một số nội dung hoặc lịch sử chưa tải được. Kết quả có thể chưa đầy đủ.')).toHaveCount(0)
   empty = true
   await page.reload({ waitUntil: 'domcontentloaded' })
-  await expect(analytics.getByText('Chưa có kết quả theo bộ lọc', { exact: true })).toBeVisible()
-  await expect(analytics.locator('img[src="/mascot/03.png"]')).toBeVisible()
-  expect(await analytics.locator('img[src="/mascot/03.png"]').evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true)
+  await expect(analytics.getByText('Chưa có kết quả đã chấm theo bộ lọc này.', { exact: true })).toBeVisible()
+  await expect(chart).toHaveCount(0)
   await page.setViewportSize({ width: 390, height: 844 })
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
 })
 
-test('Course analytics batches the selected type with no more than four simultaneous history requests', async ({ page }) => {
+test('Course analytics reads every test of the course with no more than four simultaneous history requests', async ({ page }) => {
   await installCourseAnalytics(page)
   const quizzes = Array.from({ length: 9 }, (_, index) => ({ id: `batch-${index}`, title: `Bài chương ${index + 1}`, type: 'CHAPTER' }))
   await page.route(url => url.pathname === `/api/v1/courses/${QUIZ_IDS.course}/study`, route => route.fulfill({ json: { success: true, data: {
@@ -559,7 +587,7 @@ test('Course analytics batches the selected type with no more than four simultan
   })
   await page.goto(`${profilePath}?tab=learning&resultType=CHAPTER`, { waitUntil: 'domcontentloaded' })
   const analytics = page.getByRole('region', { name: 'Theo dõi kết quả khóa học', exact: true })
-  await expect(analytics.getByText('Chưa có kết quả theo bộ lọc', { exact: true })).toBeVisible()
+  await expect(analytics.getByText('Chưa có kết quả đã chấm theo bộ lọc này.', { exact: true })).toBeVisible()
   expect(ids.size).toBe(9)
   expect(maximum).toBeLessThanOrEqual(4)
 })
@@ -609,13 +637,14 @@ test('Course analytics filters course and quiz types without a mode filter and r
   await page.setViewportSize({ width: 1440, height: 1000 })
   await page.goto(`${profilePath}?tab=learning&resultQuiz=${QUIZ_IDS.quiz}&resultMode=EXAM`, { waitUntil: 'domcontentloaded' })
   const analytics = page.getByRole('region', { name: 'Theo dõi kết quả khóa học', exact: true })
-  const chart = analytics.getByRole('img', { name: 'Biểu đồ điểm các lần làm bài trong khóa học, đơn vị phần trăm' })
+  const chart = analytics.getByRole('group', { name: SCORE_CHART, exact: true })
   await expect(chart.locator('circle')).toHaveCount(4)
   await expect(chart.locator('polyline')).toHaveCount(1)
   await expect(analytics.getByRole('heading', { name: 'Tiến bộ học tập', exact: true })).toHaveCount(1)
   await expect(analytics.getByRole('heading', { name: 'Kết quả học tập', exact: true })).toHaveCount(0)
   await expect(analytics.getByRole('button', { name: 'Chọn bài kiểm tra xem biểu đồ', exact: true })).toContainText('Quiz nhanh theo dõi')
-  expect(requests.every(path => path.includes(QUIZ_IDS.quiz))).toBe(true)
+  // The course's tests are read once each, whichever one is picked; the other course is not read.
+  expect(new Set(requests.map(path => path.split('/').at(-3)))).toEqual(new Set([QUIZ_IDS.quiz, 'history-lesson', 'history-chapter', QUIZ_IDS.exam]))
   expect((await chart.boundingBox())!.height).toBeLessThanOrEqual(272)
   const courseFilter = await analytics.getByRole('button', { name: 'Lọc kết quả theo khóa học', exact: true }).boundingBox()
   const quizFilter = await analytics.getByRole('button', { name: 'Chọn bài kiểm tra xem biểu đồ', exact: true }).boundingBox()
@@ -624,7 +653,8 @@ test('Course analytics filters course and quiz types without a mode filter and r
   expect(new URL(page.url()).searchParams.has('resultMode')).toBe(false)
   expect((await chart.locator('polyline').getAttribute('points'))!.split(' ')).toHaveLength(4)
   const historyRegion = analytics.getByRole('region', { name: 'Cuộn lịch sử làm bài', exact: true })
-  const chartBox = await chart.locator('..').boundingBox()
+  // The chart's frame and the history beside it are the same height and start on the same line.
+  const chartBox = await chart.locator('xpath=../..').boundingBox()
   const historyBox = await historyRegion.boundingBox()
   expect(chartBox!.height).toBe(272)
   expect(historyBox!.height).toBe(272)
@@ -642,8 +672,14 @@ test('Course analytics filters course and quiz types without a mode filter and r
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
   await analytics.screenshot({ path: testInfo.outputPath('course-analytics-chart-mobile.png') })
   await page.setViewportSize({ width: 1440, height: 1000 })
+  // The general competency reads the answers of the placement sitting; a result opened from here, its answers hidden,
+  // is read without them.
+  const reviews = () => state.quiz.requests.filter(item => item.path.endsWith('/review')).length
+  const reviewsBefore = reviews()
   await analytics.getByRole('button', { name: 'Xem kết quả', exact: true }).first().click()
   await expect(page).toHaveURL(`/student/assessments/attempts/${QUIZ_IDS.attempt}/review`)
+  await expect.poll(() => state.quiz.requests.some(item => item.path === `/api/v1/assessments/attempts/${QUIZ_IDS.attempt}`)).toBe(true)
+  expect(reviews()).toBe(reviewsBefore)
   await page.getByRole('button', { name: 'Quay lại hồ sơ năng lực', exact: true }).click()
   await expect(analytics.getByRole('button', { name: 'Lọc chế độ làm bài', exact: true })).toHaveCount(0)
   await expect(chart.locator('circle')).toHaveCount(4)
@@ -661,57 +697,58 @@ test('Course analytics filters course and quiz types without a mode filter and r
   await page.setViewportSize({ width: 390, height: 844 })
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
   await analytics.screenshot({ path: testInfo.outputPath('course-analytics-mobile.png') })
-  expect(state.quiz.requests.filter(item => item.path.endsWith('/review'))).toHaveLength(0)
 })
 
-test('Course analytics handles loading, retries, forbidden and missing histories', async ({ page }) => {
+// The course's histories load together: while none has come the panel says so, and when they fail one warning
+// offers to load them again.
+test('Course analytics says it is loading, warns when the histories fail and loads them again', async ({ page }) => {
   await installCourseAnalytics(page)
   let status = 503
   let release: () => void = () => {}
   const pending = new Promise<void>(resolve => { release = resolve })
   await page.route((url) => /^\/api\/v1\/assessments\/quizzes\/[^/]+\/attempts\/me$/.test(url.pathname), async route => {
+    if (route.request().url().includes(FREE_EXAM_ID)) return route.fallback()
     await pending
     return route.fulfill({ status, json: status === 200 ? { success: true, data: [] } : { success: false, message: 'Không tải được lịch sử kiểm thử' } })
   })
   await page.goto(`${profilePath}?tab=learning`, { waitUntil: 'domcontentloaded' })
   const analytics = page.getByRole('region', { name: 'Theo dõi kết quả khóa học', exact: true })
-  await expect(analytics.getByRole('status')).toHaveText('Đang tải lịch sử bài kiểm tra…')
+  await expect(analytics.getByRole('status')).toHaveText('Đang tải kết quả học tập…')
   release()
-  await expect(analytics.getByText('Không thể tải lịch sử bài kiểm tra', { exact: true })).toBeVisible()
+  const warning = analytics.getByText('Một số nội dung hoặc lịch sử chưa tải được. Kết quả có thể chưa đầy đủ.')
+  await expect(warning).toBeVisible()
+  await expect(analytics.getByText('Chưa có kết quả đã chấm theo bộ lọc này.', { exact: true })).toBeVisible()
   status = 200
   await analytics.getByRole('button', { name: 'Thử lại', exact: true }).click()
-  await expect(analytics.getByText(/Chưa có lượt đã chấm/)).toBeVisible()
-  status = 403
-  await analytics.getByRole('button', { name: 'Lọc loại bài kiểm tra', exact: true }).click()
-  await page.getByRole('option', { name: 'Kiểm tra cuối chương', exact: true }).click()
-  await expect(analytics.getByText('Bạn không có quyền xem lịch sử bài này', { exact: true })).toBeVisible()
-  status = 404
-  await analytics.getByRole('button', { name: 'Lọc loại bài kiểm tra', exact: true }).click()
-  await page.getByRole('option', { name: 'Kiểm tra cuối bài', exact: true }).click()
-  await expect(analytics.getByText('Không tìm thấy bài kiểm tra', { exact: true })).toBeVisible()
+  await expect(warning).toHaveCount(0)
+  await expect(analytics.getByText('Chưa có kết quả đã chấm theo bộ lọc này.', { exact: true })).toBeVisible()
 })
 
-test('Course analytics ignores a late history from a previously selected quiz', async ({ page }) => {
+test('Course analytics ignores a late history from the course picked before', async ({ page }) => {
   await installCourseAnalytics(page)
   let release: () => void = () => {}
   const pending = new Promise<void>(resolve => { release = resolve })
   const quickPath = `/api/v1/assessments/quizzes/${QUIZ_IDS.quiz}/attempts/me`
   await page.route((url) => /^\/api\/v1\/assessments\/quizzes\/[^/]+\/attempts\/me$/.test(url.pathname), async route => {
-    const old = new URL(route.request().url()).pathname === quickPath
+    const path = new URL(route.request().url()).pathname
+    if (path.includes(FREE_EXAM_ID)) return route.fallback()
+    const old = path === quickPath
     if (old) await pending
-    return route.fulfill({ json: { success: true, data: [{ attemptId: old ? 'stale-grade' : 'current-grade', attemptNumber: 1, status: 'GRADED', mode: 'EXAM', percentage: old ? 99 : 25, submittedAt: '2026-11-05T02:00:00Z' }] } })
+    const graded = old || path.includes('second-course-quiz')
+    return route.fulfill({ json: { success: true, data: graded ? [{ attemptId: old ? 'stale-grade' : 'current-grade', attemptNumber: 1, status: 'GRADED', mode: 'EXAM', percentage: old ? 99 : 25, submittedAt: '2026-11-05T02:00:00Z' }] : [] } })
   })
   await page.goto(`${profilePath}?tab=learning`, { waitUntil: 'domcontentloaded' })
   const analytics = page.getByRole('region', { name: 'Theo dõi kết quả khóa học', exact: true })
-  await expect(analytics.getByRole('status')).toHaveText('Đang tải lịch sử bài kiểm tra…')
-  await analytics.getByRole('button', { name: 'Lọc loại bài kiểm tra', exact: true }).click()
-  await page.getByRole('option', { name: 'Đề thi thử', exact: true }).click()
-  const chart = analytics.getByRole('img', { name: 'Biểu đồ điểm các lần làm bài trong khóa học, đơn vị phần trăm' })
-  await expect(chart.locator('circle title')).toContainText(['25%'])
+  await expect(analytics.getByRole('status')).toHaveText('Đang tải kết quả học tập…')
+  await analytics.getByRole('button', { name: 'Lọc kết quả theo khóa học', exact: true }).click()
+  await page.getByRole('option', { name: 'Khóa thứ hai', exact: true }).click()
+  const chart = analytics.getByRole('group', { name: SCORE_CHART, exact: true })
+  await expect(chart.locator('circle')).toHaveCount(1)
+  await expect(analytics.getByRole('table')).toContainText('25%')
   const response = page.waitForResponse(item => new URL(item.url()).pathname === quickPath)
   release()
   await response
-  await expect(chart.locator('circle title')).toContainText(['25%'])
+  await expect(chart.locator('circle')).toHaveCount(1)
   await expect(analytics.getByText('99%', { exact: true })).toHaveCount(0)
 })
 
@@ -761,11 +798,18 @@ test('Learning goal dialog keeps both steps compact and preserves subject select
 test('Overview shows aggregated competency and learning shows the subject breakdown', async ({ page }) => {
   await installProfile(page)
   await page.goto(profilePath)
-  const summary = page.getByRole('region', { name: 'Đánh giá năng lực theo khóa', exact: true })
+  // The overview opens on the general assessment; a course's own is picked from the scopes.
+  const summary = page.getByRole('region', { name: 'Đánh giá năng lực', exact: true })
+  await expect(summary.getByRole('heading', { name: 'Đánh giá năng lực chung', exact: true })).toBeVisible()
+  await summary.getByRole('button', { name: 'Phạm vi đánh giá', exact: true }).click()
+  await page.getByRole('option', { name: 'Khóa ĐGNL QA', exact: true }).click()
+  await expect(summary.getByRole('heading', { name: 'Đánh giá năng lực theo khóa', exact: true })).toBeVisible()
   await expect(summary.getByText('60%', { exact: true })).toBeVisible()
   await expect(summary.getByText('1 đề', { exact: true })).toBeVisible()
   await page.getByRole('tab', { name: 'Học tập', exact: true }).click()
-  await expect(page.getByRole('list', { name: 'Kết quả theo lĩnh vực' })).toContainText('33.33%')
+  await expect(
+    page.getByRole('tabpanel', { name: 'Học tập', exact: true }).getByRole('list', { name: 'Các lĩnh vực năng lực', exact: true })
+  ).toContainText('33.33%')
 })
 
 test('The old course address opens the study page and Back returns to My courses', async ({ page }) => {
@@ -790,7 +834,8 @@ test('My courses links to the catalog and AI returns to its course or lesson aft
   )
   await page.goto('/student/courses', { waitUntil: 'domcontentloaded' })
   const sidebar = page.getByRole('navigation', { name: 'Điều hướng học sinh' })
-  for (const name of ['Tổng quan', 'Lộ trình của tôi', 'Lịch học', 'Gia sư AI', 'Khám phá khóa học']) {
+  // The schedule has its own menu entry again; these never do.
+  for (const name of ['Tổng quan', 'Lộ trình của tôi', 'Gia sư AI', 'Khám phá khóa học']) {
     await expect(sidebar.getByRole('button', { name, exact: true })).toHaveCount(0)
   }
   await page.getByRole('button', { name: 'Khám phá khóa học', exact: true }).click()
@@ -851,6 +896,8 @@ async function installProfile(page: Page) {
   await page.route((url) => url.pathname === '/api/v1/users/student-profiles/subjects', (route) =>
     route.fulfill({ json: { success: true, data: [{ id: 'math', name: 'Toán học' }] } })
   )
+  // The goals form offers schools and their majors; these tests pick none.
+  await page.route((url) => url.pathname.startsWith('/api/v1/learning-goals/'), (route) => route.fulfill({ json: { success: true, data: [] } }))
   await page.route((url) => url.pathname === '/api/v1/credits/streak', (route) => route.fulfill({
     status: state.activityStatus, json: state.activityStatus === 200 ? { success: true, data: {
       current: 1, longest: 3, doneToday: true, freezesAvailable: 0, maxFreezes: 2, freezePrice: 10, today: '2026-11-14',
@@ -913,6 +960,8 @@ async function installProfile(page: Page) {
       publishedAt: null, attemptsUsed: 0, bestPercentage: null, locked: false, lockReason: null, inProgressAttemptId: null,
     }] },
   }))
+  // The API has no aggregate competency yet and answers 404: the general scope is then summed from the free exams.
+  await page.route(url => url.pathname === '/api/v1/assessments/competency/me', route => route.fulfill({ status: 404, json: { success: false, message: 'Not Found' } }))
   await page.route(url => url.pathname === '/api/v1/courses/' + QUIZ_IDS.course + '/competency', route => route.fulfill({
     status: state.placementStatus === 404 ? 200 : state.placementStatus,
     json: { success: state.placementStatus === 200 || state.placementStatus === 404, data: {
@@ -971,9 +1020,13 @@ test('Learning profile builds a child-course roadmap from the placement result a
   await page.goto(profilePath)
   const panel = page.getByRole('region', { name: 'Lộ trình từ bài kiểm tra đầu vào', exact: true })
   await expect(panel.getByRole('button', { name: 'Đã hết lượt làm bài' })).toBeDisabled()
-  await expect(panel.getByText('Bài được nộp khi hết giờ, câu chưa làm tính là sai.')).toBeVisible()
-  await expect(panel.getByRole('list', { name: 'Kết quả theo môn' })).toContainText('Tiếng Anh · 50% (1/2, ít câu)')
-  const steps = panel.getByRole('list', { name: 'Thứ tự học đề xuất' }).getByRole('listitem')
+  await expect(panel.getByText('Nộp khi hết giờ, câu chưa làm tính là sai.', { exact: true })).toBeVisible()
+  // Each subject is a bar with its score, then its count of right answers and whether it needs work.
+  const english = panel.getByRole('list', { name: 'Kết quả theo môn' }).getByRole('listitem').filter({ hasText: 'Tiếng Anh' })
+  await expect(english.getByRole('progressbar', { name: 'Tiếng Anh' })).toBeVisible()
+  await expect(english).toContainText('50%')
+  await expect(english.getByText('1/2 câu · ít câu · Cần học thêm', { exact: true })).toBeVisible()
+  const steps = panel.getByRole('list', { name: 'Lộ trình đề xuất' }).getByRole('listitem')
   await expect(steps).toHaveCount(2)
   await expect(steps.first()).toContainText('Toán học · 30%')
   await expect(steps.first()).toContainText('300.000 ₫')
@@ -982,7 +1035,9 @@ test('Learning profile builds a child-course roadmap from the placement result a
   await expect(cheap).toContainText('Rẻ hơn 100.000 ₫ so với mua lẻ các khóa này')
   const dear = panel.getByRole('article', { name: 'Gói lớn QA' })
   await expect(dear).toContainText('Đắt hơn 200.000 ₫ so với mua lẻ các khóa này')
-  await expect(dear).toContainText('Kèm thêm: Hóa học QA')
+  // what else the bundle brings is folded under a count
+  await expect(dear.getByText('Kèm thêm 1 khóa', { exact: true })).toBeVisible()
+  await expect(dear).toContainText('Hóa học QA')
   await expect(dear).not.toContainText('Rẻ hơn')
   await panel.screenshot({ path: testInfo.outputPath('placement-plan-desktop.png') })
   await cheap.getByRole('button', { name: 'Thêm gói vào giỏ' }).click()
@@ -1018,8 +1073,14 @@ test('Learning profile uses real categories and progress and restores the select
   const banner = mascot.locator('xpath=ancestor::section[1]')
   // Under a 1160px-wide banner the goal and competency groups stack.
   expect((await banner.boundingBox())!.height).toBeLessThan(360)
-  await expect(page.getByText('Mức năng lực', { exact: true })).toBeVisible()
-  await expect(page.getByText('3/5', { exact: true }).first()).toBeVisible()
+  // The banner follows the assessment scope: nothing graded in general yet, then the picked course's own result.
+  const general = page.getByRole('region', { name: 'Năng lực đánh giá chung', exact: true })
+  await expect(general.getByText('Chưa có dữ liệu', { exact: true })).toHaveCount(2)
+  await page.getByRole('button', { name: 'Phạm vi đánh giá', exact: true }).click()
+  await page.getByRole('option', { name: 'Khóa ĐGNL QA', exact: true }).click()
+  const picked = page.getByRole('region', { name: 'Năng lực theo khóa đang chọn', exact: true })
+  await expect(picked.getByText('60%', { exact: true })).toBeVisible()
+  await expect(picked.getByText('Trung bình', { exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Phân tích AI', exact: true })).toHaveCount(0)
   await page.screenshot({ path: testInfo.outputPath('overview-desktop.png'), fullPage: true })
   await page.getByRole('tab', { name: 'Học tập', exact: true }).click()
@@ -1029,7 +1090,13 @@ test('Learning profile uses real categories and progress and restores the select
   await page.getByRole('button', { name: 'Làm đề miễn phí', exact: true }).click()
   await expect(page).toHaveURL('/student/assessments?tab=free&course=' + QUIZ_IDS.course)
   await page.goBack()
-  await expect(page).toHaveURL(`${profilePath}?tab=learning`)
+  // Back returns to the learning tab, keeping the course picked there, in whatever order the address lists them.
+  await expect.poll(() => {
+    const url = new URL(page.url())
+    const params = Object.fromEntries(url.searchParams)
+    return url.pathname === profilePath && params.tab === 'learning'
+      && Object.keys(params).every(key => key === 'tab' || (key === 'courseId' && params.courseId === QUIZ_IDS.course))
+  }).toBe(true)
 
   await page.getByRole('tab', { name: 'Học tập', exact: true }).click()
   await expect(page.getByText('1/2 bài hoàn thành', { exact: true })).toBeVisible()
@@ -1064,12 +1131,14 @@ test('Learning profile distinguishes an absent assessment from a failed assessme
   const state = await installProfile(page)
   state.placementStatus = 503
   state.secondCourse = true
-  await page.goto(profilePath, { waitUntil: 'domcontentloaded' })
-  await expect(page.getByText('Không thể tải đánh giá năng lực', { exact: true })).toBeVisible()
-  await expect(page.getByText('Bạn chưa có kết quả đánh giá cho khóa này', { exact: true })).toHaveCount(0)
+  // the course's own assessment, opened from its address
+  await page.goto(`${profilePath}?courseId=${QUIZ_IDS.course}`, { waitUntil: 'domcontentloaded' })
+  const assessment = page.getByRole('region', { name: 'Đánh giá năng lực', exact: true })
+  await expect(assessment.getByText('Không thể tải đánh giá năng lực', { exact: true })).toBeVisible()
+  await expect(assessment.getByText(/^Chưa có kết quả đánh giá cho khóa này\./)).toHaveCount(0)
   state.placementStatus = 404
-  await page.getByText('Không thể tải đánh giá năng lực', { exact: true }).locator('..').getByRole('button', { name: 'Thử lại', exact: true }).click()
-  await expect(page.getByText('Bạn chưa có kết quả đánh giá cho khóa này', { exact: true })).toBeVisible()
+  await assessment.getByRole('button', { name: 'Thử lại', exact: true }).click()
+  await expect(assessment.getByText(/^Chưa có kết quả đánh giá cho khóa này\./)).toBeVisible()
   await expect(page.getByText('Mức năng lực', { exact: true })).toBeVisible()
   await page.getByRole('tab', { name: 'Học tập', exact: true }).click()
   await expect(page.getByText('1/2 bài hoàn thành', { exact: true })).toBeVisible()
@@ -1099,7 +1168,7 @@ test('Learning profile saves goals without leaving the page, persists them after
   await page.screenshot({ path: testInfo.outputPath('competency-mobile.png'), fullPage: true })
 })
 
-test('Finishing the goals the dashboard asks for opens the learning profile, not the exam list', async ({ page }, testInfo) => {
+test('An old dashboard link opens the learning profile, and finishing the goals it asks for stays there', async ({ page }, testInfo) => {
   const state = await installProfile(page)
   state.student.onboardingState = 'NOT_SHOWN'
   await page.goto('/student/dashboard', { waitUntil: 'domcontentloaded' })
@@ -1129,13 +1198,14 @@ test('Learning profile gives useful empty course and analytics states without re
   await page.goto(`${profilePath}?tab=learning`, { waitUntil: 'domcontentloaded' })
   await expect(page.getByText('Bạn chưa có khóa học nào', { exact: true })).toBeVisible()
   await expect(page.getByRole('tab', { name: 'Học tập', exact: true })).toHaveAttribute('aria-selected', 'true')
-  await expect(page.getByText('Chưa có bài kiểm tra phù hợp để theo dõi điểm.', { exact: true })).toBeVisible()
+  // without a course there is nothing to follow, so the results panel stays away
+  await expect(page.getByRole('region', { name: 'Theo dõi kết quả khóa học', exact: true })).toHaveCount(0)
   state.emptyCourses = false
   state.planStatus = 503
   state.elapsedPercentage = null
   await page.reload({ waitUntil: 'domcontentloaded' })
   await expect(page.getByRole('button', { name: 'Chọn bài kiểm tra xem biểu đồ', exact: true })).toBeEnabled()
-  await expect(page.getByText('Chưa có lượt đã chấm cho các bài kiểm tra đang chọn. Lượt đang làm hoặc chưa có điểm không được đưa vào biểu đồ.', { exact: true })).toBeVisible()
+  await expect(page.getByText('Chưa có kết quả đã chấm theo bộ lọc này.', { exact: true })).toBeVisible()
   expect(requests.some(path => path.endsWith('/enrollment-plan'))).toBe(false)
   await expect(page.getByRole('progressbar', { name: 'Tiến trình thời gian khóa học' })).toHaveCount(0)
 })
@@ -1147,7 +1217,7 @@ test('Learning profile lists free exam attempts and returns from a result with h
   state.quiz.studentShowAnswers = false
   await page.goto(profilePath + '?tab=practice')
   const history = page.getByRole('region', { name: 'Lịch sử thi thử miễn phí', exact: true })
-  await expect(history.getByRole('list', { name: 'Các lượt làm đề miễn phí' }).getByRole('listitem')).toHaveCount(3)
+  await expect(history.getByRole('list', { name: 'Tất cả lượt thi thử miễn phí', exact: true }).getByRole('listitem')).toHaveCount(3)
   await expect(history.getByRole('button', { name: 'Tiếp tục làm bài', exact: true })).toBeVisible()
   await history.getByRole('button', { name: 'Xem kết quả', exact: true }).first().click()
   await expect(page).toHaveURL('/student/assessments/attempts/' + QUIZ_IDS.attempt + '/review')
@@ -1183,10 +1253,11 @@ test('Learning profile distinguishes history failures from absent published test
   const state = await installProfile(page)
   state.historyStatus = 503
   await page.goto(`${profilePath}?tab=practice`, { waitUntil: 'domcontentloaded' })
-  await expect(page.getByText('Không thể tải danh sách đề thi', { exact: true })).toBeVisible()
+  const history = page.getByRole('region', { name: 'Lịch sử thi thử miễn phí', exact: true })
+  await expect(history.getByText('Không thể tải lịch sử thi thử miễn phí', { exact: true })).toBeVisible()
   state.historyStatus = 404
-  await page.getByRole('region', { name: 'Lịch sử thi thử miễn phí', exact: true }).getByRole('button', { name: 'Thử lại', exact: true }).click()
-  await expect(page.getByText('Chưa có đề thi miễn phí', { exact: true })).toBeVisible()
+  await history.getByRole('button', { name: 'Thử lại', exact: true }).click()
+  await expect(history.getByText('Bạn chưa có lịch sử thi thử miễn phí trong phạm vi này', { exact: true })).toBeVisible()
 })
 
 test('Learning profile tabs stay below the header while scrolling and reveal the next panel on desktop and mobile', async ({ page }, testInfo) => {

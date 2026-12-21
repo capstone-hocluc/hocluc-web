@@ -22,11 +22,10 @@ import SearchSelectField from '../../console/search-select-field'
 import Status from '../../console/status'
 import { Skeleton } from '../../tailgrids/core/skeleton'
 import MathText from '../../ui/MathText'
-import { optionColumns } from '../quiz/paper-layout'
-import '../quiz/quiz-paper.css'
 import BankReviewPanel from './BankReviewPanel'
 import BankAnswerPicker from './bank-answer-picker'
 import BankLabelPath, { type LabelKind } from './bank-label-path'
+import QuestionPaperView from './QuestionPaperView'
 import {
   BANK_STATUS_LABELS,
   BANK_STATUS_TONES,
@@ -340,32 +339,16 @@ function QuestionBody({
     )}
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
       <div className="flex min-w-0 flex-col gap-5">
-        <article className="quiz-paper w-full! p-8! shadow-none! rounded-lg border border-card-border" aria-label="Câu hỏi">
-          {question.passage && (
-            <div className="quiz-paper-passage whitespace-pre-wrap">
-              <MathText>{question.passage}</MathText>
-              {question.passageImageUrl && <img src={question.passageImageUrl} alt="Hình của ngữ liệu" loading="lazy" />}
-            </div>
-          )}
-          <div className="quiz-paper-question">
-            <p className="quiz-paper-stem whitespace-pre-wrap">
-              {question.sourceNumber != null && <strong>Câu {question.sourceNumber}: </strong>}
-              <MathText>{question.text}</MathText>
-            </p>
-            {question.imageUrl && (
-              <img src={question.imageUrl} alt={`Hình của câu ${question.sourceNumber}`} loading="lazy" />
-            )}
-            {question.options.length > 0 && (
-              <ol className="quiz-paper-options" data-columns={optionColumns(question.options)}>
-                {question.options.map(option => (
-                  <li key={option.label}>
-                    <strong>{option.label}.</strong> <MathText>{option.text}</MathText>
-                  </li>
-                ))}
-              </ol>
-            )}
-          </div>
-        </article>
+        <QuestionPaperView
+          question={{
+            number: question.sourceNumber,
+            passage: question.passage,
+            passageImageUrl: question.passageImageUrl,
+            text: question.text,
+            imageUrl: question.imageUrl,
+            options: question.options,
+          }}
+        />
         <section aria-label="Đáp án" className="flex flex-col gap-2 text-sm">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="m-0 text-sm font-semibold text-text-primary">

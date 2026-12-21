@@ -23,6 +23,7 @@ import {
 import AuthLink from '../../components/landing-page/AuthLink'
 import Icon from '../../components/landing-page/Icon'
 import LandingLink from '../../components/landing-page/LandingLink'
+import { ArrowLeft } from '../../components/console/icons'
 import { formatCoursePrice } from '../../components/landing-page/landing-course-format'
 import { PublicFooter, PublicHeader } from '../../components/landing-page/PublicChrome'
 import { landingHero } from '../../data/landing-content'
@@ -50,6 +51,7 @@ interface CourseDetailPageProps {
   courseId: string
   onBackToHome: () => void
   onBackToCatalog: () => void
+  onGoBack: () => void
   onStartLearning: (courseId: string) => void
   onGoToCart: () => void
 }
@@ -123,7 +125,7 @@ function Chapters({ chapters, purchased }: { chapters: CourseChapter[]; purchase
 // costs, who it is for, the roadmap with the courses that come with it, then help to decide.
 // A course made of smaller courses in stages tells that roadmap as a road across the whole page
 // (CourseJourney) where the screen has room for it, and as a list of the courses everywhere else.
-function CourseDetailPage({ courseId, onBackToCatalog, onStartLearning, onGoToCart }: CourseDetailPageProps) {
+function CourseDetailPage({ courseId, onBackToCatalog, onGoBack, onStartLearning, onGoToCart }: CourseDetailPageProps) {
   const [course, setCourse] = useState<CourseDetail | null>(null)
   const [status, setStatus] = useState<'loading' | 'ready' | 'error' | 'not-found'>('loading')
   const [errorMessage, setErrorMessage] = useState('')
@@ -289,6 +291,78 @@ function CourseDetailPage({ courseId, onBackToCatalog, onStartLearning, onGoToCa
           {status === 'ready' && course && view && (
             <>
               <div className="container">
+                {view.bundle ? (
+                <div className="cd-overview">
+                  <header className="cd-hero">
+                    <div className="cd-hero-heading">
+                      <div className="cd-back-row">
+                        <button type="button" className="cd-back-button" onClick={onGoBack} aria-label="Quay lại" title="Quay lại">
+                          <ArrowLeft size={18} aria-hidden="true" />
+                        </button>
+                      </div>
+                      {view.small ? (
+                        <SmallCourseTags exam={formatExamLabel(course.targetExam) || null} tags={view.small.tags} />
+                      ) : (
+                        formatExamLabel(course.targetExam) && (
+                          <span className="eyebrow">{formatExamLabel(course.targetExam)}</span>
+                        )
+                      )}
+                    </div>
+                      <h1>{course.title}</h1>
+                      {course.shortIntroduction && <p className="cd-lead">{course.shortIntroduction}</p>}
+                      {view.small?.intro.map((line, index) => (
+                        <p key={index} className="sc-intro">
+                          {line}
+                        </p>
+                      ))}
+                      {view.small ? (
+                        <SmallCourseStats facts={view.facts} />
+                      ) : (
+                        <dl className="cd-facts">
+                          {view.facts.map((fact) => (
+                            <div key={fact.key}>
+                              <dt>{fact.label}</dt>
+                              <dd>
+                                {fact.value}
+                                {fact.note && <span className="cd-facts-note"> · {fact.note}</span>}
+                              </dd>
+                            </div>
+                          ))}
+                        </dl>
+                      )}
+                    </header>
+                  <aside className="cd-aside" aria-label="Đăng ký khóa học">
+                    <div className="cd-buy">
+                      <div className="cd-buy-cover">
+                        {introVideoSource(course.videoUrl) ? (
+                          <IntroVideo url={course.videoUrl} title={course.title} poster={course.imageUrl} />
+                        ) : course.imageUrl && !coverFailed ? (
+                          <img src={course.imageUrl} alt="" onError={() => setCoverFailed(true)} />
+                        ) : (
+                          <div className="course-cover-fallback">
+                            <Icon name="book-open" />
+                          </div>
+                        )}
+                      </div>
+                      <div className="cd-buy-body">
+                        {price && (
+                          <p className="cd-price">
+                            <span>Học phí</span>
+                            <strong>{price}</strong>
+                          </p>
+                        )}
+                        {view.bundle && (
+                          <p className="-mt-2! text-(length:--small)">
+                            Trọn bộ {view.gifts.length} khóa học, mua một lần là học được tất cả.
+                          </p>
+                        )}
+                        {buy}
+                        {course.purchased && <p className="cd-buy-note">Bạn đã sở hữu khóa học này.</p>}
+                      </div>
+                    </div>
+                  </aside>
+                </div>
+                ) : view.small ? null : (
                 <nav className="cd-breadcrumb" aria-label="Breadcrumb">
                   <LandingLink href="/">Trang chủ</LandingLink>
                   <span aria-hidden="true">/</span>
@@ -296,12 +370,19 @@ function CourseDetailPage({ courseId, onBackToCatalog, onStartLearning, onGoToCa
                   <span aria-hidden="true">/</span>
                   <span aria-current="page">{shortCourseName(course.title)}</span>
                 </nav>
+                )}
 
                 <div className={`cd-layout${view.bundle ? ' is-bundle' : ''}${journey ? ' is-before-road' : ''}`}>
                   <div className="cd-main">
+                    {!view.bundle && (
                     <header className="cd-hero">
                       {view.small ? (
-                        <SmallCourseTags exam={formatExamLabel(course.targetExam) || null} tags={view.small.tags} />
+                        <div className="cd-hero-heading cd-small-heading">
+                          <button type="button" className="cd-back-button" onClick={onGoBack} aria-label="Quay lại" title="Quay lại">
+                            <ArrowLeft size={18} aria-hidden="true" />
+                          </button>
+                          <SmallCourseTags exam={formatExamLabel(course.targetExam) || null} tags={view.small.tags} />
+                        </div>
                       ) : (
                         formatExamLabel(course.targetExam) && (
                           <span className="eyebrow">{formatExamLabel(course.targetExam)}</span>
@@ -329,16 +410,8 @@ function CourseDetailPage({ courseId, onBackToCatalog, onStartLearning, onGoToCa
                           ))}
                         </dl>
                       )}
-                      {view.bundle && (
-                        <button
-                          type="button"
-                          className="btn btn-secondary cd-hero-jump"
-                          onClick={() => document.getElementById(ROADMAP_ID)?.scrollIntoView({ block: 'start' })}
-                        >
-                          Xem lộ trình <Icon name="chevron-down" />
-                        </button>
-                      )}
                     </header>
+                    )}
 
                     {view.small ? (
                       <SmallCourseOverview content={view.small} outcomes={course.outcomes ?? []} />
@@ -375,6 +448,7 @@ function CourseDetailPage({ courseId, onBackToCatalog, onStartLearning, onGoToCa
                     {!journey && <CourseReviews courseId={course.id} />}
                   </div>
 
+                  {!view.bundle && (
                   <aside className="cd-aside" aria-label="Đăng ký khóa học">
                     <div className="cd-buy">
                       <div className="cd-buy-cover">
@@ -410,6 +484,7 @@ function CourseDetailPage({ courseId, onBackToCatalog, onStartLearning, onGoToCa
                       </div>
                     </div>
                   </aside>
+                  )}
                 </div>
               </div>
 

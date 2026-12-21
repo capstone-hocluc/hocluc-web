@@ -151,7 +151,7 @@ export function checkVariationDraft(draft: VariationDraft): VariationCheck {
     const value = text.trim()
     if (!value) return missing
     if (value.length > MAX_CELL) return `Tối đa ${MAX_CELL} ký tự.`
-    if (value.includes(UNDEFINED)) return 'Không dùng "||" trong ô; đánh dấu "Không xác định" thay vào đó.'
+    if (value.includes(UNDEFINED)) return 'Không dùng "||" trong ô. Đánh dấu "Không xác định" thay vào đó.'
     return null
   }
 

@@ -118,7 +118,7 @@ export default function CourseTrackEditorDialog({ track, onClose, onSaved }: Pro
         </Checkbox>
         {!active && (
           <p className="text-sm text-text-secondary">
-            Lộ trình đã có hướng này vẫn giữ nó; lộ trình mới không chọn được.
+            Lộ trình đã có hướng này vẫn giữ nó. Lộ trình mới không chọn được.
           </p>
         )}
       </fieldset>

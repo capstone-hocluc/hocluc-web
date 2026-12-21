@@ -28,16 +28,16 @@ export default function GoalImportDialog({ onClose, onImported }: { onClose: () 
   return <ConsoleDialog open title="Nhập trường và ngành từ Excel" maxWidth={760} onClose={onClose} dismissable={!busy}
     footer={<><Button appearance="outline" disabled={busy} onClick={onClose}>Đóng</Button><Button disabled={busy || !file} onClick={() => void submit()}>{busy ? 'Đang kiểm tra…' : 'Nhập file'}</Button></>}>
     <div className="space-y-4">
-      <p className="text-sm text-text-secondary">Điền hai sheet Universities và Majors theo mẫu. Mã đã tồn tại được bỏ qua; file có lỗi sẽ không lưu dòng nào.</p>
+      <p className="text-sm text-text-secondary">Điền hai sheet Universities và Majors theo mẫu. Mã đã tồn tại được bỏ qua. File có lỗi sẽ không lưu dòng nào.</p>
       <Button appearance="outline" disabled={busy} onClick={() => void run(downloadGoalTemplate)}>Tải file mẫu</Button>
       <FileField value={file} onChange={next => { setFile(next); setResult(null); setError('') }} disabled={busy} accept=".xlsx" ariaLabel="File Excel trường và ngành" placeholder="Chọn hoặc kéo file .xlsx vào đây · Tối đa 5 MB" />
       {error && <Notice tone="danger"><span role="alert">{error}</span></Notice>}
       {result && (result.errors.length ? <>
-        <Notice tone="danger"><span role="alert">File có {result.errors.length} lỗi. Chưa lưu dữ liệu; hãy sửa các dòng dưới đây và nhập lại.</span></Notice>
+        <Notice tone="danger"><span role="alert">File có {result.errors.length} lỗi. Chưa lưu dữ liệu. Hãy sửa các dòng dưới đây và nhập lại.</span></Notice>
         <div className="max-h-72 overflow-auto"><DataTable data={result.errors.map((item, index) => ({ ...item, key: String(index) }))} getRowKey={item => item.key} columns={[
           { accessorKey: 'sheet', header: 'Sheet' }, { accessorKey: 'row', header: 'Dòng' }, { accessorKey: 'column', header: 'Cột' }, { accessorKey: 'message', header: 'Lỗi cần sửa' },
         ]} /></div>
-      </> : <Notice tone="info">Đã thêm {result.universitiesCreated} trường, {result.majorsCreated} ngành; bỏ qua {result.skipped} dòng đã tồn tại.</Notice>)}
+      </> : <Notice tone="info">Đã thêm {result.universitiesCreated} trường, {result.majorsCreated} ngành. Bỏ qua {result.skipped} dòng đã tồn tại.</Notice>)}
     </div>
   </ConsoleDialog>
 }

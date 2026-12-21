@@ -75,7 +75,13 @@ function QuizDetailPage({ quizId, onBack, onStartAttempt, onOpenReview, onOpenAt
             <span><RotateCcw size={16} />Lượt làm: {quiz.attemptsUsed}/{quiz.maxAttempts}</span>
             {quiz.passingPercentage != null && <span><Target size={16} />Điểm đạt: {quiz.passingPercentage}%</span>}
           </div>
-          <div className={styles.introAction}>{quiz.locked ? <Notice tone="danger"><Lock size={16} />{getAssessmentLockMessage(quiz.lockReason)}</Notice>
+          <div className={styles.introAction}>{quiz.locked ? quiz.lockReason === 'NO_ATTEMPTS_LEFT'
+            ? <div className={styles.lockNotice} role="status">
+                <span className={styles.lockIcon}><Lock size={17} /></span>
+                <div><strong>Đã hết lượt làm bài</strong>{quiz.attempts.some(attempt => attempt.status === 'GRADED') &&
+                  <p>Bạn vẫn có thể xem kết quả bên dưới.</p>}</div>
+              </div>
+            : <Notice tone="danger"><Lock size={16} />{getAssessmentLockMessage(quiz.lockReason)}</Notice>
             : quiz.inProgressAttemptId ? (!quiz.attempts.some(attempt => attempt.attemptId === quiz.inProgressAttemptId) && <Button size="sm" shape="pill" onClick={handleContinue}>Tiếp tục làm bài</Button>)
             : <Button size="sm" shape="pill" onClick={handleStart} disabled={starting}>{starting ? 'Đang bắt đầu...' : 'Bắt đầu làm bài'}</Button>}</div>
           </div>

@@ -1,7 +1,13 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
+import Button from '../console/button'
 import ConsoleShell from '../console/console-shell'
-import ProfilePage from '../console/profile-page'
+import { RefreshCw } from '../console/icons'
+import Notice from '../console/notice'
+import ProfilePage, { type ProfileTab } from '../console/profile-page'
 import SchedulingPageFallback from '../console/schedule/scheduling-page-fallback'
+import TeacherDocumentsLockScreen from '../console/teacher-documents/TeacherDocumentsLockScreen'
+import TeacherLockCheckSkeleton from '../console/teacher-documents/TeacherLockCheckSkeleton'
+import { useTeacherDocuments } from '../../hooks/useTeacherDocuments'
 import { buildNavSections, canAccessPage, sidebarPage } from '../../lib/console-nav'
 import type { CourseAdmin } from '../../services/courseAdminService'
 import { DashboardActions, RoleDashboardWelcome } from '../common/DashboardWelcome'
@@ -30,9 +36,13 @@ function TeacherDashboard({
   const linkedCourseId =
     page === 'courses' ? new URLSearchParams(window.location.search).get('courseId') : null
   const [view, setView] = useState(page)
+  const [profileTab, setProfileTab] = useState<ProfileTab | undefined>(() =>
+    new URLSearchParams(window.location.search).get('tab') === 'documents' ? 'documents' : undefined
+  )
   const [selectedCourse, setSelectedCourse] = useState<Pick<CourseAdmin, 'id' | 'title'> | null>(
     () => (linkedCourseId ? { id: linkedCourseId, title: 'Khóa học' } : null)
   )
+  const docs = useTeacherDocuments()
 
   const activePage = onNavigate ? page : view
   const allowed = activePage === 'profile' || canAccessPage('TEACHER', activePage)
@@ -55,6 +65,7 @@ function TeacherDashboard({
   }
 
   const navigate = (key: string) => {
+    if (key === 'profile') setProfileTab(undefined)
     if (onNavigate) {
       onNavigate(key)
     } else {
@@ -63,7 +74,84 @@ function TeacherDashboard({
     }
   }
 
+  const openDocuments = () => {
+    setProfileTab('documents')
+    if (onNavigate) {
+      window.dispatchEvent(
+        new CustomEvent('hl-navigate', { detail: { path: '/console/teacher/profile?tab=documents' } })
+      )
+    } else {
+      setView('profile')
+    }
+  }
+
   const sections = buildNavSections('TEACHER')
+
+  const renderContent = () => {
+    if (activePage === 'profile') {
+      return <ProfilePage key={profileTab ?? 'default'} initialTab={profileTab} />
+    }
+    if (docs.status === 'idle' || docs.status === 'loading') {
+      return <TeacherLockCheckSkeleton />
+    }
+    if (docs.status === 'error' || !docs.overview) {
+      return (
+        <Notice tone="danger">
+          <span>{docs.errorMessage || 'Không kiểm tra được trạng thái giấy tờ giảng viên.'}</span>
+          <Button size="sm" appearance="outline" onClick={() => void docs.reload()}>
+            <RefreshCw size={14} />
+            Thử lại
+          </Button>
+        </Notice>
+      )
+    }
+    if (!docs.overview.complete) {
+      return (
+        <TeacherDocumentsLockScreen
+          missingTypes={docs.overview.missingTypes}
+          onOpenDocuments={openDocuments}
+        />
+      )
+    }
+
+    if (activePage === 'schedule') {
+      return (
+        <Suspense fallback={<SchedulingPageFallback title="Lịch dạy" />}>
+          <TeacherSchedulePage />
+        </Suspense>
+      )
+    }
+    if (activePage === 'live-booking') {
+      return (
+        <Suspense fallback={<SchedulingPageFallback title="Nhận ca" />}>
+          <TeacherLiveBookingPage />
+        </Suspense>
+      )
+    }
+    if (activePage === 'kpi') {
+      return (
+        <Suspense fallback={<SchedulingPageFallback title="Chỉ số dạy" />}>
+          <TeacherKpiPage />
+        </Suspense>
+      )
+    }
+    if (activePage === 'dashboard') {
+      return (
+        <>
+          <RoleDashboardWelcome role="TEACHER" />
+          <TeacherDashboardOverview onNavigate={navigate} />
+          <DashboardActions role="TEACHER" onNavigate={navigate} />
+        </>
+      )
+    }
+    return (
+      <TeacherCourses
+        selectedCourse={selectedCourse}
+        onOpenCourse={openCourse}
+        onBack={openCourses}
+      />
+    )
+  }
 
   return (
     <ConsoleShell
@@ -74,35 +162,7 @@ function TeacherDashboard({
       onLogout={() => onLogout?.()}
       logoutLoading={logoutLoading}
     >
-      <div className="flex flex-col gap-5">
-        {activePage === 'schedule' ? (
-          <Suspense fallback={<SchedulingPageFallback title="Lịch dạy" />}>
-            <TeacherSchedulePage />
-          </Suspense>
-        ) : activePage === 'live-booking' ? (
-          <Suspense fallback={<SchedulingPageFallback title="Nhận ca" />}>
-            <TeacherLiveBookingPage />
-          </Suspense>
-        ) : activePage === 'kpi' ? (
-          <Suspense fallback={<SchedulingPageFallback title="Chỉ số dạy" />}>
-            <TeacherKpiPage />
-          </Suspense>
-        ) : activePage === 'profile' ? (
-          <ProfilePage />
-        ) : activePage === 'dashboard' ? (
-          <>
-            <RoleDashboardWelcome role="TEACHER" />
-            <TeacherDashboardOverview onNavigate={navigate} />
-            <DashboardActions role="TEACHER" onNavigate={navigate} />
-          </>
-        ) : (
-          <TeacherCourses
-            selectedCourse={selectedCourse}
-            onOpenCourse={openCourse}
-            onBack={openCourses}
-          />
-        )}
-      </div>
+      <div className="flex flex-col gap-5">{renderContent()}</div>
     </ConsoleShell>
   )
 }

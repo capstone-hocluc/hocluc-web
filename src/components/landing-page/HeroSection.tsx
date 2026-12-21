@@ -1,46 +1,22 @@
 import type { HeroSlide, LandingHero } from '../../data/landing-content'
 import { studentRoutes } from '../../lib/studentRoutes'
 import AuthLink from './AuthLink'
+import { MARK_BODY, MARK_HEAD, MARK_VIEWBOX, MARK_WING } from './hocluc-mark'
 import Icon from './Icon'
 import { useHeroCarousel } from './useHeroCarousel'
 
 const rise = (delayMs: number) => ({ animationDelay: `${delayMs}ms` })
-
-// The logo mark's rising body and its wing (viewBox 16 19 317 419), drawn large behind the students.
-const MARK_BODY =
-  'M328.518,19.272C299.417,96.693 287.323,118.643 214.002,165.783C178.848,188.385 143.570,205.310 114.192,239.619C78.509,281.292 54.562,318.822 54.562,375.510C54.563,397.462 59.607,417.339 66.642,436.728C75.988,433.579 146.934,373.922 156.855,362.534C198.693,314.507 195.594,255.769 229.255,219.888C283.951,161.585 350.052,109.432 328.518,19.272Z'
-const MARK_WING =
-  'M17.220,167.000C66.923,198.487 80.405,221.623 73.000,280.989C89.316,249.107 115.290,226.007 142.000,202.897C122.546,173.063 50.415,154.821 17.220,167.000Z'
 
 // `first` is the LCP image. `near` marks the slides next to the shown one: they sit outside the
 // viewport while hidden, so lazy loading would wait until they fade in; they load early at low priority.
 type SlideProps = { slide: HeroSlide; active: boolean; first: boolean; near: boolean }
 
 // Students cut out in front of a layered copy of the logo's rising stroke, with a dashed flight line.
+// From lg the logo and the students fade out together at the bottom: one mask over both, so the
+// shirts keep hiding the logo instead of turning see-through over it.
 function RiseArt({ slide, active, first, near }: SlideProps) {
   return (
     <>
-      <svg
-        aria-hidden="true"
-        viewBox="16 19 317 419"
-        className="absolute -bottom-[8%] right-[4%] h-[96%] w-auto overflow-visible lg:bottom-[1%] lg:right-[7%] lg:h-[92%] lg:[mask-image:linear-gradient(to_bottom,black_72%,transparent_96%)]"
-      >
-        <defs>
-          <linearGradient id="hero-rise-body" x1="0" y1="1" x2="1" y2="0">
-            <stop offset="0" stopColor="#0b3a82" />
-            <stop offset="1" stopColor="#1e88ff" />
-          </linearGradient>
-          <radialGradient id="hero-rise-head" cx="0.35" cy="0.35" r="0.8">
-            <stop offset="0" stopColor="#e3f1ff" />
-            <stop offset="1" stopColor="#7cc8ff" />
-          </radialGradient>
-        </defs>
-        <path transform="translate(26 -16) rotate(4 190 230)" fill="#d3e8ff" d={MARK_BODY} />
-        <path transform="translate(12 -7)" fill="#7cc8ff" opacity={0.55} d={MARK_BODY} />
-        <path fill="#9bd8fd" opacity={0.9} d={MARK_WING} />
-        <path fill="url(#hero-rise-body)" d={MARK_BODY} />
-        <circle cx="185.22" cy="118.91" r="40.53" fill="url(#hero-rise-head)" />
-      </svg>
       <svg
         aria-hidden="true"
         viewBox="0 0 400 300"
@@ -57,6 +33,28 @@ function RiseArt({ slide, active, first, near }: SlideProps) {
         />
         <path d="M366 18 l22 -8 l-8 22 l-4 -9 z" fill="#0b3a82" />
       </svg>
+      <div className="absolute inset-0 lg:[mask-image:linear-gradient(to_bottom,black_calc(93%-150px),transparent_93%)]">
+      <svg
+        aria-hidden="true"
+        viewBox={MARK_VIEWBOX}
+        className="absolute -bottom-[8%] right-[4%] h-[96%] w-auto overflow-visible lg:bottom-[1%] lg:right-[7%] lg:h-[92%]"
+      >
+        <defs>
+          <linearGradient id="hero-rise-body" x1="0" y1="1" x2="1" y2="0">
+            <stop offset="0" stopColor="#0b3a82" />
+            <stop offset="1" stopColor="#1e88ff" />
+          </linearGradient>
+          <radialGradient id="hero-rise-head" cx="0.35" cy="0.35" r="0.8">
+            <stop offset="0" stopColor="#e3f1ff" />
+            <stop offset="1" stopColor="#7cc8ff" />
+          </radialGradient>
+        </defs>
+        <path transform="translate(26 -16) rotate(4 190 230)" fill="#d3e8ff" d={MARK_BODY} />
+        <path transform="translate(12 -7)" fill="#7cc8ff" opacity={0.55} d={MARK_BODY} />
+        <path fill="#9bd8fd" opacity={0.9} d={MARK_WING} />
+        <path fill="url(#hero-rise-body)" d={MARK_BODY} />
+        <circle {...MARK_HEAD} fill="url(#hero-rise-head)" />
+      </svg>
       <img
         src={slide.src}
         srcSet={`${slide.src.replace('.webp', '-720.webp')} 720w, ${slide.src} 1400w`}
@@ -66,10 +64,11 @@ function RiseArt({ slide, active, first, near }: SlideProps) {
         height={1028}
         fetchPriority={first ? 'high' : 'low'}
         loading={first || near ? undefined : 'lazy'}
-        // From lg the group sits a little above the bottom, level with the headline, and the cut-out fades out
-        // at its waist instead of being cut by the edge.
-        className={`absolute bottom-0 left-1/2 w-[min(94%,680px)] -translate-x-1/2 drop-shadow-[0_24px_30px_rgba(11,35,72,0.22)] lg:bottom-[7%] lg:[mask-image:linear-gradient(to_bottom,black_78%,transparent)] ${active ? 'motion-safe:animate-rise' : ''}`}
+        // From lg the group sits a little above the bottom, level with the headline, and fades out at its
+        // waist (through the mask above) instead of being cut by the edge.
+        className={`absolute bottom-0 left-1/2 w-[min(94%,680px)] -translate-x-1/2 drop-shadow-[0_24px_30px_rgba(11,35,72,0.22)] lg:bottom-[7%] ${active ? 'motion-safe:animate-rise' : ''}`}
       />
+      </div>
     </>
   )
 }

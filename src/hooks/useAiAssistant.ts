@@ -1,3 +1,4 @@
+import { assistantError } from '../components/management/ai-assistant/chat/assistant-error'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   type AiAttachment,
@@ -26,6 +27,7 @@ import {
   type AiExamFormat,
   type AiMessage,
   type AiPublishedAs,
+  type AiSavedQuizStatus,
   type AiRevisedItem,
   type AiConfirmRequest,
   type AiPaperImport,
@@ -46,11 +48,10 @@ import {
   emptyManualQuestion,
   EXAM_FORMATS,
   questionNumbers,
-  traceLines,
   type AiChatMessage,
   type AiTraceStage,
 } from '../components/management/ai-assistant/exam-format'
-import { addRunItem, finishBefore, initialStages, markAllDone, replaySteps, stepStages, stepTime, toolLine, withStage } from './ai-run-stages'
+import { traceLines, addRunItem, finishBefore, initialStages, markAllDone, replaySteps, stepStages, stepTime, withStage } from './ai-run-stages'
 import {
   liveDraftView,
   type LiveDraft,
@@ -60,6 +61,10 @@ import { createValueStore, useStoreValue, type ValueStore } from '../lib/value-s
 import { readSessionCache, writeSessionCache } from '../lib/session-cache'
 
 const CONVERSATIONS_CACHE = 'ai-assistant.conversations'
+/** Pause between questions saved together, as they land on the sheet one by one. */
+const ITEM_GAP_MS = 600
+/** More questions than this waiting at once is a run caught up on, not questions written side by side. */
+const ITEMS_ONE_BY_ONE = 4
 import { revisedNumbers } from '../components/management/ai-assistant/revise-request'
 import {
   latestReadingPermissionId,
@@ -124,7 +129,7 @@ export interface AiRun {
   messageId: string | null
   jobId: string | null
   stages: AiTraceStage[]
-  trace: string[]
+  delivered?: boolean
   itemIds: string[]
   knownAssistantIds: string[]
   /** The unit the AI is writing right now, as far as its words have come. */
@@ -142,9 +147,8 @@ export interface AiRun {
 export type AiRunStore = ValueStore<AiRun | null>
 
 const NO_STAGES: AiTraceStage[] = []
-const NO_TRACE: string[] = []
 export const runStagesOf = (run: AiRun | null) => run?.stages ?? NO_STAGES
-export const runTraceOf = (run: AiRun | null) => run?.trace ?? NO_TRACE
+export const runDelivered = (run: AiRun | null) => Boolean(run?.delivered)
 export const runWritingOf = (run: AiRun | null) => run?.draft ?? null
 export const runAnswerOf = (run: AiRun | null) => run?.answer ?? ''
 /** The question the run added last, for following the writing on the sheet. */
@@ -165,11 +169,6 @@ interface StreamHandle {
   syncResolve: (() => void) | null
   quietTimer: number | null
   hardTimer: number | null
-}
-
-function errorMessage(error: unknown) {
-  if (error instanceof Error && error.message) return error.message
-  return 'Không kết nối được máy chủ. Kiểm tra mạng và thử lại.'
 }
 
 /** The code of the backend's refusal of a compose request that names no subject. */
@@ -245,6 +244,11 @@ function mapMessage(message: AiMessage): AiChatMessage {
     trace: traceLines(message.trace),
     ...stepsOf(message),
     ...(message.suggestions ? { suggestions: message.suggestions } : {}),
+    ...(message.asksTeacher ? { asksTeacher: true } : {}),
+    ...(message.asksMultiple ? { asksMultiple: true } : {}),
+    ...(message.asksRecommended ? { asksRecommended: true } : {}),
+    ...(message.recommendReason ? { recommendReason: message.recommendReason } : {}),
+    ...(message.changedItems?.length ? { changedItems: message.changedItems } : {}),
     ...(message.attachments?.length ? { attachments: message.attachments } : {}),
     ...(message.files?.length ? { files: message.files } : {}),
     ...(message.agreed ? { agreed: true } : {}),
@@ -552,6 +556,21 @@ export function useAiAssistant(
    * few seconds, and a reload replays dozens at once; one paper rebuild and one document insert per batch keeps the page
    * responsive.
    */
+  const landItems = useCallback(
+    (batch: AiDraftItem[]) => {
+      const current = draftRef.current
+      if (batch.length === 0 || !current) return
+      const byId = new Map(current.items.map((entry) => [entry.id, entry]))
+      for (const entry of batch) {
+        const addedToQuizId = byId.get(entry.id)?.addedToQuizId
+        byId.set(entry.id, addedToQuizId ? { ...entry, addedToQuizId } : entry)
+      }
+      updateDraft({ ...current, items: [...byId.values()] })
+    },
+    [updateDraft]
+  )
+
+  /** Every question waiting lands now: the run ended or was left. */
   const flushItems = useCallback(() => {
     if (itemFlushRef.current !== null) {
       window.clearTimeout(itemFlushRef.current)
@@ -559,15 +578,24 @@ export function useAiAssistant(
     }
     const batch = pendingItemsRef.current
     pendingItemsRef.current = []
-    const current = draftRef.current
-    if (batch.length === 0 || !current) return
-    const byId = new Map(current.items.map((entry) => [entry.id, entry]))
-    for (const entry of batch) {
-      const addedToQuizId = byId.get(entry.id)?.addedToQuizId
-      byId.set(entry.id, addedToQuizId ? { ...entry, addedToQuizId } : entry)
-    }
-    updateDraft({ ...current, items: [...byId.values()] })
-  }, [updateDraft])
+    landItems(batch)
+  }, [landItems])
+
+  /**
+   * Questions written side by side are checked and saved together; they land one after another, so the sheet reads
+   * as written question by question. A run caught up on in one go (the page reopened) has many waiting: they land at once.
+   */
+  const revealItems = useCallback(
+    function reveal() {
+      itemFlushRef.current = null
+      const waiting = pendingItemsRef.current
+      const take = waiting.length > ITEMS_ONE_BY_ONE ? waiting.length : 1
+      pendingItemsRef.current = waiting.slice(take)
+      landItems(waiting.slice(0, take))
+      if (pendingItemsRef.current.length > 0) itemFlushRef.current = window.setTimeout(reveal, ITEM_GAP_MS)
+    },
+    [landItems]
+  )
 
   const clearRunTimer = useCallback(() => {
     if (runTimerRef.current !== null) {
@@ -762,13 +790,8 @@ export function useAiAssistant(
           return
         }
         case 'tool': {
-          const line = toolLine(event.data)
           updateRun({
             ...current,
-            trace:
-              current.mode === 'ask'
-                ? [...current.trace, line.detail ? `${line.label} · ${line.detail}` : line.label]
-                : current.trace,
             stages: stepStages(current.stages, event, current.mode, stepTime(event), crypto.randomUUID()),
             // Words written before a tool call were the model thinking, not the answer.
             answer: undefined,
@@ -786,6 +809,7 @@ export function useAiAssistant(
             positions: event.data.positions,
             text,
             view: liveDraftView(text),
+            checking: event.data.written === true,
           }
           // The words show on the sheet; the chat's steps change only when the writing stage starts, not with each word.
           const writing = current.stages.some((stage) => stage.id === 'write' && stage.state === 'running')
@@ -801,7 +825,7 @@ export function useAiAssistant(
           // A rewritten question gets a new revision, so the sheet knows to replace it where it stands.
           if (event.data.revised) item.revision = ++revisionRef.current
           pendingItemsRef.current.push(item)
-          itemFlushRef.current ??= window.setTimeout(flushItems, 250)
+          itemFlushRef.current ??= window.setTimeout(revealItems, 250)
           // The checked question replaces the words shown while it was being written.
           const written = current.draft?.positions.includes(event.data.position) ?? false
           updateRun({
@@ -840,15 +864,15 @@ export function useAiAssistant(
               {
                 id: event.data.messageId,
                 role: 'assistant',
-                body: event.data.text,
+                body: event.data.text.trim() || current.answer || '',
                 createdAt: new Date().toISOString(),
                 mode: 'ask',
-                trace: current.trace,
+                stages: markAllDone(current.stages, Date.now()),
               },
             ])
           }
           // The reply now holds the words; the running turn stops showing them.
-          updateRun({ ...current, stages: markAllDone(current.stages, Date.now()), answer: undefined })
+          updateRun({ ...current, stages: markAllDone(current.stages, Date.now()), delivered: true, answer: undefined })
           return
         }
         case 'end': {
@@ -869,10 +893,11 @@ export function useAiAssistant(
             {
               id: `error-${crypto.randomUUID()}`,
               role: 'assistant',
-              body: event.data.message || 'Trợ lý AI gặp lỗi.',
+              body: assistantError(event.data),
               createdAt: new Date().toISOString(),
               mode: current.mode,
               error: true,
+              ...(event.data.suggestions?.length ? { suggestions: event.data.suggestions } : {}),
             },
           ])
           void finishRun(event, activeIdRef.current ?? '')
@@ -880,7 +905,7 @@ export function useAiAssistant(
         }
       }
     },
-    [finishRun, flushItems, updateMessages, updateRun]
+    [finishRun, revealItems, updateMessages, updateRun]
   )
 
   /**
@@ -1030,7 +1055,6 @@ export function useAiAssistant(
             messageId: null,
             jobId: null,
             stages: initialStages(runMode, agent, null),
-            trace: [],
             itemIds: [],
             knownAssistantIds: messagesRef.current
               .filter((message) => message.role === 'assistant')
@@ -1041,7 +1065,7 @@ export function useAiAssistant(
           armRunTimer(conversationId, runMode)
         }
       } catch (error) {
-        if (activeIdRef.current === conversationId) setNotice(errorMessage(error))
+        if (activeIdRef.current === conversationId) setNotice(assistantError(error))
       } finally {
         if (activeIdRef.current === conversationId) setDraftLoading(false)
       }
@@ -1074,7 +1098,7 @@ export function useAiAssistant(
       }
     } catch (error) {
       setConversationsError(true)
-      setNotice(errorMessage(error))
+      setNotice(assistantError(error))
     } finally {
       listedRef.current = true
       setListed(true)
@@ -1327,7 +1351,6 @@ export function useAiAssistant(
           messageId: null,
           jobId: null,
           stages: initialStages(runMode, toAssistant),
-          trace: [],
           itemIds: [],
           knownAssistantIds,
           draft: null,
@@ -1394,7 +1417,7 @@ export function useAiAssistant(
             {
               id: `subject-${crypto.randomUUID()}`,
               role: 'assistant',
-              body: error.message || 'Bạn muốn soạn môn nào?',
+              body: assistantError(error),
               createdAt: new Date().toISOString(),
               mode: runMode,
               subjectChoices: { text, subjects: subjectsOf(error.data), whole: wholeOf(error.data) },
@@ -1415,7 +1438,7 @@ export function useAiAssistant(
           {
             id: `error-${crypto.randomUUID()}`,
             role: 'assistant',
-            body: errorMessage(error),
+            body: assistantError(error),
             createdAt: new Date().toISOString(),
             mode: runMode,
             error: true,
@@ -1503,6 +1526,21 @@ export function useAiAssistant(
       })
     },
     [updateRun]
+  )
+
+  /** A step the page took after a run ended (its answer key written again), shown with that run's reply. */
+  const addReplyStep = useCallback(
+    (label: string) => {
+      const latest = [...messagesRef.current].reverse().find((message) => message.role === 'assistant' && !message.error)
+      if (!latest?.stages?.length) return
+      const step = { id: `step-${crypto.randomUUID()}`, label, state: 'done' as const }
+      updateMessages(
+        messagesRef.current.map((message) =>
+          message.id === latest.id ? { ...message, stages: addRunItem(latest.stages ?? [], step, Date.now()) } : message
+        )
+      )
+    },
+    [updateMessages]
   )
 
   /**
@@ -1639,7 +1677,7 @@ export function useAiAssistant(
       })
       .catch((error) => {
         setCancelling(false)
-        setNotice(errorMessage(error))
+        setNotice(assistantError(error))
       })
   }, [finishRun])
 
@@ -1686,7 +1724,7 @@ export function useAiAssistant(
         await renameAiConversation(conversationId, nextTitle)
       } catch (error) {
         updateConversations(previous)
-        setNotice(errorMessage(error))
+        setNotice(assistantError(error))
         throw error
       }
     },
@@ -1694,16 +1732,18 @@ export function useAiAssistant(
   )
 
   /**
-   * Moves the exam to the published ones at once. A file is recorded here; a quiz or mock exam was already recorded
-   * by its export, so only the list changes.
+   * Moves the exam to the saved ones at once, with the status of the quiz made from it when there is one. A file is
+   * recorded here; a quiz or mock exam was already recorded by its export, so only the list changes.
    */
   const markPublished = useCallback(
-    async (conversationId: string, as: AiPublishedAs) => {
+    async (conversationId: string, as: AiPublishedAs, savedQuizStatus?: AiSavedQuizStatus) => {
       const before = conversationsRef.current.find((conversation) => conversation.id === conversationId)
       const mark = (publishedAt: string | null, publishedAs: AiPublishedAs | null) =>
         updateConversations(
           conversationsRef.current.map((conversation) =>
-            conversation.id === conversationId ? { ...conversation, publishedAt, publishedAs } : conversation
+            conversation.id === conversationId
+              ? { ...conversation, publishedAt, publishedAs, ...(savedQuizStatus ? { savedQuizStatus } : {}) }
+              : conversation
           )
         )
       mark(new Date().toISOString(), as)
@@ -1713,7 +1753,7 @@ export function useAiAssistant(
         await publishAiConversation(conversationId, as)
       } catch (error) {
         mark(before?.publishedAt ?? null, before?.publishedAs ?? null)
-        setNotice(errorMessage(error))
+        setNotice(assistantError(error))
       }
     },
     [updateConversations]
@@ -1729,7 +1769,7 @@ export function useAiAssistant(
         await deleteAiConversation(conversationId)
       } catch (error) {
         updateConversations(previous)
-        setNotice(errorMessage(error))
+        setNotice(assistantError(error))
         if (wasActive) void loadConversation(conversationId)
       }
     },
@@ -1744,7 +1784,7 @@ export function useAiAssistant(
         await request()
       } catch (error) {
         rollback()
-        setNotice(errorMessage(error))
+        setNotice(assistantError(error))
       } finally {
         setSaving((count) => Math.max(0, count - 1))
       }
@@ -1894,7 +1934,7 @@ export function useAiAssistant(
         updateDraft(loaded)
         return loaded.items.find((item) => !before.has(item.id))?.id ?? null
       } catch (error) {
-        setNotice(errorMessage(error))
+        setNotice(assistantError(error))
         return null
       } finally {
         setSaving((count) => Math.max(0, count - 1))
@@ -1945,6 +1985,7 @@ export function useAiAssistant(
     chooseSubject,
     answerReadingPermission,
     addRunStep,
+    addReplyStep,
     addPageTurn,
     cancel,
     ensureConversation,
@@ -1961,7 +2002,7 @@ export function useAiAssistant(
     deleteItem,
     moveItem,
     addManual,
-    /** The run going on: its stages, trace and the words being written (see `runStagesOf` and the other selectors). */
+    /** The run going on: its stages and the words being written (see `runStagesOf` and the other selectors). */
     runStore,
     /** Grows by one each time an exam run the server took ends on the open exam (done, stopped, failed, given up). */
     examRunsEnded,

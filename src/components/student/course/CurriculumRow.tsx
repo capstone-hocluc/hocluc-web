@@ -14,6 +14,8 @@ interface CurriculumRowProps {
   current?: boolean
   learningState?: 'completed' | 'in-progress' | 'not-started'
   locked?: boolean
+  /** A closed attempt can still be opened for its permitted history. */
+  allowOpenWhenLocked?: boolean
   /** Explains why a locked row can't be opened. */
   lockNote?: ReactNode
   onClick?: () => void
@@ -30,6 +32,7 @@ function CurriculumRow({
   current = false,
   learningState,
   locked = false,
+  allowOpenWhenLocked = false,
   lockNote,
   onClick,
 }: CurriculumRowProps) {
@@ -40,7 +43,7 @@ function CurriculumRow({
       : locked
         ? 'border-line bg-surface-soft'
         : 'border-line bg-surface',
-    locked ? 'cursor-default' : 'cursor-pointer hover:border-primary-bright hover:bg-surface-brand '
+    locked && !allowOpenWhenLocked ? 'cursor-default' : 'cursor-pointer hover:border-primary-bright hover:bg-surface-brand '
   )
 
   const content = (
@@ -62,7 +65,7 @@ function CurriculumRow({
       </span>
       <span className="flex shrink-0 items-center gap-3 text-[13px] font-bold text-text-secondary [&>span]:whitespace-nowrap max-[640px]:basis-full max-[640px]:justify-between max-[640px]:pl-[52px]">
         {side}
-        {!locked && <ChevronRight size={18} className="text-lock/70" />}
+        {(!locked || allowOpenWhenLocked) && <ChevronRight size={18} className="text-lock/70" />}
       </span>
       {locked && lockNote && (
         <span className="basis-full pl-[52px] text-[13px] font-semibold text-text-secondary">
@@ -72,7 +75,7 @@ function CurriculumRow({
     </>
   )
 
-  if (locked) {
+  if (locked && !allowOpenWhenLocked) {
     return (
       <div data-curriculum-row="" data-learning-state={learningState} className={className} title={typeof lockNote === 'string' ? lockNote : undefined}>
         {content}

@@ -299,7 +299,7 @@ function validImportResult(result: TeacherQuizImportResult) {
 
 export class AmbiguousQuizImportError extends Error {
   constructor() {
-    super('Chưa xác nhận được kết quả nhập. Hãy tải lại bài để kiểm tra trước khi nhập thêm; không gửi lại file ngay.')
+    super('Chưa xác nhận được kết quả nhập. Hãy tải lại bài để kiểm tra trước khi nhập thêm. Không gửi lại file ngay.')
     this.name = 'AmbiguousQuizImportError'
   }
 }

@@ -69,6 +69,14 @@ export const composeFields: ComposeField[] = [
     step: 1,
   },
   {
+    key: 'perTeacher',
+    label: 'Số đề mỗi người soạn cùng lúc',
+    range: '1 – 20 · bộ câu ngắn và sửa câu không tính',
+    min: 1,
+    max: 20,
+    step: 1,
+  },
+  {
     key: 'maxTokensPerJob',
     label: 'Token tối đa mỗi đề',
     range: '0 – 100.000.000 · 0 là không giới hạn',

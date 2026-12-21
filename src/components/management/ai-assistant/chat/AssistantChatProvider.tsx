@@ -1,6 +1,6 @@
 import { useLayoutEffect, type ReactNode, type RefObject } from 'react'
 import { AssistantRuntimeProvider, type AssistantRuntime } from '@assistant-ui/react'
-import { runAnswerOf, runStagesOf, type AiRunStore } from '../../../../hooks/useAiAssistant'
+import { runAnswerOf, runDelivered, runStagesOf, type AiRunStore } from '../../../../hooks/useAiAssistant'
 import { createValueStore, useStoreValue } from '../../../../lib/value-store'
 import type { ReadingTurn, ReadingTurnStore } from '../reading-turn'
 import { useAssistantChatRuntime, type AssistantChatOptions } from './assistant-runtime'
@@ -28,9 +28,10 @@ export function AssistantChatProvider({
   children: ReactNode
 }) {
   const stages = useStoreValue(run, runStagesOf)
+  const delivered = useStoreValue(run, runDelivered)
   const answer = useStoreValue(run, runAnswerOf)
   const readingTurn = useStoreValue(reading ?? noReading, wholeTurn)
-  const runtime = useAssistantChatRuntime({ ...options, stages, answer, reading: readingTurn })
+  const runtime = useAssistantChatRuntime({ ...options, stages, delivered, answer, reading: readingTurn })
   useLayoutEffect(() => {
     runtimeRef.current = runtime
   }, [runtime, runtimeRef])

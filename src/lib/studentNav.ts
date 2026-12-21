@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react'
 import {
   BookOpen,
+  CalendarDays,
   FileText,
   MailQuestion,
   BarChart3,
@@ -10,7 +11,6 @@ import {
 import { parseStudentRoute, studentRoutes, type StudentRoute } from './studentRoutes'
 
 export type StudentNavKey =
-  | 'dashboard'
   | 'roadmap'
   | 'courses'
   | 'schedule'
@@ -36,7 +36,7 @@ export interface StudentNavGroup {
 }
 
 // Rendered by StudentSidebar; the only place the sidebar entries are declared.
-// Overview, schedule and AI tutor entries are temporarily hidden;
+// Overview and AI tutor entries are temporarily hidden;
 // their routes remain available through existing links.
 export const studentNavGroups: StudentNavGroup[] = [
   {
@@ -51,6 +51,7 @@ export const studentNavGroups: StudentNavGroup[] = [
     label: 'Luyện tập',
     items: [
       { key: 'assessments', label: 'Luyện đề', icon: FileText, path: studentRoutes.assessments() },
+      { key: 'schedule', label: 'Lịch học', icon: CalendarDays, path: studentRoutes.schedule() },
       { key: 'chat', label: 'Hỏi Mentor', icon: MailQuestion, path: studentRoutes.chat() },
     ],
   },
@@ -67,8 +68,6 @@ export const studentNavGroups: StudentNavGroup[] = [
 // "Khóa học của tôi"; the placement test is the learner's test entry.
 export function getStudentNavKey(route: StudentRoute | null): StudentNavKey | null {
   switch (route?.name) {
-    case 'dashboard':
-      return 'dashboard'
     case 'roadmap':
       return 'roadmap'
     case 'tutor':

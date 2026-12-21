@@ -3,9 +3,15 @@ import type { AiStepTimes, AiTraceStage } from '../exam-format'
 
 type Part = Exclude<ThreadMessageLike['content'], string>[number]
 
+// Free-form progress from older runs can contain raw JSON, identifiers or provider status.
+export function stepHint(text?: string | null) {
+  if (typeof text !== 'string' || /[{}_[\]]|\b[A-Z]+\.Q\d+|\b[\da-f]{8}-|\b(?:id|status|http|running|pending|failed|done|completed|success|error)\b/i.test(text)) return undefined
+  return /[à-öø-ÿăđĩũơưạ-ỹ]/i.test(text) ? text.trim() : undefined
+}
+
 /** What a stage found and changed, as the words of its reasoning; its title heads it (see `stageHeads`). */
 function stageText(stage: AiTraceStage) {
-  return [stage.detail, ...(stage.notes ?? [])].filter(Boolean).join('\n\n')
+  return [stage.detail, ...(stage.notes ?? [])].map(stepHint).filter(Boolean).join('\n\n')
 }
 
 /** A stage as its disclosure heads it: which stage it is (its icon), its title, and whether it still goes on. */
@@ -15,9 +21,14 @@ export interface StageHead {
   running: boolean
 }
 
-/** A message's stages in the order of its reasoning parts, kept as `metadata.custom.stageHeads`. */
+/** A stage not started yet stays off the page: shown early, it reads like a step already done. */
+function started(stage: AiTraceStage) {
+  return stage.state !== 'pending'
+}
+
+/** A message's started stages in the order of their reasoning parts, kept as `metadata.custom.stageHeads`. */
 export function stageHeads(stages: readonly AiTraceStage[] | undefined): StageHead[] {
-  return (stages ?? []).map((stage) => ({ id: stage.id, title: stage.title, running: stage.state === 'running' }))
+  return (stages ?? []).filter(started).map((stage) => ({ id: stage.id, title: stage.title, running: stage.state === 'running' }))
 }
 
 /** What a call's row shows besides its label, kept as the call's `artifact`: its tool (the icon) and a short hint. */
@@ -66,18 +77,18 @@ function shares(stages: readonly AiTraceStage[], since: number | undefined, unti
  */
 export function stageParts(stages: readonly AiTraceStage[], since?: number, until?: number, groupCalls = true): Part[] {
   const times = shares(stages, since, until)
-  return stages.flatMap((stage, index): Part[] => [
+  return stages.flatMap((stage, index): Part[] => !started(stage) ? [] : [
     // The title is the stage's summary: assistant-ui keeps a reasoning part with no words only when it has one.
     { type: 'reasoning', id: `stage-${index}`, text: stageText(stage), unstable_summary: stage.title, ...timingOf(times[index]) },
     ...(stage.items ?? []).map(
       (item): Part => ({
         type: 'tool-call',
         toolCallId: groupCalls ? `stage-${index}:${item.id}` : item.id,
-        toolName: item.label,
+        toolName: item.tool === 'read_part' ? stepHint(item.label) ?? 'Đọc câu hỏi' : item.label,
         args: {},
         argsText: '',
-        artifact: { tool: item.tool, detail: item.detail } satisfies StepArtifact,
-        ...(item.state === 'running' && stage.state === 'running' ? {} : { result: item.detail || 'Xong' }),
+        artifact: { tool: item.tool, detail: stepHint(item.detail) } satisfies StepArtifact,
+        ...(item.state === 'running' && stage.state === 'running' ? {} : { result: 'Xong' }),
         ...timingOf(item),
       })
     ),
@@ -86,19 +97,12 @@ export function stageParts(stages: readonly AiTraceStage[], since?: number, unti
 
 /** The steps of an ask reply read back from the server, one line each, as finished tool calls. */
 export function traceParts(lines: readonly string[]): Part[] {
-  return lines.map(
-    (line, index): Part => {
-      const [name, ...rest] = line.split(' · ')
-      const detail = rest.join(' · ')
-      return {
-        type: 'tool-call',
-        toolCallId: `trace-${index}`,
-        toolName: name,
-        args: {},
-        argsText: '',
-        artifact: { detail: detail || undefined } satisfies StepArtifact,
-        result: detail || 'Xong',
-      }
-    }
-  )
+  return lines.map((label, index): Part => ({
+    type: 'tool-call',
+    toolCallId: `trace-${index}`,
+    toolName: label,
+    args: {},
+    argsText: '',
+    result: 'Xong',
+  }))
 }

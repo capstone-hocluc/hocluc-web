@@ -26,6 +26,7 @@ export interface AiSettings {
   model?: string | null
   reviewModel?: string | null
   secondReviewModel?: string | null
+  photoPreviewModel?: string | null
   baseUrl?: string | null
   region?: string | null
   accountId?: string | null
@@ -42,6 +43,7 @@ export interface AiSettingsForm {
   model: string
   reviewModel: string
   secondReviewModel: string
+  photoPreviewModel: string
   baseUrl: string
   region: string
   accountId: string

@@ -8,7 +8,7 @@ import {
   fullDayLabel,
 } from '../../../lib/liveScheduleFormat'
 import Button from '../button'
-import ConsoleSheet from '../sheet'
+import ConsoleDialog from '../dialog'
 import Notice from '../notice'
 import Status from '../status'
 import DetailHeader from '../detail/detail-header'
@@ -61,7 +61,7 @@ export default function LiveClassDetailPanel({
   const seatCount = liveClass.bookedCount ?? liveClass.admittedCount ?? admissions.length
 
   return (
-    <ConsoleSheet open onClose={onClose} title="Chi tiết buổi học">
+    <ConsoleDialog open onClose={onClose} title="Chi tiết buổi học">
       <div className="flex flex-col gap-5">
         <DetailHeader
           title={liveClass.title}
@@ -175,6 +175,6 @@ export default function LiveClassDetailPanel({
           onRetry={onRetryAdmissions}
         />
       </div>
-    </ConsoleSheet>
+    </ConsoleDialog>
   )
 }

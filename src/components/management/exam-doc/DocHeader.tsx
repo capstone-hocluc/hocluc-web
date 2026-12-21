@@ -18,11 +18,13 @@ interface DocHeaderProps {
   outlineOpen: boolean
   onToggleOutline: () => void
   onNew: () => void
-  onExportQuiz?: () => void
+  onSave?: () => void
   /** `paper`: a loaded paper is shown read-only: no save state and no menus. */
   variant?: 'compose' | 'paper'
   /** Buttons for the open paper, before the panel toggles. */
   actions?: ReactNode
+  /** The signed-in person's menu, last on the right. */
+  account?: ReactNode
 }
 
 /** Editor header: back link, logo, title with save state, the menubar, and the panel toggles. */
@@ -38,9 +40,10 @@ export default function DocHeader({
   outlineOpen,
   onToggleOutline,
   onNew,
-  onExportQuiz,
+  onSave,
   variant = 'compose',
   actions,
+  account,
 }: DocHeaderProps) {
   const paper = variant === 'paper'
   const { saveState, saveError, loading } = useExamDoc()
@@ -89,7 +92,7 @@ export default function DocHeader({
         !paper && (
           <DocMenubar
             onNew={onNew}
-            onExportQuiz={onExportQuiz}
+            onSave={onSave}
             outlineOpen={outlineOpen}
             onToggleOutline={onToggleOutline}
             chatOpen={chatOpen}
@@ -100,6 +103,7 @@ export default function DocHeader({
     >
       {actions}
       <AiToggleButton pressed={chatOpen} onToggle={onToggleChat} />
+      {account && <div className="ml-1.5 hidden md:block">{account}</div>}
     </DocHeaderFrame>
   )
 }

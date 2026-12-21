@@ -20,6 +20,7 @@ interface QuizRowProps {
 
 function QuizRow({ quiz, lockMessage, onOpenQuiz }: QuizRowProps) {
   const kind = getQuizKind(quiz.type)
+  const canViewHistory = quiz.locked && quiz.lockReason === 'NO_ATTEMPTS_LEFT' && quiz.attemptsUsed > 0
   const meta = [
     quiz.questionCount ? `${quiz.questionCount} câu` : '',
     quiz.durationMinutes ? `${quiz.durationMinutes} phút` : '',
@@ -32,6 +33,7 @@ function QuizRow({ quiz, lockMessage, onOpenQuiz }: QuizRowProps) {
       title={quiz.title}
       meta={meta.length > 0 ? meta.join(' · ') : undefined}
       locked={quiz.locked}
+      allowOpenWhenLocked={canViewHistory}
       lockNote={lockMessage ?? getQuizLockMessage(quiz.lockReason)}
       onClick={() => onOpenQuiz(quiz.id)}
       side={
@@ -42,7 +44,9 @@ function QuizRow({ quiz, lockMessage, onOpenQuiz }: QuizRowProps) {
           <span>
             {quiz.attemptsUsed}/{quiz.maxAttempts} lượt
           </span>
-          {quiz.locked ? (
+          {canViewHistory ? (
+            <LearningStatus status="action" className={statusText}>Xem kết quả</LearningStatus>
+          ) : quiz.locked ? (
             <LearningStatus status="locked" className={statusText}>
               Chưa mở
             </LearningStatus>
