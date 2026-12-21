@@ -1,7 +1,5 @@
 import { memo, useEffect, useRef } from 'react'
 import type { FeaturedTeacher } from '../../services/teacherService'
-import Icon from './Icon'
-import LandingLink from './LandingLink'
 import TeacherAvatar from './TeacherAvatar'
 import TeacherCoursesFlyout, { type FlyoutSide } from './TeacherCoursesFlyout'
 import TeacherStageArt from './TeacherStageArt'
@@ -97,15 +95,6 @@ function TeacherCarouselSlide({ teacher, open, side, onOpen, onClose }: TeacherC
               ))}
             </ul>
           )}
-          <div className="mt-auto pt-1">
-            <LandingLink
-              href={`/teachers/${encodeURIComponent(teacher.id)}`}
-              onClick={(event) => event.stopPropagation()}
-              className="text-link inline-flex items-center gap-1.5 text-sm font-semibold"
-            >
-              Xem hồ sơ <Icon name="arrow-right" />
-            </LandingLink>
-          </div>
           {hasCourses && (
             // Not shown: the card opens on hover or tap; this keeps it reachable by keyboard and screen readers.
             <button
