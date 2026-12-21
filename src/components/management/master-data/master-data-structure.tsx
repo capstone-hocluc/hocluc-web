@@ -9,10 +9,10 @@ import { domainErrors, patternSearchText } from './structure-pattern-skills'
 import { HEAD_COLUMNS, TREE_WIDTHS } from './structure-tree-columns'
 
 /**
- * The version as a tree in a table: Domain → Dạng câu always on show, and the expanded domain carried on to
- * Kỹ năng → Lỗi sai. Each record's colour is on its node, so the heads are plain column names with their counts.
- * A search keeps the domains it finds whole, and elsewhere the question types whose chain it finds, all carried
- * on. A record's text opens in the detail pop-up, like a row of the other tables.
+ * The version as a tree in a table: every domain carried on through Dạng câu → Kỹ năng, the micro-skill under
+ * each skill, → Lỗi sai. Each record's colour is on its node, so the heads are plain column names with their
+ * counts. A search keeps the domains it finds whole, and elsewhere the question types whose chain it finds.
+ * A record's text opens in the detail pop-up, like a row of the other tables.
  */
 export default function MasterDataStructure({
   content,
@@ -24,7 +24,6 @@ export default function MasterDataStructure({
   selected: Selection | null
   onOpen: (selection: Selection) => void
 }) {
-  const [expanded, setExpanded] = useState(content.domains[0]?.code ?? null)
   const [query, setQuery] = useState('')
   const searching = normalizeSearchText(query) !== ''
 
@@ -100,9 +99,7 @@ export default function MasterDataStructure({
                     domain={domain}
                     patterns={patterns}
                     errors={errors}
-                    expanded={searching || expanded === domain.code}
                     selected={selected}
-                    onExpand={() => setExpanded(domain.code)}
                     onOpen={onOpen}
                   />
                 </li>
