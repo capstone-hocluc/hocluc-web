@@ -12,6 +12,8 @@ export interface QuizSettingsValues {
   title: string
   duration: string
   attempts: string
+  /** Empty: attempts get no pass or fail. */
+  passingPercentage: string
   showAnswers: boolean
 }
 
@@ -28,7 +30,7 @@ export default function QuizSettingsDialog({ open, onClose, quiz, values, onChan
   fieldErrors: Partial<Record<QuizFieldError, string>>
   nameDisabled: boolean
   rulesDisabled: boolean
-  /** Learners have sat the quiz: its time and attempts are fixed. */
+  /** Learners have sat the quiz: its time, attempts and pass mark are fixed. */
   locked: boolean
 }) {
   // Errors sit beside the label, not in it, so a field keeps its own name while it shows one.
@@ -51,7 +53,7 @@ export default function QuizSettingsDialog({ open, onClose, quiz, values, onChan
           </label>
           {fieldError('title')}
         </div>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-4 sm:grid-cols-3">
           <div className="flex flex-col gap-1.5">
             <label className="flex flex-col gap-1.5 text-sm font-medium text-text-primary">
               Thời gian (phút)
@@ -67,6 +69,14 @@ export default function QuizSettingsDialog({ open, onClose, quiz, values, onChan
                 aria-invalid={fieldErrors.attempts ? true : undefined} aria-describedby={describedBy('attempts')} onChange={(event) => onChange('attempts', event.target.value)} placeholder="Ví dụ: 3" />
             </label>
             {fieldError('attempts')}
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <label className="flex flex-col gap-1.5 text-sm font-medium text-text-primary">
+              Điểm đạt (%)
+              <input className={fieldControlClass} type="number" min="0" max="100" step="0.01" value={values.passingPercentage} disabled={rulesDisabled}
+                aria-invalid={fieldErrors.passing ? true : undefined} aria-describedby={describedBy('passing')} onChange={(event) => onChange('passingPercentage', event.target.value)} placeholder="Không xét đạt" />
+            </label>
+            {fieldError('passing')}
           </div>
         </div>
         <QuizAnswerReviewSetting enabled={values.showAnswers} onChange={(checked) => onChange('showAnswers', checked)} disabled={nameDisabled} />

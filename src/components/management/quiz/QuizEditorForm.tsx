@@ -302,7 +302,7 @@ export default function QuizEditorForm({
       aside={<>
         {courseQuiz ? (
           <QuizSettingsDialog open={settingsOpen} onClose={() => showSettings(false)} quiz={quiz}
-            values={{ title: settings.title, duration: settings.duration, attempts: settings.maxAttempts, showAnswers: settings.showAnswers }}
+            values={{ title: settings.title, duration: settings.duration, attempts: settings.maxAttempts, passingPercentage: settings.passingPercentage, showAnswers: settings.showAnswers }}
             onChange={(key, value) => updateSettings(key === 'attempts' ? 'maxAttempts' : key, value)}
             fieldErrors={fieldErrors} nameDisabled={busy || published || ambiguousQuestionSave}
             rulesDisabled={busy || published || settingsLocked || ambiguousQuestionSave} locked={settingsLocked} />
