@@ -95,6 +95,10 @@ export async function installQuizFixture(page: Page, role: UserRole, { authentic
       body: JSON.stringify({ success: status < 400, status, data, message }) })
     if (path === '/api/v1/auth/refresh') return answer(null, 401, 'No refresh cookie')
     if (path === '/api/v1/auth/logout') return answer(null)
+    // The teacher console stays locked until the required documents are in: the fixture teacher has them all.
+    if (path === '/api/v1/teacher/documents' && method === 'GET') {
+      return answer({ teacherId: 'fixture-teacher', types: [], documents: [], complete: true, missingTypes: [] })
+    }
     if (path === '/api/v1/free-exams') return answer(state.quizzes.filter(q => q.type === 'PLACEMENT' && q.status === 'PUBLISHED')
       .sort((a, b) => Date.parse(b.createdAt!) - Date.parse(a.createdAt!)).map(q => ({
         id: q.id, title: q.title, description: q.description, courseId: q.courseId, courseTitle: q.courseTitle,

@@ -1,4 +1,6 @@
 import type { FeaturedTeacher } from '../../services/teacherService'
+import Icon from './Icon'
+import LandingLink from './LandingLink'
 import TeacherCourseCover from './TeacherCourseCover'
 import TeacherCourseLink from './TeacherCourseLink'
 
@@ -46,6 +48,15 @@ export default function TeacherCoursesFlyout({ id, teacher, open, side }: Teache
         {teacher.courses.map((course) => (
           <TeacherCourseLink key={course.id} course={course} />
         ))}
+      </div>
+      <div className="relative z-1 border-t border-(--line) bg-(--paper) px-4.5 py-3">
+        <LandingLink
+          href={`/teachers/${encodeURIComponent(teacher.id)}`}
+          onClick={(event) => event.stopPropagation()}
+          className="text-link inline-flex items-center gap-1.5 text-sm font-semibold"
+        >
+          Xem hồ sơ <Icon name="arrow-right" />
+        </LandingLink>
       </div>
     </aside>
   )

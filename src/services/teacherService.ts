@@ -1,4 +1,5 @@
 import { request } from '../lib/api'
+import type { PublicTeacherProfile } from './teacherDocumentService'
 
 export interface FeaturedTeacherCourse {
   id: string
@@ -22,4 +23,8 @@ export interface FeaturedTeacher {
 
 export async function getFeaturedTeachers() {
   return request<FeaturedTeacher[]>('/api/v1/teachers/featured')
+}
+
+export async function getTeacherProfile(teacherId: string) {
+  return request<PublicTeacherProfile>(`/api/v1/teachers/${encodeURIComponent(teacherId)}`)
 }

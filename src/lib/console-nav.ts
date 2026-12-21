@@ -8,6 +8,7 @@ import {
   ClipboardCheck,
   ClipboardList,
   FileQuestion,
+  FileText,
   GraduationCap,
   Layers3,
   LayoutDashboard,
@@ -387,6 +388,14 @@ const CONSOLE_NAV: ConsoleNavItem[] = [
     group: 'system',
     permission: ['USER_MANAGE', 'USER_READ'],
     writePermission: 'USER_MANAGE',
+  },
+  {
+    page: 'teacher-documents',
+    label: 'Giấy tờ giáo viên',
+    icon: FileText,
+    group: 'system',
+    permission: ['USER_MANAGE', 'USER_READ'],
+    roles: ['ADMINISTRATOR', 'STAFF', 'MANAGER'],
   },
   {
     page: 'confidence-settings',

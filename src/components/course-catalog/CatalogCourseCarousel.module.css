@@ -9,7 +9,9 @@
 .actions button:hover:not(:disabled) { background: #edf5ff; border-color: #83bfff; }
 .actions button:disabled { opacity: .4; cursor: default; }
 .actions button:focus-visible, .track:focus-visible { outline: 2px solid #1e88ff; outline-offset: 3px; }
+/* Positioned so screen-reader-only text inside the cards is clipped by the scroll box instead of widening the page. */
 .track {
+  position: relative;
   display: grid; grid-auto-flow: column; grid-auto-columns: calc((100% - 32px) / 3);
   column-gap: 16px; overflow-x: auto; scroll-snap-type: x mandatory;
   scrollbar-width: none; padding-block: 5px 12px;

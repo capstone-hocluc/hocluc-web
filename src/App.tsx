@@ -6,6 +6,7 @@ import FreeExamsPage from './pages/FreeExamsPage'
 import LessonVideosMockPage from './pages/mock/LessonVideosMockPage'
 import AlertsMockPage from './pages/mock/AlertsMockPage'
 import CourseDetailPage from './pages/course/CourseDetailPage'
+import TeacherProfilePage from './pages/TeacherProfilePage'
 import CartPage from './pages/cart/CartPage'
 import CheckoutPage from './pages/checkout/CheckoutPage'
 import MyOrdersPage from './pages/orders/MyOrdersPage'
@@ -443,6 +444,14 @@ function App() {
     ? decodeURIComponent(courseRouteSegments[1] || '')
     : null
 
+  const teacherRouteSegments = currentPath.startsWith('/teachers/')
+    ? currentPath.split('/').filter(Boolean)
+    : []
+  const isPublicTeacherProfilePath = teacherRouteSegments.length === 2
+  const publicTeacherId = isPublicTeacherProfilePath
+    ? decodeURIComponent(teacherRouteSegments[1] || '')
+    : null
+
   // Segments for any '/orders/...' path: ['orders', orderId, 'payment'?]
   const orderRouteSegments = currentPath.startsWith('/orders/')
     ? currentPath.split('/').filter(Boolean)
@@ -560,6 +569,14 @@ function App() {
         }}
         onStartLearning={(id) => navigateTo(studentRoutes.courseStudy(id))}
         onGoToCart={() => navigateTo('/cart')}
+      />
+    )
+  if (publicTeacherId)
+    return (
+      <TeacherProfilePage
+        key={publicTeacherId}
+        teacherId={publicTeacherId}
+        onBackToHome={backToLanding}
       />
     )
   const purchase = (content) => <PurchaseGuard onNavigate={navigateTo}>{content}</PurchaseGuard>

@@ -12,6 +12,7 @@ import RoomControlsSkeleton from '../components/live-room/RoomControlsSkeleton'
 import RoomHeader from '../components/live-room/RoomHeader'
 import RoomSidePanel, { type RoomTab } from '../components/live-room/RoomSidePanel'
 import RoomSidePanelSkeleton from '../components/live-room/RoomSidePanelSkeleton'
+import RoomTeacherButton from '../components/live-room/RoomTeacherButton'
 import VideoSdkRoom from '../components/live-room/VideoSdkRoom'
 import '../components/live-room/zoom-overrides.css'
 import { useActiveSpeakers } from '../hooks/useActiveSpeakers'
@@ -168,6 +169,11 @@ export default function LiveRoomPage({ liveClassId, teacher = false, onLeave }: 
             time={time ? { start: room!.startTime, label: time } : null}
             live={meetingStatus === 'ready' ? { elapsed, people: participants.inClass.length } : null}
           >
+            <RoomTeacherButton
+              teacherId={room?.teacherId ?? null}
+              teacherName={room?.teacherName ?? null}
+              hidden={teacher}
+            />
             {(!client || controls.pending) && <Button size="sm" shape="pill" variant="danger" appearance="outline" onClick={() => void handleLeave()} disabled={ending}>Rời lớp</Button>}
           </RoomHeader>}
           {endError && <Notice tone="danger" className="mx-3 mt-3">{endError}</Notice>}
