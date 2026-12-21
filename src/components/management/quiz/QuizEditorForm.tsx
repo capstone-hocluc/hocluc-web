@@ -32,6 +32,7 @@ import QuizDocSheet, { type QuizSheetHandle } from './sheet/QuizDocSheet'
 import { addPartOnSheet, addPassageOnSheet, addQuestionOnSheet, showOnSheet } from './sheet/sheet-commands'
 import type { SaveState } from '../exam-doc/exam-doc-context'
 import { draftQuizToPaper } from './paper/quiz-to-paper'
+import { quizAssistantSheet, quizSheetForAssistant } from './quiz-assistant-draft'
 import type { SheetAccess, SheetEdit } from './paper/sheet-words'
 import { useQuizEditor } from './useQuizEditor'
 import { useQuizLabels } from './useQuizLabels'
@@ -41,14 +42,15 @@ import { useQuestionAreas } from './use-question-areas'
 const QuizAssistantDock = lazy(() => import('./QuizAssistantDock'))
 
 export default function QuizEditorForm({
-  initial, onCancel, onSaved, onReload, appendNotice, onAppendResult, refreshing, refreshError, onRetryRefresh,
+  initial, onCancel, onSaved, onReload, appendNotice, onAssistantNotice, refreshing, refreshError, onRetryRefresh,
 }: {
   initial: TeacherQuizEditor
   onCancel: () => void
   onSaved: (message: string) => void
   onReload: () => void
   appendNotice: string
-  onAppendResult: (message: string) => void
+  /** What the assistant could not do on the quiz (questions it could not add), shown above the sheet or in its panel. */
+  onAssistantNotice: (message: string) => void
   refreshing: boolean
   refreshError: string
   onRetryRefresh: () => void
@@ -69,7 +71,7 @@ export default function QuizEditorForm({
   const {
     quiz, courseQuiz, kind, updateKind, settings, sections, numbered, selectedId, focusQuestion, settingsOpen, showSettings,
     chatOpen, chatMounted, closeChat, closePanel, toggleChat, error, busy, setBusy, fieldErrors, ambiguousQuestionSave,
-    settingsLocked, published, canEditContent, canEditQuestions, hasUnsavedChanges, importBlockedReason, appendBlockedReason,
+    settingsLocked, published, canEditContent, canEditQuestions, hasUnsavedChanges, importBlockedReason,
     publishConfirmation, placementPublish, flushSheet, publishConfirmOpen, requestPublish, confirmPublish, cancelPublish,
     selectPaperItem, updateSettings, updateSection, updateQuestion, addSection, addQuestion, deleteQuestion,
     moveSection, removeSection, moveQuestion, reorderQuestion, shiftQuestion, save, adoptSaved, attachSheet,
@@ -83,6 +85,9 @@ export default function QuizEditorForm({
     attachSheet(handle ? handle.flush : null)
   }, [attachSheet])
   const sheetEditor = sheetHandle?.editor ?? null
+  // The sheet's scrolling area, and the place in it where the assistant's "Theo dõi AI đang viết" button stays in view.
+  const sheetScroller = useRef<HTMLDivElement>(null)
+  const [writingSlot, setWritingSlot] = useState<HTMLDivElement | null>(null)
   const settingsDocked = useMinWidth(courseQuiz ? 1024 : 1280) && (!courseQuiz || layout === 'workspace')
   const feedbackInDock = chatOpen && !settingsDocked && canEditContent
   const appendFeedback = (appendNotice || refreshError) && (
@@ -109,6 +114,11 @@ export default function QuizEditorForm({
     () => draftQuizToPaper(initial, sections, settings.title, Number(settings.duration) || null),
     [initial, sections, settings.title, settings.duration],
   )
+  // The assistant reads the quiz as its sheet prints it: every line, not only the questions.
+  const readSheet = () => sheetEditor && !sheetEditor.isDestroyed ? quizSheetForAssistant(sheetEditor.state.doc) : quizAssistantSheet(paper)
+  // Questions go into a draft that has no attempts yet; other unsaved settings do not stop them.
+  const landBlockedReason = published || settingsLocked ? 'Chỉ thêm câu vào bản nháp chưa có lượt làm.'
+    : ambiguousQuestionSave ? 'Tải lại bài để xác nhận kết quả lưu trước khi thêm câu.' : ''
   // An exam may go out as a placement test, which is analysed by subject: every exam question can carry one.
   const categories = usePageResource(() => courseQuiz ? Promise.resolve([] as Category[]) : getCategories(), [courseQuiz])
   const categoryOptions = (categories.data ?? []).filter((category) => category.active).map((category) => ({ id: category.id, label: category.name }))
@@ -317,14 +327,14 @@ export default function QuizEditorForm({
         {chatMounted && canEditContent && (
           <Suspense fallback={<QuizDockSkeleton open={chatOpen} docked={settingsDocked} onClose={closeChat} />}>
             <QuizAssistantDock quizId={serverQuizId} open={chatOpen} docked={settingsDocked} busy={busy}
-              blockedReason={appendBlockedReason} onClose={closeChat} onBusyChange={setBusy} onAppendResult={onAppendResult}
-              appendFeedback={feedbackInDock ? appendFeedback : null}
-              readPaper={() => paper} />
+              blockedReason={landBlockedReason} onClose={closeChat} onNotice={onAssistantNotice}
+              feedback={feedbackInDock ? appendFeedback : null} sheet={sheetHandle} scroller={sheetScroller}
+              writingSlot={writingSlot} readSheet={readSheet} />
           </Suspense>
         )}
       </>}
     >
-      <ScrollArea aria-label={courseQuiz ? 'Nội dung bài kiểm tra' : 'Nội dung đề'} className="min-h-0 flex-1">
+      <ScrollArea ref={sheetScroller} aria-label={courseQuiz ? 'Nội dung bài kiểm tra' : 'Nội dung đề'} className="min-h-0 flex-1">
         {freeSheet ? (
           <QuizDocSheet quizId={serverQuizId} saved={initial} label={courseQuiz ? 'Trang giấy bài kiểm tra' : 'Trang giấy đề thi'}
             chrome={sheetChrome} status={<QuizLabelStatus run={labelRun} />} onSaved={adoptSavedSheet} onReady={onSheetReady}
@@ -342,6 +352,7 @@ export default function QuizEditorForm({
             menubar={<QuizMenubar save={saveCommand} publish={publishCommand} settings={settingsCommand} labelling={labelling}
               importFile={importFile} back={back} chat={chat} />} />
         )}
+        <div ref={setWritingSlot} className="pointer-events-none sticky bottom-0 z-20 pb-5 empty:hidden" />
       </ScrollArea>
 
       <SheetOverlay isOpen={railOpen} onOpenChange={setRailOpen}>

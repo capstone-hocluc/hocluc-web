@@ -193,7 +193,7 @@ export function useQuizEditor(initial: TeacherQuizEditor, onSaved: (message: str
       const currentUnassigned = remaining.find((item) => item.unassigned)
       const questions = [...(currentUnassigned?.questions ?? []), ...section.questions]
       const withoutUnassigned = remaining.filter((item) => !item.unassigned)
-      return [...withoutUnassigned, createUnassignedSection(questions)]
+      return [...withoutUnassigned, createUnassignedSection(questions, withoutUnassigned.length === 0)]
     })
   }
 
@@ -384,7 +384,7 @@ export function useQuizEditor(initial: TeacherQuizEditor, onSaved: (message: str
   return {
     quiz, courseQuiz, kind, updateKind, settings, sections, numbered, selectedId, setSelectedId, focusQuestion, settingsOpen, showSettings,
     chatOpen, chatMounted, closeChat, closePanel, toggleChat, error, busy, setBusy, fieldErrors, ambiguousQuestionSave,
-    settingsLocked, published, canEditContent, canEditQuestions, hasUnsavedChanges, importBlockedReason, appendBlockedReason,
+    settingsLocked, published, canEditContent, canEditQuestions, hasUnsavedChanges, importBlockedReason,
     publishConfirmation, placementPublish, flushSheet, publishConfirmOpen, requestPublish, confirmPublish, cancelPublish,
     selectPaperItem, updateSettings, updateSection, updateQuestion, addSection, addQuestion, deleteQuestion,
     moveSection, removeSection, moveQuestion, reorderQuestion, shiftQuestion, save, adoptSaved, attachSheet,

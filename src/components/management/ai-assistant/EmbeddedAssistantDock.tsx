@@ -7,6 +7,8 @@ import { SheetContent, SheetOverlay, SheetTitle } from '../../tailgrids/core/she
 import ChatPanel from './ChatPanel'
 import { AssistantChatProvider } from './chat/AssistantChatProvider'
 import { ChatActionsProvider } from './chat/ChatActionsProvider'
+import type { ChatActions } from './chat/chat-actions'
+import type { Suggestion } from './StarterSuggestions'
 
 interface Props {
   /** The assistant of the screen this dock sits in (`useAiAssistant` with an embedded scope). */
@@ -17,10 +19,16 @@ interface Props {
   /** The screen is saving or loading: nothing is sent meanwhile. */
   busy: boolean
   greeting: string
+  /** Starters of the screen, in place of the composer's; a quiz names no subject, the quiz carries it. */
+  starters?: Suggestion[]
+  /** The composer's example request, in place of the composer's. */
+  placeholder?: string
   /** What the screen does with the questions the assistant wrote, under the chat. */
   footer?: ReactNode
   /** Said in the dialog that asks before a new set of questions is composed. */
   confirmDescription: string
+  /** The files of the exam and its answer key, where the screen has a sheet they come from. */
+  actions?: Pick<ChatActions, 'onDownload' | 'onAnswerKey'>
   /** The docked panel's own box: its width and edges. */
   dockedClassName: string
   onClose: () => void
@@ -34,7 +42,7 @@ interface Props {
  * the assistant writes is the screen's own (`footer`).
  */
 export default function EmbeddedAssistantDock({
-  chat, open, docked, busy, greeting, footer, confirmDescription, dockedClassName, onClose, onSelectConversation,
+  chat, open, docked, busy, greeting, starters, placeholder, footer, confirmDescription, actions, dockedClassName, onClose, onSelectConversation,
 }: Props) {
   const runtimeRef = useRef<AssistantRuntime | null>(null)
   const [historyOpen, setHistoryOpen] = useState(false)
@@ -77,7 +85,7 @@ export default function EmbeddedAssistantDock({
   const canConfirm = request?.action === 'compose' || request?.action === 'mock'
   const panel = (
     <ChatPanel messages={chat.messages} mode="compose" pending={chat.running} loading={loading}
-      greeting={greeting} notice={chat.notice} onDismissNotice={() => chat.setNotice(null)}
+      greeting={greeting} starters={starters} placeholder={placeholder} notice={chat.notice} onDismissNotice={() => chat.setNotice(null)}
       settings={chat.settings} onSettingsChange={(patch) => chat.setSettings((previous) => ({ ...previous, ...patch }))}
       papers={chat.papers} papersLoading={chat.papersLoading} papersError={chat.papersError} onReloadPapers={chat.reloadPapers}
       onStartNew={startNew} onStop={chat.cancel} onClose={onClose}
@@ -100,6 +108,7 @@ export default function EmbeddedAssistantDock({
       }}
       onShowBranch={chat.showBranch} onEdit={(text, after) => chat.send(text, { mode: 'compose', after })}>
       <ChatActionsProvider value={{
+        ...actions,
         onRetry: (id) => void chat.retry(id).then(giveBack),
         onChooseSubject: (id, subject) => void chat.chooseSubject(id, subject).then(giveBack),
         onAnswerReadingPermission: busy ? undefined : (id, allow) => void chat.answerReadingPermission(id, allow),

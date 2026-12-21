@@ -17,6 +17,16 @@ export interface QuizSheetHandle {
   /** Saves what is not saved yet; resolves to the quiz as saved, or null when it could not be. */
   flush: () => Promise<TeacherQuizEditor | null>
   editor: Editor | null
+  /** Keeps saves back while the quiz gets questions the sheet does not show yet; `release` ends it and saves. */
+  hold: () => void
+  release: () => void
+  /** The quiz as the server holds it now: questions it has that the sheet lacks are written onto the sheet. */
+  adopt: (quiz: TeacherQuizEditor) => void
+  /** Writes the answer key again, with the solutions or the answer table alone. */
+  writeKey: (guide: boolean) => void
+  removeKey: (part: 'guide' | 'all') => void
+  /** The solution of a question rewritten on the sheet (by its tag), saved with it. */
+  explain: (ref: string, explanation: string) => void
 }
 
 /**
@@ -53,7 +63,7 @@ export default function QuizDocSheet({ quizId, saved, label, chrome, menubar, st
     markAnswers: true,
     label,
   })
-  const { attach, flush, state } = sheet
+  const { attach, flush, state, hold, release, adopt, writeKey, removeKey, explain } = sheet
   useEffect(() => {
     onStateChange?.(state)
   }, [onStateChange, state])
@@ -61,9 +71,9 @@ export default function QuizDocSheet({ quizId, saved, label, chrome, menubar, st
     attach(editor)
   }, [attach, editor])
   useEffect(() => {
-    onReady?.({ flush, editor })
+    onReady?.({ flush, editor, hold, release, adopt, writeKey, removeKey, explain })
     return () => onReady?.(null)
-  }, [onReady, flush, editor])
+  }, [onReady, flush, editor, hold, release, adopt, writeKey, removeKey, explain])
 
   const context = useMemo<ExamDocContextValue>(() => ({
     editor,

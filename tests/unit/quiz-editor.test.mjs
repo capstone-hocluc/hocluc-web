@@ -11,7 +11,7 @@ let settings
 before(async () => {
   const values = new Map()
   globalThis.localStorage = { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value), removeItem: key => values.delete(key) }
-  globalThis.window = new EventTarget()
+  globalThis.window = Object.assign(new EventTarget(), { location: new URL('http://localhost/') })
   vite = await createServer({ configFile: false, optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true, watch: null, ws: false } })
   api = await vite.ssrLoadModule('/src/lib/api.ts')
   draft = await vite.ssrLoadModule('/src/components/management/quiz/quiz-editor-draft.ts')

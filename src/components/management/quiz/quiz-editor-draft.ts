@@ -35,10 +35,11 @@ export function createDraftSection(title = ''): DraftSection {
   }
 }
 
-export function createUnassignedSection(questions: DraftQuestion[]): DraftSection {
+/** The questions outside any part; `alone`: the quiz has no part, so they are simply its questions. */
+export function createUnassignedSection(questions: DraftQuestion[], alone = false): DraftSection {
   return {
     clientId: 'unassigned-questions',
-    title: 'Câu hỏi chưa xếp phần',
+    title: alone ? 'Câu hỏi' : 'Câu hỏi chưa xếp phần',
     parentTitle: null,
     childTitle: null,
     categoryId: null,
@@ -96,7 +97,7 @@ function fromServerEditor(editor: TeacherQuizEditor): DraftSection[] {
   const unassigned = questions
     .filter((question) => !question.sectionId || !sectionIds.has(question.sectionId))
     .map((question) => fromServerQuestion(question, courseQuiz))
-  if (unassigned.length > 0) sections.push(createUnassignedSection(unassigned))
+  if (unassigned.length > 0) sections.push(createUnassignedSection(unassigned, sections.length === 0))
   return sections
 }
 
@@ -242,5 +243,5 @@ export function sameLayout(a: TeacherQuizSectionSpec[], b: TeacherQuizSectionSpe
 export function quizEditorSections(editor: TeacherQuizEditor) {
   if (editor.sections.length || editor.questions.length) return fromServerEditor(editor)
   if (!isCourseQuizType(editor.quiz.type)) return [createDraftSection('Phần 1')]
-  return [createUnassignedSection(isExamLocked(editor.quiz) || editor.quiz.status !== 'DRAFT' ? [] : [createDraftQuestion()])]
+  return [createUnassignedSection(isExamLocked(editor.quiz) || editor.quiz.status !== 'DRAFT' ? [] : [createDraftQuestion()], true)]
 }
