@@ -1,5 +1,4 @@
 import { useCallback, useMemo, useState, type ReactNode } from 'react'
-import { cn } from '../../../lib/cn'
 import Button from '../../console/button'
 import Panel from '../../console/panel'
 import Notice from '../../console/notice'
@@ -12,7 +11,7 @@ import {
   ConsoleTabsList,
   ConsoleTabsTrigger,
 } from '../../console/tabs'
-import { ArrowLeft, Pencil, Send } from '../../console/icons'
+import { ArrowLeft, Pencil } from '../../console/icons'
 import ScheduleResourceState from '../../console/schedule/schedule-resource-state'
 import { useScheduleResource } from '../../../hooks/useScheduleResource'
 import { useCurrentUser } from '../../../hooks/useCurrentUser'
@@ -21,7 +20,6 @@ import { formatDuration } from '../../../lib/courseFormat'
 import {
   getAdminCourse,
   mutateCourse,
-  rejectCourseReview,
   type CourseAdmin,
 } from '../../../services/courseAdminService'
 import { getContentSections } from '../../../services/contentSectionService'
@@ -36,7 +34,6 @@ import CourseContentPanel from './course-content-panel'
 import CourseOutcomesPanel from './course-outcomes-panel'
 import ContentSectionsPanel from './content-sections-panel'
 import CourseCover from './course-cover'
-import CourseRejectDialog from './course-reject-dialog'
 import CourseStepper from './course-stepper'
 import { courseSteps, firstBlocker, type CourseStep, type CourseStepTab } from './course-steps'
 import { useCourseLessonReadiness } from './use-course-lesson-readiness'
@@ -44,69 +41,30 @@ import {
   COURSE_STATUS_LABELS,
   COURSE_STATUS_TONES,
   courseKindName,
-  REVIEW_STATE_LABELS,
-  REVIEW_STATE_TONES,
   type CourseMutation,
 } from './course-labels'
 import { crudError, unknownMutation } from './crud-errors'
-import { ACTION_COPY, runReviewAction, type ReviewAction } from './course-review-actions'
+import { ACTION_COPY, runSaleAction, type SaleAction } from './course-sale-actions'
 import { examSessionLabel, formatExamDate } from './exam-year-labels'
 
-const dateTime = (value: string | null) =>
-  value
-    ? new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short', timeStyle: 'short' }).format(
-        new Date(value)
-      )
-    : ''
-
+// One line under the steps: what to do next; on a course on sale, why it is not changed here.
 function courseStatusLine(
   course: CourseAdmin,
-  { waiting, readOnly, hint }: { waiting: boolean; readOnly: boolean; hint?: CourseStep }
-): { tone: 'info' | 'warning' | 'neutral'; body: ReactNode } | null {
+  { canSell, readOnly, hint }: { canSell: boolean; readOnly: boolean; hint?: CourseStep }
+): ReactNode {
   if (course.status === 'PUBLISHED') {
-    return readOnly
+    // Whoever may sell changes a course on sale as it is; anyone else takes it off sale first.
+    return readOnly || canSell
       ? null
-      : {
-          tone: 'neutral',
-          body: 'Khóa đang bán. Muốn sửa thông tin khóa, hãy lưu trữ khóa trước rồi gửi duyệt lại.',
-        }
+      : 'Khóa đang bán. Muốn sửa thông tin khóa, hãy lưu trữ khóa trước rồi nhờ quản lý hoặc trưởng bộ môn bán lại.'
   }
-  if (waiting) {
-    return {
-      tone: 'info',
-      body: `Chờ duyệt${course.reviewRequestedByName ? ` — gửi bởi ${course.reviewRequestedByName}` : ''}${
-        course.reviewRequestedAt ? ` lúc ${dateTime(course.reviewRequestedAt)}` : ''
-      }.`,
-    }
-  }
-  if (course.reviewState === 'REJECTED') {
-    return {
-      tone: 'warning',
-      body: (
-        <div className="flex flex-col gap-1">
-          <strong>
-            Khóa bị trả lại
-            {course.reviewedByName ? ` bởi ${course.reviewedByName}` : ''}
-            {course.reviewedAt ? ` lúc ${dateTime(course.reviewedAt)}` : ''}
-          </strong>
-          {course.reviewNote && <span className="whitespace-pre-line">{course.reviewNote}</span>}
-          <span>Sửa theo góp ý rồi gửi duyệt lại.</span>
-        </div>
-      ),
-    }
-  }
-  if (hint?.note) {
-    return {
-      tone: 'neutral',
-      body: (
-        <>
-          <strong className="font-medium text-text-primary">Tiếp theo: {hint.title}.</strong>{' '}
-          {hint.note}
-        </>
-      ),
-    }
-  }
-  return null
+  if (!hint?.note) return null
+  return (
+    <>
+      <strong className="font-medium text-text-primary">Tiếp theo: {hint.title}.</strong>{' '}
+      {hint.note}
+    </>
+  )
 }
 
 export default function CourseDetailScreen({
@@ -143,8 +101,7 @@ export default function CourseDetailScreen({
   const [error, setError] = useState('')
   const [notice, setNotice] = useState(initialNotice)
   const [removing, setRemoving] = useState<{ resource: string; label: string } | null>(null)
-  const [action, setAction] = useState<ReviewAction | null>(null)
-  const [rejecting, setRejecting] = useState(false)
+  const [action, setAction] = useState<SaleAction | null>(null)
 
   const course = resource.data
   const reloadContent = useCallback(() => sectionsResource.reload(), [sectionsResource])
@@ -153,26 +110,26 @@ export default function CourseDetailScreen({
     reloadContent()
     resource.reload()
   }
-  // Backend field when present (it knows per-subject reviewers); otherwise the roles that always review.
-  const canReview =
-    course?.canReview ?? (profile?.role === 'ADMINISTRATOR' || profile?.role === 'MANAGER')
+  // Backend field when present (it knows each subject's leaders); otherwise the roles that always sell.
+  const canSell =
+    course?.canSell ?? (profile?.role === 'ADMINISTRATOR' || profile?.role === 'MANAGER')
   const hasRoadmapCourses = course?.courseType === 'MAIN' && course.sections.length > 0
   const hasLessons = useCourseLessonReadiness(
-    course && course.status !== 'PUBLISHED' && (!readOnly || canReview) && !hasRoadmapCourses
+    course && course.status !== 'PUBLISHED' && (!readOnly || canSell) && !hasRoadmapCourses
       ? chapters
       : null
   )
 
   const steps = useMemo(
-    () => (course ? courseSteps(course, hasLessons, canReview) : []),
-    [course, hasLessons, canReview]
+    () => (course ? courseSteps(course, hasLessons, canSell) : []),
+    [course, hasLessons, canSell]
   )
   const blocker = firstBlocker(steps)
 
   // A save answers with the whole course, so the page shows it at once instead of loading it again.
-  // The answer leaves out canReview, which only the reader's own copy carries and no save here changes.
+  // The answer leaves out canSell, which only the reader's own copy carries and no save here changes.
   const showSaved = (saved: CourseAdmin) =>
-    resource.replace({ ...saved, canReview: saved.canReview ?? resource.data?.canReview })
+    resource.replace({ ...saved, canSell: saved.canSell ?? resource.data?.canSell })
 
   // Runs one request, then shows what it answered or loads the course again. A stale copy (409) or an
   // unknown outcome reloads so the next click is on fresh data. No success line when `success` is empty.
@@ -213,78 +170,37 @@ export default function CourseDetailScreen({
     setRemoving({ resource: target, label })
   }
 
-  // Content edits move the course's version, so a review step always starts from the latest copy.
-  async function confirmAction(current: ReviewAction) {
-    if (await run(() => runReviewAction(current, id), ACTION_COPY[current].done)) setAction(null)
+  // Content edits move the course's version, so selling or archiving always starts from the latest copy.
+  async function confirmAction(current: SaleAction) {
+    if (await run(() => runSaleAction(current, id), ACTION_COPY[current].done)) setAction(null)
   }
 
-  const canAct = !readOnly || canReview
+  const canAct = !readOnly || canSell
   const goTo = (target: CourseStepTab) => setTab(target)
   const isMain = course?.courseType === 'MAIN'
-  const waiting = course?.reviewState === 'PENDING'
 
-  const hint = canAct && !waiting ? steps.find((step) => step.state === 'current') : undefined
-  // One line under the steps: what is happening now, or what to do next.
-  const statusLine = course
-    ? courseStatusLine(course, { waiting: !!waiting, readOnly, hint })
-    : null
+  const hint = canAct ? steps.find((step) => step.state === 'current') : undefined
+  const statusLine = course ? courseStatusLine(course, { canSell, readOnly, hint }) : null
 
   function primaryActions(current: CourseAdmin) {
     if (!canAct) return null
-    // Reviewers act on review state even where the console is view-only for course content.
+    // Whoever may sell acts here even where the console is view-only for course content.
     if (current.status === 'PUBLISHED') {
       return (
-        <>
-          <Button appearance="outline" disabled={busy} onClick={() => setAction('archive')}>
-            Lưu trữ
-          </Button>
-        </>
+        <Button appearance="outline" disabled={busy} onClick={() => setAction('archive')}>
+          Lưu trữ
+        </Button>
       )
     }
-    // Staff waiting on a review has nothing to do; the status chip says so.
-    if (waiting && !canReview) return null
-    if (waiting) {
-      return (
-        <>
-          <Button
-            appearance="outline"
-            variant="danger"
-            disabled={busy}
-            onClick={() => setRejecting(true)}
-          >
-            Trả lại
-          </Button>
-          <Button
-            disabled={busy || !!blocker}
-            aria-describedby="course-action-reason"
-            onClick={() => setAction('approve')}
-          >
-            Duyệt và bán
-          </Button>
-        </>
-      )
-    }
+    if (!canSell) return null
     return (
-      <>
-        {canReview ? (
-          <Button
-            disabled={busy || !!blocker}
-            aria-describedby="course-action-reason"
-            onClick={() => setAction('sell')}
-          >
-            Bán khóa
-          </Button>
-        ) : (
-          <Button
-            disabled={busy || !!blocker}
-            aria-describedby="course-action-reason"
-            onClick={() => setAction('submit')}
-          >
-            <Send size={16} />
-            Gửi duyệt
-          </Button>
-        )}
-      </>
+      <Button
+        disabled={busy || !!blocker}
+        aria-describedby="course-action-reason"
+        onClick={() => setAction('sell')}
+      >
+        Bán khóa
+      </Button>
     )
   }
 
@@ -301,7 +217,7 @@ export default function CourseDetailScreen({
           <span role="status">{notice}</span>
         </Notice>
       )}
-      {error && !action && !rejecting && !removing && (
+      {error && !action && !removing && (
         <Notice tone="danger">
           <span role="alert">{error}</span>
         </Notice>
@@ -333,15 +249,9 @@ export default function CourseDetailScreen({
                       : 'Miễn phí',
                   ].join(' · ')}
                   chips={
-                    course.status !== 'PUBLISHED' && course.reviewState !== 'NONE' ? (
-                      <Status tone={REVIEW_STATE_TONES[course.reviewState]}>
-                        {REVIEW_STATE_LABELS[course.reviewState]}
-                      </Status>
-                    ) : (
-                      <Status tone={COURSE_STATUS_TONES[course.status]}>
-                        {COURSE_STATUS_LABELS[course.status]}
-                      </Status>
-                    )
+                    <Status tone={COURSE_STATUS_TONES[course.status]}>
+                      {COURSE_STATUS_LABELS[course.status]}
+                    </Status>
                   }
                   actions={
                     <>
@@ -365,21 +275,14 @@ export default function CourseDetailScreen({
               {course.status !== 'PUBLISHED' && statusLine && (
                 <div
                   id={hint ? 'course-action-reason' : undefined}
-                  className={cn(
-                    '-mx-5 -mb-5 mt-4 border-t px-5 py-3 text-sm',
-                    statusLine.tone === 'warning'
-                      ? 'border-transparent bg-badge-warning-background text-badge-warning-text'
-                      : statusLine.tone === 'info'
-                        ? 'border-transparent bg-badge-blue-background text-badge-blue-text'
-                        : 'border-card-border bg-background-gray-secondary/50 text-text-secondary'
-                  )}
+                  className="-mx-5 -mb-5 mt-4 border-t border-card-border bg-background-gray-secondary/50 px-5 py-3 text-sm text-text-secondary"
                 >
-                  {statusLine.body}
+                  {statusLine}
                 </div>
               )}
             </Panel>
             {course.status === 'PUBLISHED' && statusLine && (
-              <Notice tone="info">{statusLine.body}</Notice>
+              <Notice tone="info">{statusLine}</Notice>
             )}
 
             <ConsoleTabs value={tab} onValueChange={(value) => setTab(value as typeof tab)}>
@@ -550,23 +453,6 @@ export default function CourseDetailScreen({
           busy={busy}
           onCancel={() => setAction(null)}
           onConfirm={() => void confirmAction(action)}
-        />
-      )}
-      {rejecting && course && (
-        <CourseRejectDialog
-          courseTitle={course.title}
-          busy={busy}
-          error={error}
-          onCancel={() => setRejecting(false)}
-          onSubmit={async (note) => {
-            if (
-              await run(
-                async () => rejectCourseReview(await getAdminCourse(id), note),
-                'Đã trả lại khóa kèm lý do.'
-              )
-            )
-              setRejecting(false)
-          }}
         />
       )}
       {removing && (

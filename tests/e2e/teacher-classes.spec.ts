@@ -130,7 +130,7 @@ test('teachers browse their class table, see the outline counts, and page throug
   const single = page.getByRole('row', { name: new RegExp(singleTitle) })
   await expect(single.getByRole('cell', { name: '21', exact: true })).toBeVisible()
   await expect(single).toContainText('Khóa lẻ')
-  await expect(single).toContainText('Đã xuất bản')
+  await expect(single).toContainText('Đang bán')
   await expect(single).toContainText('Giáo viên chính')
   await expect(single.locator('img')).toHaveAttribute('src', cover)
   await expect.poll(() => single.locator('img').evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0)

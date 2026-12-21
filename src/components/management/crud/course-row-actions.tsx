@@ -1,13 +1,5 @@
 import Button from '../../console/button'
-import {
-  ArrowLeft,
-  BookOpen,
-  MoreHorizontal,
-  PackageOpen,
-  Pencil,
-  Send,
-  Trash2,
-} from '../../console/icons'
+import { BookOpen, MoreHorizontal, PackageOpen, Pencil, Trash2 } from '../../console/icons'
 import { RowActions } from '../../console/icon-action'
 import {
   DropdownMenu,
@@ -17,53 +9,41 @@ import {
   DropdownMenuTrigger,
 } from '../../tailgrids/core/dropdown'
 import type { CourseAdmin } from '../../../services/courseAdminService'
-import type { ReviewAction } from './course-review-actions'
+import type { SaleAction } from './course-sale-actions'
 
 export interface CourseRowHandlers {
   onContent: (course: CourseAdmin) => void
   onEdit: (course: CourseAdmin) => void
-  onReview: (course: CourseAdmin, action: ReviewAction) => void
-  onReject: (course: CourseAdmin) => void
+  onSale: (course: CourseAdmin, action: SaleAction) => void
   onDelete: (course: CourseAdmin) => void
-}
-
-// The one step a person can take on this course right now: send it, approve it, or put it on sale.
-function nextStep(course: CourseAdmin, canReview: boolean, readOnly: boolean) {
-  if (course.status === 'PUBLISHED') return null
-  if (course.reviewState === 'PENDING') {
-    return canReview ? { action: 'approve' as const, label: 'Duyệt và bán' } : null
-  }
-  if (canReview) return { action: 'sell' as const, label: 'Bán khóa' }
-  return readOnly ? null : { action: 'submit' as const, label: 'Gửi duyệt' }
 }
 
 const itemClass = 'cursor-pointer px-3 py-2'
 
-// Row actions of the course list: the next review step beside a "more" menu for everything else.
+// Row actions of the course list: "Bán khóa" for whoever may sell a course not on sale, beside a "more"
+// menu for everything else.
 export default function CourseRowActions({
   course,
-  canReview,
+  canSell,
   readOnly,
   busy,
   handlers,
 }: {
   course: CourseAdmin
-  canReview: boolean
+  canSell: boolean
   readOnly: boolean
   busy: boolean
   handlers: CourseRowHandlers
 }) {
-  const step = nextStep(course, canReview, readOnly)
-  const rejectable = canReview && course.reviewState === 'PENDING'
-  const archivable = course.status === 'PUBLISHED' && (!readOnly || canReview)
+  const sellable = canSell && course.status !== 'PUBLISHED'
+  const archivable = course.status === 'PUBLISHED' && (!readOnly || canSell)
   const deletable = !readOnly && course.status === 'DRAFT'
-  const hasMenu = !readOnly || rejectable || archivable
+  const hasMenu = !readOnly || archivable
   return (
     <RowActions>
-      {step && (
-        <Button size="sm" disabled={busy} onClick={() => handlers.onReview(course, step.action)}>
-          {step.action === 'submit' && <Send size={14} />}
-          {step.label}
+      {sellable && (
+        <Button size="sm" disabled={busy} onClick={() => handlers.onSale(course, 'sell')}>
+          Bán khóa
         </Button>
       )}
       {hasMenu && (
@@ -88,16 +68,10 @@ export default function CourseRowActions({
                 Sửa thông tin
               </DropdownMenuItem>
             )}
-            {rejectable && (
-              <DropdownMenuItem className={itemClass} onAction={() => handlers.onReject(course)}>
-                <ArrowLeft size={16} />
-                Trả lại
-              </DropdownMenuItem>
-            )}
             {archivable && (
               <DropdownMenuItem
                 className={itemClass}
-                onAction={() => handlers.onReview(course, 'archive')}
+                onAction={() => handlers.onSale(course, 'archive')}
               >
                 <PackageOpen size={16} />
                 Lưu trữ

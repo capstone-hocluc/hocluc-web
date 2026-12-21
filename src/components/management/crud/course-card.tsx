@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import Status from '../../console/status'
 import type { CourseAdmin } from '../../../services/courseAdminService'
 import CourseCover from './course-cover'
-import { courseDisplayStatus, courseKindName } from './course-labels'
+import { COURSE_STATUS_LABELS, COURSE_STATUS_TONES, courseKindName } from './course-labels'
 import { formatExamDate } from './exam-year-labels'
 
 const vnd = new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND', maximumFractionDigits: 0 })
@@ -21,7 +21,6 @@ interface Props {
 
 // One course in the console list. The whole card opens the course; the actions in its footer do not.
 export default function CourseCard({ course, showSubject, onOpen, actions }: Props) {
-  const status = courseDisplayStatus(course)
   const dates =
     course.startDate && course.endDate
       ? `${formatExamDate(course.startDate)} – ${formatExamDate(course.endDate)}`
@@ -46,7 +45,7 @@ export default function CourseCard({ course, showSubject, onOpen, actions }: Pro
               </>
             )}
           </p>
-          <Status tone={status.tone}>{status.label}</Status>
+          <Status tone={COURSE_STATUS_TONES[course.status]}>{COURSE_STATUS_LABELS[course.status]}</Status>
         </div>
         <h3 className="m-0 text-base leading-6 font-semibold text-text-primary">
           <button

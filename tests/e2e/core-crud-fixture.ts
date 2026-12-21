@@ -66,12 +66,6 @@ const course = (id: string, title: string, courseType: 'MAIN' | 'SECTION'): Cour
   examSessionDate: null,
   publishedAt: null,
   updatedAt: STAMP,
-  reviewState: 'NONE',
-  reviewNote: null,
-  reviewRequestedByName: null,
-  reviewRequestedAt: null,
-  reviewedByName: null,
-  reviewedAt: null,
   phases: [],
   sections: [],
   instructors: [],
@@ -502,8 +496,6 @@ export async function installCrudFixture(
         }
       }
       if (parts[1] === 'status') return answer(null, 400, 'Course is not ready for publication.')
-      if (parts[1] === 'review' && method === 'POST')
-        return answer(null, 400, 'Course is not ready for publication.')
       if (parts[1] === 'phases' && parts[2] === 'order') {
         current.phases = (body.ids as string[]).map((id, index) => ({
           ...current.phases.find((p) => p.id === id)!,
