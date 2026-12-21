@@ -537,6 +537,10 @@ export async function installCrudFixture(
     }
     const nextId = (prefix: string) =>
       `${prefix}-0000-0000-0000-${String(++state.sequence).padStart(12, '0')}`
+    // A teacher account's detail dialog lists the documents that teacher handed in: none here.
+    if (method === 'GET' && path.startsWith('/api/v1/admin/teacher-documents/teachers/')) {
+      return answer({ teacherId: path.split('/').pop(), types: [], documents: [], complete: true, missingTypes: [] })
+    }
     if (path.startsWith('/api/v1/admin/users/') && path.endsWith('/scopes')) {
       if (method === 'GET') return answer({ scopes: [] })
       return answer({ scopes: (body.scopes as unknown[]) ?? [] })
