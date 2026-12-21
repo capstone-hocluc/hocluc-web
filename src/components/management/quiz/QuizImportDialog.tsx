@@ -141,16 +141,16 @@ function ImportDialog({ quizId, file, onFileChange, onExit, onBusyChange, before
               <ol className="list-decimal space-y-2 pl-5">
                 <li>Bắt đầu mỗi câu bằng <code>Câu 1.</code>, <code>Câu 2.</code>… Mỗi lựa chọn <code>A.</code>, <code>B.</code>, <code>C.</code>… nằm trên một dòng riêng.</li>
                 <li>Ghi đáp án ở dòng <code>Đáp án: B</code>. Có thể thêm dòng <code>Giải thích:</code> ngay bên dưới.</li>
-                <li>Dùng văn bản thường trong Word; lưu TXT/Markdown bằng UTF-8. Giữ tiền tố và cách xuống dòng như mẫu.</li>
+                <li>Dùng văn bản thường trong Word. Lưu TXT/Markdown bằng UTF-8. Giữ tiền tố và cách xuống dòng như mẫu.</li>
               </ol>
-              <p className="text-xs">Mỗi câu chỉ chọn một đáp án đúng. Câu nhiều đáp án do BE nhập vào sẽ chỉ xem trong editor; import chưa hỗ trợ các dạng câu hỏi khác.</p>
+              <p className="text-xs">Mỗi câu chỉ chọn một đáp án đúng. Câu nhiều đáp án do BE nhập vào sẽ chỉ xem trong editor. Import chưa hỗ trợ các dạng câu hỏi khác.</p>
               <div>
                 <p className="mb-2 font-medium text-text-primary">Mẫu cấu trúc câu hỏi</p>
                 <pre className="overflow-x-auto whitespace-pre-wrap rounded-lg bg-background-gray-secondary p-3 text-xs leading-6">{sample}</pre>
               </div>
               <div>
                 <p className="mb-2 font-medium text-text-primary">Tải file mẫu</p>
-                <p className="mb-3 text-xs">Ba định dạng cùng một mẫu điền trống. Thay nội dung trong ngoặc vuông; dòng đáp án chỉ ghi ký tự lựa chọn đúng. Sao chép khối câu hỏi và tăng số thứ tự để thêm câu.</p>
+                <p className="mb-3 text-xs">Ba định dạng cùng một mẫu điền trống. Thay nội dung trong ngoặc vuông. Dòng đáp án chỉ ghi ký tự lựa chọn đúng. Sao chép khối câu hỏi và tăng số thứ tự để thêm câu.</p>
                 <div className="flex flex-wrap gap-2">
                   {sampleFiles.map(({ format, extension }) => (
                     <Button key={extension} asChild appearance="outline" size="sm" className="min-h-10">

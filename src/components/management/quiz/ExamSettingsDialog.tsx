@@ -73,7 +73,7 @@ export default function ExamSettingsDialog({
         {mockExam && (
           <ExamFreeForAllField checked={settings.freeForAll} onChange={(checked) => onChange('freeForAll', checked)} disabled={rulesDisabled} />
         )}
-        {locked && <Notice tone="warning">Đề đã có lượt thi. Các quy định và câu hỏi được khóa; bạn vẫn có thể đổi tên đề.</Notice>}
+        {locked && <Notice tone="warning">Đề đã có lượt thi. Các quy định và câu hỏi được khóa. Bạn vẫn có thể đổi tên đề.</Notice>}
         {published && <Notice tone="info">Đề đã xuất bản hoặc lưu trữ được mở chỉ xem. Hãy tạo bản nháp để chỉnh sửa nhằm giữ nguyên đề gốc.</Notice>}
       </div>
     </ConsoleDialog>

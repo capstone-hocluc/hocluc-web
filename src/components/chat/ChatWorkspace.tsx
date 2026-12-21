@@ -227,7 +227,7 @@ export default function ChatWorkspace({
         <Notice tone="info">
           {chat.socketState === 'connecting'
             ? 'Đang kết nối chat…'
-            : 'Chat đang ngoại tuyến. Tin nhắn đã lưu vẫn tải được; nhấn tải lại để cập nhật.'}
+            : 'Chat đang ngoại tuyến. Tin nhắn đã lưu vẫn tải được. Nhấn tải lại để cập nhật.'}
         </Notice>
       )}
       <div
@@ -329,6 +329,9 @@ export default function ChatWorkspace({
         <ChatNewRequestDialog
           price={chat.capabilities?.questionPrice}
           balance={chat.capabilities?.balance}
+          attachmentsEnabled={Boolean(chat.capabilities?.attachmentsEnabled)}
+          maxFileBytes={chat.capabilities?.maxFileBytes}
+          maxAttachments={chat.capabilities?.maxAttachments}
           onCancel={() => guard.requestAction(() => setNewRequest(false))}
           onCreated={(id) => {
             setNewRequest(false)

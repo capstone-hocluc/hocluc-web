@@ -1,10 +1,17 @@
 /* Khu vực Đội ngũ giáo viên trên landing page: băng chuyền thẻ giáo viên, mở khóa đang dạy ra bên cạnh */
 
 .landing-page .teachers-section {
+  padding-top: 40px;
   --teacher-open-line: color-mix(in srgb, var(--blue) 35%, var(--line));
   --teacher-gap: 24px;
   --teacher-stage-h: 296px;
   background: var(--paper);
+}
+
+@media (max-width: 768px) {
+  .landing-page .teachers-section {
+    padding-top: 28px;
+  }
 }
 
 /* --------------------------------------------------------------------------

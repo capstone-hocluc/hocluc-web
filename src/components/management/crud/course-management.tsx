@@ -525,7 +525,7 @@ export default function CourseManagement({
           title="Xóa khóa nháp?"
           description={
             <>
-              {deleting.title}. Không thể khôi phục; backend sẽ chặn nếu còn tham chiếu.
+              {deleting.title}. Không thể khôi phục. Backend sẽ chặn nếu còn tham chiếu.
               {error && (
                 <span role="alert" className="mt-2 block text-danger">
                   {error}

@@ -100,7 +100,7 @@ function RegistrationForm({ registration, onSaved }: { registration: MyRegistrat
     </div>
     {!open && <Notice tone="info">Đợt đăng ký đã kết thúc. Bạn có thể xem lại các khung giờ đã gửi.</Notice>}
     {error && <Notice tone="danger">{error}</Notice>}
-    {open && <p className="text-sm text-text-tertiary">Kéo trên lịch để chọn giờ rảnh; bấm vào khung giờ để sửa hoặc xóa. Manager sẽ xếp lịch live sau.</p>}
+    {open && <p className="text-sm text-text-tertiary">Kéo trên lịch để chọn giờ rảnh. Bấm vào khung giờ để sửa hoặc xóa. Manager sẽ xếp lịch live sau.</p>}
     <AvailabilityEditorCalendar startDate={round.startDate} endDate={round.endDate} slots={noAvailability ? [] : slots} disabled={disabled || noAvailability}
       onAdd={slot => { if (!disabled && !noAvailability) replaceSlots([...slots, slot]) }}
       onEdit={(slot, index) => { setEditError(''); setEditing({ slot: { ...slot }, index }) }} onRepeat={repeat} />

@@ -91,7 +91,7 @@ export default function MockExamScreen({ navigation, onAction, readOnly = true, 
     setBusyId(exam.id)
     try {
       const copy = await duplicateTeacherQuiz(exam.id)
-      onAction('Đã tạo bản nháp để chỉnh sửa; đề gốc chưa bị thay đổi.')
+      onAction('Đã tạo bản nháp để chỉnh sửa. Đề gốc chưa bị thay đổi.')
       refresh()
       onEditorChange(copy.id)
     } catch (error) {

@@ -283,7 +283,7 @@ export default function QuizEditorForm({
         {!feedbackInDock && appendFeedback}
         {ambiguousQuestionSave && (
           <Notice tone="warning" role="alert" aria-live="assertive">
-            Máy chủ có thể đã nhận một phần thay đổi câu hỏi nhưng phản hồi bị gián đoạn. Không gửi lại từ biểu mẫu này; hãy quay về danh sách và mở lại đề để kiểm tra.
+            Máy chủ có thể đã nhận một phần thay đổi câu hỏi nhưng phản hồi bị gián đoạn. Không gửi lại từ biểu mẫu này. Hãy quay về danh sách và mở lại đề để kiểm tra.
           </Notice>
         )}
       </>}

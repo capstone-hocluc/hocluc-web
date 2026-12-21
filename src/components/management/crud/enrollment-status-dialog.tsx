@@ -93,7 +93,7 @@ export default function EnrollmentStatusDialog({
           />
         </Picker>
         <p className="text-sm text-text-tertiary">
-          Tạm dừng giữ nguyên tiến độ; hủy thì học viên mất quyền học. Hoàn thành và hết hạn do hệ thống
+          Tạm dừng giữ nguyên tiến độ. Hủy thì học viên mất quyền học. Hoàn thành và hết hạn do hệ thống
           tự đặt.
         </p>
         {error && (
