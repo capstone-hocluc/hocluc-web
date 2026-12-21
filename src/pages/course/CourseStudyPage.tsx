@@ -3,6 +3,7 @@ import CourseOverview from '../../components/student/course/CourseOverview'
 import StudyCurriculum from '../../components/student/course/StudyCurriculum'
 import CourseLiveClassesTab from '../../components/student/course/CourseLiveClassesTab'
 import CourseExamsTab from '../../components/student/course/CourseExamsTab'
+import OutcomeProgressSection from '../../components/student/course/outcome-progress/OutcomeProgressSection'
 import LiveStrip from '../../components/student/live/LiveStrip'
 import StudyReviewButton from '../../components/course/reviews/StudyReviewButton'
 import ResourceState from '../../components/student/common/ResourceState'
@@ -134,6 +135,7 @@ function CourseStudyPage({
             loading={liveStrip.loading}
             onChanged={liveStrip.reload}
           />
+          <OutcomeProgressSection courseId={courseId} onOpenLesson={onOpenLesson} />
           {study.showPlacementReminder && !reminderDismissed && <aside className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line-card bg-surface p-4" aria-label="Nhắc thi thử miễn phí">
             <div><h2 className="font-semibold">Thử sức trước khi bắt đầu học</h2><p className="mt-1 text-sm text-text-secondary">Làm đề miễn phí của khóa để xem đánh giá năng lực. Bạn vẫn có thể tiếp tục học ngay.</p></div>
             <div className="flex flex-wrap gap-2"><Button size="sm" appearance="outline" onClick={() => setReminderDismissed(true)}>Để sau</Button><Button asChild size="sm"><AppLink href={`/student/assessments?tab=free&course=${encodeURIComponent(courseId)}`}>Xem đề miễn phí</AppLink></Button></div>

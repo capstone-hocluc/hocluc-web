@@ -8,6 +8,8 @@ export interface GoalEntry {
   active: boolean
   universityId?: string
   universityName?: string
+  /** Majors only: the reference admission score on the 0-1200 scale. */
+  referenceScore?: number | null
 }
 export interface GoalPage {
   content: GoalEntry[]
@@ -23,7 +25,9 @@ export interface GoalImportResult {
   skipped: number
   errors: GoalImportError[]
 }
-export type GoalBody = Pick<GoalEntry, 'code' | 'name' | 'active' | 'universityId'>
+export type GoalBody = Pick<GoalEntry, 'code' | 'name' | 'active' | 'universityId'> & {
+  referenceScore?: number | null
+}
 const ADMIN = '/api/v1/admin/learning-goals'
 
 async function data<T>(path: string, options: Parameters<typeof request>[1] = {}): Promise<T> {
