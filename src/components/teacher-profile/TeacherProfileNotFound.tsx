@@ -18,7 +18,7 @@ export default function TeacherProfileNotFound({ onBackToHome }: TeacherProfileN
         <UserRound size={26} />
       </span>
       <div className="space-y-1">
-        <h1 className="text-xl font-semibold text-text-primary">Không tìm thấy giảng viên</h1>
+        <h1 className="text-xl! leading-snug! font-semibold! tracking-normal! text-text-primary">Không tìm thấy giảng viên</h1>
         <p className="text-sm text-text-secondary">
           Hồ sơ giảng viên này không tồn tại hoặc hiện không còn công khai.
         </p>

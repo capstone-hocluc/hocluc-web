@@ -22,7 +22,7 @@ export default function TeacherProfileDocuments({
       }
     >
       <div className="space-y-1">
-        <h2 className={compact ? 'text-base font-semibold text-text-primary' : 'text-xl font-semibold text-text-primary'}>
+        <h2 className={compact ? 'text-base font-semibold text-text-primary' : 'text-2xl! leading-snug! font-semibold tracking-tight! text-text-primary'}>
           Bằng cấp và chứng chỉ
         </h2>
         <p className="text-xs text-text-tertiary">Do giáo viên tự nộp.</p>

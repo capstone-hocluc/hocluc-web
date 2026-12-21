@@ -40,7 +40,7 @@ export default function TeacherProfileHeader({
           {compact ? (
             <h2 className="text-lg font-semibold text-text-primary">{profile.name}</h2>
           ) : (
-            <h1 className="text-2xl leading-tight font-semibold text-text-primary sm:text-3xl">
+            <h1 className="text-3xl! leading-tight! font-bold! tracking-tight! text-text-primary sm:text-4xl!">
               {profile.name}
             </h1>
           )}

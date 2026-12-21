@@ -26,7 +26,7 @@ export default function TeacherProfileCourses({
           : 'space-y-4 rounded-2xl border border-card-border bg-card-background p-6'
       }
     >
-      <h2 className={compact ? 'text-base font-semibold text-text-primary' : 'text-xl font-semibold text-text-primary'}>
+      <h2 className={compact ? 'text-base font-semibold text-text-primary' : 'text-2xl! leading-snug! font-semibold tracking-tight! text-text-primary'}>
         Khóa học đang dạy
       </h2>
       <ul className={compact ? 'grid gap-2.5' : 'grid gap-3 sm:grid-cols-2'}>
