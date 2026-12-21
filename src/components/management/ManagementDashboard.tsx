@@ -14,6 +14,7 @@ import MasterDataManagement from './master-data/master-data-management'
 import ExamYearManagement from './crud/exam-year-management'
 import CourseLabelManagement from './crud/course-label-management'
 import CourseTrackManagement from './crud/course-track-management'
+import TeacherDocumentsManagement from './teacher-documents/TeacherDocumentsManagement'
 import VideoLibraryScreen from './video-library/video-library-screen'
 import LearningGoalManagement from './learning-goals/learning-goal-management'
 import OrderManagement from './crud/order-management'
@@ -141,6 +142,8 @@ export function ManagementScreen({
             canCreateUsers={role === 'ADMINISTRATOR' || role === 'MANAGER'}
           />
         )
+      case 'teacher-documents':
+        return <TeacherDocumentsManagement title={title} canManageTypes={role === 'ADMINISTRATOR'} />
       case 'learners':
         return (
           <UserManagement
