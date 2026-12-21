@@ -50,12 +50,8 @@ export function validateExamSettings(settings: ExamSettings, placement: boolean,
   if (!Number.isInteger(attempts) || attempts < 1 || attempts > 999) return 'Số lượt làm tối đa phải từ 1 đến 999.'
   // A placement test has no pass mark and is always open: its settings show neither, so neither is checked or sent.
   if (placement) return ''
-  const passingText = settings.passingPercentage.trim()
-  const passing = Number(passingText)
-  const passingDecimalDigits = passingText.split('.')[1]?.length ?? 0
-  if (!Number.isFinite(passing) || passing < 0 || passing > 100 || passingDecimalDigits > 2) {
-    return 'Điểm đạt phải từ 0 đến 100%, tối đa 2 chữ số thập phân.'
-  }
+  const passingProblem = passingMarkProblem(settings.passingPercentage)
+  if (passingProblem) return passingProblem
   if (settings.availableFrom && Number.isNaN(new Date(settings.availableFrom).getTime())) return 'Thời điểm bắt đầu không hợp lệ.'
   if (settings.availableUntil && Number.isNaN(new Date(settings.availableUntil).getTime())) return 'Thời hạn làm bài không hợp lệ.'
   if (settings.availableFrom && settings.availableUntil &&
@@ -64,6 +60,17 @@ export function validateExamSettings(settings: ExamSettings, placement: boolean,
   }
   if (saved?.availableFrom && !settings.availableFrom) return 'API hiện tại không hỗ trợ xóa thời điểm bắt đầu đã lưu. Hãy chọn thời điểm mới.'
   if (saved?.availableUntil && !settings.availableUntil) return 'API hiện tại không hỗ trợ xóa hạn làm bài đã lưu. Hãy chọn hạn mới.'
+  return ''
+}
+
+/** What is wrong with a pass mark as typed, or '' when it can be saved. An empty one passes here. */
+export function passingMarkProblem(text: string) {
+  const trimmed = text.trim()
+  const passing = Number(trimmed)
+  const decimalDigits = trimmed.split('.')[1]?.length ?? 0
+  if (!Number.isFinite(passing) || passing < 0 || passing > 100 || decimalDigits > 2) {
+    return 'Điểm đạt phải từ 0 đến 100%, tối đa 2 chữ số thập phân.'
+  }
   return ''
 }
 

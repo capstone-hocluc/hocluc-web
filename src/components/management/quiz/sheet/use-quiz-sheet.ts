@@ -4,12 +4,12 @@ import { ApiError } from '../../../../lib/api'
 import { getErrorMessage } from '../../../../lib/errors'
 import { getQuizSheet, saveQuizSheet, type TeacherQuizEditor, type TeacherQuizSection } from '../../../../services/teacherQuizService'
 import type { ExamPaper } from '../../ai-assistant/exam-format'
-import { keyParts, replaceAnswerKey } from '../../exam-doc/answer-key'
+import { keyParts, removeAnswerKey, replaceAnswerKey } from '../../exam-doc/answer-key'
 import { bracketFormulas, markTags } from '../../exam-doc/draft-to-doc'
 import type { SaveState } from '../../exam-doc/exam-doc-context'
 import { examDocJSON } from '../../exam-doc/exam-tags'
 import { LOOSE_PART, paperQuestion } from '../paper/quiz-to-paper'
-import { quizSheetSeed, reconcileSheet } from './quiz-sheet-doc'
+import { insertMissingQuestions, quizSheetSeed, reconcileSheet } from './quiz-sheet-doc'
 import { readQuizSheet, type ReadSheet, type SheetProblem, type SheetRetag } from './read-quiz-sheet'
 
 /** How long typing rests before the sheet is saved. */
@@ -51,8 +51,18 @@ function renameKeys(editor: Editor, names: ReadonlyMap<string, string>) {
   if (tr.docChanged) editor.view.dispatch(tr.setMeta('addToHistory', false))
 }
 
-/** BẢNG ĐÁP ÁN after the end line, written from the options marked right; the solutions only if the sheet has them. */
-function writeAnswerKey(editor: Editor, read: ReadSheet, saved: TeacherQuizEditor) {
+/**
+ * BẢNG ĐÁP ÁN after the end line, written from the options marked right, and HƯỚNG DẪN GIẢI with each question's
+ * solution when `guide` (by default, when the sheet has it already). `explanations`: solutions not saved yet, by the
+ * question's tag.
+ */
+function writeAnswerKey(
+  editor: Editor,
+  read: ReadSheet,
+  saved: TeacherQuizEditor,
+  explanations: ReadonlyMap<string, string>,
+  guide = keyParts(editor.state.doc).guide,
+) {
   const choice = read.questions.filter((question) => question.options.length >= 2)
   const paper: ExamPaper = {
     id: saved.quiz.id,
@@ -67,13 +77,13 @@ function writeAnswerKey(editor: Editor, read: ReadSheet, saved: TeacherQuizEdito
       sequence: question.number,
       questionText: '',
       options: question.options.map((option, index) => ({ id: `${question.ref}-${index}`, sequence: index, ...option })),
-      explanation: question.saved?.explanation ?? null,
+      explanation: explanations.get(question.ref) ?? question.saved?.explanation ?? null,
       imageUrl: null,
       needsReview: false,
       reviewNote: null,
     }, question.part ?? LOOSE_PART, question.number)),
   }
-  replaceAnswerKey(editor, paper, 'short', { table: true, guide: keyParts(editor.state.doc).guide })
+  replaceAnswerKey(editor, paper, 'short', { table: true, guide })
 }
 
 interface Loaded {
@@ -108,6 +118,10 @@ export function useQuizSheet(quizId: string, saved: TeacherQuizEditor, onSaved: 
   const quiet = useRef(false)
   // The save that runs again (after a failure, or for what was typed during one) is the latest one.
   const saveAgain = useRef<() => void>(() => undefined)
+  // Held while the assistant's questions are added to the quiz and not yet on the sheet: a save then would delete them.
+  const held = useRef(0)
+  // Solutions of questions the assistant rewrote on the sheet, by the question's tag, sent with its next save.
+  const explanations = useRef(new Map<string, string>())
   const savedHandler = useRef(onSaved)
   useEffect(() => {
     savedHandler.current = onSaved
@@ -133,7 +147,8 @@ export function useQuizSheet(quizId: string, saved: TeacherQuizEditor, onSaved: 
   const save = useCallback(async () => {
     const editor = editorRef.current
     if (!editor || editor.isDestroyed || stopped.current) return
-    if (running.current) {
+    // Saved once the hold ends (see `release`).
+    if (running.current || held.current > 0) {
       again.current = true
       return
     }
@@ -146,14 +161,22 @@ export function useQuizSheet(quizId: string, saved: TeacherQuizEditor, onSaved: 
           retag(editor, read.retags)
           read = readQuizSheet(editor.state.doc, latest.current)
         }
-        writeAnswerKey(editor, read, latest.current)
+        writeAnswerKey(editor, read, latest.current, explanations.current)
       } finally {
         quiet.current = false
       }
       const sent = docJson(editor)
       setProblems(read.problems)
       setState('saving')
-      const result = await saveQuizSheet(quizId, { version: version.current, content: JSON.parse(sent), ...read.request })
+      const explained = new Map(explanations.current)
+      const questions = read.request.questions.map((entry) => {
+        const explanation = explained.get(entry.id ?? entry.key ?? '')
+        return explanation !== undefined && entry.question ? { ...entry, question: { ...entry.question, explanation } } : entry
+      })
+      const result = await saveQuizSheet(quizId, { version: version.current, content: JSON.parse(sent), ...read.request, questions })
+      for (const [ref, explanation] of explained) {
+        if (explanations.current.get(ref) === explanation) explanations.current.delete(ref)
+      }
       if (!result.editor) throw new Error('Không lưu được trang đề.')
       version.current = result.version
       latest.current = result.editor
@@ -193,7 +216,7 @@ export function useQuizSheet(quizId: string, saved: TeacherQuizEditor, onSaved: 
     } finally {
       running.current = false
     }
-    if (again.current && !stopped.current) {
+    if (again.current && !stopped.current && held.current === 0) {
       again.current = false
       saveAgain.current()
     }
@@ -235,13 +258,54 @@ export function useQuizSheet(quizId: string, saved: TeacherQuizEditor, onSaved: 
     const editor = editorRef.current
     if (!editor || editor.isDestroyed) return null
     for (let round = 0; round < 3 && !stopped.current; round++) {
-      while (running.current) await new Promise((resolve) => window.setTimeout(resolve, 100))
+      while (running.current || held.current > 0) await new Promise((resolve) => window.setTimeout(resolve, 100))
       if (docJson(editor) === serverJson.current) return latest.current
       await save()
     }
     while (running.current) await new Promise((resolve) => window.setTimeout(resolve, 100))
     return !stopped.current && docJson(editor) === serverJson.current ? latest.current : null
   }, [save])
+
+  /** No save goes out until `release`: the quiz is getting questions the sheet does not show yet. */
+  const hold = useCallback(() => {
+    held.current += 1
+  }, [])
+
+  /** Ends a hold; what changed meanwhile, the questions written onto the sheet included, is saved at once. */
+  const release = useCallback(() => {
+    held.current = Math.max(0, held.current - 1)
+    if (held.current === 0) schedule(0)
+  }, [schedule])
+
+  /**
+   * The quiz as the server holds it now, with questions the assistant added: they are written onto the sheet (where it
+   * ends), and the screen takes the quiz as saved. The sheet saves them once the hold ends.
+   */
+  const adopt = useCallback((quiz: TeacherQuizEditor) => {
+    latest.current = quiz
+    ownSaves.current.add(quiz)
+    const editor = editorRef.current
+    if (editor && !editor.isDestroyed) insertMissingQuestions(editor, quiz)
+    savedHandler.current(quiz)
+  }, [])
+
+  /** Writes the answer key again, with the solutions (HƯỚNG DẪN GIẢI) or the answer table alone. */
+  const writeKey = useCallback((guide: boolean) => {
+    const editor = editorRef.current
+    if (!editor || editor.isDestroyed) return
+    writeAnswerKey(editor, readQuizSheet(editor.state.doc, latest.current), latest.current, explanations.current, guide)
+  }, [])
+
+  /** Takes the solutions off the answer key; the answer table, which the quiz is marked by, is written again on save. */
+  const removeKey = useCallback((part: 'guide' | 'all') => {
+    const editor = editorRef.current
+    if (editor && !editor.isDestroyed) removeAnswerKey(editor, part)
+  }, [])
+
+  /** The solution of a question the assistant rewrote on the sheet (by its tag), saved with it. */
+  const explain = useCallback((ref: string, explanation: string) => {
+    explanations.current.set(ref, explanation)
+  }, [])
 
   // The quiz changed on another screen (the assistant added questions to it): they are written onto the open sheet.
   useEffect(() => {
@@ -277,5 +341,11 @@ export function useQuizSheet(quizId: string, saved: TeacherQuizEditor, onSaved: 
     attach,
     onChange,
     flush,
+    hold,
+    release,
+    adopt,
+    writeKey,
+    removeKey,
+    explain,
   }
 }

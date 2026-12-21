@@ -62,10 +62,7 @@ export default function QuizEditor({
       refreshError={editor.refreshError}
       onRetryRefresh={editor.reloadInBackground}
       appendNotice={appendNotice?.quizId === quizId ? appendNotice.message : ''}
-      onAppendResult={(message) => {
-        setAppendNotice({ quizId, message })
-        editor.reloadInBackground()
-      }}
+      onAssistantNotice={(message) => setAppendNotice({ quizId, message })}
     />
   )
 }

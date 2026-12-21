@@ -18,7 +18,7 @@ import { RunStepsGroup } from './chat/RunStepsGroup'
 import { StageNote } from './chat/stage-note'
 import { StepList } from './chat/StepList'
 import { StepCall } from './chat/step-call'
-import StarterSuggestions from './StarterSuggestions'
+import StarterSuggestions, { type Suggestion } from './StarterSuggestions'
 import type { AiChatMessage } from './exam-format'
 
 // Modes whose runs read a bank paper. Compose ignores the source: the hook sends bankSourceId only for
@@ -34,6 +34,7 @@ type PanelParts = Pick<
   'mode' | 'onModeChange' | 'settings' | 'onSettingsChange' | 'papers' | 'papersLoading' | 'papersError' | 'onReloadPapers'
 > & {
   greeting: string
+  starters?: Suggestion[]
   pending: boolean
   notice: string | null
   onDismissNotice: () => void
@@ -50,11 +51,11 @@ function usePanelParts() {
 
 /** A new conversation: the greeting, and starter prompts that fill the composer (they are not sent). */
 function Welcome() {
-  const { greeting, mode, pickPrompt, pending } = usePanelParts()
+  const { greeting, starters, mode, pickPrompt, pending } = usePanelParts()
   return (
     <EmptyState className="mb-6">
       <EmptyStateGreeting className="max-w-[340px]">{greeting}</EmptyStateGreeting>
-      <StarterSuggestions mode={mode} onPick={pickPrompt} disabled={pending} />
+      <StarterSuggestions mode={mode} onPick={pickPrompt} disabled={pending} suggestions={starters} />
     </EmptyState>
   )
 }
@@ -113,6 +114,10 @@ export interface ChatPanelProps {
   pending: boolean
   loading: boolean
   greeting: string
+  /** Starters of the screen the panel sits in, in place of the mode's. */
+  starters?: Suggestion[]
+  /** The composer's example request, in place of the mode's. */
+  placeholder?: string
   notice: string | null
   onDismissNotice: () => void
   settings: AiComposeSettings
@@ -147,6 +152,8 @@ export default function ChatPanel({
   pending,
   loading,
   greeting,
+  starters,
+  placeholder,
   notice,
   onDismissNotice,
   settings,
@@ -270,6 +277,7 @@ export default function ChatPanel({
             papersError,
             onReloadPapers,
             greeting,
+            starters,
             pending,
             notice,
             onDismissNotice,
@@ -278,7 +286,7 @@ export default function ChatPanel({
         >
           <TooltipProvider>
             <div className="min-h-0 flex-1">
-              <Thread components={THREAD_PARTS} autoFocus={false} placeholder={modeOf(mode).placeholder} />
+              <Thread components={THREAD_PARTS} autoFocus={false} placeholder={placeholder ?? modeOf(mode).placeholder} />
             </div>
           </TooltipProvider>
         </PanelPartsContext.Provider>

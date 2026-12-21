@@ -1,7 +1,7 @@
 import type { AiAssistantMode } from '../../../services/aiAssistantService'
 import { EmptyStateSuggestion, EmptyStateSuggestions } from '../../assistant-ui/elements/empty-state'
 
-interface Suggestion {
+export interface Suggestion {
   label: string
   prompt: string
 }
@@ -54,15 +54,18 @@ export default function StarterSuggestions({
   mode,
   onPick,
   disabled = false,
+  suggestions,
 }: {
   mode: AiAssistantMode
   onPick: (mode: AiAssistantMode, prompt: string) => void
   disabled?: boolean
+  /** The screen's own starters, in place of the mode's. */
+  suggestions?: Suggestion[]
 }) {
   return (
     // Keyed by the mode, so the pills come in again when it changes.
     <EmptyStateSuggestions key={mode} aria-label="Gợi ý yêu cầu">
-      {(mode === 'revise' ? [] : SUGGESTIONS[mode]).map((suggestion, index) => (
+      {(suggestions ?? (mode === 'revise' ? [] : SUGGESTIONS[mode])).map((suggestion, index) => (
         <EmptyStateSuggestion
           key={suggestion.label}
           index={index}
