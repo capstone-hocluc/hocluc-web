@@ -10,7 +10,10 @@ import ConfirmDialog from '../confirm-dialog'
 import { FilterSelect, SearchInput } from '../filter-toolbar'
 import ScheduleResourceState from './schedule-resource-state'
 import AvailabilityCalendar from './availability-calendar'
+import AbsenceReports from './absence-reports'
+import { ConsoleSubTabsList, ConsoleSubTabsTrigger, ConsoleTabs, ConsoleTabsContent } from '../tabs'
 import { useScheduleResource } from '../../../hooks/useScheduleResource'
+import { getPendingAbsenceReports } from '../../../services/absenceReportService'
 import { addLocalDays, localDateTimeToInstant, localToday } from '../../../lib/scheduling'
 import { formatDdMmYyyy, formatClockAndDayMonth } from '../../../lib/liveScheduleFormat'
 import { getErrorMessage } from '../../../lib/errors'
@@ -19,8 +22,14 @@ import { closeAvailabilityRound, getAvailabilityRound, getAvailabilityRounds, op
 const roundLabel = (round: { startDate: string; endDate: string }) => `${formatDdMmYyyy(round.startDate)} – ${formatDdMmYyyy(round.endDate)}`
 const mailLabels: Record<string, string> = { PENDING: 'Email đang chờ gửi', SENDING: 'Đang gửi email', SENT: 'Đã gửi email', FAILED: 'Gửi email lỗi', SKIPPED: 'Không gửi email (mô phỏng)' }
 
-export default function AvailabilityRoundsPanel() {
+type SubTab = 'round' | 'absences'
+
+/** Teachers' free-time rounds, with the chosen round's figures and the busy reports waiting under it as two tabs. */
+export default function AvailabilityRoundsPanel({ onOpenDate }: { onOpenDate: (date: string) => void }) {
   const rounds = useScheduleResource('availability-rounds', getAvailabilityRounds)
+  const absences = useScheduleResource('pending-absence-reports', getPendingAbsenceReports)
+  const pendingAbsences = absences.data?.length ?? 0
+  const [pickedSubTab, setPickedSubTab] = useState<SubTab | null>(null)
   const [chosen, setChosen] = useState('')
   const roundId = chosen || rounds.data?.[0]?.id || ''
   const detail = useScheduleResource(roundId ? `availability-round:${roundId}` : null, () => getAvailabilityRound(roundId))
@@ -40,6 +49,8 @@ export default function AvailabilityRoundsPanel() {
       || (registrationFilter === 'submitted' && Boolean(teacher.submittedAt)) || (registrationFilter === 'failed' && teacher.mailState === 'FAILED')))
   const selected = visible.find((teacher) => teacher.teacherId === teacherId) ?? visible.find((teacher) => teacher.submittedAt) ?? visible[0]
   const round = detail.data?.round
+  // With no round there are no figures to show, so the busy reports are the only tab.
+  const subTab: SubTab = round ? pickedSubTab ?? 'round' : 'absences'
   const run = async (action: 'close' | 'remind') => {
     if (!round) return
     setBusy(true); setError(''); setMessage('')
@@ -105,15 +116,26 @@ export default function AvailabilityRoundsPanel() {
             </div>
           </ScheduleResourceState>
         </div>
-        {round && <details className="text-sm text-text-secondary">
-          <summary className="cursor-pointer py-2">Chi tiết đợt{round.failed > 0 ? ` · ${round.failed} email lỗi` : ''}</summary>
-          <dl className="grid gap-3 rounded-lg border border-card-border bg-card-background p-3 sm:grid-cols-3">
+      </ScheduleResourceState>
+      <ConsoleTabs value={subTab} onValueChange={(value) => setPickedSubTab(value as SubTab)}>
+        <ConsoleSubTabsList aria-label="Chi tiết đợt và báo bận">
+          {round && <ConsoleSubTabsTrigger value="round">Chi tiết đợt{round.failed > 0 && <span className="text-badge-danger-text">· {round.failed} email lỗi</span>}</ConsoleSubTabsTrigger>}
+          <ConsoleSubTabsTrigger value="absences">
+            Báo bận
+            {pendingAbsences > 0 && <span className="rounded-full bg-badge-error-background px-1.5 text-xs font-semibold text-badge-danger-text tabular-nums">{pendingAbsences}</span>}
+          </ConsoleSubTabsTrigger>
+        </ConsoleSubTabsList>
+        {round && <ConsoleTabsContent value="round" className="pt-3">
+          <dl className="grid gap-3 rounded-xl border border-card-border bg-card-background p-4 text-sm sm:grid-cols-3">
             <div><dt className="text-xs text-text-tertiary">Giảng viên đã đăng ký</dt><dd className="mt-1 font-medium text-text-primary">{round.submitted}/{round.total}</dd></div>
             <div><dt className="text-xs text-text-tertiary">Hạn đăng ký</dt><dd className="mt-1 font-medium text-text-primary">{formatClockAndDayMonth(round.deadline)}</dd></div>
             <div><dt className="text-xs text-text-tertiary">Email đã gửi</dt><dd className="mt-1 font-medium text-text-primary">{round.sent}</dd></div>
           </dl>
-        </details>}
-      </ScheduleResourceState>
+        </ConsoleTabsContent>}
+        <ConsoleTabsContent value="absences" className="pt-3">
+          <AbsenceReports resource={absences} onOpenDate={onOpenDate} />
+        </ConsoleTabsContent>
+      </ConsoleTabs>
       {opening && <OpenRoundDialog onClose={() => setOpening(false)} onOpened={(id) => { setChosen(id); setOpening(false); rounds.reload(); setMessage('Đã mở đăng ký cho tất cả giảng viên đang hoạt động. Email mời đang chờ gửi.') }} />}
       {closing && <ConfirmDialog title="Đóng đăng ký lịch rảnh?" description="Giảng viên sẽ không thể gửi hoặc sửa đăng ký. Các lịch đã gửi vẫn được dùng để xếp live." confirmLabel="Đóng đăng ký" cancelLabel="Quay lại" busy={busy} onCancel={() => setClosing(false)} onConfirm={() => void run('close')} />}
     </section>

@@ -138,6 +138,35 @@ async function install(page: Page, role = 'STUDENT') {
       return answer({ current: 5, longest: 9, doneToday: true, freezesAvailable: 2, maxFreezes: 2, freezePrice: 10,
         today: '2026-11-05', days: [] })
     }
+    // A pack offer of 20% from 50.000đ with 40 Star of budget left: the 120 Star pack earns it, the 300 Star pack
+    // (60 Star) is more than the budget can pay.
+    if (path === '/api/v1/rewards/pack-offers')
+      return answer([{ id: 'r2', name: 'Mua gói tặng thêm', trigger: 'CREDIT_PACK_PURCHASED', calculation: 'PERCENT_OF_PACK',
+        amount: 20, perVnd: null, minOrderAmount: 50000, remainingBudget: 40, endsAt: null }])
+    const campaign = { id: 'r1', name: 'Mua khóa đầu tiên', trigger: 'COURSE_PURCHASED', calculation: 'FIXED', amount: 50,
+      perVnd: null, firstPurchaseOnly: true, oncePerStudent: true, minOrderAmount: null, budget: 5000, grantedTotal: 350,
+      grantedCount: 7, validDays: 90, startsAt: null, endsAt: null, active: true, running: true, createdAt: stamp }
+    if (path === '/api/v1/admin/reward-campaigns' && method === 'GET') return answer([campaign])
+    if (path === '/api/v1/admin/reward-campaigns' && method === 'POST') {
+      state.adminWrites.push({ method, path, body: request.postDataJSON() })
+      return answer({ ...campaign, ...request.postDataJSON(), id: 'r3', grantedTotal: 0, grantedCount: 0 })
+    }
+    if (path === '/api/v1/admin/reward-campaigns/r1/active' && method === 'PATCH') {
+      state.adminWrites.push({ method, path, body: request.postDataJSON() })
+      return answer({ ...campaign, active: request.postDataJSON().active, running: request.postDataJSON().active })
+    }
+    const rules = { dailyReward: 1, milestones: { 7: 5, 30: 20 }, monthlyCap: 60, bonusTtlDays: 90, freezePrice: 10, maxFreezes: 2,
+      practicePassPercentage: 50 }
+    if (path === '/api/v1/admin/streak/rules' && method === 'GET') return answer(rules)
+    if (path === '/api/v1/admin/streak/rules' && method === 'PUT') {
+      state.adminWrites.push({ method, path, body: request.postDataJSON() })
+      return answer(request.postDataJSON())
+    }
+    if (path === '/api/v1/admin/streak/stats')
+      return answer({ today: '2026-11-05', keptToday: 38, alive: 124, longestAlive: 61,
+        lengths: [{ from: 1, to: 6, students: 70 }, { from: 7, to: 29, students: 41 }, { from: 30, to: 99, students: 13 },
+          { from: 100, to: null, students: 0 }],
+        month: { streakCredits: 1840, streakStudents: 97, rewardCredits: 350, expiredCredits: 120, monthlyCap: 60, studentsAtCap: 4 } })
     state.unmatched.push(`${method} ${path}`)
     return answer(null, 404)
   })
@@ -154,6 +183,9 @@ test('wallet shows the balance, the packs and the history, and a pack opens its 
   await expect(page.getByText('Tạm giữ · Hỏi mentor')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Xem thêm' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: '99.000đ' })).toBeVisible()
+  // 20% of the 120 Star pack; the 49.000đ pack is under the minimum and the 300 Star pack over the budget left.
+  await expect(page.getByText('+24 Star tặng thêm')).toBeVisible()
+  await expect(page.getByText(/Star tặng thêm/)).toHaveCount(1)
   await page.screenshot({ path: 'test-results/credits-wallet.png', fullPage: true })
 
   await page.getByRole('button', { name: '99.000đ' }).click()
@@ -369,4 +401,70 @@ test('an administrator switches a pack on and corrects a learner balance with a 
   await expect(an).toBeVisible()
   await expect(binh).toHaveCount(0)
   expect(state.pageErrors).toEqual([])
+})
+
+test('an administrator sets up a reward campaign and changes the streak rules', async ({ page }) => {
+  const state = await install(page, 'ADMINISTRATOR')
+  await page.goto('/admin/credits')
+  await page.getByRole('tab', { name: 'Sự kiện thưởng' }).click()
+  const first = page.getByRole('row', { name: /Mua khóa đầu tiên/ })
+  await expect(first.getByText('Đang chạy')).toBeVisible()
+  await expect(first.getByText('+50 Star')).toBeVisible()
+  await expect(first.getByText('Chỉ lần mua đầu tiên · dùng 90 ngày')).toBeVisible()
+  await page.screenshot({ path: 'test-results/credits-rewards.png', fullPage: true })
+
+  await first.getByRole('switch', { name: 'Tắt Mua khóa đầu tiên' }).click()
+  await expect(first.getByText('Đã tắt')).toBeVisible()
+  expect(state.adminWrites[0]).toMatchObject({ method: 'PATCH', body: { active: false } })
+
+  await page.getByRole('button', { name: 'Thêm chương trình' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Thêm chương trình thưởng' })
+  await dialog.getByLabel('Tên chương trình').fill('Mua gói tặng thêm')
+  await dialog.getByRole('button', { name: /Sự kiện/ }).click()
+  await page.getByRole('option', { name: 'Mua gói Star', exact: true }).click()
+  await dialog.getByRole('button', { name: /Cách tính/ }).click()
+  await page.getByRole('option', { name: 'Phần trăm Star của gói', exact: true }).click()
+  await dialog.getByLabel('Tặng thêm (% Star của gói)').fill('20')
+  await dialog.getByRole('button', { name: /Mỗi học viên nhận/ }).click()
+  await page.getByRole('option', { name: 'Mỗi đơn hàng', exact: true }).click()
+  await dialog.getByLabel('Đơn tối thiểu (VNĐ)').fill('50000')
+  await page.screenshot({ path: 'test-results/credits-reward-dialog.png', fullPage: true })
+  await dialog.getByRole('button', { name: 'Lưu' }).click()
+  await expect(dialog).toBeHidden()
+  expect(state.adminWrites[1]).toMatchObject({
+    method: 'POST',
+    body: { name: 'Mua gói tặng thêm', trigger: 'CREDIT_PACK_PURCHASED', calculation: 'PERCENT_OF_PACK', amount: 20,
+      perVnd: null, firstPurchaseOnly: false, oncePerStudent: false, minOrderAmount: 50000, validDays: 90, active: true },
+  })
+
+  await page.getByRole('tab', { name: 'Chuỗi học' }).click()
+  await expect(page.getByText('Đang giữ chuỗi')).toBeVisible()
+  await expect(page.getByText('124', { exact: true })).toBeVisible()
+  await expect(page.getByText('1–6 ngày')).toBeVisible()
+  await page.screenshot({ path: 'test-results/credits-streak.png', fullPage: true })
+  await page.getByLabel('Thưởng mỗi ngày học').fill('2')
+  await page.getByRole('button', { name: 'Thêm mốc' }).click()
+  await page.getByLabel('Đạt chuỗi (ngày)').last().fill('100')
+  await page.getByLabel('Thưởng (Star)').last().fill('50')
+  await page.getByRole('button', { name: 'Lưu', exact: true }).click()
+  await expect(page.getByText('Đã lưu quy tắc chuỗi.')).toBeVisible()
+  expect(state.adminWrites[2]).toMatchObject({
+    method: 'PUT',
+    body: { dailyReward: 2, bonusTtlDays: 90, milestones: { 7: 5, 30: 20, 100: 50 } },
+  })
+  expect(state.pageErrors).toEqual([])
+})
+
+test('a manager runs reward campaigns but only reads the streak rules and cannot run the one-time grant', async ({ page }) => {
+  await install(page, 'MANAGER')
+  await page.goto('/console/manager/credits')
+  await page.getByRole('tab', { name: 'Sự kiện thưởng' }).click()
+  await expect(page.getByRole('button', { name: 'Thêm chương trình' })).toBeVisible()
+  await page.getByRole('tab', { name: 'Chuỗi học' }).click()
+  await expect(page.getByLabel('Thưởng mỗi ngày học')).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Thêm mốc' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Lưu', exact: true })).toHaveCount(0)
+  await page.getByRole('tab', { name: 'Số dư học viên' }).click()
+  await expect(page.getByRole('row', { name: /Nguyễn An/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: /Tặng Star cho người đang có quyền hỏi mentor/ })).toHaveCount(0)
 })

@@ -25,6 +25,14 @@ function tableCells(row: string): string[] {
   return cells
 }
 
+/** Rows as a Markdown pipe table, the first row its header: what `pipeTablePieces` reads back as the same table. */
+export function pipeTableText(rows: string[][]): string {
+  const width = Math.max(1, ...rows.map((row) => row.length))
+  const line = (cells: string[]) => `| ${Array.from({ length: width }, (_, column) => cells[column] ?? '').join(' | ')} |`
+  const [header = [], ...body] = rows
+  return [line(header), line(Array<string>(width).fill('---')), ...body.map(line)].join('\n')
+}
+
 /**
  * Text split at its Markdown pipe tables (a header row, a `|---|` rule, then rows). The text between tables keeps its
  * line breaks, without the blank lines that only separated it from a table; blank runs are left out.

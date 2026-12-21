@@ -93,7 +93,7 @@ async function installStudentSchedule(page: Page, options: ScheduleOptions) {
   return { state, calls, getBalance: () => balance }
 }
 
-test('student schedule shows join states, refunded past classes and confirms paid join', async ({ page }) => {
+test('student schedule shows each class state, the Star back for a class the teacher missed, and confirms a paid join', async ({ page }) => {
   const now = Date.now()
   const liveStart = new Date(now - 10 * 60 * 1000).toISOString()
   const liveEnd = new Date(now + 90 * 60 * 1000).toISOString()
@@ -106,27 +106,29 @@ test('student schedule shows join states, refunded past classes and confirms pai
       makeClass('upcoming-1', { status: 'SCHEDULED', joinable: false, joinPrice: 2 }),
       makeClass('live-unpaid', { startTime: liveStart, endTime: liveEnd, status: 'LIVE', joinable: true, joinPrice: 2, admitted: false }),
       makeClass('live-admitted', { startTime: liveStart, endTime: liveEnd, status: 'LIVE', joinable: true, joinPrice: 2, admitted: true }),
-      makeClass('past-refunded', { startTime: pastStart, endTime: pastEnd, status: 'COMPLETED', refunded: true }),
+      // A class the teacher did not come to gives the seat its Star back.
+      makeClass('past-absent', { startTime: pastStart, endTime: pastEnd, status: 'TEACHER_ABSENT', seat: { kind: 'BOOKED', state: 'RELEASED', cancelledAt: null } }),
     ],
   })
 
   await page.goto('/student/schedule')
-  await expect(page.getByRole('button', { name: /Giữ chỗ|Hủy giữ chỗ|Hết chỗ/ })).toHaveCount(0)
+  const agenda = page.getByRole('region', { name: 'Lịch học của bạn' })
+  await agenda.getByRole('button', { name: 'Danh sách', exact: true }).click()
+  const card = (title: string) => agenda.getByRole('article').filter({ has: page.getByRole('heading', { name: title, exact: true }) })
+  // A class whose seats are not open says when its room opens.
+  await expect(card('Buổi upcoming-1').getByText(/^Mở lớp lúc \d{2}:\d{2}$/)).toBeVisible()
+  await expect(card('Buổi upcoming-1').getByRole('button')).toHaveCount(0)
+  await expect(card('Buổi live-unpaid').getByRole('button', { name: 'Vào lớp · 2 Star', exact: true })).toBeEnabled()
+  await expect(card('Buổi live-admitted').getByRole('button', { name: 'Vào lớp', exact: true })).toBeEnabled()
 
-  const agenda = page.getByRole('region', { name: 'Lịch 7 ngày tới' })
-  await expect(agenda.getByRole('button', { name: /^Bắt đầu / })).toBeDisabled()
-  await expect(agenda.getByRole('button', { name: 'Tham gia · 2 Star', exact: true })).toBeEnabled()
-  await expect(agenda.getByRole('button', { name: 'Tham gia', exact: true })).toBeEnabled()
+  await agenda.getByRole('group', { name: 'Thời gian' }).getByRole('button', { name: 'Đã kết thúc', exact: true }).click()
+  await expect(card('Buổi past-absent').getByText('Star đã được trả lại', { exact: true })).toBeVisible()
 
-  await agenda.getByRole('button', { name: 'Đã học', exact: true }).click()
-  await expect(agenda.getByText('Đã hoàn Star', { exact: true })).toBeVisible()
-
-  await agenda.getByRole('button', { name: 'Sắp tới', exact: true }).click()
-  await agenda.getByRole('button', { name: 'Tham gia · 2 Star', exact: true }).click()
-
-  const dialog = page.getByRole('alertdialog', { name: 'Tham gia buổi học?' })
+  // The live class not yet paid for is the next one; joining it asks first.
+  await page.getByRole('region', { name: 'Buổi tiếp theo' }).getByRole('button', { name: 'Vào lớp · 2 Star', exact: true }).click()
+  const dialog = page.getByRole('alertdialog', { name: 'Vào lớp ngay?' })
   await expect(dialog).toContainText('2 Star')
-  await dialog.getByRole('button', { name: 'Tham gia · 2 Star', exact: true }).click()
+  await dialog.getByRole('button', { name: 'Vào lớp · 2 Star', exact: true }).click()
 
   await expect(page).toHaveURL(/\/student\/live-classes\/live-unpaid\/room$/)
   expect(calls.join).toEqual(['live-unpaid'])
@@ -154,8 +156,8 @@ test('student schedule shows insufficient Star dialog and redirects to wallet', 
 
   await page.goto('/student/schedule')
   const nextCard = page.getByRole('region', { name: 'Buổi tiếp theo' })
-  await nextCard.getByRole('button', { name: 'Tham gia · 2 Star', exact: true }).click()
-  await page.getByRole('alertdialog').getByRole('button', { name: 'Tham gia · 2 Star', exact: true }).click()
+  await nextCard.getByRole('button', { name: 'Vào lớp · 2 Star', exact: true }).click()
+  await page.getByRole('alertdialog', { name: 'Vào lớp ngay?' }).getByRole('button', { name: 'Vào lớp · 2 Star', exact: true }).click()
 
   const insufficient = page.getByRole('alertdialog', { name: 'Không đủ Star' })
   await expect(insufficient).toBeVisible()
@@ -183,7 +185,7 @@ test('entering live room without admission sends student back to schedule', asyn
 
   await page.goto('/student/live-classes/live-unpaid/room')
   await expect(page).toHaveURL(/\/student\/schedule$/)
-  await expect(page.getByRole('button', { name: 'Tham gia · 2 Star', exact: true }).first()).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Buổi tiếp theo' }).getByRole('button', { name: 'Vào lớp · 2 Star', exact: true })).toBeVisible()
   expect(state.unmatched).toEqual([])
   expect(state.pageErrors).toEqual([])
 })
@@ -201,15 +203,17 @@ test('schedule refreshes on a live class notification and polls in the start win
     await route.fulfill({ status: 200, contentType: 'text/event-stream', body }).catch(() => undefined)
   })
   await page.goto('/student/schedule')
-  const agenda = page.getByRole('region', { name: 'Lịch 7 ngày tới' })
-  await expect(agenda.getByRole('button', { name: /^Bắt đầu / })).toBeVisible()
+  // The week shows the class; before its room opens it says when.
+  const agenda = page.getByRole('region', { name: 'Lịch học của bạn' })
+  const opens = agenda.getByText(/^Mở lớp lúc \d{2}:\d{2}$/)
+  await expect(opens).toBeVisible()
   await expect.poll(() => Boolean(send)).toBe(true)
   options.classes[0] = { ...options.classes[0], status: 'LIVE', joinable: true }
   send!(`event: notification\ndata: ${JSON.stringify({ id: 'n1', type: 'LIVE_CLASS', entityType: 'LIVE_CLASS', title: 'Lớp học', read: false, createdAt: new Date().toISOString() })}\n\n`)
-  await expect(agenda.getByRole('button', { name: 'Tham gia', exact: true })).toBeEnabled()
+  await expect(agenda.getByRole('button', { name: 'Vào lớp', exact: true })).toBeEnabled()
   options.classes[0] = { ...options.classes[0], status: 'SCHEDULED', joinable: false }
   await page.clock.fastForward(30_000)
-  await expect(agenda.getByRole('button', { name: /^Bắt đầu / })).toBeVisible()
+  await expect(opens).toBeVisible()
   const beforeHidden = fetches
   await page.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, value: true }); document.dispatchEvent(new Event('visibilitychange')) })
   await page.clock.fastForward(60_000)

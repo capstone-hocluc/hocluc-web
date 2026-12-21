@@ -16,7 +16,6 @@ import NextClassNotice from '../../components/console/schedule/next-class-notice
 import ScheduleResourceState from '../../components/console/schedule/schedule-resource-state'
 import ScheduleViewToggle from '../../components/console/schedule/schedule-view-toggle'
 import WeekNavigator from '../../components/console/schedule/week-navigator'
-import AbsenceReports from '../../components/console/schedule/absence-reports'
 import AvailabilityRoundsPanel from '../../components/console/schedule/availability-rounds-panel'
 import { useManagementSchedule } from '../../hooks/useManagementSchedule'
 import { formatWeekRangeLabel } from '../../lib/liveScheduleFormat'
@@ -126,8 +125,7 @@ export default function SchedulingPage({ role, navigation }: Props) {
 
         </ConsoleTabsContent>
         {canConfigure && <ConsoleTabsContent value="availability">
-          <AvailabilityRoundsPanel />
-          <AbsenceReports onOpenDate={(date) => { s.goToDate(date); setActiveTab('calendar') }} />
+          <AvailabilityRoundsPanel onOpenDate={(date) => { s.goToDate(date); setActiveTab('calendar') }} />
         </ConsoleTabsContent>}
         {canConfigure && (
           <ConsoleTabsContent value="schedule">

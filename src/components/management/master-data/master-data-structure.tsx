@@ -5,14 +5,14 @@ import type { MasterDataContent } from '../../../services/masterDataService'
 import { FilterToolbar, SearchInput } from '../../console/filter-toolbar'
 import type { Selection } from './master-data-tables'
 import StructureDomainRow from './structure-domain-row'
-import { patternSearchText } from './structure-pattern-skills'
+import { domainErrors, patternSearchText } from './structure-pattern-skills'
 import { HEAD_COLUMNS, TREE_WIDTHS } from './structure-tree-columns'
 
 /**
- * The version as a tree in a table: Domain → Dạng câu always on show, and the expanded domain carried on to
- * Kỹ năng → Lỗi sai. Each record's colour is on its node, so the heads are plain column names with their counts.
- * A search keeps the domains it finds whole, and elsewhere the question types whose chain it finds, all carried
- * on. A record's text opens in the detail pop-up, like a row of the other tables.
+ * The version as a tree in a table: every domain carried on through Dạng câu → Kỹ năng, the micro-skill under
+ * each skill, → Lỗi sai. Each record's colour is on its node, so the heads are plain column names with their
+ * counts. A search keeps the domains it finds whole, and elsewhere the question types whose chain it finds.
+ * A record's text opens in the detail pop-up, like a row of the other tables.
  */
 export default function MasterDataStructure({
   content,
@@ -24,7 +24,6 @@ export default function MasterDataStructure({
   selected: Selection | null
   onOpen: (selection: Selection) => void
 }) {
-  const [expanded, setExpanded] = useState(content.domains[0]?.code ?? null)
   const [query, setQuery] = useState('')
   const searching = normalizeSearchText(query) !== ''
 
@@ -32,12 +31,19 @@ export default function MasterDataStructure({
     const all = content.domains.map((domain) => ({
       domain,
       patterns: content.patterns.filter((pattern) => pattern.domainCode === domain.code),
+      errors: domainErrors(content, domain.code),
     }))
     if (!searching) return all
-    return all.flatMap(({ domain, patterns }) => {
-      if (matchesSearch(query, domain.code, domain.nameVi)) return [{ domain, patterns }]
-      const found = patterns.filter((pattern) => matchesSearch(query, patternSearchText(content, pattern)))
-      return found.length ? [{ domain, patterns: found }] : []
+    return all.flatMap(({ domain, patterns, errors }) => {
+      if (
+        matchesSearch(query, domain.code, domain.nameVi) ||
+        errors.some((error) => matchesSearch(query, error.code, error.nameVi))
+      )
+        return [{ domain, patterns, errors }]
+      const found = patterns.filter((pattern) =>
+        matchesSearch(query, patternSearchText(content, pattern))
+      )
+      return found.length ? [{ domain, patterns: found, errors }] : []
     })
   }, [content, query, searching])
 
@@ -81,18 +87,19 @@ export default function MasterDataStructure({
             ))}
           </div>
           {rows.length === 0 ? (
-            <p className="px-4 py-7 text-center text-sm text-text-tertiary">Không có mục nào khớp.</p>
+            <p className="px-4 py-7 text-center text-sm text-text-tertiary">
+              Không có mục nào khớp.
+            </p>
           ) : (
             <ul className="divide-y divide-card-border">
-              {rows.map(({ domain, patterns }) => (
+              {rows.map(({ domain, patterns, errors }) => (
                 <li key={domain.code} className="px-4 py-2">
                   <StructureDomainRow
                     content={content}
                     domain={domain}
                     patterns={patterns}
-                    expanded={searching || expanded === domain.code}
+                    errors={errors}
                     selected={selected}
-                    onExpand={() => setExpanded(domain.code)}
                     onOpen={onOpen}
                   />
                 </li>

@@ -27,17 +27,19 @@ interface Props {
   onClose: () => void
   onReload: () => void
   onBusyChange?: (busy: boolean) => void
+  /** Saves what the sheet holds before a file is sent: false when it could not be saved, and then nothing is sent. */
+  beforeImport?: () => Promise<boolean>
 }
 
 /**
  * One entry point for course quizzes, placement assessments and mock exams, opened from the editor's Công cụ menu.
  * The chosen file is kept while the dialog is closed.
  */
-export default function QuizImportDialog({ quizId, open, onClose, onReload, onBusyChange }: Props) {
+export default function QuizImportDialog({ quizId, open, onClose, onReload, onBusyChange, beforeImport }: Props) {
   const [file, setFile] = useState<File | null>(null)
   if (!open) return null
   return (
-    <ImportDialog quizId={quizId} file={file} onFileChange={setFile}
+    <ImportDialog quizId={quizId} file={file} onFileChange={setFile} beforeImport={beforeImport}
       onBusyChange={onBusyChange} onExit={(reload) => {
         onClose()
         if (reload) onReload()
@@ -45,11 +47,12 @@ export default function QuizImportDialog({ quizId, open, onClose, onReload, onBu
   )
 }
 
-function ImportDialog({ quizId, file, onFileChange, onExit, onBusyChange }: {
+function ImportDialog({ quizId, file, onFileChange, onExit, onBusyChange, beforeImport }: {
   quizId: string
   file: File | null; onFileChange: (file: File | null) => void
   onExit: (reload: boolean) => void
   onBusyChange?: (busy: boolean) => void
+  beforeImport?: () => Promise<boolean>
 }) {
   const access = useQuizAccess()
   const fileInput = useRef<HTMLInputElement>(null)
@@ -69,11 +72,16 @@ function ImportDialog({ quizId, file, onFileChange, onExit, onBusyChange }: {
   const submit = async () => {
     if (!access.canWrite || !file || pending || inFlight.current || result || uncertain) return
     inFlight.current = true
-    attempted.current = true
     setPending(true)
     onBusyChange?.(true)
     setError('')
     try {
+      // A sheet save still on its way after the import would take the imported questions out again.
+      if (beforeImport && !(await beforeImport())) {
+        setError('Trang đề chưa lưu được. Xem thông báo dưới trang giấy rồi thử lại.')
+        return
+      }
+      attempted.current = true
       setResult(await importTeacherQuizFile(quizId, file))
     } catch (cause) {
       setUncertain(cause instanceof AmbiguousQuizImportError)

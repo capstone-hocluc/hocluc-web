@@ -244,6 +244,56 @@ test('staff schedules without capacity, views admissions and refunds a live sess
   expect(fixtureProblems(page)).toMatchObject({ unmatchedRequests: [], pageErrors: [] })
 })
 
+// Cancelling one session leaves the others as they are, and staff confirm before it goes.
+test('staff cancel one scheduled live session after a confirmation', async ({ page }) => {
+  await installCrudFixture(page, 'STAFF')
+  await mockTeacherZoom(page, true)
+  const monday = startOfLocalWeek(localToday())
+  const session = (id: string, title: string, hour: number): ConsoleLiveClass => ({
+    id,
+    title,
+    startTime: localDateTimeToInstant(monday, hour, 0),
+    endTime: localDateTimeToInstant(monday, hour + 2, 0),
+    status: 'SCHEDULED',
+    courseId: IDS.main,
+    courseTitle: 'MAIN Toán',
+    teacherId: IDS.teacher,
+    teacherName: 'Giáo viên QA',
+    admittedCount: 0,
+    refunded: false,
+  })
+  let classes: ConsoleLiveClass[] = [session('lc-first', 'Buổi một', 9), session('lc-second', 'Buổi hai', 14)]
+  const writes: string[] = []
+  await page.route('**/api/v1/live-classes**', async (route) => {
+    const request = route.request()
+    const path = new URL(request.url()).pathname
+    if (path === '/api/v1/live-classes') return route.fulfill(answer(classes))
+    const [, id, action] = path.replace('/api/v1/live-classes', '').split('/')
+    if (request.method() !== 'GET') writes.push(`${request.method()} ${path}`)
+    if (action === 'admissions') return route.fulfill(answer([]))
+    if (action === 'cancel' && request.method() === 'POST') {
+      classes = classes.map((c) => (c.id === id ? { ...c, status: 'CANCELLED' } : c))
+      return route.fulfill(answer(classes.find((c) => c.id === id)))
+    }
+    return route.fulfill(answer(null, 501))
+  })
+
+  await page.goto('/console/staff/schedules')
+  await page.getByRole('button', { name: 'Xem dạng danh sách', exact: true }).click()
+  await page.getByRole('button', { name: 'Xem chi tiết Buổi một', exact: true }).click()
+  await page
+    .getByRole('dialog', { name: 'Chi tiết buổi học', exact: true })
+    .getByRole('button', { name: 'Hủy buổi', exact: true })
+    .click()
+  const confirm = page.getByRole('dialog', { name: 'Hủy buổi học này?', exact: true })
+  await confirm.getByRole('button', { name: 'Hủy buổi', exact: true }).click()
+  await expect(confirm).toBeHidden()
+  await expect(page.getByText('Đã hủy buổi học.', { exact: true })).toBeVisible()
+  expect(writes).toEqual(['POST /api/v1/live-classes/lc-first/cancel'])
+  expect(classes.map((c) => c.status)).toEqual(['CANCELLED', 'SCHEDULED'])
+  expect(fixtureProblems(page)).toMatchObject({ unmatchedRequests: [], pageErrors: [] })
+})
+
 test('teacher schedule shows admissions without attendance controls and edits session content', async ({ page }) => {
   test.setTimeout(120_000)
   const state = await installQuizFixture(page, 'TEACHER')

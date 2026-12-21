@@ -1,13 +1,21 @@
 import { useState } from 'react'
 import Button from '../button'
 import Notice from '../notice'
-import { useScheduleResource } from '../../../hooks/useScheduleResource'
-import { getPendingAbsenceReports, resolveAbsence } from '../../../services/absenceReportService'
+import type { useScheduleResource } from '../../../hooks/useScheduleResource'
+import { resolveAbsence, type AbsenceReport } from '../../../services/absenceReportService'
 import { getErrorMessage } from '../../../lib/errors'
 import { localDateKeyForInstant } from '../../../lib/scheduling'
 
-export default function AbsenceReports({ onOpenDate }: { onOpenDate: (date: string) => void }) {
-  const resource = useScheduleResource('pending-absence-reports', getPendingAbsenceReports)
+export type AbsenceReportsResource = ReturnType<typeof useScheduleResource<AbsenceReport[]>>
+
+/** The teachers' busy reports still waiting, as the "Báo bận" tab; the tab above holds the list and its count. */
+export default function AbsenceReports({
+  resource,
+  onOpenDate,
+}: {
+  resource: AbsenceReportsResource
+  onOpenDate: (date: string) => void
+}) {
   const [selected, setSelected] = useState<string | null>(null)
   const [resolution, setResolution] = useState('')
   const [busy, setBusy] = useState(false)
@@ -20,14 +28,14 @@ export default function AbsenceReports({ onOpenDate }: { onOpenDate: (date: stri
   }
   if (resource.status === 'loading') return <p className="text-sm text-text-tertiary">Đang tải báo bận…</p>
   if (resource.status === 'error') return <Notice tone="danger">{resource.errorMessage} <Button size="sm" onClick={resource.reload}>Thử lại</Button></Notice>
-  if (!resource.data?.length) return <details className="rounded-lg border border-card-border bg-card-background text-sm">
-    <summary className="cursor-pointer px-3 py-2 text-text-secondary">Báo bận · Không có yêu cầu đang chờ</summary>
-    <div className="flex items-center justify-between gap-2 border-t border-card-border px-3 py-2"><span className="text-text-tertiary">Không có báo bận đang chờ xử lý.</span><Button size="sm" appearance="outline" onClick={resource.reload}>Làm mới</Button></div>
-  </details>
-  return <section className="rounded-xl border border-card-border bg-card-background p-5 space-y-4">
-    <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-base font-semibold text-text-primary">Báo bận cần xử lý ({resource.data.length})</h2><Button size="sm" appearance="outline" onClick={resource.reload}>Làm mới</Button></div>
+  if (!resource.data?.length) return <div className="flex items-center justify-between gap-2 rounded-xl border border-card-border bg-card-background px-4 py-3 text-sm">
+    <span className="text-text-tertiary">Không có báo bận đang chờ xử lý.</span>
+    <Button size="sm" appearance="outline" onClick={resource.reload}>Làm mới</Button>
+  </div>
+  return <section aria-label="Báo bận cần xử lý" className="rounded-xl border border-card-border bg-card-background p-5 space-y-4">
+    <div className="flex justify-end"><Button size="sm" appearance="outline" onClick={resource.reload}>Làm mới</Button></div>
     {error && <Notice tone="danger">{error}</Notice>}
-    {resource.data.map(report => <div key={report.id} className="border-t border-card-border pt-4 space-y-2">
+    {resource.data.map(report => <div key={report.id} className="border-t border-card-border pt-4 first-of-type:border-t-0 first-of-type:pt-0 space-y-2">
       <p className="font-medium text-text-primary">{report.classTitle} · {report.teacherName || 'Giảng viên'}</p>
       <p className="text-sm text-text-secondary">{report.courseTitle} · {new Date(report.startTime).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}</p>
       <p className="text-sm text-text-secondary">Lý do: {report.reason}</p>

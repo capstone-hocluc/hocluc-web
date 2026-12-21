@@ -8,6 +8,8 @@ import ScrollArea from '../../ui/ScrollArea'
 import { Checkbox } from '../../tailgrids/core/checkbox'
 import { questionStatus, type DraftSection } from './exam-draft'
 import ExamRailRow from './exam-rail-row'
+import QuestionAreaCell from './QuestionAreaCell'
+import type { QuestionAreas } from './use-question-areas'
 import { STATUS_DOT } from './exam-rail-status'
 
 
@@ -32,7 +34,7 @@ function QuestionGroup({ selectedId, children }: { selectedId: string | null; ch
  * does: the number, the start of the stem, and a dot for what the question still needs.
  */
 export default function ExamQuestionRail({
-  sections, selectedId, canEditStructure, busy, footer, onSelect, onAddQuestion, onAddSection, onReorderQuestion, onShiftQuestion, onCollapse,
+  sections, selectedId, canEditStructure, busy, footer, areas, onSelect, onAddQuestion, onAddSection, onReorderQuestion, onShiftQuestion, onCollapse,
 }: {
   sections: DraftSection[]
   selectedId: string | null
@@ -41,6 +43,8 @@ export default function ExamQuestionRail({
   busy: boolean
   /** Extra actions pinned under the question grid, above the colour legend. */
   footer?: ReactNode
+  /** Each question's area, for a placement exam: shown beside the question and changed from a menu. */
+  areas?: QuestionAreas
   onSelect: (clientId: string) => void
   onAddQuestion: (sectionId: string) => void
   onAddSection: () => void
@@ -81,6 +85,7 @@ export default function ExamQuestionRail({
           </button>
         )}
         <strong className="px-1 font-semibold text-text-primary">{counter} câu</strong>
+        {areas?.error && <span role="alert" className="min-w-0 truncate text-xs text-badge-error-text">{areas.error}</span>}
         {(unresolved > 0 || onlyUnresolved) && (
           <Checkbox isSelected={onlyUnresolved} onChange={setOnlyUnresolved} className="text-xs text-text-secondary">
             Chỉ câu cần xử lý ({unresolved})
@@ -110,7 +115,7 @@ export default function ExamQuestionRail({
                     {shown.map(({ question, number, status }) => {
                       const sortable = canDrag ? drag.rowProps(question.clientId) : undefined
                       const handle = canDrag ? drag.handleProps(question.clientId, `câu ${number}`, busy) : undefined
-                      return (
+                      const row = (
                         <ExamRailRow
                           {...sortable}
                           key={question.clientId}
@@ -125,6 +130,17 @@ export default function ExamQuestionRail({
                           aria-keyshortcuts={canDrag ? 'ArrowUp ArrowDown' : undefined}
                           className={sortable?.className}
                         />
+                      )
+                      if (!areas || (areas.ready && !question.serverId)) return row
+                      // The menu sits on its own line under the row's button, not in it: a button holds no other
+                      // control, and the rail is too narrow for the stem and a long area name side by side.
+                      return (
+                        <div key={question.clientId} className="flex flex-col">
+                          {row}
+                          <div className="flex min-w-0 pb-1 pl-3">
+                            <QuestionAreaCell areas={areas} number={number} serverId={question.serverId} />
+                          </div>
+                        </div>
                       )
                     })}
                     {canEditStructure && !onlyUnresolved && (

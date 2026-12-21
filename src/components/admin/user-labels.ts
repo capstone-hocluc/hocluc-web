@@ -1,3 +1,5 @@
+import { ApiError } from '../../lib/api'
+import { ERROR_MESSAGES_BY_CODE } from '../../lib/errors'
 import type { UserStatus, UserSummary } from '../../services/userService'
 
 export { ROLE_LABELS, PERSONNEL_ROLES } from '../../lib/role-home'
@@ -39,5 +41,8 @@ export function formatDate(value?: string, emptyLabel = 'Chưa cập nhật') {
 }
 
 export function getErrorMessage(error: unknown) {
+  if (error instanceof ApiError && error.code && ERROR_MESSAGES_BY_CODE[error.code]) {
+    return ERROR_MESSAGES_BY_CODE[error.code]
+  }
   return error instanceof Error ? error.message : 'Đã xảy ra lỗi. Vui lòng thử lại.'
 }
