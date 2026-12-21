@@ -5,7 +5,8 @@ import type { UserNotification } from '../services/notificationService'
 import type { UserRole } from '../services/userService'
 
 
-const COURSE_REVIEWERS: readonly UserRole[] = ['ADMINISTRATOR', 'MANAGER', 'STAFF']
+// Those who look after courses open a course's notification on its console page.
+const COURSE_STAFF: readonly UserRole[] = ['ADMINISTRATOR', 'MANAGER', 'STAFF']
 const enc = encodeURIComponent
 
 /**
@@ -27,7 +28,7 @@ function pageOf({ entityType, entityId }: Pick<UserNotification, 'entityType' | 
     case 'COURSE':
       if (!entityId) return null
       if (student) return `/courses/${enc(entityId)}`
-      return COURSE_REVIEWERS.includes(role) && canAccessPage(role, 'courses')
+      return COURSE_STAFF.includes(role) && canAccessPage(role, 'courses')
         ? `${roleHome(role).replace(/\/dashboard$/, '')}/courses?courseId=${enc(entityId)}`
         : null
     case 'LIVE_CLASS':

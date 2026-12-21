@@ -139,23 +139,33 @@ test('a course sold on its own is created without the roadmap fields', async ({ 
   })
 })
 
-test('review submission rejection remains visible and uses current edit token', async ({ page }) => {
+test('staff leave courses as drafts; only whoever may sell puts one on sale', async ({ page }) => {
   const state = await installCrudFixture(page)
   await page.goto('/staff/courses')
-  await courseCard(page, 'MAIN Toán').getByRole('button', { name: 'Gửi duyệt', exact: true }).click()
+  const main = courseCard(page, 'MAIN Toán')
+  await expect(main.getByText('Nháp', { exact: true })).toBeVisible()
+  // No review: nothing to send, nothing waiting, and the status filter has the three states only.
+  await expect(page.getByRole('button', { name: /Gửi duyệt|Chờ duyệt|Duyệt và bán/ })).toHaveCount(0)
+  await expect(main.getByRole('button', { name: 'Bán khóa', exact: true })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Trạng thái khóa lọc' }).click()
+  await expect(page.getByRole('option')).toHaveText(['Tất cả trạng thái', 'Nháp', 'Đang bán', 'Lưu trữ'])
+  await page.keyboard.press('Escape')
+
+  // The leader of the course's subject may sell it.
+  state.courses[0].canSell = true
+  await page.reload()
+  await main.getByRole('button', { name: 'Bán khóa', exact: true }).click()
   const confirmation = page
     .getByRole('dialog')
-    .filter({ has: page.getByRole('heading', { name: 'Gửi duyệt khóa học?', exact: true }) })
-  await confirmation.getByRole('button', { name: 'Gửi duyệt', exact: true }).click()
+    .filter({ has: page.getByRole('heading', { name: 'Bán khóa học?', exact: true }) })
+  await confirmation.getByRole('button', { name: 'Bán khóa', exact: true }).click()
   await expect(confirmation.getByRole('alert')).toBeVisible()
-  expect(
-    state.requests.filter((r) => r.method === 'POST' && r.path.endsWith('/review'))
-  ).toHaveLength(1)
-  expect(
-    state.requests.find((r) => r.method === 'POST' && r.path.endsWith('/review'))!.body
-  ).toMatchObject({ expectedUpdatedAt: STAMP })
+  const sales = state.requests.filter((r) => r.method === 'PATCH' && r.path.endsWith('/status'))
+  expect(sales).toHaveLength(1)
+  expect(sales[0].body).toMatchObject({ status: 'PUBLISHED', expectedUpdatedAt: STAMP })
   await confirmation.getByRole('button', { name: 'Hủy', exact: true }).click()
-  await expect(courseCard(page, 'MAIN Toán').getByText('Nháp', { exact: true })).toBeVisible()
+  await expect(main.getByText('Nháp', { exact: true })).toBeVisible()
+  expect(state.requests.some((r) => r.path.includes('/review'))).toBe(false)
 })
 
 test('MAIN structure uses parent-scoped phase, gift and teacher IDs', async ({ page }) => {
@@ -300,13 +310,14 @@ test('SECTION content authoring uses lesson readiness and only publishes on sale
   await stubCourseLabels(page)
   const course = state.courses[1]
   Object.assign(course, {
+    canSell: true,
     imageUrl: '/hocluc-favicon.svg', shortIntroduction: 'Giới thiệu', description: 'Mô tả',
     instructors: [{ id: 'teacher-link', instructorId: IDS.teacher, name: 'Giáo viên QA', primaryInstructor: true, displayOrder: 0, avatarUrl: null }],
   })
   await page.goto(`/console/staff/courses?courseId=${course.id}&tab=content`, { waitUntil: 'domcontentloaded' })
   await expect(page.getByRole('heading', { name: 'Chương và bài học', exact: true })).toBeVisible()
   const stepper = page.getByRole('region', { name: 'Các bước đưa khóa lên bán' })
-  const submitReview = page.getByRole('button', { name: 'Gửi duyệt', exact: true })
+  const sell = page.getByRole('button', { name: 'Bán khóa', exact: true })
   await expect(stepper.getByRole('listitem')).toHaveCount(5)
   await expect(stepper.getByText('Xuất bản nội dung', { exact: true })).toHaveCount(0)
 
@@ -316,7 +327,7 @@ test('SECTION content authoring uses lesson readiness and only publishes on sale
   await chapterDialog.getByRole('button', { name: 'Lưu chương', exact: true }).click()
   await expect(chapterDialog).toBeHidden()
   await expect(page.getByRole('heading', { name: 'Chương 1', exact: true })).toBeVisible()
-  await expect(submitReview).toBeDisabled()
+  await expect(sell).toBeDisabled()
   await expect(stepper.getByRole('button', { name: /Soạn nội dung.*bước hiện tại/ })).toBeVisible()
   expect(
     state.requests.find(
@@ -342,7 +353,7 @@ test('SECTION content authoring uses lesson readiness and only publishes on sale
 
   const lessonId = state.lessons[chapterId][0].id
   await expect(stepper.getByRole('button', { name: /Soạn nội dung.*đã xong/ })).toBeVisible()
-  await expect(submitReview).toBeEnabled()
+  await expect(sell).toBeEnabled()
   await expect(page.getByRole('button', { name: /^(Xuất bản|Ẩn) (chương|bài học)|^Xuất bản nhanh/ })).toHaveCount(0)
   await expect(page.getByRole('tabpanel', { name: 'Nội dung', exact: true }).getByText('Nháp', { exact: true })).toHaveCount(0)
 
@@ -372,6 +383,7 @@ test('roadmap content points to linked courses when a linked course is still a d
   await stubCourseLabels(page)
   const roadmap = state.courses[0]
   Object.assign(roadmap, {
+    canSell: true,
     imageUrl: '/hocluc-favicon.svg', shortIntroduction: 'Giới thiệu', description: 'Mô tả',
     trackId: 'track', startDate: '2026-10-10', endDate: '2026-12-12',
     examSession: {
@@ -384,13 +396,13 @@ test('roadmap content points to linked courses when a linked course is still a d
   await page.goto(`/console/staff/courses?courseId=${roadmap.id}`, { waitUntil: 'domcontentloaded' })
   const contentStep = page.getByRole('button', { name: /Soạn nội dung/ })
   await expect(page.getByText(/1 khóa trong lộ trình chưa xuất bản/)).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Gửi duyệt', exact: true })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Bán khóa', exact: true })).toBeDisabled()
   await contentStep.click()
   await expect(page.getByRole('tab', { name: 'Khóa trong lộ trình', exact: true })).toHaveAttribute('aria-selected', 'true')
 
   roadmap.sections[0].status = 'ARCHIVED'
   await page.reload({ waitUntil: 'domcontentloaded' })
-  await expect(page.getByRole('button', { name: 'Gửi duyệt', exact: true })).toBeEnabled()
+  await expect(page.getByRole('button', { name: 'Bán khóa', exact: true })).toBeEnabled()
   await expect(contentStep).toHaveText(/đã xong/)
 })
 

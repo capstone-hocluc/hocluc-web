@@ -67,13 +67,7 @@ const course = (
   examSessionDate: null,
   publishedAt: null,
   updatedAt: STAMP,
-  reviewState: 'NONE',
-  reviewNote: null,
-  reviewRequestedByName: null,
-  reviewRequestedAt: null,
-  reviewedByName: null,
-  reviewedAt: null,
-  canReview: false,
+  canSell: false,
   phases: [],
   sections: [],
   instructors: [],
@@ -557,7 +551,6 @@ export async function installLabelsTrace(page: Page, options: Options = {}) {
 
     if (path === '/api/v1/admin/courses' && method === 'GET') {
       own()
-      if (url.searchParams.get('reviewState') === 'PENDING') return ok(pageOf([], 0))
       return ok(pageOf(state.courses))
     }
     const courseItem = path.match(/^\/api\/v1\/admin\/courses\/([^/]+)$/)
