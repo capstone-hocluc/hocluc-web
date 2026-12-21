@@ -1,3 +1,4 @@
+import AppLink from '../../landing-page/AppLink'
 import Card from '../../ui/Card'
 import Avatar from '../../ui/Avatar'
 import LiveClassActions from '../live/LiveClassActions'
@@ -54,7 +55,21 @@ export default function StudentNextClassCard({ liveClass, nowMs, onChanged }: Pr
         {liveClass.courseTitle && <p className="text-sm text-text-secondary">{liveClass.courseTitle}</p>}
         <p className="text-sm text-text-secondary">
           {dayText} · {timeText}
-          {teacher ? ` · ${teacher}` : ''}
+          {teacher && (
+            <>
+              {' · '}
+              {liveClass.teacherId ? (
+                <AppLink
+                  href={`/teachers/${encodeURIComponent(liveClass.teacherId)}`}
+                  className="font-medium text-primary-text hover:underline"
+                >
+                  {teacher}
+                </AppLink>
+              ) : (
+                teacher
+              )}
+            </>
+          )}
         </p>
       </div>
 

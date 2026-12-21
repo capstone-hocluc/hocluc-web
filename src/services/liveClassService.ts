@@ -298,6 +298,8 @@ export interface LiveRoom {
   /** ZOOM_VIDEO_SDK: a room inside HocLuc, `signature` is its token and `sessionName` its name. */
   provider: 'ZOOM' | 'ZOOM_VIDEO_SDK' | 'GOOGLE_MEET' | 'OTHER' | null
   sessionName: string | null
+  teacherId: string | null
+  teacherName: string | null
 }
 
 export async function getLiveRoom(liveClassId: string, signal?: AbortSignal): Promise<LiveRoom> {

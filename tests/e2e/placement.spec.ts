@@ -163,7 +163,8 @@ for (const [role, area, heading] of [
       await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible()
       await expect(page.getByRole('button', { name: 'Đánh giá đầu vào', exact: true })).toHaveCount(0)
     }
-    expect(state.requests.some(r => r.path.startsWith('/api/v1/teacher/'))).toBe(false)
+    // The console's own document check is the only teacher call it may make.
+    expect(state.requests.some(r => r.path.startsWith('/api/v1/teacher/') && r.path !== '/api/v1/teacher/documents')).toBe(false)
   })
 }
 

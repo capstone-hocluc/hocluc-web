@@ -1,4 +1,5 @@
 import { BookOpen, CalendarDays, Clock3, Users, Video, UserRound } from '../../console/icons'
+import AppLink from '../../landing-page/AppLink'
 import StatusBadge from '../../ui/StatusBadge'
 import type { CourseStudyLiveClass } from '../../../services/courseService'
 import { liveClassStatusLabel } from '../../../lib/liveScheduleFormat'
@@ -62,7 +63,25 @@ function CourseLiveClassCard({ item, past, next, onChanged }: CourseLiveClassCar
       {item.description && <p className={liveStyles.description}>{item.description}</p>}
       <dl className={liveStyles.details}>
         <div><dt><BookOpen size={15} aria-hidden="true" />Môn học</dt><dd>{item.subjectName || 'Chưa có thông tin'}</dd></div>
-        <div><dt><UserRound size={15} aria-hidden="true" />Giảng viên</dt><dd>{teacher || 'Chưa có thông tin'}</dd></div>
+        <div>
+          <dt><UserRound size={15} aria-hidden="true" />Giảng viên</dt>
+          <dd>
+            {teacher ? (
+              item.teacherId ? (
+                <AppLink
+                  href={`/teachers/${encodeURIComponent(item.teacherId)}`}
+                  className="font-medium text-primary-text hover:underline"
+                >
+                  {teacher}
+                </AppLink>
+              ) : (
+                teacher
+              )
+            ) : (
+              'Chưa có thông tin'
+            )}
+          </dd>
+        </div>
         <div><dt><CalendarDays size={15} aria-hidden="true" />Ngày học</dt><dd><time dateTime={item.startTime}>{time.day}</time></dd></div>
         <div><dt><Clock3 size={15} aria-hidden="true" />Giờ học · {time.zone}</dt><dd>{time.start} – {time.end}</dd></div>
         <div><dt><Users size={15} aria-hidden="true" />Chỗ đã đặt</dt><dd>{seatText}</dd></div>
