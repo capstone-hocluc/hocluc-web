@@ -54,25 +54,20 @@ const course = (
   videoUrl: null,
   categoryId: LABEL_IDS.subject,
   categoryName,
+  labelId: null,
+  labelName: null,
   status: 'DRAFT',
   paid: false,
   price: 0,
-  track: null,
+  trackId: null,
+  trackName: null,
   startDate: null,
   endDate: null,
   targetExam: null,
   examSessionDate: null,
-  accessMode: null,
-  accessDays: null,
   publishedAt: null,
   updatedAt: STAMP,
-  reviewState: 'NONE',
-  reviewNote: null,
-  reviewRequestedByName: null,
-  reviewRequestedAt: null,
-  reviewedByName: null,
-  reviewedAt: null,
-  canReview: false,
+  canSell: false,
   phases: [],
   sections: [],
   instructors: [],
@@ -551,9 +546,11 @@ export async function installLabelsTrace(page: Page, options: Options = {}) {
       ])
     }
 
+    // The course kinds the course screens offer; these tests never pick one.
+    if (path === '/api/v1/course-labels' && method === 'GET') return ok([])
+
     if (path === '/api/v1/admin/courses' && method === 'GET') {
       own()
-      if (url.searchParams.get('reviewState') === 'PENDING') return ok(pageOf([], 0))
       return ok(pageOf(state.courses))
     }
     const courseItem = path.match(/^\/api\/v1\/admin\/courses\/([^/]+)$/)

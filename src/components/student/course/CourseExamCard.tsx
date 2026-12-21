@@ -1,4 +1,5 @@
 import { ArrowRight, Clock3, FileQuestion, Lock } from '../../console/icons'
+import type { ReactNode } from 'react'
 import Button from '../../ui/Button'
 import StatusBadge from '../../ui/StatusBadge'
 import { formatDateTime } from '../../../lib/courseFormat'
@@ -24,7 +25,7 @@ type ExamCardData = Pick<CourseExamSummary, 'id' | 'title' | 'questionCount' | '
   availableUntil?: string | null
 }
 
-function CourseExamCard({ exam, onOpenQuiz, contextLabel }: { exam: ExamCardData; onOpenQuiz: (quizId: string) => void; contextLabel?: string }) {
+function CourseExamCard({ exam, onOpenQuiz, contextLabel, footerExtra }: { exam: ExamCardData; onOpenQuiz: (quizId: string) => void; contextLabel?: string; footerExtra?: ReactNode }) {
   const completed = hasCompletedExam(exam)
   const stateLabel = exam.locked ? lockLabels[exam.lockReason ?? ''] ?? 'Chưa khả dụng'
     : exam.inProgressAttemptId ? 'Đang làm'
@@ -69,6 +70,7 @@ function CourseExamCard({ exam, onOpenQuiz, contextLabel }: { exam: ExamCardData
           {actionLabel}<span className="sr-only"> {exam.title}</span><ArrowRight size={14} aria-hidden="true" />
         </Button>
       </div>
+      {footerExtra}
     </article>
   )
 }

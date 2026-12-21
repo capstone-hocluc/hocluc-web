@@ -1,5 +1,6 @@
-import { expect, test, type Page, type Locator } from '@playwright/test'
-import { closeEditorMenu, closeEditorSettings, editorMenuItem, editorSettings, installQuizFixture, openEditorSettings, publishEditor, QUIZ_IDS, quizToken, saveEditor, waitForEditor } from './quiz-permissions-fixture'
+import { expect, test, type Page } from '@playwright/test'
+import { closeEditorSettings, editorSettings, installQuizFixture, openEditorSettings, publishEditor, QUIZ_IDS, quizSheet, quizToken, retypeSheetStem,
+  saveEditor, sheetQuestionLines, sheetSaves, waitForEditor, writeSheetQuestion } from './quiz-permissions-fixture'
 
 const writes = (state: Awaited<ReturnType<typeof installQuizFixture>>) => state.requests.filter(r => r.path.startsWith('/api/v1/teacher/') && r.method !== 'GET')
 const questionRail = (page: Page) => page.getByRole('navigation', { name: 'Danh sách câu hỏi' })
@@ -33,29 +34,33 @@ for (const mode of ['unchanged', 'edited', 'invalid-response'] as const) {
   test(`placement saves BE question DTO without difficulty: ${mode}`, async ({ page }) => {
     const state = await installQuizFixture(page, 'STAFF')
     Object.assign(state.quizzes[0], { type: 'PLACEMENT', courseId: null, chapterId: null, lessonId: null })
-    if (mode === 'invalid-response') await page.route(`**/api/v1/teacher/questions/${QUIZ_IDS.question}`, route => {
-      const { id, ...invalid } = state.questions[0]
-      void id
-      return route.fulfill({ json: { success: true, data: invalid } })
+    // A server answer that leaves out the quiz as saved is not taken for a save.
+    if (mode === 'invalid-response') await page.route(`**/api/v1/teacher/quizzes/${QUIZ_IDS.quiz}/sheet`, route => {
+      if (route.request().method() !== 'PUT') return route.fallback()
+      return route.fulfill({ json: { success: true, data: { content: route.request().postDataJSON().content, version: 1, ids: {}, editor: null } } })
     })
     await page.goto(`/console/staff/placements/${QUIZ_IDS.quiz}/edit`)
     await waitForEditor(page)
-    if (mode !== 'unchanged') {
-      await page.locator('[data-exam-item]', { hasText: /^Câu 1\. / }).click()
-      await page.getByRole('textbox', { name: 'Nội dung câu hỏi', exact: true }).fill('Câu hỏi vừa chỉnh sửa')
-    }
+    if (mode !== 'unchanged') await retypeSheetStem(page, 1, 'Câu hỏi được phân công', 'Câu hỏi vừa chỉnh sửa')
     await publishEditor(page)
     if (mode === 'invalid-response') {
-      await expect(page.getByText('Máy chủ có thể đã nhận một phần thay đổi câu hỏi', { exact: false })).toBeVisible()
-      await expect(await editorMenuItem(page, 'Tệp', 'Lưu và xuất bản')).toBeDisabled()
-      await closeEditorMenu(page)
+      await expect(page.getByText('Trang đề chưa lưu được. Xem thông báo dưới trang giấy rồi thử lại.', { exact: true })).toBeVisible()
+      await expect(page.getByText('Không lưu được trang đề.', { exact: true })).toBeVisible()
       expect(writes(state).some(r => r.path.endsWith('/publish'))).toBe(false)
+      expect(state.questions[0].questionText).toBe('Câu hỏi được phân công')
     } else {
       await expect(page.getByRole('table').getByText('Đã xuất bản', { exact: true })).toBeVisible()
       expect(writes(state).some(r => r.path.endsWith('/publish'))).toBe(true)
-      const questionUpdates = writes(state).filter(r => r.path === `/api/v1/teacher/questions/${QUIZ_IDS.question}`)
-      expect(questionUpdates).toHaveLength(mode === 'unchanged' ? 0 : 1)
-      if (mode === 'edited') expect(state.questions[0].questionText).toBe('Câu hỏi vừa chỉnh sửa')
+      // The sheet sends a question's words only when they changed, and never a difficulty.
+      const rewritten = sheetSaves(state, QUIZ_IDS.quiz).flatMap(save => save.body.questions as Array<{ id?: string; question?: object }>)
+        .filter(item => item.question)
+      expect(rewritten.filter(item => Object.hasOwn(item.question!, 'difficulty'))).toEqual([])
+      if (mode === 'edited') {
+        expect(rewritten.at(-1)).toMatchObject({ id: QUIZ_IDS.question, question: { questionText: 'Câu hỏi vừa chỉnh sửa', questionType: 'SINGLE_CHOICE' } })
+        expect(state.questions[0].questionText).toBe('Câu hỏi vừa chỉnh sửa')
+      } else {
+        expect(rewritten).toEqual([])
+      }
     }
     expect(state.pageErrors).toEqual([])
   })
@@ -71,13 +76,17 @@ for (const [path, id, label] of [
     if (path === 'placements') Object.assign(state.quizzes[0], { type: 'PLACEMENT', courseId: null, chapterId: null, lessonId: null })
     await page.goto(`/console/staff/${path}/${id}/edit`)
     await waitForEditor(page)
-    // Every kind opens a question from the sheet, in the panel beside it.
-    await page.locator('[data-exam-item]', { hasText: /^Câu 1\. / }).click()
-    await expect(page.getByRole('article', { name: 'Câu 1', exact: true })).toBeVisible()
+    // Every kind is written on its sheet: the question with its right option marked, and no type to pick.
+    const line = sheetQuestionLines(page).first()
+    await expect(line).toHaveText('Câu 1. Câu hỏi được phân công')
+    await expect(quizSheet(page).locator('[data-choice-grid] [data-exam-correct="true"]')).toHaveCount(1)
+    await expect(quizSheet(page).locator('[data-choice-grid] [data-exam-correct="true"]')).toContainText('Lựa chọn A')
     await expect(page.getByRole('button', { name: new RegExp(`${label}$`) })).toHaveCount(0)
-    await expect(page.getByLabel('Đánh dấu lựa chọn A là đáp án đúng', { exact: true })).toBeChecked()
-    expect(state.questions[0].questionType).toBe('SINGLE_CHOICE')
-    expect(writes(state)).toEqual([])
+    // Opening the draft writes its first sheet, which names the question by id alone: nothing of it is rewritten.
+    await expect.poll(() => sheetSaves(state, id).length).toBe(1)
+    expect(sheetSaves(state, id)[0].body.questions).toEqual([{ id: QUIZ_IDS.question }])
+    expect(state.questions[0]).toMatchObject({ questionType: 'SINGLE_CHOICE', correctLabels: 'A' })
+    expect(writes(state)).toHaveLength(1)
   })
 }
 
@@ -92,23 +101,48 @@ for (const type of ['MULTIPLE_CHOICE', 'TRUE_FALSE', 'SHORT_ANSWER', 'LONG_ANSWE
     for (const [path, id] of [['quizzes', QUIZ_IDS.quiz], ['mock-exams', QUIZ_IDS.exam]]) {
       await page.goto(`/console/staff/${path}/${id}/edit`)
       await waitForEditor(page)
-      await page.locator('[data-exam-item]', { hasText: /^Câu 1\. / }).click()
-      await expect(page.getByRole('article', { name: 'Câu 1', exact: true })).toBeVisible()
+      await expect(sheetQuestionLines(page).first()).toHaveText('Câu 1. Câu hỏi được phân công')
       await expect(page.getByRole('button', { name: /Dạng đáp án$|Loại câu hỏi$/ })).toHaveCount(0)
-      if (path === 'quizzes' && (type === 'MULTIPLE_CHOICE' || type === 'LONG_ANSWER')) {
-        await expect(questionStem(page)).toBeEditable()
-      } else {
-        await expect(questionStem(page)).toHaveCount(0)
-        await expect(page.getByRole('button', { name: 'Sửa', exact: true })).toHaveCount(0)
-      }
+      await expect.poll(() => sheetSaves(state, id).length).toBe(1)
       await saveEditor(page)
       await expect(page.getByRole('heading', { name: 'Bài kiểm tra', exact: true })).toBeVisible()
       expect(JSON.stringify(state.questions[0])).toBe(original)
     }
+    // Each sheet read the question back as it is stored, so each save named it by id alone.
+    const saved = [...sheetSaves(state, QUIZ_IDS.quiz), ...sheetSaves(state, QUIZ_IDS.exam)].map(save => save.body.questions)
+    expect(saved.length).toBeGreaterThanOrEqual(2)
+    for (const questions of saved) expect(questions).toEqual([{ id: QUIZ_IDS.question }])
     expect(writes(state).some(request => request.path.includes('/questions'))).toBe(false)
     expect(state.pageErrors).toEqual([])
   })
 }
+
+test('a part keeps its title, subject and suggested minutes through the sheet saves', async ({ page }) => {
+  const state = await installQuizFixture(page, 'STAFF')
+  state.sections = [{ id: 'section-math', parentId: null, title: 'Toán học', sequence: 1, categoryId: 'category-1', categoryName: 'Toán',
+    suggestedMinutes: 30, questionCount: 1, firstQuestion: 1, lastQuestion: 1, children: [] }]
+  state.questions[0].sectionId = 'section-math'
+  await page.goto(`/console/staff/mock-exams/${QUIZ_IDS.exam}/edit`)
+  await waitForEditor(page)
+  // The sheet prints the heading in capitals and writes nothing else of the part: opening the draft changes none of it.
+  const heading = quizSheet(page).locator('[data-exam-part="section-math"]')
+  await expect(heading).toHaveText('TOÁN HỌC')
+  await expect.poll(() => sheetSaves(state, QUIZ_IDS.exam).length).toBe(1)
+  expect(sheetSaves(state, QUIZ_IDS.exam)[0].body.sections).toMatchObject([{ id: 'section-math', title: 'Toán học', categoryId: 'category-1',
+    suggestedMinutes: 30, fromQuestion: 1, toQuestion: 1 }])
+  await retypeSheetStem(page, 1, 'Câu hỏi được phân công', 'Câu hỏi đã sửa')
+  await expect.poll(() => state.questions[0].questionText).toBe('Câu hỏi đã sửa')
+  expect(state.sections).toMatchObject([{ id: 'section-math', title: 'Toán học', categoryId: 'category-1', suggestedMinutes: 30 }])
+  expect(state.questions[0].sectionId).toBe('section-math')
+  // A heading typed over is the part's new title.
+  await heading.click()
+  await page.keyboard.press('End')
+  await page.keyboard.type(' NÂNG CAO')
+  await expect.poll(() => state.sections[0]?.title).toBe('TOÁN HỌC NÂNG CAO')
+  expect(state.sections).toMatchObject([{ id: 'section-math', categoryId: 'category-1', suggestedMinutes: 30 }])
+  expect(state.unmatched).toEqual([]); expect(state.pageErrors).toEqual([])
+})
+
 // An open create dialog hides the page behind it from the accessibility tree, so only one of the two scopes offers the field.
 async function select(page: Page, label: string, option: string) {
   const scope = page.locator('main').or(page.getByRole('dialog', { name: /^Tạo / }))
@@ -116,25 +150,6 @@ async function select(page: Page, label: string, option: string) {
   await page.getByRole('option', { name: option, exact: true }).click()
   // A menu still fading out stays stuck open if another menu or dialog opens over it, so wait as a person would.
   await expect(page.locator('[data-hocluc-select-menu]')).toHaveCount(0)
-}
-
-async function dragQuestionCell(page: Page, handle: Locator, target: Locator) {
-  await handle.scrollIntoViewIfNeeded()
-  await handle.hover()
-  const source = await handle.boundingBox()
-  if (!source) throw new Error('Question drag handle is not visible')
-  const x = source.x + source.width / 2, y = source.y + source.height / 2
-  await page.mouse.down()
-  await page.mouse.move(x + 15, y, { steps: 10 })
-  await target.scrollIntoViewIfNeeded()
-  const destination = await target.boundingBox()
-  if (!destination) throw new Error('Question drop target is not visible')
-  const dropX = destination.x + Math.min(80, destination.width / 2)
-  const top = Math.max(120, destination.y), bottom = Math.min(page.viewportSize()!.height - 20, destination.y + destination.height)
-  const dropY = (top + bottom) / 2
-  await page.mouse.move(dropX, dropY, { steps: 15 })
-  await page.mouse.move(dropX + 2, dropY + 2)
-  await page.mouse.up()
 }
 
 for (const [role, area] of [['STAFF', 'staff'], ['MANAGER', 'manager'], ['ADMINISTRATOR', 'admin']] as const) {
@@ -201,14 +216,11 @@ for (const [role, area] of [['STAFF', 'staff'], ['MANAGER', 'manager'], ['ADMINI
     await dialog.getByRole('button', { name: 'Tạo và soạn câu hỏi', exact: true }).click()
     await waitForEditor(page)
     // the fixture shares one question list between quizzes, so the new question is the second one
-    await page.getByRole('button', { name: 'Thêm câu hỏi', exact: true }).last().click()
-    await page.getByRole('textbox', { name: 'Nội dung câu hỏi', exact: true }).last().fill('Câu mới')
-    for (const letter of ['A', 'B', 'C', 'D']) await page.getByLabel(`Lựa chọn ${letter}`, { exact: true }).fill(`Nội dung ${letter}`)
-    await page.getByLabel('Đánh dấu lựa chọn A là đáp án đúng', { exact: true }).last().check()
+    await writeSheetQuestion(page, 'Câu mới', ['Nội dung A', 'Nội dung B', 'Nội dung C', 'Nội dung D'], 0)
     await saveEditor(page)
     await expect(page.getByRole('row').filter({ has: page.getByRole('heading', { name: `Quiz mới ${role}`, exact: true }) })).toBeVisible()
     expect(writes(state).find(r => r.path === '/api/v1/teacher/quizzes')?.body).toMatchObject({ type: 'QUICK', lessonId: QUIZ_IDS.lesson, showAnswers: true })
-    expect(writes(state).some(r => r.path.endsWith('/questions'))).toBe(true)
+    expect(state.questions.map(question => [question.questionText, question.correctLabels])).toEqual([['Câu hỏi được phân công', 'A'], ['Câu mới', 'A']])
     expect(state.requests.some(r => r.path === '/api/v1/courses/main')).toBe(false)
     expect(state.unmatched).toEqual([]); expect(state.pageErrors).toEqual([])
   })
@@ -325,7 +337,7 @@ for (const [type, reason, message] of [
   ['CHAPTER', 'CHAPTER_NOT_COMPLETED', 'Bạn cần hoàn thành tất cả bài học đã xuất bản trong chương trước khi làm bài kiểm tra này.'],
   ['QUICK', 'NOT_OPEN_YET', 'Bài kiểm tra chưa đến thời gian mở.'],
   ['QUICK', 'CLOSED', 'Bài kiểm tra đã hết thời gian mở.'],
-  ['QUICK', 'NO_ATTEMPTS_LEFT', 'Bạn đã hết lượt làm bài kiểm tra này.'],
+  ['QUICK', 'NO_ATTEMPTS_LEFT', 'Đã hết lượt làm bài'],
 ] as const) {
   test(`Student displays BE lock ${reason} and does not start an attempt`, async ({ page }) => {
     const state = await installQuizFixture(page, 'STUDENT')
@@ -369,13 +381,16 @@ test('Removed teacher editor URLs show the console 404 before mounting editors',
 test('BE write 403 is displayed; the client does not retry it or report success', async ({ page }) => {
   const state = await installQuizFixture(page, 'STAFF')
   await page.goto(`/console/staff/quizzes/${QUIZ_IDS.quiz}/edit`)
+  await waitForEditor(page)
+  // Opening the draft writes its first sheet; the refused write comes after it.
+  await expect.poll(() => writes(state).length).toBe(1)
   await openEditorSettings(page)
   await page.getByLabel('Tên bài kiểm tra', { exact: true }).fill('Bị từ chối')
   await closeEditorSettings(page)
   state.denyNextWrite = true
   await saveEditor(page)
   await expect(page.getByText('Không có quyền ghi quiz.', { exact: true })).toBeVisible()
-  expect(writes(state)).toHaveLength(1)
+  expect(writes(state)).toHaveLength(2)
   expect(state.quizzes[0].title).toBe('Quiz được giao')
   expect(state.unmatched).toEqual([]); expect(state.pageErrors).toEqual([])
 })
@@ -383,13 +398,16 @@ test('BE write 403 is displayed; the client does not retry it or report success'
 test('a late save after the role changed is discarded and sends no follow-up question writes', async ({ page }) => {
   const state = await installQuizFixture(page, 'STAFF')
   await page.goto(`/console/staff/quizzes/${QUIZ_IDS.quiz}/edit`)
+  await waitForEditor(page)
+  // Opening the draft writes its first sheet; the late save comes after it.
+  await expect.poll(() => writes(state).length).toBe(1)
   await openEditorSettings(page)
   await page.getByLabel('Tên bài kiểm tra', { exact: true }).fill('Đang lưu')
   await closeEditorSettings(page)
   let release!: () => void
   state.writeGate = new Promise<void>(resolve => { release = resolve })
   await saveEditor(page)
-  await expect.poll(() => writes(state).length).toBe(1)
+  await expect.poll(() => writes(state).length).toBe(2)
   await page.evaluate(async token => {
     const path = '/src/lib/api.ts'
     ;(await import(path)).setTokens({ accessToken: token })
@@ -403,7 +421,7 @@ test('a late save after the role changed is discarded and sends no follow-up que
   await (await lateResponse).finished()
   await page.goto('/console/teacher/quizzes')
   await expect(page.getByRole('heading', { name: 'Không tìm thấy trang', exact: true })).toBeVisible()
-  expect(writes(state)).toHaveLength(1)
+  expect(writes(state)).toHaveLength(2)
   expect(state.pageErrors).toEqual([])
 })
 
@@ -719,8 +737,10 @@ for (const role of ['STAFF'] as const) {
         await waitForEditor(page)
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
         await page.screenshot({ path: testInfo.outputPath(`editor-${width}.png`), fullPage: true })
+        // Opening the draft writes its first sheet, and nothing else is written.
+        await expect.poll(() => sheetSaves(state, QUIZ_IDS.quiz).length).toBe(1)
       }
-      expect(writes(state)).toEqual([])
+      expect(writes(state).filter(request => !request.path.endsWith('/sheet'))).toEqual([])
       expect(state.pageErrors).toEqual([])
     })
   }
@@ -740,49 +760,21 @@ test('quiz list search, status filter and empty state keep their controls availa
   expect(writes(state)).toEqual([])
 })
 
-test('quiz rail add focuses the new question and dragging keeps saved and new question IDs in order', async ({ page }) => {
+test('a question added from the rail is written on the sheet and kept after reload', async ({ page }) => {
   test.setTimeout(60_000)
   const state = await installQuizFixture(page, 'STAFF')
   await page.setViewportSize({ width: 1440, height: 950 })
   await page.goto(`/console/staff/quizzes/${QUIZ_IDS.quiz}/edit`, { waitUntil: 'domcontentloaded' })
-  const add = questionRail(page).getByRole('button', { name: 'Thêm câu hỏi', exact: true })
-  await add.click()
-  await expect(questionStem(page)).toBeFocused()
-  await questionStem(page).fill('Câu mới kéo lên đầu')
-  for (const letter of ['A', 'B', 'C', 'D']) await page.getByLabel(`Lựa chọn ${letter}`, { exact: true }).fill(`Đáp án ${letter}`)
-  await page.getByLabel('Đánh dấu lựa chọn A là đáp án đúng', { exact: true }).last().check()
-  await dragQuestionCell(page, railQuestion(page, 2), railQuestion(page, 1))
-  await expect(page.locator('[data-exam-item]', { hasText: /^Câu 1\. Câu mới kéo lên đầu/ })).toBeVisible()
-  await expect(page.locator('[data-exam-item]', { hasText: /^Câu 2\. Câu hỏi được phân công/ })).toBeVisible()
+  await waitForEditor(page)
+  // The rail's add writes a new "Câu 2." on the sheet, after the questions there are.
+  await questionRail(page).getByRole('button', { name: 'Thêm câu hỏi', exact: true }).click()
+  await expect(sheetQuestionLines(page)).toHaveText(['Câu 1. Câu hỏi được phân công', /^Câu 2\.\s*$/])
+  await writeSheetQuestion(page, 'Câu mới thêm', ['Đáp án A', 'Đáp án B', 'Đáp án C', 'Đáp án D'], 1)
   await saveEditor(page)
   await expect(page.getByRole('heading', { name: 'Bài kiểm tra', exact: true })).toBeVisible()
-  const order = writes(state).find(request => request.path.endsWith('/questions/order'))
-  expect(order?.body.questionIds).toEqual([state.questions[0].id, QUIZ_IDS.question])
-  expect(state.questions[0].questionText).toBe('Câu mới kéo lên đầu')
+  expect(state.questions.map(question => [question.questionText, question.correctLabels])).toEqual([['Câu hỏi được phân công', 'A'], ['Câu mới thêm', 'B']])
   await page.goto(`/console/staff/quizzes/${QUIZ_IDS.quiz}/edit`)
-  await railQuestion(page, 1).click()
-  await expect(questionStem(page)).toHaveAttribute('data-value', 'Câu mới kéo lên đầu')
-  expect(state.unmatched).toEqual([]); expect(state.pageErrors).toEqual([])
-})
-
-test('quiz keyboard reorder preserves content, omits empty new questions and handles reorder 403', async ({ page }) => {
-  test.setTimeout(60_000)
-  const state = await installQuizFixture(page, 'STAFF')
-  state.questions.push({ ...state.questions[0], id: '60000000-0000-0000-0000-000000000009', sequence: 2, questionText: 'Câu thứ hai' })
-  await page.goto(`/console/staff/quizzes/${QUIZ_IDS.quiz}/edit`)
-  await railQuestion(page, 2).press('ArrowUp')
-  await expect(page.locator('[data-exam-item]', { hasText: /^Câu 1\. Câu thứ hai/ })).toBeVisible()
-  await page.getByRole('button', { name: 'Thêm câu hỏi', exact: true }).last().click()
-  state.denyNextOrder = true
-  await saveEditor(page)
-  await expect(page.getByText('Không có quyền sắp xếp câu hỏi.', { exact: true })).toBeVisible()
-  await expect(page.locator('[data-exam-item]', { hasText: /^Câu 1\. Câu thứ hai/ })).toBeVisible()
-  expect(writes(state).filter(request => request.path.endsWith('/questions/order'))).toHaveLength(1)
-  expect(state.questions[0].id).toBe(QUIZ_IDS.question)
-  await saveEditor(page)
-  await expect(page.getByRole('heading', { name: 'Bài kiểm tra', exact: true })).toBeVisible()
-  expect(state.questions.map(question => question.questionText)).toEqual(['Câu thứ hai', 'Câu hỏi được phân công'])
-  expect(state.questions).toHaveLength(2)
+  await expect(sheetQuestionLines(page)).toHaveText(['Câu 1. Câu hỏi được phân công', 'Câu 2. Câu mới thêm'])
   expect(state.unmatched).toEqual([]); expect(state.pageErrors).toEqual([])
 })
 
@@ -799,140 +791,6 @@ test('quiz with attempts locks question creation and reordering', async ({ page 
   expect(writes(state)).toEqual([])
 })
 
-test('exam workspace moves a question up inside its section and persists the order on save', async ({ page }) => {
-  test.setTimeout(60_000)
-  const state = await installQuizFixture(page, 'STAFF')
-  state.questions.push({ ...state.questions[0], id: '60000000-0000-0000-0000-000000000009', sequence: 2, questionText: 'Câu thi thứ hai' })
-  await page.setViewportSize({ width: 1440, height: 950 })
-  await page.goto(`/console/staff/mock-exams/${QUIZ_IDS.exam}/edit`, { waitUntil: 'domcontentloaded' })
-  await waitForEditor(page)
-  await page.getByRole('navigation').getByRole('button', { name: /^Câu 2(,|$)/ }).click()
-  await expect(page.getByRole('textbox', { name: 'Nội dung câu hỏi', exact: true })).toHaveAttribute('data-value', 'Câu thi thứ hai')
-  await page.getByRole('button', { name: 'Đưa câu hỏi lên', exact: true }).click()
-  await expect(page.getByRole('article', { name: 'Câu 1' })).toBeVisible()
-  await expect(page.locator('[data-exam-item]', { hasText: /Câu 1\. Câu thi thứ hai/ })).toHaveAttribute('data-quiz-selected', '')
-  await expect(page.getByRole('textbox', { name: 'Nội dung câu hỏi', exact: true })).toHaveAttribute('data-value', 'Câu thi thứ hai')
-  await saveEditor(page)
-  await expect(page.getByRole('heading', { name: 'Bài kiểm tra', exact: true })).toBeVisible()
-  expect(writes(state).find(request => request.path.endsWith('/questions/order'))?.body.questionIds).toEqual(['60000000-0000-0000-0000-000000000009', QUIZ_IDS.question])
-  expect(state.unmatched).toEqual([]); expect(state.pageErrors).toEqual([])
-})
-
-test('a mock exam question opens from the paper and live stem edits survive saving', async ({ page }) => {
-  test.setTimeout(60_000)
-  const state = await installQuizFixture(page, 'STAFF')
-  const editUrl = `/console/staff/mock-exams/${QUIZ_IDS.exam}/edit`
-  const revised = 'Nội dung câu hỏi đã cập nhật'
-  await page.setViewportSize({ width: 1440, height: 950 })
-  await page.goto(editUrl, { waitUntil: 'domcontentloaded' })
-  await waitForEditor(page)
-
-  const question = page.locator('[data-exam-item]', { hasText: /^Câu 1\. / })
-  const side = page.getByRole('complementary', { name: 'Câu 1', exact: true })
-  const stem = side.getByRole('textbox', { name: 'Nội dung câu hỏi', exact: true })
-  await expect(side).toHaveCount(0)
-  await question.click()
-  await expect(question).toHaveAttribute('data-quiz-selected', '')
-  await expect(side).toBeVisible()
-  await expect(stem).toHaveAttribute('data-value', state.questions[0].questionText)
-  await stem.fill(revised)
-  await expect(question).toContainText(revised)
-
-  await page.getByRole('button', { name: 'Thu về trong console', exact: true }).click()
-  await expect(stem).toHaveAttribute('data-value', revised)
-  await expect(question).toContainText(revised)
-  // The settings open in a dialog over the editor: the question beside the sheet stays as it is.
-  await openEditorSettings(page)
-  await expect(editorSettings(page).getByRole('textbox', { name: 'Tên đề', exact: true })).toBeVisible()
-  await closeEditorSettings(page)
-  await question.click()
-  await expect(stem).toHaveAttribute('data-value', revised)
-  await side.getByRole('button', { name: 'Đóng', exact: true }).click()
-  await expect(side).toHaveCount(0)
-  // The assistant came back beside the sheet; put it away, or on the narrower screen it lies over the editor.
-  await page.getByRole('button', { name: 'Trợ lý AI', exact: true }).click()
-  await page.setViewportSize({ width: 1100, height: 950 })
-  await question.click()
-  const drawer = page.getByRole('dialog', { name: 'Câu 1', exact: true })
-  await expect(drawer.getByRole('textbox', { name: 'Nội dung câu hỏi', exact: true })).toHaveAttribute('data-value', revised)
-  await page.keyboard.press('Escape')
-  await expect(drawer).toHaveCount(0)
-
-  await saveEditor(page)
-  await expect(page.getByRole('heading', { name: 'Bài kiểm tra', exact: true })).toBeVisible()
-  await page.goto(editUrl, { waitUntil: 'domcontentloaded' })
-  await expect(question).toContainText(revised)
-  expect(state.unmatched).toEqual([])
-  expect(state.pageErrors).toEqual([])
-})
-
-test('a draft question is typed over on the paper: its words reach the draft, the rest of the sheet refuses typing', async ({ page }) => {
-  test.setTimeout(60_000)
-  const state = await installQuizFixture(page, 'STAFF')
-  const editUrl = `/console/staff/mock-exams/${QUIZ_IDS.exam}/edit`
-  const original = state.questions[0].questionText
-  await page.setViewportSize({ width: 1440, height: 950 })
-  await page.goto(editUrl, { waitUntil: 'domcontentloaded' })
-  await waitForEditor(page)
-
-  const question = page.locator('[data-exam-item]', { hasText: /^Câu 1\. / })
-  const side = page.getByRole('complementary', { name: 'Câu 1', exact: true })
-  const stem = side.getByRole('textbox', { name: 'Nội dung câu hỏi', exact: true })
-  const fields = () => side.locator('textarea, input, [contenteditable=true]').evaluateAll((items) => items.map((item) => (item instanceof HTMLInputElement || item instanceof HTMLTextAreaElement ? item.value : item.getAttribute('data-value') ?? '')))
-  await question.click()
-  await expect(stem).toHaveAttribute('data-value', original)
-
-  // Words typed on the sheet go to the draft, and the caret stays where it was for the next ones.
-  await page.keyboard.press('End')
-  await page.keyboard.type(' thêm')
-  await expect(stem).toHaveAttribute('data-value', `${original} thêm`)
-  await page.keyboard.type(' chữ')
-  await expect(stem).toHaveAttribute('data-value', `${original} thêm chữ`)
-  await expect(page.getByText('Chưa lưu', { exact: true })).toBeVisible()
-
-  // The number is not the author's to type over.
-  await page.keyboard.press('Home')
-  await page.keyboard.type('Z')
-  await expect(question).toHaveText(`Câu 1. ${original} thêm chữ`)
-  await expect(page.getByRole('status').filter({ hasText: 'Trên trang giấy chỉ gõ được vào nội dung câu hỏi' })).toBeVisible()
-  await page.keyboard.press('End')
-  await page.keyboard.type('.')
-  await expect(stem).toHaveAttribute('data-value', `${original} thêm chữ.`)
-
-  // Enter breaks the line inside the stem; the question stays one question and the caret stays on its new line.
-  await page.keyboard.press('Enter')
-  await page.keyboard.type('dòng hai')
-  await expect(stem).toHaveAttribute('data-value', `${original} thêm chữ.\ndòng hai`)
-  await expect(page.locator('[data-exam-item]')).toHaveCount(state.questions.length)
-
-  // A question stores no italics. Bold is stored, as the tag a question's text carries, and undo takes it back.
-  await page.keyboard.press('Shift+ArrowLeft')
-  await page.keyboard.press('Control+i')
-  await expect(question.locator('em')).toHaveCount(0)
-  await page.keyboard.press('Control+b')
-  await expect(stem).toHaveAttribute('data-value', `${original} thêm chữ.\ndòng ha<b>i</b>`)
-  await page.keyboard.press('Control+z')
-  await expect(stem).toHaveAttribute('data-value', `${original} thêm chữ.\ndòng hai`)
-
-  // An option is typed over the same way.
-  await page.locator('[data-label="A"]', { hasText: 'Lựa chọn A' }).click()
-  await page.keyboard.press('End')
-  await page.keyboard.type(' mới')
-  await expect.poll(fields).toContain('Lựa chọn A mới')
-
-  // What the panel changes is written onto the sheet.
-  await stem.fill('Viết lại từ bảng bên')
-  await expect(question).toHaveText('Câu 1. Viết lại từ bảng bên')
-
-  await saveEditor(page)
-  await expect(page.getByRole('heading', { name: 'Bài kiểm tra', exact: true })).toBeVisible()
-  await page.goto(editUrl, { waitUntil: 'domcontentloaded' })
-  await expect(question).toHaveText('Câu 1. Viết lại từ bảng bên')
-  await expect(page.locator('[data-label="A"]', { hasText: 'Lựa chọn A mới' })).toBeVisible()
-  expect(state.unmatched).toEqual([])
-  expect(state.pageErrors).toEqual([])
-})
-
 test('typing on the paper writes back only what was typed: formulas, marks and the other options stay as stored', async ({ page }) => {
   test.setTimeout(60_000)
   const state = await installQuizFixture(page, 'STAFF')
@@ -944,75 +802,49 @@ test('typing on the paper writes back only what was typed: formulas, marks and t
   await page.setViewportSize({ width: 1440, height: 950 })
   await page.goto(editUrl, { waitUntil: 'domcontentloaded' })
   await waitForEditor(page)
+  // The sheet reads the question back as stored: its first save names it by id alone.
+  await expect.poll(() => sheetSaves(state, QUIZ_IDS.exam).length).toBe(1)
+  expect(sheetSaves(state, QUIZ_IDS.exam)[0].body.questions).toEqual([{ id: QUIZ_IDS.question }])
 
-  const question = page.locator('[data-exam-item]', { hasText: /^Câu 1\. / })
-  const side = page.getByRole('complementary', { name: 'Câu 1', exact: true })
-  const stem = side.getByRole('textbox', { name: 'Nội dung câu hỏi', exact: true })
-  const fields = () => side.locator('textarea, input, [contenteditable=true]').evaluateAll((items) => items.map((item) => (item instanceof HTMLInputElement || item instanceof HTMLTextAreaElement ? item.value : item.getAttribute('data-value') ?? '')))
+  const question = sheetQuestionLines(page).first()
+  await expect(question.locator('[data-math]').first()).toBeVisible()
   // The end of the stem's last line.
   const box = (await question.boundingBox())!
   await question.click({ position: { x: box.width - 4, y: box.height - 4 } })
-  await expect(stem).toHaveAttribute('data-value', stemText)
+  await page.keyboard.press('End')
   await page.keyboard.type('x')
-  await expect(stem).toHaveAttribute('data-value', `${stemText}x`)
-  expect(await fields()).toEqual(expect.arrayContaining(optionTexts))
-
-  await page.locator('[data-label="B"]').click()
+  const options = quizSheet(page).locator('[data-choice-grid]').first().locator('.exam-choice-body')
+  await options.nth(1).click()
   await page.keyboard.press('End')
   await page.keyboard.type('z')
-  await expect.poll(fields).toContain(`${optionTexts[1]}z`)
-  await expect(stem).toHaveAttribute('data-value', `${stemText}x`)
-  expect(await fields()).toContain(optionTexts[0])
 
   await saveEditor(page)
   await expect(page.getByRole('heading', { name: 'Bài kiểm tra', exact: true })).toBeVisible()
   expect(state.questions[0].questionText).toBe(`${stemText}x`)
   expect(state.questions[0].options.map((option) => option.text)).toEqual([optionTexts[0], `${optionTexts[1]}z`])
+  // Opened again, the sheet shows the formulas as formulas and the words as typed.
+  await page.goto(editUrl, { waitUntil: 'domcontentloaded' })
+  await expect(sheetQuestionLines(page).first()).toContainText('dòng haix')
+  await expect(sheetQuestionLines(page).first().locator('[data-math]').first()).toBeVisible()
   expect(state.unmatched).toEqual([])
   expect(state.pageErrors).toEqual([])
 })
 
-test('the paper takes no typing where it could not write the words back as stored, or where nothing may change', async ({ page }) => {
+test('a published exam is read on its paper, not typed on', async ({ page }) => {
   test.setTimeout(60_000)
   const state = await installQuizFixture(page, 'STAFF')
-  // Bold written as **…** and a formula inside an underline: the sheet would spell both another way.
-  const stemText = 'Chọn **đáp án** đúng với <u>a $x$ b</u>'
-  state.questions[0].questionText = stemText
-  const editUrl = `/console/staff/mock-exams/${QUIZ_IDS.exam}/edit`
+  state.quizzes.find((quiz) => quiz.id === QUIZ_IDS.exam)!.status = 'PUBLISHED'
   await page.setViewportSize({ width: 1440, height: 950 })
-  await page.goto(editUrl, { waitUntil: 'domcontentloaded' })
+  await page.goto(`/console/staff/mock-exams/${QUIZ_IDS.exam}/edit`, { waitUntil: 'domcontentloaded' })
   await waitForEditor(page)
-
-  const sheet = page.locator('.exam-doc-content')
   const question = page.locator('[data-exam-item]', { hasText: /^Câu 1\. / })
   const side = page.getByRole('complementary', { name: 'Câu 1', exact: true })
-  const stem = side.getByRole('textbox', { name: 'Nội dung câu hỏi', exact: true })
-  const refused = page.getByRole('status').filter({ hasText: 'Trên trang giấy chỉ gõ được vào nội dung câu hỏi' })
-  await expect(sheet).toHaveAttribute('contenteditable', 'true')
-  const formula = question.locator('[data-math]')
-  await expect(formula).toBeVisible()
-  await expect(formula.locator('[data-math-pending]')).toHaveCount(0)
-  const before = await question.textContent()
-  await question.click()
-  await page.keyboard.press('End')
-  await page.keyboard.type('x')
-  await expect(refused).toBeVisible()
-  await expect(question).toHaveText(before!)
-  await expect(stem).toHaveAttribute('data-value', stemText)
-  await expect(page.getByText('Chưa lưu', { exact: true })).toHaveCount(0)
-  // Its panel still changes it, and the sheet shows the change.
-  await stem.fill('Viết lại ở bảng bên')
-  await expect(question).toHaveText('Câu 1. Viết lại ở bảng bên')
-
-  // A published exam is read, not typed on.
-  state.quizzes.find((quiz) => quiz.id === QUIZ_IDS.exam)!.status = 'PUBLISHED'
-  await page.goto(editUrl, { waitUntil: 'domcontentloaded' })
-  await waitForEditor(page)
   await expect(question).toBeVisible()
-  await expect(sheet).toHaveAttribute('contenteditable', 'false')
+  await expect(page.locator('.exam-doc-content')).toHaveAttribute('contenteditable', 'false')
   await question.click()
   await expect(side.getByRole('article', { name: 'Câu 1', exact: true })).toBeVisible()
-  await expect(stem).toHaveCount(0)
+  await expect(side.getByRole('textbox', { name: 'Nội dung câu hỏi', exact: true })).toHaveCount(0)
+  expect(writes(state)).toEqual([])
   expect(state.unmatched).toEqual([])
   expect(state.pageErrors).toEqual([])
 })
@@ -1022,63 +854,84 @@ test('a picture and a table on a sheet that takes typing stay as they are', asyn
   const state = await installQuizFixture(page, 'STAFF')
   const first = state.questions[0]
   first.imageUrl = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='
+  const tableText = 'Cho bảng sau\n| x | y |\n|---|---|\n| 1 | 2 |'
   state.questions.push({
-    ...first, id: '60000000-0000-0000-0000-000000000777', sequence: 2, imageUrl: null,
-    questionText: 'Cho bảng sau\n| x | y |\n|---|---|\n| 1 | 2 |',
+    ...first, id: '60000000-0000-0000-0000-000000000777', sequence: 2, imageUrl: null, questionText: tableText,
     options: first.options.map((option, index) => ({ ...option, id: `table-option-${index}` })),
   })
+  const editUrl = `/console/staff/mock-exams/${QUIZ_IDS.exam}/edit`
   await page.setViewportSize({ width: 1440, height: 950 })
-  await page.goto(`/console/staff/mock-exams/${QUIZ_IDS.exam}/edit`, { waitUntil: 'domcontentloaded' })
+  await page.goto(editUrl, { waitUntil: 'domcontentloaded' })
   await waitForEditor(page)
 
-  const sheet = page.locator('.exam-doc-content')
-  const refused = page.getByRole('status').filter({ hasText: 'Trên trang giấy chỉ gõ được vào nội dung câu hỏi' })
-  await expect(sheet).toHaveAttribute('contenteditable', 'true')
-  const picture = sheet.locator('img')
-  await expect(picture).toHaveCount(1)
-  await picture.click()
-  await page.keyboard.press('Delete')
-  await expect(refused).toBeVisible()
-  await expect(picture).toHaveCount(1)
-  await picture.dblclick()
-  await expect(page.getByRole('dialog')).toHaveCount(0)
-
-  // A stem that holds a table is changed in its panel: neither its words nor its cells take typing here.
-  const cell = sheet.locator('td', { hasText: /^1$/ })
-  await cell.click()
-  await page.keyboard.type('9')
-  await expect(cell).toHaveText('1')
-  const withTable = page.locator('[data-exam-item]', { hasText: /^Câu 2\. / })
-  await withTable.click()
-  await page.keyboard.press('End')
-  await page.keyboard.type('x')
-  await expect(withTable).toHaveText('Câu 2. Cho bảng sau')
-  // The picture's own question still takes typing in its stem.
-  const withPicture = page.locator('[data-exam-item]', { hasText: /^Câu 1\. / })
+  // The table written under "Câu 2.", not the answer key at the end of the sheet.
+  const questionTable = () => sheetQuestionLines(page).filter({ hasText: /^Câu 2\./ }).locator('xpath=following-sibling::*[1]')
+  await expect(quizSheet(page).locator('img')).toHaveCount(1)
+  await expect(questionTable().locator('td', { hasText: /^1$/ })).toBeVisible()
+  // The sheet reads both questions back as stored: its first save names them by id alone.
+  await expect.poll(() => sheetSaves(state, QUIZ_IDS.exam).length).toBe(1)
+  expect(sheetSaves(state, QUIZ_IDS.exam)[0].body.questions).toEqual([{ id: QUIZ_IDS.question }, { id: '60000000-0000-0000-0000-000000000777' }])
+  // Words typed in the picture's question keep its picture, and the table's question stays as stored.
+  const withPicture = sheetQuestionLines(page).filter({ hasText: /^Câu 1\./ })
   await withPicture.click()
   await page.keyboard.press('End')
   await page.keyboard.type('!')
-  await expect(withPicture).toHaveText(`Câu 1. ${first.questionText}!`)
-  await expect(page.locator('[data-exam-item]')).toHaveCount(2)
+  await expect.poll(() => state.questions[0].questionText).toBe(`${first.questionText}!`)
+  expect(state.questions[0].imageUrl).toBe(first.imageUrl)
+  expect(state.questions[1].questionText).toBe(tableText)
+  // Words typed in a cell write the table back whole, its rule too, so it is still read as a table.
+  await questionTable().locator('td', { hasText: /^2$/ }).click()
+  await page.keyboard.press('End')
+  await page.keyboard.type('0')
+  await expect.poll(() => state.questions[1].questionText).toBe('Cho bảng sau\n| x | y |\n| --- | --- |\n| 1 | 20 |')
+  // Opened again, the sheet still shows the picture and the table.
+  await page.goto(editUrl, { waitUntil: 'domcontentloaded' })
+  await expect(quizSheet(page).locator('img')).toHaveCount(1)
+  await expect(questionTable().locator('td', { hasText: /^20$/ })).toBeVisible()
   expect(state.unmatched).toEqual([])
   expect(state.pageErrors).toEqual([])
 })
 
-test('mobile question controls add and move questions without overflow', async ({ page }, testInfo) => {
+test('a shared passage keeps its lead, table, bold words and picture through the sheet saves', async ({ page }) => {
+  test.setTimeout(60_000)
+  const state = await installQuizFixture(page, 'STAFF')
+  const picture = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='
+  state.groups = [{ id: 'group-1', sectionId: null, instruction: null, passage: 'Đọc bảng sau\n| a | b |\n|---|---|\n| 3 | 4 |\n<b>Chú ý</b> đơn vị',
+    imageUrl: picture, sourcePage: null, sequence: 1, firstQuestion: 1, lastQuestion: 1, questionIds: [QUIZ_IDS.question] }]
+  state.questions[0].groupId = 'group-1'
+  await page.setViewportSize({ width: 1440, height: 950 })
+  await page.goto(`/console/staff/mock-exams/${QUIZ_IDS.exam}/edit`, { waitUntil: 'domcontentloaded' })
+  await waitForEditor(page)
+  const sheet = quizSheet(page)
+  await expect(sheet.locator('td', { hasText: /^3$/ })).toBeVisible()
+  await expect(sheet.locator('strong', { hasText: 'Chú ý' })).toBeVisible()
+  await expect(sheet.locator('img')).toHaveCount(1)
+  await expect(sheet.getByText('Dựa vào thông tin dưới đây để trả lời câu 1', { exact: true })).toBeVisible()
+  // The passage goes back as the sheet shows it: a table with its rule, the bold words bold, and no words for its picture.
+  // The lead printed for a passage without one is not stored as its lead.
+  await expect.poll(() => sheetSaves(state, QUIZ_IDS.exam).length).toBe(1)
+  const [sent] = sheetSaves(state, QUIZ_IDS.exam)[0].body.groups as Array<Record<string, unknown>>
+  expect(sent).toEqual({ id: 'group-1', passage: 'Đọc bảng sau\n| a | b |\n| --- | --- |\n| 3 | 4 |\n<b>Chú ý</b> đơn vị' })
+  expect(state.groups).toMatchObject([{ id: 'group-1', instruction: null, imageUrl: picture, questionIds: [QUIZ_IDS.question] }])
+  expect(state.questions[0].groupId).toBe('group-1')
+  expect(state.unmatched).toEqual([])
+  expect(state.pageErrors).toEqual([])
+})
+
+test('mobile question controls add a question on the sheet without overflow', async ({ page }, testInfo) => {
   test.setTimeout(60_000)
   const state = await installQuizFixture(page, 'STAFF')
   await page.setViewportSize({ width: 390, height: 950 })
   await page.goto(`/console/staff/quizzes/${QUIZ_IDS.quiz}/edit`, { waitUntil: 'domcontentloaded' })
+  await waitForEditor(page)
+  // The list opens as a drawer; adding a question closes it on the new "Câu 2." of the sheet.
   await page.getByRole('button', { name: 'Danh sách câu', exact: true }).click()
   await questionRail(page).getByRole('button', { name: 'Thêm câu hỏi', exact: true }).click()
-  await expect(questionStem(page)).toBeFocused()
-  await questionStem(page).fill('Câu hỏi vừa thêm')
-  await page.getByRole('button', { name: 'Đưa câu hỏi lên', exact: true }).click()
-  await expect(page.getByRole('dialog', { name: 'Câu 1', exact: true })).toBeVisible()
-  await expect(questionStem(page)).toHaveAttribute('data-value', 'Câu hỏi vừa thêm')
+  await expect(questionRail(page)).toHaveCount(0)
+  await writeSheetQuestion(page, 'Câu hỏi vừa thêm', ['Một', 'Hai', 'Ba', 'Bốn'], 0)
+  await expect.poll(() => state.questions.map(question => question.questionText)).toEqual(['Câu hỏi được phân công', 'Câu hỏi vừa thêm'])
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   await page.screenshot({ path: testInfo.outputPath('question-controls-mobile.png'), fullPage: true })
-  expect(writes(state)).toEqual([])
   expect(state.pageErrors).toEqual([])
 })
 

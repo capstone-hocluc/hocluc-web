@@ -62,7 +62,8 @@ test('manager deep link renders metadata without requesting transcript', async (
   await page.goto(`/manager/chat-monitoring?conversationId=${CHAT_ID}`)
   await expect(page.getByRole('heading', { name: 'Bài toán xác suất QA', exact: true })).toBeVisible()
   await expect(page.getByText('Lời giải riêng tư QA', { exact: true })).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Đổi Mentor', exact: true })).toHaveCount(0)
+  // A manager runs the assignment screen in full, as staff do, but opening it changes nothing.
+  await expect(page.getByRole('button', { name: 'Đổi Mentor', exact: true })).toBeVisible()
   expect(state.requests.filter(request => request.path.endsWith('/messages'))).toHaveLength(0)
   expect(state.requests.filter(request => request.path.startsWith('/api/v1/chat/') && request.method !== 'GET')).toHaveLength(0)
   expect(state.unmatched).toEqual([])
@@ -1761,7 +1762,7 @@ test('closing or unmounting request modal while sending does not crash', async (
   await dialog.getByLabel('Tiêu đề yêu cầu', { exact: true }).fill('Đóng modal khi đang gửi QA')
   await dialog.getByLabel('Nội dung yêu cầu', { exact: true }).fill('Nội dung đang gửi QA')
   await dialog.getByRole('button', { name: 'Tạo yêu cầu', exact: true }).click()
-  await dialog.getByRole('button', { name: 'Đóng', exact: true }).click()
+  await expect(dialog.getByRole('button', { name: 'Đóng', exact: true })).toBeDisabled()
   await page.keyboard.press('Escape')
   await expect(dialog).toBeHidden()
   await expect(page.getByRole('heading', { name: 'Đóng modal khi đang gửi QA', exact: true })).toBeVisible()

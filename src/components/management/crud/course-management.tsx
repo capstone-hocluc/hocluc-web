@@ -17,11 +17,10 @@ import { deleteCategory, getCategories, type Category } from '../../../services/
 import { getCourseLabels } from '../../../services/courseLabelService'
 import {
   deleteAdminCourse,
-  getAdminCourse,
   getAdminCourses,
-  rejectCourseReview,
   type CourseAdmin,
   type CourseQuery,
+  type CourseStatus,
 } from '../../../services/courseAdminService'
 import { crudError, unknownMutation } from './crud-errors'
 import CourseEditorPage from './course-editor-page'
@@ -29,21 +28,17 @@ import { leaveCourseView, pushCourseView, readCourseView, replaceCourseView, typ
 import CategoryEditorDialog from './category-editor-dialog'
 import CourseDetailScreen from './course-detail-screen'
 import CourseCard from './course-card'
-import CourseRejectDialog from './course-reject-dialog'
 import CourseRowActions, { type CourseRowHandlers } from './course-row-actions'
-import { ACTION_COPY, runReviewAction, type ReviewAction } from './course-review-actions'
+import { ACTION_COPY, runSaleAction, type SaleAction } from './course-sale-actions'
 import SubjectRail, {
   type SubjectCounts,
   type SubjectGroup,
 } from './subject-rail'
 
-import {
-  COURSE_STATUS_LABELS,
-  REVIEW_STATE_LABELS,
-} from './course-labels'
-// Backend field when present (it knows per-subject reviewers); otherwise the roles that always review.
-const canReviewCourse = (course: CourseAdmin, role?: string) =>
-  course.canReview ?? (role === 'ADMINISTRATOR' || role === 'MANAGER')
+import { COURSE_STATUS_LABELS } from './course-labels'
+// Backend field when present (it knows each subject's leaders); otherwise the roles that always sell.
+const canSellCourse = (course: CourseAdmin, role?: string) =>
+  course.canSell ?? (role === 'ADMINISTRATOR' || role === 'MANAGER')
 // The old subject page was limited to these roles; teachers only read courses.
 const canManageSubjects = (role?: string) =>
   role === 'ADMINISTRATOR' || role === 'STAFF' || role === 'MANAGER'
@@ -117,10 +112,7 @@ export default function CourseManagement({
   } | null>(null)
   const [deleting, setDeleting] = useState<CourseAdmin | null>(null)
   const [deletingCategory, setDeletingCategory] = useState<Category | null>(null)
-  const [reviewing, setReviewing] = useState<{ course: CourseAdmin; action: ReviewAction } | null>(
-    null
-  )
-  const [rejecting, setRejecting] = useState<CourseAdmin | null>(null)
+  const [acting, setActing] = useState<{ course: CourseAdmin; action: SaleAction } | null>(null)
   const { profile } = useCurrentUser()
   const role = profile?.role
   const manageSubjects = !readOnly && canManageSubjects(role)
@@ -156,9 +148,6 @@ export default function CourseManagement({
   const resource = useScheduleResource(`admin-courses:${JSON.stringify(effectiveQuery)}`, () =>
     getAdminCourses(effectiveQuery)
   )
-  const pending = useScheduleResource('admin-courses-pending', () =>
-    getAdminCourses({ reviewState: 'PENDING', page: 0, size: 1 })
-  )
   const subjectOptions = useMemo(
     () => buildSubjectOptions(groups, subjectCounts.data),
     [groups, subjectCounts.data]
@@ -166,17 +155,13 @@ export default function CourseManagement({
   const selectedSubject = subjectId === 'ALL' ? null : findSubject(groups, subjectId)
   const selectedRoot = groups.find((group) => group.root.id === subjectId)
   const reloadList = resource.reload
-  const reloadPending = pending.reload
   const applyView = useCallback(
     (next: CourseView) => {
       setView(next)
       // Back on the list after a detail or the form: what was done there may change the cards.
-      if (next.kind === 'list') {
-        reloadList()
-        reloadPending()
-      }
+      if (next.kind === 'list') reloadList()
     },
-    [reloadList, reloadPending]
+    [reloadList]
   )
   useEffect(() => {
     const onPopState = () => applyView(readCourseView())
@@ -216,13 +201,9 @@ export default function CourseManagement({
     () => ({
       onContent: (course) => go({ kind: 'detail', id: course.id, content: true }),
       onEdit: (course) => go({ kind: 'edit', id: course.id }),
-      onReview: (course, action) => {
+      onSale: (course, action) => {
         clearError()
-        setReviewing({ course, action })
-      },
-      onReject: (course) => {
-        clearError()
-        setRejecting(course)
+        setActing({ course, action })
       },
       onDelete: (course) => {
         clearError()
@@ -231,24 +212,11 @@ export default function CourseManagement({
     }),
     [go]
   )
-  // One status filter over the two backend fields (status, reviewState).
-  const statusFilter =
-    query.reviewState ?? (query.status === 'DRAFT' ? 'DRAFT' : (query.status ?? 'ALL'))
+  const statusFilter = query.status ?? 'ALL'
   const setStatusFilter = (value: string) =>
     setQuery((old) => ({
       ...old,
-      status:
-        value === 'PUBLISHED' || value === 'ARCHIVED'
-          ? value
-          : value === 'DRAFT'
-            ? 'DRAFT'
-            : undefined,
-      reviewState:
-        value === 'PENDING' || value === 'REJECTED'
-          ? value
-          : value === 'DRAFT'
-            ? 'NONE'
-            : undefined,
+      status: value === 'ALL' ? undefined : (value as CourseStatus),
       page: 0,
     }))
   const setKindFilter = (value: string) =>
@@ -262,15 +230,13 @@ export default function CourseManagement({
       await work()
       setNotice(done)
       resource.reload()
-      pending.reload()
       subjectCounts.reload()
       return true
     } catch (err) {
       setError(crudError(err))
       if (unknownMutation(err)) {
         setDeleting(null)
-        setReviewing(null)
-        setRejecting(null)
+        setActing(null)
         resource.reload()
       }
       return false
@@ -373,8 +339,6 @@ export default function CourseManagement({
             options={[
               { id: 'ALL', label: 'Tất cả trạng thái' },
               { id: 'DRAFT', label: COURSE_STATUS_LABELS.DRAFT },
-              { id: 'PENDING', label: REVIEW_STATE_LABELS.PENDING },
-              { id: 'REJECTED', label: REVIEW_STATE_LABELS.REJECTED },
               { id: 'PUBLISHED', label: COURSE_STATUS_LABELS.PUBLISHED },
               { id: 'ARCHIVED', label: COURSE_STATUS_LABELS.ARCHIVED },
             ]}
@@ -401,7 +365,7 @@ export default function CourseManagement({
                   actions={
                     <CourseRowActions
                       course={course}
-                      canReview={canReviewCourse(course, role)}
+                      canSell={canSellCourse(course, role)}
                       readOnly={readOnly}
                       busy={busy}
                       handlers={rowHandlers}
@@ -435,13 +399,6 @@ export default function CourseManagement({
         readOnly={readOnly}
         action={
           <>
-            <Button
-              appearance={statusFilter === 'PENDING' ? 'fill' : 'outline'}
-              aria-pressed={statusFilter === 'PENDING'}
-              onClick={() => setStatusFilter(statusFilter === 'PENDING' ? 'ALL' : 'PENDING')}
-            >
-              Chờ duyệt{pending.data ? ` (${pending.data.totalElements})` : ''}
-            </Button>
             {manageSubjects && (
               <Button
                 appearance="outline"
@@ -568,7 +525,7 @@ export default function CourseManagement({
           title="Xóa khóa nháp?"
           description={
             <>
-              {deleting.title}. Không thể khôi phục; backend sẽ chặn nếu còn tham chiếu.
+              {deleting.title}. Không thể khôi phục. Backend sẽ chặn nếu còn tham chiếu.
               {error && (
                 <span role="alert" className="mt-2 block text-danger">
                   {error}
@@ -609,12 +566,12 @@ export default function CourseManagement({
           onConfirm={() => void removeSubject()}
         />
       )}
-      {reviewing && (
+      {acting && (
         <ConfirmDialog
-          title={ACTION_COPY[reviewing.action].title}
+          title={ACTION_COPY[acting.action].title}
           description={
             <>
-              {reviewing.course.title}. {ACTION_COPY[reviewing.action].body}
+              {acting.course.title}. {ACTION_COPY[acting.action].body}
               {error && (
                 <span role="alert" className="mt-2 block text-danger">
                   {error}
@@ -623,28 +580,14 @@ export default function CourseManagement({
             </>
           }
           cancelLabel="Hủy"
-          confirmLabel={ACTION_COPY[reviewing.action].confirm}
+          confirmLabel={ACTION_COPY[acting.action].confirm}
           busy={busy}
-          onCancel={() => setReviewing(null)}
+          onCancel={() => setActing(null)}
           onConfirm={() =>
             void perform(
-              () => runReviewAction(reviewing.action, reviewing.course.id),
-              ACTION_COPY[reviewing.action].done
-            ).then((ok) => ok && setReviewing(null))
-          }
-        />
-      )}
-      {rejecting && (
-        <CourseRejectDialog
-          courseTitle={rejecting.title}
-          busy={busy}
-          error={error}
-          onCancel={() => setRejecting(null)}
-          onSubmit={(note) =>
-            void perform(
-              async () => rejectCourseReview(await getAdminCourse(rejecting.id), note),
-              'Đã trả lại khóa kèm lý do.'
-            ).then((ok) => ok && setRejecting(null))
+              () => runSaleAction(acting.action, acting.course.id),
+              ACTION_COPY[acting.action].done
+            ).then((ok) => ok && setActing(null))
           }
         />
       )}

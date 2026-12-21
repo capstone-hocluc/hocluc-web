@@ -432,7 +432,7 @@ export default function WeeklyLivePanel({ onCreated, onOpenAvailability }: Props
           />
         ))}
         <p className="m-0 text-xs text-text-tertiary">
-          {durationHint} Học viên đã mua bất kỳ khóa trả phí nào trả giá member; chưa mua trả gấp đôi; khóa miễn phí
+          {durationHint} Học viên đã mua bất kỳ khóa trả phí nào trả giá member. Chưa mua trả gấp đôi. Khóa miễn phí
           không tính.
           {preview ? ` Giá chuỗi này: ${preview.memberPrice} / ${preview.outsiderPrice} Star mỗi buổi.` : ''}
         </p>

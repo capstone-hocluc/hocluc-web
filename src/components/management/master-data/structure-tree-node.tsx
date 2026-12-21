@@ -13,7 +13,6 @@ export default function StructureTreeNode({
   tag,
   sub = false,
   selected,
-  expanded,
   onClick,
 }: {
   kind: RecordKind
@@ -23,15 +22,12 @@ export default function StructureTreeNode({
   /** The smaller box under a skill. */
   sub?: boolean
   selected: boolean
-  /** Only on a domain: whether its question types are carried on to skills and mistakes. */
-  expanded?: boolean
   onClick: () => void
 }) {
   const domain = kind === 'domains'
   return (
     <button
       type="button"
-      aria-expanded={expanded}
       onClick={onClick}
       className={cn(
         'max-w-full rounded-lg text-left break-words transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500',

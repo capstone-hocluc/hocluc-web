@@ -17,6 +17,7 @@ import ConfirmDialog from '../../console/confirm-dialog'
 import { IconAction, RowActions } from '../../console/icon-action'
 import PageHeading from '../../console/page-heading'
 import ExamCreateDialog from './ExamCreateDialog'
+import PlacementPublishDialog from './PlacementPublishDialog'
 import QuizAnswerReviewDialog from './QuizAnswerReviewDialog'
 import QuizCatalog from './QuizCatalog'
 import QuizDetails from './QuizDetails'
@@ -90,7 +91,7 @@ export default function MockExamScreen({ navigation, onAction, readOnly = true, 
     setBusyId(exam.id)
     try {
       const copy = await duplicateTeacherQuiz(exam.id)
-      onAction('Đã tạo bản nháp để chỉnh sửa; đề gốc chưa bị thay đổi.')
+      onAction('Đã tạo bản nháp để chỉnh sửa. Đề gốc chưa bị thay đổi.')
       refresh()
       onEditorChange(copy.id)
     } catch (error) {
@@ -146,7 +147,7 @@ export default function MockExamScreen({ navigation, onAction, readOnly = true, 
                       icon={exam.status === 'PUBLISHED' ? X : Send}
                       disabled={busyId !== null}
                       onClick={() => {
-                        if (exam.status !== 'PUBLISHED' && quizPublishConfirmation(exam)) {
+                        if (exam.status !== 'PUBLISHED' && (exam.type === 'PLACEMENT' || quizPublishConfirmation(exam))) {
                           setConfirmPublish(exam)
                           return
                         }
@@ -182,7 +183,20 @@ export default function MockExamScreen({ navigation, onAction, readOnly = true, 
             setAnswerSettingsQuiz(null)
           }, 'Đã lưu cấu hình xem đáp án.')} />
       )}
-      {!readOnly && confirmPublish && publishConfirmation && (
+      {!readOnly && confirmPublish?.type === 'PLACEMENT' && (
+        <PlacementPublishDialog
+          quizId={confirmPublish.id}
+          note={publishConfirmation?.description}
+          busy={busyId === confirmPublish.id}
+          onCancel={() => { if (!busyId) setConfirmPublish(null) }}
+          onConfirm={async () => {
+            const target = confirmPublish
+            await runAction(target, () => publishTeacherQuiz(target.id), publishedMessage(target))
+            setConfirmPublish(null)
+          }}
+        />
+      )}
+      {!readOnly && confirmPublish && confirmPublish.type !== 'PLACEMENT' && publishConfirmation && (
         <ConfirmDialog
           title={publishConfirmation.title}
           description={publishConfirmation.description}

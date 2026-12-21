@@ -6,6 +6,7 @@ import FreeExamsPage from './pages/FreeExamsPage'
 import LessonVideosMockPage from './pages/mock/LessonVideosMockPage'
 import AlertsMockPage from './pages/mock/AlertsMockPage'
 import CourseDetailPage from './pages/course/CourseDetailPage'
+import TeacherProfilePage from './pages/TeacherProfilePage'
 import CartPage from './pages/cart/CartPage'
 import CheckoutPage from './pages/checkout/CheckoutPage'
 import MyOrdersPage from './pages/orders/MyOrdersPage'
@@ -132,7 +133,7 @@ function App() {
   const [authMode, setAuthMode] = useState(getAuthMode)
   const [currentPath, setCurrentPath] = useState(() => {
     const rawPath = window.location.pathname.replace(/\/$/, '') || '/'
-    const path = rawPath === '/onboarding' ? '/student/dashboard' : rawPath
+    const path = rawPath === '/onboarding' ? studentRoutes.learningProfile() : rawPath
     const existingIndex = getAppHistoryIndex(window.history.state)
     const index = existingIndex ?? 0
     if (existingIndex === null) {
@@ -197,7 +198,7 @@ function App() {
   // returned by GET endpoints and would otherwise be lost on navigation.
   // `replace` swaps the current entry instead, for a redirect that Back must skip.
   const navigateTo = useCallback((rawPath, state = {}, { replace = false } = {}) => {
-    const path = toConsolePath(toStudentPath(rawPath === '/onboarding' ? '/student/dashboard' : rawPath))
+    const path = toConsolePath(toStudentPath(rawPath === '/onboarding' ? studentRoutes.learningProfile() : rawPath))
     runWithUnsavedActionGuard(() => {
       const isRoom = (value: string) => /^\/(?:console\/teacher|student)\/live-classes\/[^/]+\/room\/?$/.test(value.split(/[?#]/, 1)[0])
       if (isRoom(path) || isRoom(window.location.pathname)) {
@@ -352,8 +353,9 @@ function App() {
       setCurrentSearch(window.location.search)
       setAuthMode(getAuthMode())
       const path = window.location.pathname.replace(/\/$/, '') || '/'
-      if (path === '/onboarding') replaceCurrentHistoryEntry({}, '/student/dashboard')
-      setCurrentPath(path === '/onboarding' ? '/student/dashboard' : path)
+      const target = path === '/onboarding' ? studentRoutes.learningProfile() : toStudentPath(path)
+      if (target !== path) replaceCurrentHistoryEntry(window.history.state, target)
+      setCurrentPath(target)
     }
     const onPopState = (event: PopStateEvent) => {
       if (historyRestoreInProgressRef.current) {
@@ -440,6 +442,14 @@ function App() {
 
   const publicCourseId = isPublicCourseDetailPath
     ? decodeURIComponent(courseRouteSegments[1] || '')
+    : null
+
+  const teacherRouteSegments = currentPath.startsWith('/teachers/')
+    ? currentPath.split('/').filter(Boolean)
+    : []
+  const isPublicTeacherProfilePath = teacherRouteSegments.length === 2
+  const publicTeacherId = isPublicTeacherProfilePath
+    ? decodeURIComponent(teacherRouteSegments[1] || '')
     : null
 
   // Segments for any '/orders/...' path: ['orders', orderId, 'payment'?]
@@ -553,8 +563,20 @@ function App() {
         courseId={publicCourseId}
         onBackToHome={backToLanding}
         onBackToCatalog={() => navigateTo('/courses')}
+        onGoBack={() => {
+          if ((getAppHistoryIndex(window.history.state) ?? 0) > 0) window.history.back()
+          else navigateTo('/courses')
+        }}
         onStartLearning={(id) => navigateTo(studentRoutes.courseStudy(id))}
         onGoToCart={() => navigateTo('/cart')}
+      />
+    )
+  if (publicTeacherId)
+    return (
+      <TeacherProfilePage
+        key={publicTeacherId}
+        teacherId={publicTeacherId}
+        onBackToHome={backToLanding}
       />
     )
   const purchase = (content) => <PurchaseGuard onNavigate={navigateTo}>{content}</PurchaseGuard>

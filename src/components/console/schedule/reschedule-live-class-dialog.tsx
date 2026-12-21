@@ -32,7 +32,7 @@ export default function RescheduleLiveClassDialog({
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (!dateKey || !isClock(startClock) || !isClock(endClock) || startClock >= endClock) {
-      setLocalError('Nhập giờ hợp lệ theo dạng HH:mm; giờ kết thúc phải sau giờ bắt đầu.')
+      setLocalError('Nhập giờ hợp lệ theo dạng HH:mm. Giờ kết thúc phải sau giờ bắt đầu.')
       return
     }
     setLocalError('')

@@ -10,7 +10,7 @@ export default function CreditSettingsSkeleton() {
         <Skeleton className="h-3 w-24" />
         <Skeleton className="h-3 w-28" />
       </div>
-      {Array.from({ length: 16 }, (_, i) => (
+      {Array.from({ length: 8 }, (_, i) => (
         <div key={i} className="grid grid-cols-3 gap-6 px-4 py-3">
           <Skeleton className="h-4 w-40" />
           <Skeleton className="h-10 w-full" />

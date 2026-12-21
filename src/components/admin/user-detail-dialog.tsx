@@ -21,6 +21,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '../tailgrids/core/avatar'
 import SubjectScopeEditor from './subject-scope-editor'
 import FactGrid from './fact-grid'
 import MentorProfilePanel from './mentor-profile-panel'
+import TeacherDocumentsPanel from './teacher-documents-panel'
 import TeacherZoomPanel from './teacher-zoom-panel'
 import StudentLearningDiagnosticPanel from '../console/student-diagnostic/StudentLearningDiagnosticPanel'
 import UserDetailSkeleton from './UserDetailSkeleton'
@@ -52,7 +53,7 @@ interface UserDetailDialogProps {
 
 const LISTED_COURSES = 3
 
-type UserTab = 'overview' | 'learning' | 'diagnostic' | 'profile' | 'mentor' | 'zoom' | 'subjects' | 'system'
+type UserTab = 'overview' | 'learning' | 'diagnostic' | 'profile' | 'mentor' | 'zoom' | 'documents' | 'subjects' | 'system'
 
 const GENDER_LABELS: Record<string, string> = { MALE: 'Nam', FEMALE: 'Nữ', OTHER: 'Khác' }
 const TRACK_LABELS: Record<string, string> = {
@@ -88,6 +89,7 @@ function UserDetail({
   // A teacher's live classes are hosted on the Zoom user the center gives them; only administrators change it.
   const showZoomTab =
     user?.role === 'TEACHER' && (viewer?.role === 'ADMINISTRATOR' || viewer?.role === 'MANAGER' || viewer?.role === 'STAFF')
+  const showDocumentsTab = showZoomTab
   const showMentorTab =
     user?.role === 'MENTOR' && (viewer?.role === 'ADMINISTRATOR' || viewer?.role === 'MANAGER' || viewer?.role === 'STAFF')
   const showDiagnosticTab =
@@ -281,6 +283,7 @@ function UserDetail({
                   {isStudent && <ConsoleTabsTrigger value="profile">Hồ sơ</ConsoleTabsTrigger>}
                   {showMentorTab && <ConsoleTabsTrigger value="mentor">Hồ sơ Mentor</ConsoleTabsTrigger>}
                   {showZoomTab && <ConsoleTabsTrigger value="zoom">Zoom</ConsoleTabsTrigger>}
+                  {showDocumentsTab && <ConsoleTabsTrigger value="documents">Giấy tờ</ConsoleTabsTrigger>}
                   {showSubjectTab && <ConsoleTabsTrigger value="subjects">Chuyên môn</ConsoleTabsTrigger>}
                   <ConsoleTabsTrigger value="system">Hệ thống</ConsoleTabsTrigger>
                 </ConsoleTabsList>
@@ -345,6 +348,12 @@ function UserDetail({
                   {showZoomTab && (
                     <ConsoleTabsContent value="zoom">
                       <TeacherZoomPanel userId={user.id} />
+                    </ConsoleTabsContent>
+                  )}
+
+                  {showDocumentsTab && (
+                    <ConsoleTabsContent value="documents">
+                      <TeacherDocumentsPanel teacherId={user.id} />
                     </ConsoleTabsContent>
                   )}
 

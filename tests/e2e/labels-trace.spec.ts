@@ -215,21 +215,17 @@ test('question label facts link to their taxonomy records and the lessons are de
     .click()
   const dialog = page.getByRole('dialog', { name: 'Tiếng Việt · Đề Ngữ văn 2024 · Câu 1' })
 
-  await expect(dialog.getByRole('link', { name: 'TV.D01 · Đọc hiểu' })).toHaveAttribute(
-    'href',
-    traceHref('domains', 'TV.D01')
-  )
-  await expect(
-    dialog.getByRole('link', { name: 'TV.P01 · Đọc hiểu văn bản' })
-  ).toHaveAttribute('href', traceHref('patterns', 'TV.P01'))
-  await expect(dialog.getByRole('link', { name: 'TV.S02 · Suy luận' })).toHaveAttribute(
-    'href',
-    traceHref('skills', 'TV.S02')
-  )
-  await expect(dialog.getByRole('link', { name: 'TV.M01 · Tìm từ khóa' })).toHaveAttribute(
-    'href',
-    traceHref('microSkills', 'TV.M01')
-  )
+  // Each step of the label path links its name to its record; its code is written beside it.
+  const path = dialog.getByRole('complementary', { name: 'Phân loại câu hỏi' })
+  for (const [name, kind, code] of [
+    ['Đọc hiểu', 'domains', 'TV.D01'],
+    ['Đọc hiểu văn bản', 'patterns', 'TV.P01'],
+    ['Suy luận', 'skills', 'TV.S02'],
+    ['Tìm từ khóa', 'microSkills', 'TV.M01'],
+  ] as const) {
+    await expect(path.getByRole('link', { name, exact: true })).toHaveAttribute('href', traceHref(kind, code))
+    await expect(path.getByText(code, { exact: true })).toBeVisible()
+  }
 
   await expect(dialog.getByRole('heading', { name: 'Bài học dạy kỹ năng này' })).toBeVisible()
   const lessons = dialog.getByRole('link', { name: 'Ngữ văn 12 › Đọc hiểu › Bài đọc 1' })

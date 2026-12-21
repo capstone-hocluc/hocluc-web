@@ -14,6 +14,7 @@ import MasterDataManagement from './master-data/master-data-management'
 import ExamYearManagement from './crud/exam-year-management'
 import CourseLabelManagement from './crud/course-label-management'
 import CourseTrackManagement from './crud/course-track-management'
+import TeacherDocumentsManagement from './teacher-documents/TeacherDocumentsManagement'
 import VideoLibraryScreen from './video-library/video-library-screen'
 import LearningGoalManagement from './learning-goals/learning-goal-management'
 import OrderManagement from './crud/order-management'
@@ -141,6 +142,8 @@ export function ManagementScreen({
             canCreateUsers={role === 'ADMINISTRATOR' || role === 'MANAGER'}
           />
         )
+      case 'teacher-documents':
+        return <TeacherDocumentsManagement title={title} canManageTypes={role === 'ADMINISTRATOR'} />
       case 'learners':
         return (
           <UserManagement
@@ -238,12 +241,14 @@ export function ManagementScreen({
         return <RevenueManagement title={title} />
       case 'credits':
         return (
-          // Packs: administrator and manager; balance corrections and the grant: administrator only.
+          // Packs, campaigns and balance corrections: administrator and manager; streak rules and the grant: administrator.
           <CreditManagement
             title={title}
             navigation={navigation}
             canEditPacks={role === 'ADMINISTRATOR' || role === 'MANAGER'}
             canAdjust={role === 'ADMINISTRATOR' || role === 'MANAGER'}
+            canGrant={role === 'ADMINISTRATOR'}
+            canEditStreak={role === 'ADMINISTRATOR'}
           />
         )
       case 'solution-queue':

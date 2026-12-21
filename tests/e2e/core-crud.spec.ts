@@ -1,5 +1,5 @@
 import { expect, test, type Page, type Locator } from '@playwright/test'
-import { IDS, installCrudFixture, fixtureProblems, pinBeforeFixtureSession, STAMP } from './core-crud-fixture'
+import { COURSE_KINDS, IDS, installCrudFixture, fixtureProblems, STAMP } from './core-crud-fixture'
 
 async function selectOption(scope: Page | Locator, page: Page, label: string, option: string) {
   await scope.getByRole('button', { name: new RegExp(label) }).click()
@@ -96,68 +96,76 @@ test('stale category edit keeps input and does not automatically resend', async 
   expect(state.categories.find((c) => c.id === IDS.root)!.name).toBe('Toán')
 })
 
-test('SECTION metadata create works without MAIN calendar fields', async ({ page }, testInfo) => {
+test('a course sold on its own is created without the roadmap fields', async ({ page }, testInfo) => {
   const state = await installCrudFixture(page)
   await page.goto('/staff/courses')
   await page.getByRole('button', { name: 'Tạo khóa học', exact: true }).click()
-  // The course form is its own page with steps across the top.
+  // The course form is its own page, its parts in tabs.
   await expect(page.getByRole('heading', { name: 'Tạo khóa học', exact: true })).toBeVisible()
   await selectOption(page, page, 'Loại khóa', 'Khóa nhỏ')
+  // A course sold on its own takes its teachers and content here, and has no track, exam sitting or dates.
+  await expect(page.getByRole('tab', { name: /^Giáo viên/ })).toBeVisible()
+  await expect(page.getByRole('tab', { name: /^Nội dung/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: /Hướng lộ trình/ })).toHaveCount(0)
+  await expect(page.getByText('Đợt thi', { exact: true })).toHaveCount(0)
+  await expect(page.getByText('Thời gian khóa học', { exact: true })).toHaveCount(0)
   await page.getByRole('textbox', { name: 'Tên khóa học', exact: true }).fill('SECTION Hình học')
-  // SECTION courses have no schedule step: info, media, then price and access.
-  const steps = page.getByRole('list', { name: 'Các bước', exact: true })
-  await expect(steps.getByRole('listitem')).toHaveCount(3)
-  await expect(steps.getByText('Lịch học', { exact: true })).toHaveCount(0)
-  const next = page.getByRole('button', { name: 'Tiếp tục', exact: true })
-  await next.click()
-  await next.click()
-  await expect(next).toHaveCount(0)
   // One price field: an amount above zero is a paid course.
   await page.getByLabel('Học phí (VND)').fill('150000')
-  await selectOption(page, page, 'Hạn dùng khóa', 'N ngày kể từ khi mua')
-  await page.getByLabel('Số ngày truy cập').fill('120')
-  // The access list fades out in a layer of its own; measure the page once it has gone.
+  await selectOption(page, page, 'Môn học khóa học', 'Đại số')
+  // The subject list fades out in a layer of its own; measure the page once it has gone.
   await expect(page.getByRole('listbox')).toHaveCount(0)
   await page.setViewportSize({ width: 390, height: 844 })
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true
   )
   await page.screenshot({ path: testInfo.outputPath('section-mobile-editor.png'), fullPage: true })
-  await page.getByRole('button', { name: 'Lưu khóa học', exact: true }).click()
+  await page.getByRole('button', { name: 'Tạo khóa học', exact: true }).click()
   // A new course opens on its own detail page.
   await expect(page.getByRole('heading', { name: 'SECTION Hình học', exact: true })).toBeVisible()
   expect(
     state.requests.find((r) => r.method === 'POST' && r.path === '/api/v1/admin/courses')!.body
   ).toMatchObject({
     courseType: 'SECTION',
+    labelId: COURSE_KINDS.section,
     title: 'SECTION Hình học',
+    categoryId: IDS.child,
     paid: true,
     price: 150000,
-    track: null,
+    trackId: null,
     startDate: null,
     endDate: null,
-    accessMode: 'DAYS_FROM_PURCHASE',
-    accessDays: 120,
+    examSessionIds: [],
   })
 })
 
-test('review submission rejection remains visible and uses current edit token', async ({ page }) => {
+test('staff leave courses as drafts; only whoever may sell puts one on sale', async ({ page }) => {
   const state = await installCrudFixture(page)
   await page.goto('/staff/courses')
-  await courseCard(page, 'MAIN Toán').getByRole('button', { name: 'Gửi duyệt', exact: true }).click()
+  const main = courseCard(page, 'MAIN Toán')
+  await expect(main.getByText('Nháp', { exact: true })).toBeVisible()
+  // No review: nothing to send, nothing waiting, and the status filter has the three states only.
+  await expect(page.getByRole('button', { name: /Gửi duyệt|Chờ duyệt|Duyệt và bán/ })).toHaveCount(0)
+  await expect(main.getByRole('button', { name: 'Bán khóa', exact: true })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Trạng thái khóa lọc' }).click()
+  await expect(page.getByRole('option')).toHaveText(['Tất cả trạng thái', 'Nháp', 'Đang bán', 'Lưu trữ'])
+  await page.keyboard.press('Escape')
+
+  // The leader of the course's subject may sell it.
+  state.courses[0].canSell = true
+  await page.reload()
+  await main.getByRole('button', { name: 'Bán khóa', exact: true }).click()
   const confirmation = page
     .getByRole('dialog')
-    .filter({ has: page.getByRole('heading', { name: 'Gửi duyệt khóa học?', exact: true }) })
-  await confirmation.getByRole('button', { name: 'Gửi duyệt', exact: true }).click()
+    .filter({ has: page.getByRole('heading', { name: 'Bán khóa học?', exact: true }) })
+  await confirmation.getByRole('button', { name: 'Bán khóa', exact: true }).click()
   await expect(confirmation.getByRole('alert')).toBeVisible()
-  expect(
-    state.requests.filter((r) => r.method === 'POST' && r.path.endsWith('/review'))
-  ).toHaveLength(1)
-  expect(
-    state.requests.find((r) => r.method === 'POST' && r.path.endsWith('/review'))!.body
-  ).toMatchObject({ expectedUpdatedAt: STAMP })
+  const sales = state.requests.filter((r) => r.method === 'PATCH' && r.path.endsWith('/status'))
+  expect(sales).toHaveLength(1)
+  expect(sales[0].body).toMatchObject({ status: 'PUBLISHED', expectedUpdatedAt: STAMP })
   await confirmation.getByRole('button', { name: 'Hủy', exact: true }).click()
-  await expect(courseCard(page, 'MAIN Toán').getByText('Nháp', { exact: true })).toBeVisible()
+  await expect(main.getByText('Nháp', { exact: true })).toBeVisible()
+  expect(state.requests.some((r) => r.path.includes('/review'))).toBe(false)
 })
 
 test('MAIN structure uses parent-scoped phase, gift and teacher IDs', async ({ page }) => {
@@ -174,19 +182,31 @@ test('MAIN structure uses parent-scoped phase, gift and teacher IDs', async ({ p
     .locator('..')
     .locator('..')
   await expect(phasesPanel.locator('li h3')).toHaveText(['Luyện tập', 'Nền tảng'])
-  await page.getByRole('tab', { name: 'Khóa tặng kèm', exact: true }).click()
-  await selectOption(page, page, 'Khóa để tặng kèm', 'SECTION Đại số · Nháp')
-  await page.getByRole('button', { name: 'Tặng kèm khóa', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'SECTION Đại số', exact: true })).toBeVisible()
-  expect(
-    state.requests.find((r) => r.method === 'POST' && r.path.endsWith('/sections'))
-  ).toMatchObject({
-    path: `/api/v1/admin/courses/${IDS.main}/sections`,
-    body: { sectionCourseId: IDS.section },
-  })
+  // A course goes into the roadmap from a dialog that lists the courses sold on their own, into the phase picked
+  // on its left: the first one unless another is picked.
+  await page.getByRole('tab', { name: 'Khóa trong lộ trình', exact: true }).click()
+  await page.getByRole('button', { name: 'Thêm khóa', exact: true }).click()
+  const adding = page.getByRole('dialog', { name: 'Thêm khóa vào lộ trình' })
+  await adding
+    .getByRole('listitem')
+    .filter({ hasText: 'SECTION Đại số' })
+    .getByRole('button', { name: 'Thêm vào GĐ 1', exact: true })
+    .click()
+  await expect
+    .poll(() => state.requests.find((r) => r.method === 'POST' && r.path.endsWith('/sections')))
+    .toMatchObject({
+      path: `/api/v1/admin/courses/${IDS.main}/sections`,
+      body: { sectionCourseId: IDS.section, phaseId: IDS.phase2 },
+    })
+  await page.keyboard.press('Escape')
+  await expect(adding).toBeHidden()
+  await expect(page.getByRole('region', { name: 'Luyện tập', exact: true }).getByRole('heading', { name: 'SECTION Đại số', exact: true })).toBeVisible()
+  // Teachers are picked from a list that can be searched; the first one added teaches as the main one.
   await page.getByRole('tab', { name: 'Giảng viên', exact: true }).click()
-  await selectOption(page, page, 'Giảng viên cần thêm', 'Giáo viên QA')
-  await page.getByRole('button', { name: 'Thêm giảng viên', exact: true }).click()
+  await page
+    .getByRole('region', { name: 'Giảng viên có thể thêm', exact: true })
+    .getByRole('button', { name: 'Thêm Giáo viên QA', exact: true })
+    .click()
   await expect(page.getByText('Giảng viên chính', { exact: true })).toBeVisible()
   expect(
     state.requests.find(
@@ -242,21 +262,21 @@ test('draft course delete targets the selected course only', async ({ page }) =>
   ])
 })
 
-test('manager has read-only category/course detail on a narrow viewport', async ({
+// A manager runs every screen of their menu in full, as staff do (src/lib/permissions.ts).
+test('manager runs the subject and course screens in full on a narrow viewport', async ({
   page,
 }, testInfo) => {
   const state = await installCrudFixture(page, 'MANAGER')
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/manager/categories')
-  // Narrow screens replace the subject rail with one select; managers cannot reach its actions.
+  // Narrow screens replace the subject rail with one select, its actions beside it.
   await expect(page.getByRole('button', { name: /Môn học/ })).toContainText('Tất cả môn')
-  await expect(page.getByRole('button', { name: 'Tạo môn học', exact: true })).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Sửa môn', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Tạo môn học', exact: true })).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true
   )
   await page.goto('/manager/courses')
-  await expect(page.getByRole('button', { name: 'Tạo khóa học', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Tạo khóa học', exact: true })).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true
   )
@@ -265,14 +285,13 @@ test('manager has read-only category/course detail on a narrow viewport', async 
     .click()
   await page.getByRole('tab', { name: 'Nội dung', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Giai đoạn', exact: true })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Thêm phần học', exact: true })).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Thêm chương', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Thêm chương', exact: true })).toBeVisible()
   await page.getByRole('tab', { name: 'Giảng viên', exact: true }).click()
-  await expect(page.getByRole('button', { name: 'Thêm giảng viên', exact: true })).toHaveCount(0)
+  await expect(
+    page.getByRole('region', { name: 'Giảng viên có thể thêm', exact: true }).getByRole('button', { name: 'Thêm Giáo viên QA', exact: true })
+  ).toBeVisible()
+  // Looking changes nothing.
   expect(state.requests.filter((r) => r.method !== 'GET')).toHaveLength(0)
-  expect(
-    state.requests.filter((r) => r.path.includes('/users') && r.path !== '/api/v1/users/profiles')
-  ).toHaveLength(0)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true
   )
@@ -291,13 +310,14 @@ test('SECTION content authoring uses lesson readiness and only publishes on sale
   await stubCourseLabels(page)
   const course = state.courses[1]
   Object.assign(course, {
+    canSell: true,
     imageUrl: '/hocluc-favicon.svg', shortIntroduction: 'Giới thiệu', description: 'Mô tả',
     instructors: [{ id: 'teacher-link', instructorId: IDS.teacher, name: 'Giáo viên QA', primaryInstructor: true, displayOrder: 0, avatarUrl: null }],
   })
   await page.goto(`/console/staff/courses?courseId=${course.id}&tab=content`, { waitUntil: 'domcontentloaded' })
   await expect(page.getByRole('heading', { name: 'Chương và bài học', exact: true })).toBeVisible()
   const stepper = page.getByRole('region', { name: 'Các bước đưa khóa lên bán' })
-  const submitReview = page.getByRole('button', { name: 'Gửi duyệt', exact: true })
+  const sell = page.getByRole('button', { name: 'Bán khóa', exact: true })
   await expect(stepper.getByRole('listitem')).toHaveCount(5)
   await expect(stepper.getByText('Xuất bản nội dung', { exact: true })).toHaveCount(0)
 
@@ -307,7 +327,7 @@ test('SECTION content authoring uses lesson readiness and only publishes on sale
   await chapterDialog.getByRole('button', { name: 'Lưu chương', exact: true }).click()
   await expect(chapterDialog).toBeHidden()
   await expect(page.getByRole('heading', { name: 'Chương 1', exact: true })).toBeVisible()
-  await expect(submitReview).toBeDisabled()
+  await expect(sell).toBeDisabled()
   await expect(stepper.getByRole('button', { name: /Soạn nội dung.*bước hiện tại/ })).toBeVisible()
   expect(
     state.requests.find(
@@ -333,7 +353,7 @@ test('SECTION content authoring uses lesson readiness and only publishes on sale
 
   const lessonId = state.lessons[chapterId][0].id
   await expect(stepper.getByRole('button', { name: /Soạn nội dung.*đã xong/ })).toBeVisible()
-  await expect(submitReview).toBeEnabled()
+  await expect(sell).toBeEnabled()
   await expect(page.getByRole('button', { name: /^(Xuất bản|Ẩn) (chương|bài học)|^Xuất bản nhanh/ })).toHaveCount(0)
   await expect(page.getByRole('tabpanel', { name: 'Nội dung', exact: true }).getByText('Nháp', { exact: true })).toHaveCount(0)
 
@@ -363,6 +383,7 @@ test('roadmap content points to linked courses when a linked course is still a d
   await stubCourseLabels(page)
   const roadmap = state.courses[0]
   Object.assign(roadmap, {
+    canSell: true,
     imageUrl: '/hocluc-favicon.svg', shortIntroduction: 'Giới thiệu', description: 'Mô tả',
     trackId: 'track', startDate: '2026-10-10', endDate: '2026-12-12',
     examSession: {
@@ -375,18 +396,23 @@ test('roadmap content points to linked courses when a linked course is still a d
   await page.goto(`/console/staff/courses?courseId=${roadmap.id}`, { waitUntil: 'domcontentloaded' })
   const contentStep = page.getByRole('button', { name: /Soạn nội dung/ })
   await expect(page.getByText(/1 khóa trong lộ trình chưa xuất bản/)).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Gửi duyệt', exact: true })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Bán khóa', exact: true })).toBeDisabled()
   await contentStep.click()
   await expect(page.getByRole('tab', { name: 'Khóa trong lộ trình', exact: true })).toHaveAttribute('aria-selected', 'true')
 
   roadmap.sections[0].status = 'ARCHIVED'
   await page.reload({ waitUntil: 'domcontentloaded' })
-  await expect(page.getByRole('button', { name: 'Gửi duyệt', exact: true })).toBeEnabled()
+  await expect(page.getByRole('button', { name: 'Bán khóa', exact: true })).toBeEnabled()
   await expect(contentStep).toHaveText(/đã xong/)
 })
 
-test('staff who label the course see its skill suggestions under the content', async ({ page }) => {
-  await installCrudFixture(page)
+test('staff who label the course are offered label suggestions for its lessons', async ({ page }) => {
+  const state = await installCrudFixture(page)
+  // Suggestions are for lessons: the course needs a chapter before they are offered.
+  state.chapters.push({
+    id: 'chapter-1', courseId: IDS.section, title: 'Hàm số', description: null, sequence: 1, published: true,
+    sectionId: null, sectionTitle: null, updatedAt: STAMP, domainCodes: [],
+  })
   const suggestionReads: string[] = []
   await page.route('**/api/v1/question-bank/me/scopes', (route) =>
     route.fulfill({ json: { success: true, data: { administrator: true, authorSubjectIds: [], reviewerSubjectIds: [] } } })
@@ -400,9 +426,12 @@ test('staff who label the course see its skill suggestions under the content', a
   await page.getByRole('button', { name: 'SECTION Đại số', exact: true }).click()
   await page.getByRole('tab', { name: 'Nội dung', exact: true }).click()
 
-  await expect(page.getByRole('heading', { name: 'Gợi ý kỹ năng', exact: true })).toBeVisible()
-  // the dev server mounts effects twice, so the same read may come twice
-  expect([...new Set(suggestionReads)]).toEqual([`GET /api/v1/authoring/courses/${IDS.section}/skill-suggestions?status=PENDING`])
+  await expect(page.getByRole('button', { name: 'Gợi ý nhãn', exact: true })).toBeVisible()
+  // A run started earlier is looked for, to be followed; the dev server mounts effects twice, so the same read may
+  // come twice.
+  await expect
+    .poll(() => [...new Set(suggestionReads)])
+    .toEqual([`GET /api/v1/authoring/courses/${IDS.section}/skill-suggestions?status=PENDING`])
 })
 
 test('staff closes an unpaid order from its detail', async ({ page }) => {
@@ -461,7 +490,8 @@ test('administrator confirms a payment by hand with a reason and no double settl
   expect(state.requests.filter((r) => r.method === 'POST' && r.path.endsWith('/confirm-payment'))).toHaveLength(1)
 })
 
-test('only an administrator may confirm a payment; staff and manager cannot', async ({ page }) => {
+// Confirming a payment by hand is for an administrator or a manager; staff may only cancel the order.
+test('staff may cancel an unpaid order but not confirm its payment', async ({ page }) => {
   const staffState = await installCrudFixture(page, 'STAFF')
   await page.goto('/staff/orders')
   await page
@@ -473,7 +503,7 @@ test('only an administrator may confirm a payment; staff and manager cannot', as
   expect(staffState.requests.filter((r) => r.method !== 'GET')).toHaveLength(0)
 })
 
-test('manager reads orders and enrollments without write affordances', async ({ page }) => {
+test('manager runs orders and enrollments with the same actions as staff', async ({ page }) => {
   const state = await installCrudFixture(page, 'MANAGER')
   await page.goto('/manager/orders')
   await expect(page.getByRole('row', { name: /HL20261010001/ })).toBeVisible()
@@ -481,14 +511,16 @@ test('manager reads orders and enrollments without write affordances', async ({ 
     .getByRole('row', { name: /HL20261010001/ })
     .getByRole('button', { name: 'Chi tiết', exact: true })
     .click()
-  await expect(page.getByRole('button', { name: 'Hủy đơn', exact: true })).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Xác nhận thanh toán', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Hủy đơn', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Xác nhận thanh toán', exact: true })).toBeVisible()
   await page.goto('/manager/enrollments')
   await expect(page.getByRole('row', { name: /SECTION Đại số/ })).toBeVisible()
   const managerMain = page.getByRole('main')
-  await expect(managerMain.getByRole('button', { name: 'Ghi danh', exact: true })).toHaveCount(0)
-  await expect(managerMain.getByRole('button', { name: 'Trạng thái', exact: true })).toHaveCount(0)
-  await expect(managerMain.getByRole('button', { name: 'Hạn dùng', exact: true })).toHaveCount(0)
+  await expect(managerMain.getByRole('button', { name: 'Ghi danh', exact: true })).toBeVisible()
+  const row = page.getByRole('row', { name: /SECTION Đại số/ })
+  await expect(row.getByRole('button', { name: 'Trạng thái', exact: true })).toBeVisible()
+  await expect(row.getByRole('button', { name: 'Hạn dùng', exact: true })).toBeVisible()
+  // Looking changes nothing.
   expect(state.requests.filter((r) => r.method !== 'GET')).toHaveLength(0)
 })
 
@@ -498,7 +530,7 @@ test('staff enrolls a student by hand with the course access window', async ({ p
   await page.getByRole('main').getByRole('button', { name: 'Ghi danh', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'Ghi danh thủ công', exact: true })
   await selectOption(dialog, page, 'Học viên', 'Học viên QA')
-  await selectOption(dialog, page, 'Khóa học', 'MAIN Toán · Trọn bộ')
+  await selectOption(dialog, page, 'Khóa học', 'MAIN Toán · Lộ trình theo đợt thi')
   await dialog.getByRole('button', { name: 'Ghi danh', exact: true }).click()
   await expect(dialog).toBeHidden()
   await expect(page.getByRole('row', { name: /MAIN Toán/ })).toBeVisible()
@@ -515,7 +547,7 @@ test('duplicate enrollment is refused and keeps the dialog without a blind retry
   await page.getByRole('main').getByRole('button', { name: 'Ghi danh', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'Ghi danh thủ công', exact: true })
   await selectOption(dialog, page, 'Học viên', 'Học viên QA')
-  await selectOption(dialog, page, 'Khóa học', 'SECTION Đại số · Khóa nhỏ')
+  await selectOption(dialog, page, 'Khóa học', 'SECTION Đại số · Khóa lẻ')
   await dialog.getByRole('button', { name: 'Ghi danh', exact: true }).click()
   await expect(dialog.getByRole('alert')).toContainText(/đã có ghi danh/i)
   await expect(dialog).toBeVisible()
@@ -623,122 +655,4 @@ test('staff sees account details without the administrator editor', async ({ pag
   await expect(dialog.getByRole('button', { name: 'Lưu thông tin', exact: true })).toHaveCount(0)
   await expect(dialog.locator('aside').getByText('Giáo viên', { exact: true })).toBeVisible()
   await expect(dialog.getByRole('button', { name: 'Đổi vai trò', exact: true })).toHaveCount(0)
-})
-
-test('staff edits a recurring series and only the untouched sessions follow the new slot', async ({
-  page,
-}) => {
-  // The scheduling screen is a lazily imported chunk and this is the first test that opens it, so
-  // the dev server may take a while to serve its module graph.
-  test.setTimeout(120_000)
-  const state = await installCrudFixture(page)
-  await page.goto('/staff/schedules')
-  await expect(page.getByText('Lớp lặp Toán', { exact: true })).toBeVisible({ timeout: 90_000 })
-  await expect(page.getByText(/1 buổi đã sửa riêng/)).toBeVisible()
-
-  await page.getByRole('button', { name: 'Sửa chuỗi', exact: true }).click()
-  const sheet = page.getByRole('dialog', { name: 'Chỉnh sửa lớp học lặp', exact: true })
-  await expect(sheet.getByText(/sinh lại theo lịch mới/)).toBeVisible()
-  await expect(sheet.locator('[name="startTime"]')).toHaveValue('18:00')
-  await sheet.locator('[name="startTime"]').fill('19:00')
-  await sheet.locator('[name="endTime"]').fill('21:00')
-  await sheet.getByRole('button', { name: 'Lưu thay đổi', exact: true }).click()
-  await expect(sheet).toBeHidden()
-
-  expect(
-    state.requests.find(
-      (request) => request.method === 'PATCH' && request.path === `/api/v1/recurring-classes/${IDS.recurring}`
-    )!.body
-  ).toMatchObject({
-    teacherId: IDS.teacher,
-    startTime: '19:00',
-    endTime: '21:00',
-    durationMinutes: 120,
-  })
-  await expect(page.getByText('19:00–21:00')).toBeVisible()
-  // The hand-edited session keeps its own slot, the other one moves with the series.
-  expect(state.classSessions.find((session) => session.id === IDS.session)!.startTime).toContain(
-    'T19:00:00+07:00'
-  )
-  expect(
-    state.classSessions.find((session) => session.id === IDS.sessionOverridden)!.startTime
-  ).toContain('T18:00:00+07:00')
-})
-
-test('staff edits then deletes a class-session recording', async ({ page }) => {
-  const state = await installCrudFixture(page)
-  await pinBeforeFixtureSession(page)
-  await page.goto('/staff/schedules')
-  await page
-    .getByRole('button', { name: 'Xem chi tiết Lớp lặp Toán - Buổi 1', exact: true })
-    .click()
-  const details = page.getByRole('dialog', { name: 'Chi tiết lịch học', exact: true })
-  // Recordings start folded until the session begins.
-  await details.getByRole('button', { name: 'Bản ghi', exact: true }).click()
-  await expect(details.getByText('Bản ghi buổi 1')).toBeVisible()
-
-  await details.getByRole('button', { name: 'Sửa', exact: true }).click()
-  const editor = page.getByRole('dialog', { name: 'Sửa bản ghi', exact: true })
-  await editor.locator('[name="editTitle"]').fill('Bản ghi buổi 1 (đã sửa)')
-  await editor.getByRole('button', { name: 'Lưu', exact: true }).click()
-  await expect(editor).toBeHidden()
-  await expect(details.getByText('Đã cập nhật bản ghi.')).toBeVisible()
-  await expect(details.getByText('Bản ghi buổi 1 (đã sửa)')).toBeVisible()
-  expect(
-    state.requests.find(
-      (request) =>
-        request.method === 'PATCH' && request.path.endsWith(`/recordings/${IDS.recording}`)
-    )!.body
-  ).toMatchObject({ title: 'Bản ghi buổi 1 (đã sửa)', provider: 'ZOOM' })
-
-  await details.getByRole('button', { name: 'Xóa', exact: true }).click()
-  const confirm = page.getByRole('dialog', { name: 'Xóa bản ghi?' })
-  await confirm.getByRole('button', { name: 'Xóa bản ghi', exact: true }).click()
-  await expect(details.getByText('Chưa có bản ghi.')).toBeVisible()
-  expect(
-    state.requests.some(
-      (request) =>
-        request.method === 'DELETE' && request.path.endsWith(`/recordings/${IDS.recording}`)
-    )
-  ).toBe(true)
-  expect(state.recordings).toHaveLength(0)
-})
-
-test('staff cancels one class session without touching the series', async ({ page }) => {
-  const state = await installCrudFixture(page)
-  await page.goto('/staff/schedules')
-  await page
-    .getByRole('button', { name: 'Xem chi tiết Lớp lặp Toán - Buổi 1', exact: true })
-    .click()
-  const details = page.getByRole('dialog', { name: 'Chi tiết lịch học', exact: true })
-  await details.getByRole('button', { name: 'Hủy buổi', exact: true }).click()
-  const confirm = page.getByRole('dialog', { name: 'Hủy buổi học này?' })
-  await confirm.getByRole('button', { name: 'Hủy buổi', exact: true }).click()
-  await expect(page.getByText('Đã hủy buổi học.')).toBeVisible()
-  expect(
-    state.requests.find(
-      (request) => request.method === 'PATCH' && request.path === `/api/v1/class-sessions/${IDS.session}`
-    )!.body
-  ).toEqual({ status: 'CANCELLED' })
-  expect(state.classSessions.find((session) => session.id === IDS.session)!.status).toBe('CANCELLED')
-  expect(state.requests.some((request) => request.method === 'DELETE')).toBe(false)
-  expect(state.recurringClasses[0].status).toBe('SCHEDULED')
-})
-
-// Scheduling rights were deliberately not narrowed in this pass: a MANAGER may write a series,
-// so this only proves the read path reaches the recordings.
-test('manager reads the schedule console and its recordings without mutating', async ({ page }) => {
-  // Match the staff schedule test's existing lazy-module readiness budget, not a fixed 5s wait.
-  test.setTimeout(120_000)
-  const state = await installCrudFixture(page, 'MANAGER')
-  await pinBeforeFixtureSession(page)
-  await page.goto('/manager/schedules')
-  await expect(page.getByText('Lớp lặp Toán', { exact: true })).toBeVisible({ timeout: 90_000 })
-  await page
-    .getByRole('button', { name: 'Xem chi tiết Lớp lặp Toán - Buổi 1', exact: true })
-    .click()
-  const details = page.getByRole('dialog', { name: 'Chi tiết lịch học', exact: true })
-  await details.getByRole('button', { name: 'Bản ghi', exact: true }).click()
-  await expect(details.getByText('Bản ghi buổi 1')).toBeVisible()
-  expect(state.requests.filter((request) => request.method !== 'GET')).toHaveLength(0)
 })

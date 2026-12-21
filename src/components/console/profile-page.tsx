@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
-import { GraduationCap, LockKeyhole, UserRound, type LucideIcon } from './icons'
+import { FileText, GraduationCap, LockKeyhole, UserRound, type LucideIcon } from './icons'
 import MentorSelfProfile from './mentor-self-profile'
+import TeacherDocumentsTab from './teacher-documents/TeacherDocumentsTab'
 import { useCurrentUser } from '../../hooks/useCurrentUser'
 import { getErrorMessage, getFieldErrors } from '../../lib/errors'
 import { ROLE_LABELS } from '../../lib/role-home'
@@ -18,11 +19,12 @@ import { cn } from '../../lib/cn'
 import Button from './button'
 import ProfileAvatar from './profile-avatar'
 
-type Tab = 'account' | 'mentor' | 'security'
+export type ProfileTab = 'account' | 'mentor' | 'documents' | 'security'
 
-const TABS: { id: Tab; title: string; description: string; icon: LucideIcon }[] = [
+const TABS: { id: ProfileTab; title: string; description: string; icon: LucideIcon }[] = [
   { id: 'account', title: 'Tài khoản', description: 'Thông tin cá nhân', icon: UserRound },
   { id: 'mentor', title: 'Hồ sơ Mentor', description: 'Thành tích và kinh nghiệm', icon: GraduationCap },
+  { id: 'documents', title: 'Giấy tờ', description: 'Bằng cấp và chứng chỉ', icon: FileText },
   { id: 'security', title: 'Bảo mật', description: 'Mật khẩu đăng nhập', icon: LockKeyhole },
 ]
 
@@ -208,11 +210,20 @@ function SecurityTab() {
 }
 
 // NextAdmin profile layout: title + tab list on the left, form card on the right.
-function ProfilePage() {
-  const [tab, setTab] = useState<Tab>('account')
+function ProfilePage({ initialTab }: { initialTab?: ProfileTab }) {
+  const [tab, setTab] = useState<ProfileTab>(() => {
+    if (initialTab) return initialTab
+    return new URLSearchParams(window.location.search).get('tab') === 'documents'
+      ? 'documents'
+      : 'account'
+  })
   const { profile } = useCurrentUser()
-  // The mentor profile is written while working as a mentor.
-  const tabs = TABS.filter(({ id }) => id !== 'mentor' || profile?.role === 'MENTOR')
+  // The mentor profile is written while working as a mentor; documents belong to teachers.
+  const tabs = TABS.filter(
+    ({ id }) =>
+      (id !== 'mentor' || profile?.role === 'MENTOR') &&
+      (id !== 'documents' || profile?.role === 'TEACHER')
+  )
   const current = tabs.some(({ id }) => id === tab) ? tab : 'account'
 
   return (
@@ -239,7 +250,15 @@ function ProfilePage() {
           ))}
         </nav>
         <div className="w-full flex-1 p-6">
-          {current === 'account' ? <AccountTab /> : current === 'mentor' ? <MentorSelfProfile /> : <SecurityTab />}
+          {current === 'account' ? (
+            <AccountTab />
+          ) : current === 'mentor' ? (
+            <MentorSelfProfile />
+          ) : current === 'documents' ? (
+            <TeacherDocumentsTab />
+          ) : (
+            <SecurityTab />
+          )}
         </div>
       </div>
     </div>

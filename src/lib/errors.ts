@@ -32,20 +32,35 @@ export const ERROR_MESSAGES_BY_CODE: Record<string, string> = {
   ATTEMPT_ALREADY_SUBMITTED: 'Bài làm này đã được nộp.',
 }
 
+/** What these helpers read from a thrown value: an ApiError, an Error, or anything shaped like them. */
+interface ErrorShape {
+  status?: number
+  code?: string
+  message?: string
+  errors?: unknown
+}
+
+function shape(error: unknown): ErrorShape {
+  return error !== null && typeof error === 'object' ? (error as ErrorShape) : {}
+}
+
+const MESSAGE_BY_STATUS: Record<string, string> = DEFAULT_ERROR_MESSAGES
+
 /** True for errors worth retrying (transient network/server failures), false for 4xx client errors. */
-export function isRetryable(error) {
-  return error?.status === undefined || error.status >= 500
+export function isRetryable(error: unknown) {
+  const { status } = shape(error)
+  return status === undefined || status >= 500
 }
 
 /**
  * Translates known backend codes and falls back to the supplied message or status.
  */
-export function getErrorMessage(error) {
-  if (error?.code && ERROR_MESSAGES_BY_CODE[error.code]) return ERROR_MESSAGES_BY_CODE[error.code]
-  if (/^Invalid email or password\.?$/i.test(error?.message || '')) return ERROR_MESSAGES_BY_CODE.INVALID_CREDENTIALS
-  if (error?.message && error.status !== 500) return error.message
-  if (error?.status && DEFAULT_ERROR_MESSAGES[error.status])
-    return DEFAULT_ERROR_MESSAGES[error.status]
+export function getErrorMessage(error: unknown) {
+  const { code, message, status } = shape(error)
+  if (code && ERROR_MESSAGES_BY_CODE[code]) return ERROR_MESSAGES_BY_CODE[code]
+  if (/^Invalid email or password\.?$/i.test(message || '')) return ERROR_MESSAGES_BY_CODE.INVALID_CREDENTIALS
+  if (message && status !== 500) return message
+  if (status && MESSAGE_BY_STATUS[status]) return MESSAGE_BY_STATUS[status]
   return DEFAULT_ERROR_MESSAGES.NETWORK
 }
 
@@ -53,6 +68,7 @@ export function getErrorMessage(error) {
  * Per-field validation messages the backend returns in `errors`
  * ({ fieldName: message }); empty when the error has none.
  */
-export function getFieldErrors(error): Record<string, string> {
-  return error?.errors && typeof error.errors === 'object' ? error.errors : {}
+export function getFieldErrors(error: unknown): Record<string, string> {
+  const { errors } = shape(error)
+  return errors && typeof errors === 'object' ? (errors as Record<string, string>) : {}
 }

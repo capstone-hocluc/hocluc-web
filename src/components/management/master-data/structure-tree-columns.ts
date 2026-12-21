@@ -9,9 +9,13 @@ export const TREE_WIDTHS =
 export const HEAD_COLUMNS =
   'grid-cols-[calc(var(--tree-domain)_+_1.5rem)_calc(var(--tree-pattern)_+_1.5rem)_calc(var(--tree-skill)_+_1.5rem)_minmax(0,1fr)]'
 
-/** Each level's own column, followed by the room its children take. */
+/**
+ * Each level's own column, followed by the room its children take. A micro-skill sits 0.75rem in under its
+ * skill, so its column is that much narrower and the mistake it leads to still starts under its head.
+ */
 export const LEVEL_COLUMN = {
   domain: 'grid-cols-[var(--tree-domain)_minmax(0,1fr)]',
   pattern: 'grid-cols-[var(--tree-pattern)_minmax(0,1fr)]',
   skill: 'grid-cols-[var(--tree-skill)_minmax(0,1fr)]',
+  micro: 'grid-cols-[calc(var(--tree-skill)_-_0.75rem)_minmax(0,1fr)]',
 } as const

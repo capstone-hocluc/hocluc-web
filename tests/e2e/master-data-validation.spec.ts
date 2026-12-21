@@ -222,12 +222,13 @@ test('an active version is not validated', async ({ page }) => {
   expect(state.pageErrors).toEqual([])
 })
 
-// The exam framework is kept by staff: a teacher has no page for it.
+// The exam framework is kept by staff: a teacher has no page for it, and its address leads back to the teaching overview.
 test('a teacher has no exam framework page', async ({ page }) => {
   const { state, calls } = await installMasterData(page, { role: 'TEACHER' })
   await page.goto('/console/teacher/taxonomy')
 
-  await expect(page.getByRole('heading', { name: '403 · Không có quyền truy cập', exact: true })).toBeVisible()
+  await expect(page).toHaveURL(/\/console\/teacher\/dashboard$/)
+  await expect(page.getByRole('heading', { name: 'Không gian giảng dạy', exact: true })).toBeVisible()
   expect(calls.some((call) => call.endsWith('/validation'))).toBe(false)
   expect(state.pageErrors).toEqual([])
 })

@@ -29,14 +29,14 @@ const EXPECTED_MENU: Record<MenuRole, SidebarGroup[]> = {
     { label: 'Đào tạo', items: ['Khóa học', 'Bài kiểm tra', 'Ngân hàng câu hỏi'] },
     { label: 'Học viên & thanh toán', items: ['Học viên', 'Thanh toán', 'Doanh thu'] },
     { label: 'Vận hành', items: ['Lịch dạy', 'KPI giảng viên', 'Giám sát hỗ trợ'] },
-    { label: 'Hệ thống', items: ['Nhân sự & phân quyền'] },
+    { label: 'Hệ thống', items: ['Nhân sự & phân quyền', 'Giấy tờ giáo viên'] },
   ],
   STAFF: [
     { label: '', items: ['Tổng quan'] },
     { label: 'Đào tạo', items: ['Khóa học', 'Bài kiểm tra', 'Ngân hàng câu hỏi'] },
     { label: 'Học viên & thanh toán', items: ['Học viên', 'Thanh toán'] },
     { label: 'Vận hành', items: ['Lịch dạy', 'KPI giảng viên', 'Phân công Mentor'] },
-    { label: 'Hệ thống', items: ['Nhân sự & phân quyền'] },
+    { label: 'Hệ thống', items: ['Nhân sự & phân quyền', 'Giấy tờ giáo viên'] },
   ],
   TEACHER: [
     { label: '', items: ['Tổng quan'] },
@@ -50,10 +50,10 @@ const EXPECTED_MENU: Record<MenuRole, SidebarGroup[]> = {
   // The administrator owns no classes of its own; the system is last for it too.
   ADMINISTRATOR: [
     { label: '', items: ['Tổng quan'] },
-    { label: 'Đào tạo', items: ['Khóa học', 'Bài kiểm tra', 'Ngân hàng câu hỏi'] },
+    { label: 'Đào tạo', items: ['Khóa học', 'Trường và ngành', 'Bài kiểm tra', 'Ngân hàng câu hỏi'] },
     { label: 'Học viên & thanh toán', items: ['Học viên', 'Thanh toán', 'Doanh thu'] },
     { label: 'Vận hành', items: ['Lịch dạy', 'KPI giảng viên', 'Phân công Mentor'] },
-    { label: 'Hệ thống', items: ['Nhân sự & phân quyền'] },
+    { label: 'Hệ thống', items: ['Nhân sự & phân quyền', 'Giấy tờ giáo viên'] },
     {
       label: 'Cấu hình hệ thống',
       items: ['Ngưỡng AI', 'Giá và Star', 'Cài đặt lớp trực tuyến', 'Zoom', 'Email', 'SePay', 'Cấu hình AI'],

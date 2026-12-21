@@ -25,20 +25,22 @@ test('admin can load and save confidence thresholds', async ({ page }) => {
   })
   await page.goto('/console/admin/confidence-settings')
   await expect(page.getByRole('heading', { name: 'Ngưỡng tin cậy AI' })).toBeVisible()
-  const value = page.getByLabel('Ngưỡng đưa câu hỏi đi duyệt', { exact: true })
-  await expect(value).toHaveClass(/text-text-tertiary/)
+  // Each threshold is a row of the table: its value, and a pencil that edits it in a dialog.
+  const row = page.getByRole('row', { name: /^Ngưỡng đưa câu hỏi đi duyệt / })
+  await expect(row.getByRole('cell').nth(1)).toHaveText('0.7')
   await page.screenshot({ path: 'test-results/confidence-settings.png', fullPage: true })
-  await value.fill('0.8')
-  await expect(value).not.toHaveClass(/text-text-tertiary/)
-
-  await page.getByLabel('Ngưỡng đưa câu hỏi đi duyệt').fill('0.8')
-  await page.getByRole('button', { name: 'Lưu', exact: true }).click()
+  await row.getByRole('button', { name: 'Sửa Ngưỡng đưa câu hỏi đi duyệt', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'Sửa cấu hình' })
+  await dialog.getByLabel('Ngưỡng đưa câu hỏi đi duyệt', { exact: true }).fill('0.8')
+  await dialog.getByRole('button', { name: 'Lưu', exact: true }).click()
   await expect(page.getByText('Đã lưu cấu hình.')).toBeVisible()
+  // Only the edited threshold changes; the others are sent as they were.
   expect(saved).toMatchObject({
     reviewBelow: 0.8,
     minLabelConfidence: 0.4,
     chatSubjectMinConfidence: 0.5,
   })
+  await expect(row.getByRole('cell').nth(1)).toHaveText('0.8')
 })
 test('staff cannot open confidence settings', async ({ page }) => {
   await installQuizFixture(page, 'STAFF')

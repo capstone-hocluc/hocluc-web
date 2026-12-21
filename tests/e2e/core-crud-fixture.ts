@@ -37,6 +37,11 @@ export const IDS = {
 }
 // Tokens are opaque strings: preserve all six PostgreSQL fractional-second digits.
 export const STAMP = '2026-10-10T00:00:00.123456Z'
+/** The course kinds an admin made: one sold as a roadmap, one sold on its own. */
+export const COURSE_KINDS = {
+  main: '23000000-0000-0000-0000-000000000001',
+  section: '23000000-0000-0000-0000-000000000002',
+} as const
 const course = (id: string, title: string, courseType: 'MAIN' | 'SECTION'): CourseAdmin => ({
   id,
   title,
@@ -48,24 +53,19 @@ const course = (id: string, title: string, courseType: 'MAIN' | 'SECTION'): Cour
   videoUrl: null,
   categoryId: IDS.root,
   categoryName: 'Toán',
+  labelId: null,
+  labelName: null,
   status: 'DRAFT',
   paid: false,
   price: 0,
-  track: null,
+  trackId: null,
+  trackName: null,
   startDate: null,
   endDate: null,
   targetExam: null,
   examSessionDate: null,
-  accessMode: 'FIXED_END_DATE',
-  accessDays: null,
   publishedAt: null,
   updatedAt: STAMP,
-  reviewState: 'NONE',
-  reviewNote: null,
-  reviewRequestedByName: null,
-  reviewRequestedAt: null,
-  reviewedByName: null,
-  reviewedAt: null,
   phases: [],
   sections: [],
   instructors: [],
@@ -415,8 +415,13 @@ export async function installCrudFixture(
         totalPages: 1,
         last: true,
       })
-    // The course screens read course labels for their filters; none are needed here.
-    if (path === '/api/v1/course-labels' && method === 'GET') return answer([])
+    // A course is created under one of the kinds an admin made.
+    if (path === '/api/v1/course-labels' && method === 'GET') return answer([
+      { id: COURSE_KINDS.main, name: 'Lộ trình', courseType: 'MAIN', active: true, sortOrder: 1, courseCount: 1, updatedAt: STAMP },
+      { id: COURSE_KINDS.section, name: 'Khóa nhỏ', courseType: 'SECTION', active: true, sortOrder: 2, courseCount: 1, updatedAt: STAMP },
+    ])
+    // Roadmap directions group roadmaps on the catalogue; none here.
+    if (path === '/api/v1/course-tracks' && method === 'GET') return answer([])
     if (path === '/api/v1/categories') {
       if (method === 'GET') {
         const gate = state.categoryReadGate
@@ -491,8 +496,6 @@ export async function installCrudFixture(
         }
       }
       if (parts[1] === 'status') return answer(null, 400, 'Course is not ready for publication.')
-      if (parts[1] === 'review' && method === 'POST')
-        return answer(null, 400, 'Course is not ready for publication.')
       if (parts[1] === 'phases' && parts[2] === 'order') {
         current.phases = (body.ids as string[]).map((id, index) => ({
           ...current.phases.find((p) => p.id === id)!,
@@ -526,6 +529,7 @@ export async function installCrudFixture(
             name: 'Giáo viên QA',
             primaryInstructor: true,
             displayOrder: 0,
+            avatarUrl: null,
           },
         ]
         return answer(current)
@@ -533,6 +537,10 @@ export async function installCrudFixture(
     }
     const nextId = (prefix: string) =>
       `${prefix}-0000-0000-0000-${String(++state.sequence).padStart(12, '0')}`
+    // A teacher account's detail dialog lists the documents that teacher handed in: none here.
+    if (method === 'GET' && path.startsWith('/api/v1/admin/teacher-documents/teachers/')) {
+      return answer({ teacherId: path.split('/').pop(), types: [], documents: [], complete: true, missingTypes: [] })
+    }
     if (path.startsWith('/api/v1/admin/users/') && path.endsWith('/scopes')) {
       if (method === 'GET') return answer({ scopes: [] })
       return answer({ scopes: (body.scopes as unknown[]) ?? [] })

@@ -27,17 +27,19 @@ interface Props {
   onClose: () => void
   onReload: () => void
   onBusyChange?: (busy: boolean) => void
+  /** Saves what the sheet holds before a file is sent: false when it could not be saved, and then nothing is sent. */
+  beforeImport?: () => Promise<boolean>
 }
 
 /**
  * One entry point for course quizzes, placement assessments and mock exams, opened from the editor's Công cụ menu.
  * The chosen file is kept while the dialog is closed.
  */
-export default function QuizImportDialog({ quizId, open, onClose, onReload, onBusyChange }: Props) {
+export default function QuizImportDialog({ quizId, open, onClose, onReload, onBusyChange, beforeImport }: Props) {
   const [file, setFile] = useState<File | null>(null)
   if (!open) return null
   return (
-    <ImportDialog quizId={quizId} file={file} onFileChange={setFile}
+    <ImportDialog quizId={quizId} file={file} onFileChange={setFile} beforeImport={beforeImport}
       onBusyChange={onBusyChange} onExit={(reload) => {
         onClose()
         if (reload) onReload()
@@ -45,11 +47,12 @@ export default function QuizImportDialog({ quizId, open, onClose, onReload, onBu
   )
 }
 
-function ImportDialog({ quizId, file, onFileChange, onExit, onBusyChange }: {
+function ImportDialog({ quizId, file, onFileChange, onExit, onBusyChange, beforeImport }: {
   quizId: string
   file: File | null; onFileChange: (file: File | null) => void
   onExit: (reload: boolean) => void
   onBusyChange?: (busy: boolean) => void
+  beforeImport?: () => Promise<boolean>
 }) {
   const access = useQuizAccess()
   const fileInput = useRef<HTMLInputElement>(null)
@@ -69,11 +72,16 @@ function ImportDialog({ quizId, file, onFileChange, onExit, onBusyChange }: {
   const submit = async () => {
     if (!access.canWrite || !file || pending || inFlight.current || result || uncertain) return
     inFlight.current = true
-    attempted.current = true
     setPending(true)
     onBusyChange?.(true)
     setError('')
     try {
+      // A sheet save still on its way after the import would take the imported questions out again.
+      if (beforeImport && !(await beforeImport())) {
+        setError('Trang đề chưa lưu được. Xem thông báo dưới trang giấy rồi thử lại.')
+        return
+      }
+      attempted.current = true
       setResult(await importTeacherQuizFile(quizId, file))
     } catch (cause) {
       setUncertain(cause instanceof AmbiguousQuizImportError)
@@ -133,16 +141,16 @@ function ImportDialog({ quizId, file, onFileChange, onExit, onBusyChange }: {
               <ol className="list-decimal space-y-2 pl-5">
                 <li>Bắt đầu mỗi câu bằng <code>Câu 1.</code>, <code>Câu 2.</code>… Mỗi lựa chọn <code>A.</code>, <code>B.</code>, <code>C.</code>… nằm trên một dòng riêng.</li>
                 <li>Ghi đáp án ở dòng <code>Đáp án: B</code>. Có thể thêm dòng <code>Giải thích:</code> ngay bên dưới.</li>
-                <li>Dùng văn bản thường trong Word; lưu TXT/Markdown bằng UTF-8. Giữ tiền tố và cách xuống dòng như mẫu.</li>
+                <li>Dùng văn bản thường trong Word. Lưu TXT/Markdown bằng UTF-8. Giữ tiền tố và cách xuống dòng như mẫu.</li>
               </ol>
-              <p className="text-xs">Mỗi câu chỉ chọn một đáp án đúng. Câu nhiều đáp án do BE nhập vào sẽ chỉ xem trong editor; import chưa hỗ trợ các dạng câu hỏi khác.</p>
+              <p className="text-xs">Mỗi câu chỉ chọn một đáp án đúng. Câu nhiều đáp án do BE nhập vào sẽ chỉ xem trong editor. Import chưa hỗ trợ các dạng câu hỏi khác.</p>
               <div>
                 <p className="mb-2 font-medium text-text-primary">Mẫu cấu trúc câu hỏi</p>
                 <pre className="overflow-x-auto whitespace-pre-wrap rounded-lg bg-background-gray-secondary p-3 text-xs leading-6">{sample}</pre>
               </div>
               <div>
                 <p className="mb-2 font-medium text-text-primary">Tải file mẫu</p>
-                <p className="mb-3 text-xs">Ba định dạng cùng một mẫu điền trống. Thay nội dung trong ngoặc vuông; dòng đáp án chỉ ghi ký tự lựa chọn đúng. Sao chép khối câu hỏi và tăng số thứ tự để thêm câu.</p>
+                <p className="mb-3 text-xs">Ba định dạng cùng một mẫu điền trống. Thay nội dung trong ngoặc vuông. Dòng đáp án chỉ ghi ký tự lựa chọn đúng. Sao chép khối câu hỏi và tăng số thứ tự để thêm câu.</p>
                 <div className="flex flex-wrap gap-2">
                   {sampleFiles.map(({ format, extension }) => (
                     <Button key={extension} asChild appearance="outline" size="sm" className="min-h-10">
