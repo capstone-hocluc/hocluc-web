@@ -58,6 +58,7 @@ import { codePrefix } from './master-data-rules'
 import { deleteAction, editAction, type ResolvedDraftAction } from './draft-action'
 import { useDraftAction } from './use-draft-action'
 import { importSubjects, labelSetSubject } from './import-subjects'
+import SubSubjectTabs from './sub-subject-tabs'
 import ReportTable from '../../console/report-table'
 
 interface SubjectOption {
@@ -214,10 +215,14 @@ export default function MasterDataManagement({
   )
   const categoryId = pickedCategory ?? categories.data?.[0]?.id ?? null
   // A label set lives on a subject with none under it. A subject over a single one manages that one's set here,
-  // versions and edits included. A subject over several shows, read only, the sets in use of all of them;
-  // importing and editing stay on each of those.
+  // versions and edits included. A subject over several manages the set of the one picked in its tabs, and shows
+  // the sets in use of all of them, read only, until one is picked.
   const childSubjects = (categories.data ?? []).filter((c) => c.parentId && c.parentId === categoryId)
-  const combined = !reader && childSubjects.length > 1
+  const severalSubSubjects = !reader && childSubjects.length > 1
+  const [pickedChild, setPickedChild] = useState<string | null>(null)
+  const chosenChild =
+    severalSubSubjects && childSubjects.some((c) => c.id === pickedChild) ? pickedChild : null
+  const combined = severalSubSubjects && !chosenChild
   const viewOnly = reader || combined
   /**
    * The subject whose label set is on screen; the rail and the address keep the one picked. None until the
@@ -227,7 +232,7 @@ export default function MasterDataManagement({
     ? null
     : viewOnly
       ? categoryId
-      : labelSetSubject(categories.data, categoryId)
+      : (chosenChild ?? labelSetSubject(categories.data, categoryId))
   const subjectGroups = useMemo(() => {
     const toCategory = (c: SubjectOption) => ({ id: c.id, name: c.label, active: true }) as Category
     const all = categories.data ?? []
@@ -333,14 +338,25 @@ export default function MasterDataManagement({
     setParked(null)
   }
 
-  function chooseCategory(id: string) {
+  /** Another label set on screen starts with its own default version, no pop-up and no message. */
+  function resetView() {
     setRaceReport(null)
-    setPickedCategory(id)
     setPickedVersion(null)
     setStack([])
     setError('')
     setNotice('')
     draftAction.cancel()
+  }
+
+  function chooseCategory(id: string) {
+    resetView()
+    setPickedCategory(id)
+    setPickedChild(null)
+  }
+
+  function chooseChild(id: string | null) {
+    resetView()
+    setPickedChild(id)
   }
 
   function chooseVersion(id: string) {
@@ -445,7 +461,7 @@ export default function MasterDataManagement({
     (isDraft || activeEditable || (!versionsLoading && versionList.length === 0))
   const addPattern = () =>
     activeEditable ? draftAction.queue({ type: 'addPattern' }) : setAddingPattern(true)
-  const importChoice = importSubjects(categories.data ?? [], categoryId)
+  const importChoice = importSubjects(categories.data ?? [], chosenChild ?? categoryId)
 
   const historyColumns = useMemo<ColumnDef<MasterDataVersion>[]>(
     () => [
@@ -556,6 +572,9 @@ export default function MasterDataManagement({
             withCounts={false}
           />
           <div className="flex min-w-0 flex-col gap-4">
+            {severalSubSubjects && (
+              <SubSubjectTabs subjects={childSubjects} value={chosenChild} onChange={chooseChild} />
+            )}
             {(hasData || versionsLoading) && (
               <Panel>
                 <div className="flex flex-col gap-4">
@@ -641,20 +660,7 @@ export default function MasterDataManagement({
                   )}
                   {combined && (
                     <p className="text-sm text-text-secondary">
-                      Phiên bản và chỉnh sửa nằm ở từng môn:{' '}
-                      {childSubjects.map((child, index) => (
-                        <span key={child.id}>
-                          {index > 0 && ', '}
-                          <button
-                            type="button"
-                            className="font-medium text-brand-500 hover:underline"
-                            onClick={() => chooseCategory(child.id)}
-                          >
-                            {child.label}
-                          </button>
-                        </span>
-                      ))}
-                      .
+                      Chọn một môn để xem phiên bản và chỉnh sửa.
                     </p>
                   )}
                   {isDraft && !reader && version && (
@@ -906,8 +912,11 @@ export default function MasterDataManagement({
           onClose={() => setImporting(false)}
           onImported={(importedCategory, result) => {
             setImporting(false)
-            // The subject on screen stays when the file went into the set it shows.
-            if (importedCategory !== ownerId) setPickedCategory(importedCategory)
+            // The subject on screen stays when the file went into the set it shows, or into one of its several
+            // sub-subjects, whose tab opens.
+            if (severalSubSubjects && childSubjects.some((c) => c.id === importedCategory))
+              setPickedChild(importedCategory)
+            else if (importedCategory !== ownerId) setPickedCategory(importedCategory)
             setPickedVersion(result.versionId)
             setTab('structure')
             setStack([])
