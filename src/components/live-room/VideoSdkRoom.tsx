@@ -12,6 +12,7 @@ import RoomControlsSkeleton from './RoomControlsSkeleton'
 import RoomHeader from './RoomHeader'
 import RoomSidePanel, { type RoomTab } from './RoomSidePanel'
 import RoomSidePanelSkeleton from './RoomSidePanelSkeleton'
+import RoomTeacherButton from './RoomTeacherButton'
 import VideoClassPanel from './VideoClassPanel'
 import VideoStage from './VideoStage'
 import { useActiveShare } from '../../hooks/useActiveShare'
@@ -116,6 +117,11 @@ export default function VideoSdkRoom({ room, liveClassId, teacher, onLeave, onRe
     <main className="flex h-dvh flex-col overflow-hidden bg-background-gray-secondary">
       {!fullscreen && (
         <RoomHeader title={room.title} time={{ start: room.startTime, label: time }} live={inRoom ? { elapsed, people: people.length } : null}>
+          <RoomTeacherButton
+            teacherId={room.teacherId}
+            teacherName={room.teacherName}
+            hidden={teacher}
+          />
           {recording.on && <Badge color="error" size="md" prefixIcon={<CircleDot />}>{recording.paused ? 'Đã tạm dừng ghi hình' : 'Đang ghi hình'}</Badge>}
           {!inRoom && <Button size="sm" shape="pill" variant="danger" appearance="outline" onClick={() => void handleLeave()} disabled={ending}>Rời lớp</Button>}
         </RoomHeader>

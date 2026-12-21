@@ -1,4 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import AppLink from '../../landing-page/AppLink'
 import Button from '../../ui/Button'
 import { CalendarDays, ChevronLeft, ChevronRight, Menu } from '../../console/icons'
 import { DropdownField } from '../../ui/DropdownField'
@@ -76,7 +77,20 @@ function ClassRow({ item, onChanged, compact = false }: {
       </div>
       <h3 className={styles.title} title={item.title}>{item.title}</h3>
       {item.courseTitle && !compact && <p className={styles.detail} title={item.courseTitle}>{item.courseTitle}</p>}
-      {(item.instructorName || item.teacherName) && <p className={styles.detail}>{item.instructorName || item.teacherName}</p>}
+      {(item.instructorName || item.teacherName) && (
+        <p className={styles.detail}>
+          {item.teacherId ? (
+            <AppLink
+              href={`/teachers/${encodeURIComponent(item.teacherId)}`}
+              className="font-medium text-primary-text hover:underline"
+            >
+              {item.instructorName || item.teacherName}
+            </AppLink>
+          ) : (
+            item.instructorName || item.teacherName
+          )}
+        </p>
+      )}
     </div>
     <div className={styles.actions}>
       <LiveClassActions liveClass={item} shape="pill" onChanged={onChanged} />
