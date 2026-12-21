@@ -1021,15 +1021,16 @@ test('Learning profile builds a child-course roadmap from the placement result a
   const panel = page.getByRole('region', { name: 'Lộ trình từ bài kiểm tra đầu vào', exact: true })
   await expect(panel.getByRole('button', { name: 'Đã hết lượt làm bài' })).toBeDisabled()
   await expect(panel.getByText('Nộp khi hết giờ, câu chưa làm tính là sai.', { exact: true })).toBeVisible()
-  // Each subject is a bar with its score, then its count of right answers and whether it needs work.
-  const english = panel.getByRole('list', { name: 'Kết quả theo môn' }).getByRole('listitem').filter({ hasText: 'Tiếng Anh' })
-  await expect(english.getByRole('progressbar', { name: 'Tiếng Anh' })).toBeVisible()
-  await expect(english).toContainText('50%')
-  await expect(english.getByText('1/2 câu · ít câu · Cần học thêm', { exact: true })).toBeVisible()
+  // The general competency above already shows the scores by subject: the panel names only the sitting it is built from.
+  await expect(panel).toContainText('45% · Cơ bản')
+  await expect(panel.getByRole('list', { name: 'Kết quả theo môn' })).toHaveCount(0)
   const steps = panel.getByRole('list', { name: 'Lộ trình đề xuất' }).getByRole('listitem')
   await expect(steps).toHaveCount(2)
   await expect(steps.first()).toContainText('Toán học · 30%')
   await expect(steps.first()).toContainText('300.000 ₫')
+  // each stop says how many answers were right, and flags a subject the test asked few questions on
+  await expect(steps.nth(1)).toContainText('Tiếng Anh · 50%')
+  await expect(steps.nth(1).getByText('1/2 câu · ít câu', { exact: true })).toBeVisible()
   const cheap = panel.getByRole('article', { name: 'Gói nền tảng QA' })
   await expect(cheap).toContainText('Gợi ý')
   await expect(cheap).toContainText('Rẻ hơn 100.000 ₫ so với mua lẻ các khóa này')

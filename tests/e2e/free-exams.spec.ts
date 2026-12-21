@@ -263,6 +263,23 @@ test('free-exams: the selected paper uses the quiz API, persists its result and 
   expect(state.pageErrors).toEqual([])
 })
 
+test('free-exams: a placement test tied to no course opens the profile evaluation once it is submitted', async ({ page }) => {
+  const { state } = await setup(page)
+  state.quizzes[0] = { ...state.quizzes[0], courseId: null }
+  await page.goto('/free-exams')
+  await page.getByRole('list', { name: 'Đề thi miễn phí' }).getByRole('listitem')
+    .filter({ has: page.getByRole('heading', { name: 'Đề đã chọn', exact: true }) }).getByRole('button', { name: /^Xem đề/ }).click()
+  await page.getByRole('button', { name: 'Bắt đầu làm bài', exact: true }).click()
+  await expect(page).toHaveURL(`/student/assessments/quizzes/${QUIZ_IDS.quiz}/attempts/${QUIZ_IDS.attempt}`)
+  await page.getByRole('radio', { name: 'Đáp án Student' }).click()
+  await expect(page.getByText('Đã lưu', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Nộp bài', exact: true }).first().click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Nộp bài', exact: true }).click()
+  // the general competency and the route are what this test feeds, so they come next, not the answer review
+  await expect(page).toHaveURL('/student/learning-profile?tab=overview')
+  await expect(page.getByRole('region', { name: 'Năng lực và kỹ năng', exact: true })).toBeInViewport()
+})
+
 test('Student dropdowns constrain long course titles and support search on mobile', async ({ page }, testInfo) => {
   const { papers } = await setup(page)
   const title = 'Luyện thi ĐGNL ĐHQG-HCM 2027 · Lộ trình Dài hạn – Từ nền tảng đến bứt phá và luyện tập chuyên sâu'

@@ -132,8 +132,8 @@ export function useQuizEditor(initial: TeacherQuizEditor, onSaved: (message: str
 
   function updateSettings<K extends keyof ExamSettings>(key: K, value: ExamSettings[K]) {
     setSettings((current) => ({ ...current, [key]: value }))
-    const field = key === 'maxAttempts' ? 'attempts' : key
-    if (field === 'title' || field === 'duration' || field === 'attempts') {
+    const field = key === 'maxAttempts' ? 'attempts' : key === 'passingPercentage' ? 'passing' : key
+    if (field === 'title' || field === 'duration' || field === 'attempts' || field === 'passing') {
       setFieldErrors((current) => ({ ...current, [field]: undefined }))
       if (courseQuiz) setError('')
     }
@@ -237,7 +237,7 @@ export function useQuizEditor(initial: TeacherQuizEditor, onSaved: (message: str
   }
 
   function validateSave(publish: boolean, current = sections, saved = original): boolean {
-    const settingsErrors = courseQuiz ? courseQuizFieldErrors(settings) : {}
+    const settingsErrors = courseQuiz ? courseQuizFieldErrors(settings, quiz) : {}
     const settingsError = courseQuiz
       ? Object.values(settingsErrors)[0]
       : validateExam(settings, kind, quiz)
@@ -301,7 +301,7 @@ export function useQuizEditor(initial: TeacherQuizEditor, onSaved: (message: str
       if (courseQuiz && saveError instanceof ApiError) {
         const validation = mapTeacherQuizValidationErrors(saveError.errors ?? {})
         setFieldErrors(validation.fields)
-        if (validation.fields.title || validation.fields.duration || validation.fields.attempts) showSettings(true)
+        if (validation.fields.title || validation.fields.duration || validation.fields.attempts || validation.fields.passing) showSettings(true)
       }
       try {
         const refreshed = await getTeacherQuiz(quiz.id)
