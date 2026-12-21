@@ -191,6 +191,7 @@ export const BOOKING_ERROR_FIELDS: Record<string, BookingErrorField> = {
   LIVE_QUOTA_INVALID: 'form',
   LIVE_PLAN_MANAGED: 'form',
   LIVE_SESSION_MANAGER_ASSIGNED: 'form',
+  TEACHER_DOCUMENTS_INCOMPLETE: 'form',
 }
 
 export const BOOKING_ERROR_MESSAGES: Record<string, string> = {
@@ -221,6 +222,7 @@ const SERVER_MESSAGE_CODES = new Set([
   'LIVE_SESSION_DURATION_INVALID',
   'LIVE_PLAN_MANAGED',
   'LIVE_SESSION_MANAGER_ASSIGNED',
+  'TEACHER_DOCUMENTS_INCOMPLETE',
 ])
 
 function serverMessage(error: unknown): string {
