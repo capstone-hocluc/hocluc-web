@@ -97,7 +97,7 @@ const baseSummary = (eligibility: string): Summary => ({
 test('catalog cards show stars only for rated courses', async ({ page }) => {
   await installPublic(page, baseSummary('GUEST'))
   await page.goto('/courses')
-  const cards = page.locator('.course-grid .landing-course')
+  const cards = page.getByRole('region', { name: 'Danh sách Lộ trình trọn gói' }).getByRole('article')
   await expect(cards).toHaveCount(2)
   const rated = cards.filter({ hasText: 'Lộ trình Đánh giá' })
   await expect(rated).toContainText('4,5')

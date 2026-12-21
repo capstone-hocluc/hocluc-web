@@ -6,6 +6,8 @@ import type { TeacherQuizRecord } from '../../src/services/teacherQuizService'
 const createdId = '50000000-0000-0000-0000-000000000004'
 const questionRail = (page: Page) => page.getByRole('navigation', { name: 'Danh sách câu hỏi' })
 const examRow = (page: Page, title: string) => page.getByRole('row').filter({ has: page.getByRole('heading', { name: title, exact: true }) })
+const freeExamButton = (page: Page, title: string) => page.getByRole('list', { name: 'Đề thi miễn phí' }).getByRole('listitem')
+  .filter({ has: page.getByRole('heading', { name: title, exact: true }) }).getByRole('button', { name: /^Xem đề/ })
 
 // Guest login, registration and selected-paper coverage lives in free-exams.spec.ts.
 test('Staff can browse free papers but cannot enter a Student sitting', async ({ page }) => {
@@ -13,7 +15,7 @@ test('Staff can browse free papers but cannot enter a Student sitting', async ({
   state.quizzes[0] = seedPlacement(state.quizzes[0], createdId, 'Đề miễn phí QA', '2026-10-20T00:00:00Z')
   await page.goto('/free-exams')
   await expect(page.getByRole('heading', { name: 'Đề miễn phí QA', exact: true })).toBeVisible()
-  await page.getByRole('link', { name: 'Làm bài miễn phí' }).click()
+  await freeExamButton(page, 'Đề miễn phí QA').click()
   await expect(page.getByRole('heading', { name: 'Trang này dành cho học viên', exact: true })).toBeVisible()
   expect(state.requests.some(request => request.path.startsWith('/api/v1/assessments/'))).toBe(false)
 })
@@ -143,7 +145,7 @@ test('Staff publication appears in the free catalog and starts the selected pape
   state.sessionToken = quizToken('STUDENT')
   await page.goto('/free-exams')
   await expect(page.getByRole('heading', { name: 'Đầu vào QA', exact: true })).toBeVisible()
-  await page.getByRole('link', { name: 'Làm bài miễn phí' }).click()
+  await freeExamButton(page, 'Đầu vào QA').click()
   await page.getByRole('button', { name: 'Bắt đầu làm bài', exact: true }).click()
   await expect(page).toHaveURL('/student/assessments/quizzes/' + createdId + '/attempts/' + QUIZ_IDS.attempt)
   expect(state.activeStudentQuizId).toBe(createdId)

@@ -1762,7 +1762,7 @@ test('closing or unmounting request modal while sending does not crash', async (
   await dialog.getByLabel('Tiêu đề yêu cầu', { exact: true }).fill('Đóng modal khi đang gửi QA')
   await dialog.getByLabel('Nội dung yêu cầu', { exact: true }).fill('Nội dung đang gửi QA')
   await dialog.getByRole('button', { name: 'Tạo yêu cầu', exact: true }).click()
-  await dialog.getByRole('button', { name: 'Đóng', exact: true }).click()
+  await expect(dialog.getByRole('button', { name: 'Đóng', exact: true })).toBeDisabled()
   await page.keyboard.press('Escape')
   await expect(dialog).toBeHidden()
   await expect(page.getByRole('heading', { name: 'Đóng modal khi đang gửi QA', exact: true })).toBeVisible()
