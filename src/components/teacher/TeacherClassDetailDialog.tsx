@@ -125,7 +125,7 @@ export default function TeacherClassDetailDialog({
         <TeacherAbsenceReport classId={liveClass.id} canReport={isScheduled && Date.parse(liveClass.startTime) > nowMs && liveClass.published !== false} />
         <div className="flex flex-wrap items-center gap-2">
           <LiveClassStatus status={liveClass.status} published={liveClass.published} />
-          <LiveClassRecordingLink liveClass={liveClass} teacher />
+          <LiveClassRecordingLink liveClass={liveClass} host />
           {liveClass.refunded && <Status tone="warning">Đã hoàn Star</Status>}
           {liveClass.lateCancel && <Status tone="warning">Hủy sát giờ</Status>}
           {liveClass.makeupForId && <Status tone="info">Buổi bù</Status>}

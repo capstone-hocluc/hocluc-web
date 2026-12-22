@@ -244,6 +244,50 @@ test('staff schedules without capacity, views admissions and refunds a live sess
   expect(fixtureProblems(page)).toMatchObject({ unmatchedRequests: [], pageErrors: [] })
 })
 
+// The back office replays a finished class from its detail, as its teacher does.
+test('an administrator replays a finished class from its detail', async ({ page }) => {
+  await installCrudFixture(page, 'ADMINISTRATOR')
+  await mockTeacherZoom(page, true)
+  const day = startOfLocalWeek(localToday())
+  const finished: ConsoleLiveClass = {
+    id: 'lc-finished',
+    provider: 'ZOOM_VIDEO_SDK',
+    title: 'Buổi đã dạy xong',
+    startTime: localDateTimeToInstant(day, 9, 0),
+    endTime: localDateTimeToInstant(day, 11, 0),
+    status: 'COMPLETED',
+    courseId: IDS.main,
+    courseTitle: 'MAIN Toán',
+    teacherId: IDS.teacher,
+    teacherName: 'Giáo viên QA',
+    admittedCount: 0,
+    refunded: false,
+  }
+  await page.route('**/api/v1/live-classes**', async (route) => {
+    const path = new URL(route.request().url()).pathname
+    if (path === '/api/v1/live-classes') return route.fulfill(answer([finished]))
+    if (path === '/api/v1/live-classes/rules') return route.fulfill(answer(LIVE_CLASS_RULES))
+    const [, , action] = path.replace('/api/v1/live-classes', '').split('/')
+    if (action === 'admissions') return route.fulfill(answer([]))
+    if (action === 'recordings') {
+      return route.fulfill(answer([{ id: 'rec-1', status: 'READY', recordingUrl: 'https://files.example.invalid/replay.mp4', urlExpiresAt: null }]))
+    }
+    return route.fulfill(answer(null, 501))
+  })
+
+  await page.route('**/api/v1/absence-reports**', (route) => route.fulfill(answer([])))
+
+  await page.goto('/console/admin/schedules')
+  await page.getByRole('button', { name: 'Xem dạng danh sách', exact: true }).click()
+  await page.getByRole('button', { name: 'Xem chi tiết Buổi đã dạy xong', exact: true }).click()
+  const sheet = page.getByRole('dialog', { name: 'Chi tiết buổi học', exact: true })
+  await expect(sheet.getByRole('link', { name: 'Xem lại', exact: true })).toHaveAttribute('href', 'https://files.example.invalid/replay.mp4')
+  // The class met in HocLuc's own room, not on its teacher's Zoom.
+  await expect(sheet.getByText('Phòng HocLuc', { exact: true })).toBeVisible()
+
+  expect(fixtureProblems(page)).toMatchObject({ unmatchedRequests: [], pageErrors: [] })
+})
+
 // Cancelling one session leaves the others as they are, and staff confirm before it goes.
 test('staff cancel one scheduled live session after a confirmation', async ({ page }) => {
   await installCrudFixture(page, 'STAFF')
