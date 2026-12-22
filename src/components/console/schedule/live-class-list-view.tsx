@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, type ReactNode } from 'react'
 import type { ColumnDef } from '@tanstack/react-table'
 import { ArrowUpRight } from '../icons'
 import type { ConsoleLiveClass } from '../../../services/liveClassService'
@@ -19,6 +19,7 @@ interface Props {
   selectedId?: string | null
   onSelect: (liveClass: ConsoleLiveClass) => void
   emptyMessage?: string
+  statusHeader?: ReactNode
 }
 
 export default function LiveClassListView({
@@ -26,6 +27,7 @@ export default function LiveClassListView({
   selectedId,
   onSelect,
   emptyMessage = 'Không có buổi học nào trong tuần này.',
+  statusHeader,
 }: Props) {
   const columns = useMemo<ColumnDef<ConsoleLiveClass>[]>(
     () => [
@@ -111,7 +113,7 @@ export default function LiveClassListView({
       },
       {
         id: 'status',
-        header: 'Trạng thái',
+        header: () => statusHeader ?? 'Trạng thái',
         meta: { className: 'whitespace-nowrap' },
         cell: ({ row }) => (
           <LiveClassStatus status={row.original.status} published={row.original.published} />
@@ -137,7 +139,7 @@ export default function LiveClassListView({
         ),
       },
     ],
-    [onSelect, selectedId]
+    [onSelect, selectedId, statusHeader]
   )
 
   return (
