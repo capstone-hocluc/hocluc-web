@@ -225,7 +225,7 @@ function StudyCurriculum({ phases, ...handlers }: StudyCurriculumProps) {
       {named.length > 0 && (
         <Accordion type="multiple" defaultValue={initialPhaseId ? [initialPhaseId] : []} className="flex flex-col gap-3">
           {named.map((phase, index) => (
-            <AccordionItem key={phase.id} value={phase.id!} className={`${styles.phase} rounded-2xl border p-4 max-[640px]:p-3.5`}>
+            <AccordionItem key={phase.id} value={phase.id!} className={`${styles.phase} rounded-2xl p-4 max-[640px]:p-3.5`}>
               <AccordionTrigger>
                 <span className="inline-flex min-w-0 flex-1 items-center gap-2.5 text-xl font-bold text-text-heading">
                   <b className={`${styles.phaseNumber} grid size-9 shrink-0 place-items-center rounded-xl text-sm`}>{String(index + 1).padStart(2, '0')}</b>
