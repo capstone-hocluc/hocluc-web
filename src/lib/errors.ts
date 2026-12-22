@@ -24,7 +24,7 @@ export const ERROR_MESSAGES_BY_CODE: Record<string, string> = {
   PASSWORD_MISMATCH: 'Mật khẩu xác nhận không khớp.',
   OLD_PASSWORD_MATCHES_NEW: 'Mật khẩu mới phải khác mật khẩu cũ.',
   INVALID_CREDENTIALS: 'Email hoặc mật khẩu không đúng.',
-  WRONG_PASSWORD: 'Mật khẩu không đúng.',
+  WRONG_PASSWORD: 'Mật khẩu hiện tại không đúng.',
   INVALID_OTP: 'Mã xác nhận không đúng hoặc đã hết hạn.',
   USER_NOT_ACTIVE: 'Tài khoản chưa hoạt động. Vui lòng xác nhận email hoặc liên hệ hỗ trợ.',
   MAX_ATTEMPTS_REACHED: 'Bạn đã hết lượt làm bài.',

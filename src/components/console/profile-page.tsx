@@ -175,7 +175,7 @@ function SecurityTab() {
       setMessage('Đã đổi mật khẩu.')
       setFailed(false)
     } catch (err) {
-      setMessage(err instanceof Error ? err.message : 'Không đổi được mật khẩu.')
+      setMessage(getErrorMessage(err) || 'Không đổi được mật khẩu.')
       setFailed(true)
     } finally {
       setBusy(false)

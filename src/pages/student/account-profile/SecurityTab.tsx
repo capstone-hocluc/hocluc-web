@@ -14,6 +14,7 @@ import {
 } from '../../../components/student/profile/AccountPanel'
 import { Field, Input } from '../../../components/ui/Field'
 import { useSavedIndicator } from '../../../hooks/useSavedIndicator'
+import { ApiError } from '../../../lib/api'
 import { cn } from '../../../lib/cn'
 import { getErrorMessage, getFieldErrors } from '../../../lib/errors'
 import { getPasswordRequirements, validatePassword } from '../../../lib/passwordRules'
@@ -110,6 +111,10 @@ function SecurityTab() {
       flash()
     } catch (error) {
       const fieldErrors = getFieldErrors(error)
+      if (error instanceof ApiError && error.code === 'WRONG_PASSWORD') {
+        setErrors({ oldPassword: 'Mật khẩu hiện tại không đúng.' })
+        return
+      }
       setErrors(fieldErrors)
       if (!Object.keys(fieldErrors).length) {
         showErrorToast(getErrorMessage(error) || 'Đổi mật khẩu không thành công.')
