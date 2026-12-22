@@ -19,6 +19,23 @@ export function formatExamLabel(value?: string) {
   return EXAM_LABELS[value] || prettifyEnum(value)
 }
 
+/** A student's target exam with its year, written the same wherever the profile shows it; '' when none is set. */
+export function formatTargetExam(exam?: string | null, year?: number | null) {
+  const label = formatExamLabel(exam ?? undefined)
+  return label && year ? `${label} · ${year}` : label
+}
+
+export const COURSE_ENTRY_LEVEL_LABELS = {
+  BEGINNER: 'Cơ bản',
+  INTERMEDIATE: 'Trung bình',
+  ADVANCED: 'Nâng cao',
+} as const
+
+export function formatEntryLevel(value?: string | null) {
+  if (!value) return ''
+  return COURSE_ENTRY_LEVEL_LABELS[value as keyof typeof COURSE_ENTRY_LEVEL_LABELS] ?? ''
+}
+
 // Backend enum -> Vietnamese label. Only values seen from the API are listed;
 // anything else falls back to the prettified raw value.
 const ENROLLMENT_BRANCH_LABELS: Record<string, string> = {

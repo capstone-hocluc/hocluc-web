@@ -2,25 +2,24 @@ import { useState, type ReactNode } from 'react'
 import { ApiError } from '../../../lib/api'
 import { getErrorMessage } from '../../../lib/errors'
 import { usePageResource } from '../../../hooks/usePageResource'
-import { Copy, Eye, KeyRound, Pencil, Plus, Send, Trash2, X } from '../../console/icons'
+import { Copy, Eye, Pencil, Plus, Send, Settings, Trash2, X } from '../../console/icons'
 import {
   deleteTeacherQuiz,
   duplicateTeacherQuiz,
   getTeacherQuizzes,
   publishTeacherQuiz,
   unpublishTeacherQuiz,
-  updateTeacherQuiz,
   type TeacherQuizRecord,
 } from '../../../services/teacherQuizService'
 import Button from '../../console/button'
 import ConfirmDialog from '../../console/confirm-dialog'
 import { IconAction, RowActions } from '../../console/icon-action'
 import PageHeading from '../../console/page-heading'
-import QuizAnswerReviewDialog from './QuizAnswerReviewDialog'
 import QuizCatalog from './QuizCatalog'
 import QuizCreateDialog from './QuizCreateDialog'
 import QuizDetails from './QuizDetails'
 import QuizEditor from './QuizEditor'
+import QuizListSettingsDialog from './QuizListSettingsDialog'
 import { isExamLocked as quizIsLocked } from './exam-settings'
 import { formatApiError } from './quiz-form-errors'
 import { describePublishProblems } from './publish-problems'
@@ -44,7 +43,7 @@ export default function QuizScreen({ navigation, onAction, startCreating = false
   const [busyId, setBusyId] = useState<string | null>(null)
   const [confirmDelete, setConfirmDelete] = useState<TeacherQuizRecord | null>(null)
   const [confirmPublish, setConfirmPublish] = useState<TeacherQuizRecord | null>(null)
-  const [answerSettingsQuiz, setAnswerSettingsQuiz] = useState<TeacherQuizRecord | null>(null)
+  const [settingsQuiz, setSettingsQuiz] = useState<TeacherQuizRecord | null>(null)
   const [forceCopyIds, setForceCopyIds] = useState<Set<string>>(() => new Set())
 
   const refresh = () => quizzes.reload()
@@ -144,7 +143,7 @@ export default function QuizScreen({ navigation, onAction, startCreating = false
                     }}
                   />
                   {quiz.status !== 'ARCHIVED' && (
-                    <IconAction label="Cấu hình xem đáp án" icon={KeyRound} disabled={busyId !== null} onClick={() => setAnswerSettingsQuiz(quiz)} />
+                    <IconAction label="Thiết lập" icon={Settings} disabled={busyId !== null} onClick={() => setSettingsQuiz(quiz)} />
                   )}
                   <IconAction label="Sao chép thành bản nháp" icon={Copy} disabled={busyId !== null}
                     onClick={() => void runQuizAction(quiz, () => duplicateTeacherQuiz(quiz.id), 'Đã sao chép quiz thành bản nháp.')} />
@@ -162,13 +161,13 @@ export default function QuizScreen({ navigation, onAction, startCreating = false
             onEditorChange(created.id)
           }} />
       )}
-      {!readOnly && answerSettingsQuiz && (
-        <QuizAnswerReviewDialog quiz={answerSettingsQuiz} busy={busyId === answerSettingsQuiz.id}
-          onCancel={() => setAnswerSettingsQuiz(null)}
-          onSave={(showAnswers) => void runQuizAction(answerSettingsQuiz, async () => {
-            await updateTeacherQuiz(answerSettingsQuiz.id, { showAnswers })
-            setAnswerSettingsQuiz(null)
-          }, 'Đã lưu cấu hình xem đáp án.')} />
+      {!readOnly && settingsQuiz && (
+        <QuizListSettingsDialog quiz={settingsQuiz} onClose={() => setSettingsQuiz(null)}
+          onSaved={() => {
+            setSettingsQuiz(null)
+            onAction('Đã lưu thiết lập bài kiểm tra.')
+            refresh()
+          }} />
       )}
       {!readOnly && confirmPublish && publishConfirmation && (
         <ConfirmDialog

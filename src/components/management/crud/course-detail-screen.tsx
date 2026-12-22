@@ -16,7 +16,7 @@ import ScheduleResourceState from '../../console/schedule/schedule-resource-stat
 import { useScheduleResource } from '../../../hooks/useScheduleResource'
 import { useCurrentUser } from '../../../hooks/useCurrentUser'
 import { ApiError } from '../../../lib/api'
-import { formatDuration } from '../../../lib/courseFormat'
+import { formatDuration, formatEntryLevel } from '../../../lib/courseFormat'
 import {
   getAdminCourse,
   mutateCourse,
@@ -30,6 +30,7 @@ import { assignSectionPhase } from '../../../services/courseAdminService'
 import CourseInstructorsPanel from './course-instructors-panel'
 import CourseReviewsPanel from './course-reviews-panel'
 import CourseStudentsPanel from '../../course-students/CourseStudentsPanel'
+import ClassOutcomeProgressPanel from '../../course-students/outcome-progress/ClassOutcomeProgressPanel'
 import CourseContentPanel from './course-content-panel'
 import CourseOutcomesPanel from './course-outcomes-panel'
 import ContentSectionsPanel from './content-sections-panel'
@@ -90,7 +91,7 @@ export default function CourseDetailScreen({
     getContentSections(id)
   )
   const [tab, setTab] = useState<
-    CourseStepTab | 'outcomes' | 'instructors' | 'students' | 'reviews'
+    CourseStepTab | 'outcomes' | 'instructors' | 'students' | 'progress' | 'reviews'
   >(initialTab)
   // Teachers teach; moderating what students wrote is for staff, managers and administrators.
   const canModerateReviews = profile?.role !== undefined && profile.role !== 'TEACHER'
@@ -295,6 +296,7 @@ export default function CourseDetailScreen({
                 )}
                 <ConsoleTabsTrigger value="instructors">Giảng viên</ConsoleTabsTrigger>
                 {canSeeStudents && <ConsoleTabsTrigger value="students">Học viên</ConsoleTabsTrigger>}
+                {canSeeStudents && <ConsoleTabsTrigger value="progress">Tiến bộ lớp</ConsoleTabsTrigger>}
                 {canModerateReviews && (
                   <ConsoleTabsTrigger value="reviews">Đánh giá</ConsoleTabsTrigger>
                 )}
@@ -311,6 +313,22 @@ export default function CourseDetailScreen({
                           : 'Chưa nhập'}
                       </dd>
                     </div>
+                    {isMain && (
+                      <>
+                        <div>
+                          <dt className="text-text-tertiary">Trình độ đầu vào</dt>
+                          <dd className="mt-1 font-medium text-text-primary">
+                            {formatEntryLevel(course.entryLevel) || 'Chưa nhập'}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-text-tertiary">Điểm đầu ra hướng tới</dt>
+                          <dd className="mt-1 font-medium text-text-primary">
+                            {course.targetScore != null ? `${course.targetScore}/1200` : 'Chưa nhập'}
+                          </dd>
+                        </div>
+                      </>
+                    )}
                     {(course.examSession || course.examSessionDate) && (
                       <div>
                         <dt className="text-text-tertiary">Đợt thi</dt>
@@ -421,6 +439,12 @@ export default function CourseDetailScreen({
                 <ConsoleTabsContent value="students">
                   {/* Loaded only once opened, like the reviews. */}
                   {tab === 'students' && <CourseStudentsPanel scope="admin" courseId={course.id} />}
+                </ConsoleTabsContent>
+              )}
+
+              {canSeeStudents && (
+                <ConsoleTabsContent value="progress">
+                  {tab === 'progress' && <ClassOutcomeProgressPanel courseId={course.id} />}
                 </ConsoleTabsContent>
               )}
 

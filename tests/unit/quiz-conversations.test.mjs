@@ -10,7 +10,7 @@ let quizDraft
 before(async () => {
   const values = new Map()
   globalThis.localStorage = { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value), removeItem: key => values.delete(key) }
-  globalThis.window = new EventTarget()
+  globalThis.window = Object.assign(new EventTarget(), { location: new URL('http://localhost/') })
   vite = await createServer({ configFile: false, optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true, watch: null, ws: false } })
   api = await vite.ssrLoadModule('/src/lib/api.ts')
   service = await vite.ssrLoadModule('/src/services/aiAssistantService.ts')
@@ -95,7 +95,7 @@ test('a draft item added to the target quiz is no longer offered', () => {
   assert.deepEqual(quizDraft.pendingQuizDraftItemIds(items, 'quiz-1'), ['different', 'new'])
 })
 
-test('a successful append refreshes the draft and clears its pending count', async (t) => {
+test('written questions added to the quiz are no longer pending once the draft is read again', async (t) => {
   const quizId = 'quiz-1'
   const conversationId = 'conversation-1'
   const items = [draftItem('earlier', null), draftItem('later', null)]
@@ -118,11 +118,9 @@ test('a successful append refreshes the draft and clears its pending count', asy
   let pending = await service.getAiDraft(conversationId)
   const ids = quizDraft.pendingQuizDraftItemIds(pending.items, quizId)
   assert.equal(ids.length, 2)
-  const appended = await quizDraft.appendQuizDraft(conversationId, { quizId, itemIds: ids }, async (id) => {
-    pending = await service.getAiDraft(id)
-    return true
-  })
-  assert.deepEqual(appended, { result: response, draftRefreshed: true })
+  const appended = await service.exportAiDraftToQuiz(conversationId, { quizId, itemIds: ids })
+  pending = await service.getAiDraft(conversationId)
+  assert.deepEqual(appended, response)
   assert.equal(writes, 1)
   assert.equal(reads, 2)
   assert.equal(quizDraft.pendingQuizDraftItemIds(pending.items, quizId).length, 0)

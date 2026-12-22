@@ -29,6 +29,8 @@ export const FIELD_SECTION: Record<string, SectionId> = {
   endDate: 'schedule',
   examSessionDate: 'schedule',
   examSessionId: 'schedule',
+  entryLevel: 'schedule',
+  targetScore: 'schedule',
   imageUrl: 'sale',
   videoUrl: 'additional',
   paid: 'sale',

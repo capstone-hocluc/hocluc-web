@@ -1,3 +1,4 @@
+import { useRef } from 'react'
 import AttemptWorkspace from '../../components/assessment/AttemptWorkspace'
 import BackLink from '../../components/student/common/BackLink'
 import ResourceState from '../../components/student/common/ResourceState'
@@ -5,7 +6,7 @@ import StudentPageContainer from '../../components/student/layout/StudentPageCon
 import Skeleton from '../../components/ui/Skeleton'
 import { useAttemptSession } from '../../hooks/useAttemptSession'
 import { usePageResource } from '../../hooks/usePageResource'
-import { getQuiz, openAttempt, questionsInAttempt } from '../../services/assessmentService'
+import { getQuiz, openAttempt, questionsInAttempt, type QuizDetail } from '../../services/assessmentService'
 import { getAssessmentLockMessage } from '../../lib/quizLock'
 import { refreshCredits } from '../../lib/credits'
 import { bySequence } from '../../lib/sequence'
@@ -15,15 +16,18 @@ interface QuizAttemptPageProps {
   quizId: string
   attemptId: string
   onExit: (quizId: string) => void
-  onSubmitted: (attemptId: string) => void
+  /** The quiz goes along so the caller can pick what to show after it. */
+  onSubmitted: (attemptId: string, quiz: QuizDetail | undefined) => void
 }
 
 // Taking a course quiz: loads the quiz + attempt, the shared attempt session
 // handles answers / timer / submit, AttemptWorkspace renders it.
 function QuizAttemptPage({ quizId, attemptId, onExit, onSubmitted }: QuizAttemptPageProps) {
+  // The session is made before the quiz loads, so the quiz reaches its submit callback through a ref.
+  const loadedQuiz = useRef<QuizDetail | undefined>(undefined)
   const session = useAttemptSession((submittedId) => {
     void refreshCredits()
-    onSubmitted(submittedId)
+    onSubmitted(submittedId, loadedQuiz.current)
   })
   const { data, status, errorMessage, reload } = usePageResource(
     async () => {
@@ -31,7 +35,7 @@ function QuizAttemptPage({ quizId, attemptId, onExit, onSubmitted }: QuizAttempt
       return { quiz, attempt }
     },
     [quizId, attemptId],
-    { onLoaded: ({ attempt }) => session.hydrate(attempt) }
+    { onLoaded: ({ quiz, attempt }) => { loadedQuiz.current = quiz; session.hydrate(attempt) } }
   )
 
   // An attempt on an exam that was replaced leaves to the exam now in use, as its review does.
@@ -74,7 +78,7 @@ function QuizAttemptPage({ quizId, attemptId, onExit, onSubmitted }: QuizAttempt
           sections={data.quiz.sections}
           groups={data.quiz.groups}
           onExit={backToQuiz}
-          onViewResult={() => session.attempt && onSubmitted(session.attempt.attemptId)}
+          onViewResult={() => session.attempt && onSubmitted(session.attempt.attemptId, data.quiz)}
         />
       )}
     </StudentPageContainer>

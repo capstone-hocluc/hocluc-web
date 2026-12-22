@@ -1,7 +1,7 @@
 import { ApiError } from '../../../lib/api'
 import { getErrorMessage } from '../../../lib/errors'
 
-export type QuizFieldError = 'title' | 'duration' | 'attempts' | 'target' | 'questions'
+export type QuizFieldError = 'title' | 'duration' | 'attempts' | 'passing' | 'target' | 'questions'
 
 /** An error's message, followed by the field errors the server listed with it. */
 export function formatApiError(error: unknown) {
@@ -31,11 +31,13 @@ export function mapTeacherQuizValidationErrors(errors: Record<string, string>) {
         ? 'duration'
         : normalizedKey.includes('attempt')
           ? 'attempts'
-          : normalizedKey.includes('course') || normalizedKey.includes('chapter') || normalizedKey.includes('lesson') || normalizedKey === 'type'
-            ? 'target'
-            : normalizedKey.includes('question') || normalizedKey.includes('option')
-              ? 'questions'
-              : undefined
+          : normalizedKey.includes('passing')
+            ? 'passing'
+            : normalizedKey.includes('course') || normalizedKey.includes('chapter') || normalizedKey.includes('lesson') || normalizedKey === 'type'
+              ? 'target'
+              : normalizedKey.includes('question') || normalizedKey.includes('option')
+                ? 'questions'
+                : undefined
 
     if (field) fields[field] = fields[field] ? `${fields[field]}; ${message}` : message
     else unmapped.push(message)

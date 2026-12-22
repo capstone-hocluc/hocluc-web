@@ -1,5 +1,6 @@
 import { request } from '../lib/api'
 import type { ExamSessionSummary } from './examYearService'
+import type { CourseEntryLevel } from './courseService'
 
 export type CourseType = 'MAIN' | 'SECTION'
 export type CourseStatus = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED'
@@ -29,6 +30,9 @@ export interface CourseAdmin {
   endDate: string | null
   targetExam: string | null
   examSessionDate: string | null
+  /** MAIN only: entry level and target score of the roadmap course. */
+  entryLevel?: CourseEntryLevel | null
+  targetScore?: number | null
   /** The exam sitting a MAIN course prepares for (absent on older backends). */
   examSession?: ExamSessionSummary | null
   /** Every sitting the course prepares for, earliest first. */
@@ -106,6 +110,8 @@ export type SaveCourseRequest = Pick<
   | 'endDate'
   | 'targetExam'
   | 'examSessionDate'
+  | 'entryLevel'
+  | 'targetScore'
 > & {
   slug?: string
   /** MAIN only: the sitting the course prepares for; the exam date then comes from it. */

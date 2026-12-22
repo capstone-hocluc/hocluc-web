@@ -45,6 +45,8 @@ export interface UserProfile {
   displayName?: string
   phone?: string
   avatarUrl?: string
+  /** A teacher's full-body cutout, shown on class thumbnails; only on the detailed profile. */
+  portraitUrl?: string | null
   bio?: string
   timezone?: string
   language?: string
@@ -177,6 +179,28 @@ export async function uploadAvatar(file: File) {
     auth: true,
     body: formData,
   })
+}
+
+/** Administrators and managers set a teacher's full-body cutout (PNG or WebP with a transparent background). */
+export async function uploadTeacherPortrait(teacherId: string, file: File) {
+  const formData = new FormData()
+  formData.append('file', file)
+  const response = await request<UserProfile>(`/api/v1/users/${encodeURIComponent(teacherId)}/portrait`, {
+    method: 'POST',
+    auth: true,
+    body: formData,
+  })
+  if (!response.data) throw new Error('Không thể tải ảnh toàn thân.')
+  return response.data
+}
+
+export async function removeTeacherPortrait(teacherId: string) {
+  const response = await request<UserProfile>(`/api/v1/users/${encodeURIComponent(teacherId)}/portrait`, {
+    method: 'DELETE',
+    auth: true,
+  })
+  if (!response.data) throw new Error('Không thể gỡ ảnh toàn thân.')
+  return response.data
 }
 
 export interface ChangePasswordRequest {

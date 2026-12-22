@@ -16,6 +16,7 @@ import { Pencil, Plus, Trash2, Upload } from '../../console/icons'
 import { Pagination } from '../../tailgrids/core/pagination'
 import { useScheduleResource } from '../../../hooks/useScheduleResource'
 import { getErrorMessage } from '../../../lib/errors'
+import { EMPTY } from '../crud/crud-format'
 import { downloadGoalTemplate, getAdminGoals, removeGoal, type GoalKind, type GoalEntry } from '../../../services/learningGoalService'
 import GoalEditor from './goal-editor'
 import GoalImportDialog from './goal-import-dialog'
@@ -43,7 +44,10 @@ export default function LearningGoalManagement() {
   const columns: ColumnDef<GoalEntry>[] = [
     { accessorKey: 'code', header: `Mã ${noun}`, meta: { className: 'w-36' } },
     { accessorKey: 'name', header: `Tên ${noun}` },
-    ...(kind === 'majors' ? [{ accessorKey: 'universityName', header: 'Trường đại học' }] : []),
+    ...(kind === 'majors' ? [
+      { accessorKey: 'universityName', header: 'Trường đại học' },
+      { id: 'referenceScore', header: 'Điểm chuẩn tham khảo', meta: { className: 'w-44 tabular-nums' }, cell: ({ row }) => row.original.referenceScore == null ? EMPTY : `${row.original.referenceScore}/1200` },
+    ] : []),
     { id: 'active', header: 'Trạng thái', cell: ({ row }) => <Status tone={row.original.active ? 'success' : 'neutral'}>{row.original.active ? 'Đang hiển thị' : 'Đã ẩn'}</Status> },
     { id: 'actions', header: '', meta: { className: 'w-24' }, cell: ({ row }) => <RowActions>
       <IconAction icon={Pencil} label={`Sửa ${row.original.name}`} disabled={busy} onClick={() => setEditor({ entry: row.original })} />

@@ -3,6 +3,7 @@ import CourseOverview from '../../components/student/course/CourseOverview'
 import StudyCurriculum from '../../components/student/course/StudyCurriculum'
 import CourseLiveClassesTab from '../../components/student/course/CourseLiveClassesTab'
 import CourseExamsTab from '../../components/student/course/CourseExamsTab'
+import OutcomeProgressSection from '../../components/student/course/outcome-progress/OutcomeProgressSection'
 import LiveStrip from '../../components/student/live/LiveStrip'
 import StudyReviewButton from '../../components/course/reviews/StudyReviewButton'
 import ResourceState from '../../components/student/common/ResourceState'
@@ -161,6 +162,7 @@ function CourseStudyPage({
                   onOpenLesson={onOpenLesson}
                   onOpenQuiz={onOpenQuiz}
                 />
+                <OutcomeProgressSection courseId={courseId} onOpenLesson={onOpenLesson} />
               </TabsContent>
 
               <TabsContent value="live">

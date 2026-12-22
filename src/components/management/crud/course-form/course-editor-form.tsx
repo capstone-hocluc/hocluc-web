@@ -29,6 +29,8 @@ import CourseTeachersField, { type PickedTeacher } from '../course-teachers-fiel
 import CourseVideoField from '../course-video-field'
 import CourseExamSessionPicker from '../course-exam-session-picker'
 import { formatExamDate } from '../exam-year-labels'
+import { COURSE_ENTRY_LEVEL_LABELS } from '../../../../lib/courseFormat'
+import type { CourseEntryLevel } from '../../../../services/courseService'
 
 import {
   FIELD_SECTION,
@@ -66,7 +68,15 @@ const FIELD_LABELS: Record<string, string> = {
   endDate: 'Ngày kết thúc',
   examSessionDate: 'Ngày thi',
   examSessionId: 'Đợt thi',
+  entryLevel: 'Trình độ đầu vào',
+  targetScore: 'Điểm đầu ra hướng tới',
 }
+
+const NO_ENTRY_LEVEL = 'NONE'
+const ENTRY_LEVEL_OPTIONS = [
+  { id: NO_ENTRY_LEVEL, label: 'Chưa đặt' },
+  ...Object.entries(COURSE_ENTRY_LEVEL_LABELS).map(([id, label]) => ({ id, label })),
+]
 
 const STEP_TEXT: Record<SaveStep, string> = {
   course: 'Đang lưu khóa học...',
@@ -118,6 +128,7 @@ export default function CourseEditorForm({
     initial?.paid && initial.price ? String(Math.round(initial.price)) : ''
   )
   const [trackId, setTrackId] = useState(initial?.trackId ?? NO_TRACK)
+  const [entryLevel, setEntryLevel] = useState<string>(initial?.entryLevel ?? NO_ENTRY_LEVEL)
   const [dates, setDates] = useState({ from: initial?.startDate ?? '', to: initial?.endDate ?? '' })
   const [sessionIds, setSessionIds] = useState<string[]>(() =>
     (initial?.examSessions?.length
@@ -289,6 +300,10 @@ export default function CourseEditorForm({
               ? null
               : legacyDate
             : (course?.examSessionDate ?? null),
+          ...(isMain ? {
+            entryLevel: entryLevel === NO_ENTRY_LEVEL ? null : (entryLevel as CourseEntryLevel),
+            targetScore: text('targetScore') ? Number(text('targetScore')) : null,
+          } : {}),
           expectedUpdatedAt: course?.updatedAt,
         },
         teachers,
@@ -538,6 +553,33 @@ export default function CourseEditorForm({
                             : undefined
                         }
                       />
+                      <Field label="Trình độ đầu vào">
+                        <SelectField
+                          ariaLabel="Trình độ đầu vào"
+                          value={entryLevel}
+                          onChange={(value) => {
+                            setEntryLevel(value)
+                            setFields(({ entryLevel: _gone, ...rest }) => rest)
+                          }}
+                          disabled={busy}
+                          invalid={!!fields.entryLevel}
+                          options={ENTRY_LEVEL_OPTIONS}
+                        />
+                      </Field>
+                      <Field label="Điểm đầu ra hướng tới">
+                        <input
+                          name="targetScore"
+                          type="number"
+                          inputMode="numeric"
+                          min={0}
+                          max={1200}
+                          step={1}
+                          placeholder="Ví dụ: 900"
+                          defaultValue={course?.targetScore ?? ''}
+                          className={fieldControlClass}
+                          aria-invalid={!!fields.targetScore}
+                        />
+                      </Field>
                     </>
                   ) : (
                     <Field label="Môn học" required>

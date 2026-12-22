@@ -7,8 +7,10 @@ import ConsoleDialog from '../../console/dialog'
 import { fieldControlClass } from '../../console/form-field'
 import Notice from '../../console/notice'
 import SelectField from '../../console/select-field'
+import { passingMarkProblem } from './exam-settings'
 import MoreSettings from './MoreSettings'
 import QuizAnswerReviewSetting from './QuizAnswerReviewSetting'
+import { passingMarkOf } from './quiz-editor-settings'
 import { formatApiError, isAmbiguousCreateFailure, mapTeacherQuizValidationErrors, type QuizFieldError } from './quiz-form-errors'
 import QuizTargetFields from './QuizTargetFields'
 import { useQuizTarget } from './use-quiz-target'
@@ -25,6 +27,8 @@ export default function QuizCreateDialog({ onClose, onCreated }: {
   const [title, setTitle] = useState('')
   const [duration, setDuration] = useState('30')
   const [attempts, setAttempts] = useState('1')
+  // Empty: the quiz's attempts get no pass or fail.
+  const [passing, setPassing] = useState('')
   const [showAnswers, setShowAnswers] = useState(false)
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<QuizFieldError, string>>>({})
   const [error, setError] = useState('')
@@ -46,16 +50,22 @@ export default function QuizCreateDialog({ onClose, onCreated }: {
     if (!title.trim()) problems.title = 'Nhập tên bài kiểm tra.'
     if (!Number.isInteger(durationMinutes) || durationMinutes < 1 || durationMinutes > 600) problems.duration = 'Thời gian làm bài phải từ 1 đến 600 phút.'
     if (!Number.isInteger(maxAttempts) || maxAttempts < 1 || maxAttempts > 999) problems.attempts = 'Số lần làm tối đa phải từ 1 đến 999.'
+    const passingProblem = passingMarkProblem(passing)
+    if (passingProblem) problems.passing = passingProblem
     if (Object.keys(problems).length > 0) {
       setFieldErrors(problems)
-      setError(problems.duration || problems.attempts ? 'Kiểm tra lại phần Thêm thiết lập.' : '')
+      setError(problems.duration || problems.attempts || problems.passing ? 'Kiểm tra lại phần Thêm thiết lập.' : '')
       return
     }
+    const passingPercentage = passingMarkOf(passing)
     setBusy(true)
     setFieldErrors({})
     setError('')
     try {
-      onCreated(await createTeacherQuiz({ type: target.type, ...target.target, title: title.trim(), durationMinutes, maxAttempts, showAnswers }))
+      onCreated(await createTeacherQuiz({
+        type: target.type, ...target.target, title: title.trim(), durationMinutes, maxAttempts, showAnswers,
+        ...(passingPercentage !== undefined ? { passingPercentage } : {}),
+      }))
     } catch (createError) {
       if (isAmbiguousCreateFailure(createError)) {
         setAmbiguous(true)
@@ -95,8 +105,8 @@ export default function QuizCreateDialog({ onClose, onCreated }: {
             aria-invalid={fieldErrors.title ? true : undefined} onChange={(event) => { setTitle(event.target.value); clear('title') }} placeholder="Nhập tên bài kiểm tra" />
           {fieldError('title')}
         </label>
-        <MoreSettings label="Thêm thiết lập (thời gian, lượt làm, đáp án)">
-          <div className="grid gap-4 sm:grid-cols-2">
+        <MoreSettings label="Thêm thiết lập (thời gian, lượt làm, điểm đạt, đáp án)">
+          <div className="grid gap-4 sm:grid-cols-3">
             <label className="flex flex-col gap-1.5 text-sm font-medium text-text-primary">
               Thời gian (phút)
               <input className={fieldControlClass} type="number" min="1" max="600" value={duration} disabled={locked}
@@ -108,6 +118,12 @@ export default function QuizCreateDialog({ onClose, onCreated }: {
               <input className={fieldControlClass} type="number" min="1" max="999" value={attempts} disabled={locked}
                 aria-invalid={fieldErrors.attempts ? true : undefined} onChange={(event) => { setAttempts(event.target.value); clear('attempts') }} placeholder="Ví dụ: 3" />
               {fieldError('attempts')}
+            </label>
+            <label className="flex flex-col gap-1.5 text-sm font-medium text-text-primary">
+              Điểm đạt (%)
+              <input className={fieldControlClass} type="number" min="0" max="100" step="0.01" value={passing} disabled={locked}
+                aria-invalid={fieldErrors.passing ? true : undefined} onChange={(event) => { setPassing(event.target.value); clear('passing') }} placeholder="Không xét đạt" />
+              {fieldError('passing')}
             </label>
           </div>
           <QuizAnswerReviewSetting enabled={showAnswers} onChange={setShowAnswers} disabled={locked} />

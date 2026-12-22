@@ -97,13 +97,14 @@ export function replaceQuestionBlocks(editor: Editor, paper: ExamPaper, question
 /**
  * Writes `content` (a rewritten question's blocks) over the sheet's blocks from `from` to `to`, its "Câu n." reading
  * `number`. For a question the sheet alone holds (the teacher typed it). Not an edit, like the AI's other writes.
+ * `tag`: what the question's line is tagged with; none ties an AI exam's question to a draft item, while a quiz's sheet
+ * keeps the quiz question it was, so it is saved as that question rewritten.
  */
-export function replaceSheetRange(editor: Editor, from: number, to: number, number: number, content: JSONContent[]) {
+export function replaceSheetRange(editor: Editor, from: number, to: number, number: number, content: JSONContent[], tag: string | null = null) {
   const blocks = content.map((block) => {
     const lead = (block.content ?? []).find((child) => child.type === 'text')?.text ?? ''
     const numbered = block.attrs?.examGroup || QUESTION_NUMBER.test(lead) ? renumbered(block, number) : block
-    // The question is no draft item: no tag that would tie it to one.
-    return numbered.attrs?.examItem ? { ...numbered, attrs: { ...numbered.attrs, examItem: null } } : numbered
+    return numbered.attrs?.examItem ? { ...numbered, attrs: { ...numbered.attrs, examItem: tag } } : numbered
   })
   const tr = editor.state.tr.replaceWith(from, to, blocks.map((block) => editor.schema.nodeFromJSON(block)))
   editor.view.dispatch(tr.setMeta('addToHistory', false))

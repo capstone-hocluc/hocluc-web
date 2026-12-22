@@ -2,15 +2,14 @@ import { useEffect, useRef, useState } from 'react'
 import { ArrowRight } from '../../components/console/icons'
 import MascotState from '../../components/common/MascotState'
 import StreakCard from '../../components/credits/StreakCard'
-import SavedLearningGoals from '../../components/student/learning-profile/SavedLearningGoals'
 import PlacementPlanPanel from '../../components/student/learning-profile/placement-plan/PlacementPlanPanel'
+import ProfileSuggestedCourses from '../../components/student/learning-profile/ProfileSuggestedCourses'
 import { SegmentedTabs } from '../../components/student/learning-profile/controls'
 import { CourseDistribution, LearningCourseList, type ProfileNavigate } from '../../components/student/learning-profile/LearningCoursePanel'
 import CourseLearningAnalytics from '../../components/student/learning-profile/CourseLearningAnalytics'
 import CourseCompetencyPanel from '../../components/student/learning-profile/CourseCompetencyPanel'
-import SkillMasterySummaryCard from '../../components/student/learning-profile/SkillMasterySummaryCard'
+import GoalRoutePanel from '../../components/student/learning-profile/goal-route/GoalRoutePanel'
 import LearningPracticePanel from '../../components/student/learning-profile/LearningPracticePanel'
-import SuggestedCourses from '../../components/student/course/SuggestedCourses'
 import { useCourseCompetency } from '../../hooks/useCourseCompetency'
 import LearningProfileBanner from '../../components/student/learning-profile/LearningProfileBanner'
 import bannerStyles from '../../components/student/learning-profile/LearningProfileBanner.module.css'
@@ -26,23 +25,28 @@ import { studentRoutes } from '../../lib/studentRoutes'
 import { getLearningProfileCourses } from '../../services/learningProfileService'
 
 const tabs = [{ key: 'overview', label: 'Tổng quan' }, { key: 'learning', label: 'Học tập' }]
+/** Links that name a section, or an old tab, and the tab that holds it. */
+const linkedTabs: Record<string, string | undefined> = { plan: 'learning', practice: 'learning', evaluation: 'overview' }
 interface LearningProfileProps { onNavigate: ProfileNavigate }
 
 function LearningProfile({ onNavigate }: LearningProfileProps) {
-  const { profile } = useCurrentUser()
+  const { profile, status: profileStatus, loadCurrentUser } = useCurrentUser()
   const tabsRef = useRef<HTMLDivElement>(null)
   const panelRef = useRef<HTMLElement>(null)
   const assessmentRef = useRef<HTMLElement>(null)
-  const scrollToAssessment = useRef(new URLSearchParams(window.location.search).get('tab') === 'practice')
+  const evaluationRef = useRef<HTMLDivElement>(null)
+  // 'practice' and 'evaluation' links open their tab scrolled to that section.
+  const scrollToSection = useRef(new URLSearchParams(window.location.search).get('tab'))
   const scrollToPanel = useRef(false)
   const [activeTab, setActiveTab] = useState(() => {
     const requested = new URLSearchParams(window.location.search).get('tab')
-    return requested === 'plan' || requested === 'practice' ? 'learning' : tabs.some((tab) => tab.key === requested) ? requested! : 'overview'
+    return linkedTabs[requested ?? ''] ?? (tabs.some((tab) => tab.key === requested) ? requested! : 'overview')
   })
   useEffect(() => {
     const search = new URLSearchParams(window.location.search)
-    if (['plan', 'practice'].includes(search.get('tab') ?? '')) {
-      search.set('tab', 'learning')
+    const linked = linkedTabs[search.get('tab') ?? '']
+    if (linked) {
+      search.set('tab', linked)
       window.history.replaceState(window.history.state, '', `${window.location.pathname}?${search}${window.location.hash}`)
     }
   }, [])
@@ -69,10 +73,12 @@ function LearningProfile({ onNavigate }: LearningProfileProps) {
   const competency = useCourseCompetency()
   const courses = usePageResource(getLearningProfileCourses, [])
   useEffect(() => {
-    if (activeTab !== 'learning' || !scrollToAssessment.current || courses.status === 'loading') return
-    const section = assessmentRef.current
+    // The course list above the section changes height when it loads, so the scroll waits for it.
+    if (courses.status === 'loading') return
+    const section = scrollToSection.current === 'practice' ? assessmentRef.current
+      : scrollToSection.current === 'evaluation' ? evaluationRef.current : null
     if (!section) return
-    scrollToAssessment.current = false
+    scrollToSection.current = null
     section.style.scrollMarginTop = panelRef.current?.style.scrollMarginTop ?? '160px'
     section.scrollIntoView({ block: 'start', behavior: 'instant' })
   }, [activeTab, courses.status])
@@ -96,7 +102,7 @@ function LearningProfile({ onNavigate }: LearningProfileProps) {
   return (
     <StudentPageContainer width="fluid" className="space-y-4 pb-8">
       <StudentPageHeader title="Hồ sơ năng lực" description="Theo dõi quá trình học tập và sự tiến bộ của bạn." className={`${bannerStyles.pageHeading} mb-0 border-b-0 pb-0`} />
-      <LearningProfileBanner profile={profile} result={competency.data} resultStatus={competency.status} onEdit={() => onNavigate(studentRoutes.profile())} />
+      <LearningProfileBanner profile={profile} status={profileStatus} onRetry={() => void loadCurrentUser().catch(() => {})} />
       <div ref={tabsRef} className={bannerStyles.stickyTabs}><SegmentedTabs variant="profile" ariaLabel="Hồ sơ năng lực" tabs={tabs} active={activeTab} onChange={changeTab} idPrefix="hl-profile" /></div>
       <section ref={panelRef} role="tabpanel" id={`hl-profile-panel-${activeTab}`} aria-labelledby={`hl-profile-tab-${activeTab}`} className="space-y-4">
         {activeTab === 'overview' && <>
@@ -108,17 +114,12 @@ function LearningProfile({ onNavigate }: LearningProfileProps) {
               <section aria-labelledby="profile-streak-heading" className="flex min-w-0 flex-col gap-3"><h2 id="profile-streak-heading" className="flex min-h-11 items-center text-xl font-bold text-primary-text">Chuỗi học tập</h2><StreakCard /></section>
             </aside>
           </div>
-          <Card as="section" aria-label="Năng lực và kỹ năng" className="space-y-4 rounded-3xl p-5 max-[640px]:p-4" padding="none">
-            <CourseCompetencyPanel competency={competency} onNavigate={onNavigate} compact embedded />
-            {competency.status === 'ready' && Boolean(competency.data?.examCount) &&
-              <details className="border-t border-line pt-3">
-                <summary className="cursor-pointer text-sm font-semibold text-primary-text">Chi tiết mức độ nắm vững kỹ năng</summary>
-                <div className="mt-3"><SkillMasterySummaryCard onOpenRoadmap={() => onNavigate(studentRoutes.roadmap())} embedded /></div>
-              </details>}
+          <Card ref={evaluationRef} as="section" aria-label="Năng lực và kỹ năng" className="space-y-4 rounded-3xl p-5 max-[640px]:p-4" padding="none">
+            <h2 className="text-lg font-bold text-text-heading">Đánh giá năng lực</h2>
+            <PlacementPlanPanel onNavigate={onNavigate} />
+            <ProfileSuggestedCourses onNavigate={onNavigate} />
           </Card>
-          <SavedLearningGoals />
-          <PlacementPlanPanel onNavigate={onNavigate} />
-          <SuggestedCourses compact onOpen={course => onNavigate(course.purchased ? studentRoutes.courseStudy(course.id) : `/courses/${encodeURIComponent(course.id)}`)} />
+          <GoalRoutePanel onNavigate={onNavigate} />
         </>}
         {activeTab === 'learning' && <>
           <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-xl font-bold text-primary-text">Tổng quan học tập</h2><p className="mt-1 text-sm text-text-body">Tiếp tục học, theo dõi kết quả và lịch sử luyện đề.</p></div><Button size="sm" shape="pill" appearance="outline" className="border-primary-text text-primary-text not-disabled:hover:bg-primary/6" onClick={() => onNavigate(studentRoutes.courses())}>Khóa học của tôi<ArrowRight size={16} /></Button></div>

@@ -7,16 +7,18 @@ let api
 let draft
 let save
 let settings
+let formErrors
 
 before(async () => {
   const values = new Map()
   globalThis.localStorage = { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value), removeItem: key => values.delete(key) }
-  globalThis.window = new EventTarget()
+  globalThis.window = Object.assign(new EventTarget(), { location: new URL('http://localhost/') })
   vite = await createServer({ configFile: false, optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true, watch: null, ws: false } })
   api = await vite.ssrLoadModule('/src/lib/api.ts')
   draft = await vite.ssrLoadModule('/src/components/management/quiz/quiz-editor-draft.ts')
   save = await vite.ssrLoadModule('/src/components/management/quiz/save-quiz-questions.ts')
   settings = await vite.ssrLoadModule('/src/components/management/quiz/quiz-editor-settings.ts')
+  formErrors = await vite.ssrLoadModule('/src/components/management/quiz/quiz-form-errors.ts')
 })
 
 after(async () => { await vite?.close(); delete globalThis.localStorage; delete globalThis.window })
@@ -98,4 +100,37 @@ test('lesson settings retain answer review and omit locked rules', () => {
     title: 'Tên mới', showAnswers: true, durationMinutes: 30, maxAttempts: 1,
   })
   assert.deepEqual(settings.quizEditorUpdatePayload(values, 'LESSON', true), { title: 'Tên mới', showAnswers: true })
+})
+
+test('a chapter quiz pass mark is optional, sent when typed, and a saved one cannot be emptied', () => {
+  const blank = settings.quizEditorSettingsOf(quiz)
+  assert.equal(blank.passingPercentage, '')
+  assert.deepEqual(settings.courseQuizFieldErrors(blank, quiz), {})
+  assert.deepEqual(settings.quizEditorUpdatePayload({ ...blank, passingPercentage: ' 70.5 ' }, 'CHAPTER', false), {
+    title: 'Đọc hiểu', showAnswers: false, durationMinutes: 30, maxAttempts: 1, passingPercentage: 70.5,
+  })
+  assert.deepEqual(settings.quizEditorUpdatePayload({ ...blank, passingPercentage: '70' }, 'CHAPTER', true), { title: 'Đọc hiểu', showAnswers: false })
+  for (const typed of ['101', '-1', '70.123', 'abc']) {
+    assert.equal(settings.courseQuizFieldErrors({ ...blank, passingPercentage: typed }, quiz).passing,
+      'Điểm đạt phải từ 0 đến 100%, tối đa 2 chữ số thập phân.', typed)
+  }
+
+  const marked = { ...quiz, type: 'CHAPTER', passingPercentage: 70 }
+  const loaded = settings.quizEditorSettingsOf(marked)
+  assert.equal(loaded.passingPercentage, '70')
+  assert.equal(settings.courseQuizFieldErrors({ ...loaded, passingPercentage: ' ' }, marked).passing,
+    'Không xóa được điểm đạt đã lưu. Hãy nhập điểm đạt mới.')
+  assert.deepEqual(formErrors.mapTeacherQuizValidationErrors({ passingPercentage: 'passingPercentage must be between 0 and 100' }).fields,
+    { passing: 'passingPercentage must be between 0 and 100' })
+})
+
+test('settings changed from the quiz list send only what changed', () => {
+  const marked = { ...quiz, type: 'CHAPTER', passingPercentage: 70, durationMinutes: 30, maxAttempts: 1 }
+  const loaded = settings.quizEditorSettingsOf(marked)
+  assert.deepEqual(settings.quizSettingsChanges(loaded, marked, false), {})
+  assert.deepEqual(settings.quizSettingsChanges({ ...loaded, passingPercentage: '70.0', title: ' Đọc hiểu ' }, marked, false), {})
+  assert.deepEqual(settings.quizSettingsChanges({ ...loaded, passingPercentage: '80', showAnswers: true }, marked, false),
+    { passingPercentage: 80, showAnswers: true })
+  // Learners have sat it: the rules are not sent even when the form holds other ones.
+  assert.deepEqual(settings.quizSettingsChanges({ ...loaded, passingPercentage: '80', showAnswers: true }, marked, true), { showAnswers: true })
 })

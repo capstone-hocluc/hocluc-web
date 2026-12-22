@@ -7,10 +7,13 @@
 .aui-md :is(ul, ol):last-child { margin-bottom: 0; }
 .aui-md li > :is(p, ul, ol) { margin-block: 0.25rem; }
 
+/* A wide formula scrolls sideways. Only sideways: with overflow-x alone, overflow-y becomes auto too, and a fraction a
+   pixel taller than its box gets a vertical scrollbar, drawn as small arrows beside it. */
 .aui-md .katex-display,
 .aui-md :not(.katex-display) > .katex {
   max-width: 100%;
   overflow-x: auto;
+  overflow-y: hidden;
   overflow-wrap: normal;
   padding-block: 0.2em;
 }

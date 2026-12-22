@@ -187,7 +187,11 @@ function StudentRoutes({
             quizId={route.quizId}
             attemptId={route.attemptId}
             onExit={(quizId) => navigateQuiz(studentRoutes.quiz(quizId))}
-            onSubmitted={(attemptId) => navigateQuiz(studentRoutes.attemptReview(attemptId))}
+            // A placement test not tied to a course scores the general competency and builds the route, so the
+            // profile opens on those; its answers stay one click away on the quiz page.
+            onSubmitted={(attemptId, quiz) => quiz?.type === 'PLACEMENT' && !quiz.sectionCourseId
+              ? navigate(`${studentRoutes.learningProfile()}?tab=evaluation`, undefined, { replace: true })
+              : navigateQuiz(studentRoutes.attemptReview(attemptId))}
           />
         )
       case 'attempt-review':
