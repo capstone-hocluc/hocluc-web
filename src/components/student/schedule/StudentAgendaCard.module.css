@@ -23,9 +23,8 @@
   }
 }
 
-.dayColumn {
-  /* Three cards, two gaps, the day heading and the column padding. */
-  min-height: 540px;
+@container (min-width: 901px) {
+  .dayColumn { min-height: 540px; }
 }
 
 .classCard {
@@ -37,7 +36,10 @@
   border-radius: 12px;
   background: var(--card-bg);
   color: var(--card-text);
-  padding: 12px;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
   flex-shrink: 0;
 }
 
@@ -71,34 +73,15 @@
   --card-text: #237044;
 }
 
-.compact {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-
-.compact .cardInfo {
-  flex: 0 1 auto;
-}
-
-.compact .title {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
-}
-
-.listCard {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 10px 16px;
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, max(250px, 23%)), 1fr));
+  gap: 24px 18px;
 }
 
 .cardInfo {
   min-width: 0;
-  flex: 1;
+  flex: 0 1 auto;
 }
 
 .cardMeta {
@@ -118,6 +101,10 @@
 }
 
 .title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
   margin-top: 5px;
   color: #182e4b;
   font-size: 14px;
@@ -140,11 +127,6 @@
   display: flex;
   justify-content: center;
   text-align: center;
-}
-
-
-.compact .actions {
-  margin-top: 0;
 }
 
 .actions :global([data-ui-button]) {

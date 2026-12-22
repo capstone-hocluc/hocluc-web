@@ -1,5 +1,5 @@
 import { isCourseQuizType } from '../../../lib/quiz-types'
-import type { TeacherQuizRecord, TeacherQuizType } from '../../../services/teacherQuizService'
+import type { TeacherQuizRecord, TeacherQuizType, UpdateTeacherQuizRequest } from '../../../services/teacherQuizService'
 import { examSettingsOf, examUpdatePayload, passingMarkProblem, type ExamSettings } from './exam-settings'
 import type { QuizFieldError } from './quiz-form-errors'
 
@@ -31,6 +31,13 @@ export function quizEditorUpdatePayload(settings: ExamSettings, type: TeacherQui
       ...(passingPercentage !== undefined ? { passingPercentage } : {}),
     }),
   }
+}
+
+/** Only the settings a form changed on a lesson or chapter quiz, so a field nobody touched is never written again. */
+export function quizSettingsChanges(settings: ExamSettings, saved: TeacherQuizRecord, locked: boolean): UpdateTeacherQuizRequest {
+  const next: Record<string, unknown> = quizEditorUpdatePayload(settings, saved.type, locked)
+  const before: Record<string, unknown> = quizEditorUpdatePayload(quizEditorSettingsOf(saved), saved.type, locked)
+  return Object.fromEntries(Object.entries(next).filter(([key, value]) => value !== before[key]))
 }
 
 /** `saved` is the quiz as the server has it: the API cannot take away a pass mark it holds. */

@@ -103,7 +103,7 @@ test('student schedule shows each class state, the Star back for a class the tea
   const { state, calls, getBalance } = await installStudentSchedule(page, {
     balance: 20,
     classes: [
-      makeClass('upcoming-1', { status: 'SCHEDULED', joinable: false, joinPrice: 2 }),
+      makeClass('upcoming-1', { teacherPortraitUrl: '/mascot/07.png', teacherAvatarUrl: '/mascot/01.png', status: 'SCHEDULED', joinable: false, joinPrice: 2 }),
       makeClass('live-unpaid', { startTime: liveStart, endTime: liveEnd, status: 'LIVE', joinable: true, joinPrice: 2, admitted: false }),
       makeClass('live-admitted', { startTime: liveStart, endTime: liveEnd, status: 'LIVE', joinable: true, joinPrice: 2, admitted: true }),
       // A class the teacher did not come to gives the seat its Star back.
@@ -113,8 +113,11 @@ test('student schedule shows each class state, the Star back for a class the tea
 
   await page.goto('/student/schedule')
   const agenda = page.getByRole('region', { name: 'Lịch học của bạn' })
-  await agenda.getByRole('button', { name: 'Danh sách', exact: true }).click()
+  await expect(agenda.getByRole('button', { name: 'Dạng lưới' })).toHaveAttribute('aria-pressed', 'true')
   const card = (title: string) => agenda.getByRole('article').filter({ has: page.getByRole('heading', { name: title, exact: true }) })
+  await expect(card('Buổi upcoming-1').locator('img[src="/mascot/07.png"]')).toBeVisible()
+  await expect(card('Buổi upcoming-1').getByText('2:00:00', { exact: true })).toBeVisible()
+  await expect(card('Buổi live-unpaid').getByText('TRỰC TIẾP', { exact: true })).toBeVisible()
   // A class whose seats are not open says when its room opens.
   await expect(card('Buổi upcoming-1').getByText(/^Mở lớp lúc \d{2}:\d{2}$/)).toBeVisible()
   await expect(card('Buổi upcoming-1').getByRole('button')).toHaveCount(0)
@@ -185,7 +188,9 @@ test('entering live room without admission sends student back to schedule', asyn
 
   await page.goto('/student/live-classes/live-unpaid/room')
   await expect(page).toHaveURL(/\/student\/schedule$/)
-  await expect(page.getByRole('region', { name: 'Buổi tiếp theo' }).getByRole('button', { name: 'Vào lớp · 2 Star', exact: true })).toBeVisible()
+  // Leaving the isolated room reloads the entire app before the schedule can render.
+  await expect(page.getByRole('region', { name: 'Buổi tiếp theo' })
+    .getByRole('button', { name: 'Vào lớp · 2 Star', exact: true })).toBeVisible({ timeout: 15_000 })
   expect(state.unmatched).toEqual([])
   expect(state.pageErrors).toEqual([])
 })
@@ -205,6 +210,8 @@ test('schedule refreshes on a live class notification and polls in the start win
   await page.goto('/student/schedule')
   // The week shows the class; before its room opens it says when.
   const agenda = page.getByRole('region', { name: 'Lịch học của bạn' })
+  await agenda.getByRole('button', { name: 'Dạng lịch' }).click()
+  await expect(agenda.getByRole('article').locator('img[src="/mascot/01.png"]')).toBeVisible()
   const opens = agenda.getByText(/^Mở lớp lúc \d{2}:\d{2}$/)
   await expect(opens).toBeVisible()
   await expect.poll(() => Boolean(send)).toBe(true)

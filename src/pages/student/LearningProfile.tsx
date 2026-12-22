@@ -2,13 +2,12 @@ import { useEffect, useRef, useState } from 'react'
 import { ArrowRight } from '../../components/console/icons'
 import MascotState from '../../components/common/MascotState'
 import StreakCard from '../../components/credits/StreakCard'
-import SavedLearningGoals from '../../components/student/learning-profile/SavedLearningGoals'
 import PlacementPlanPanel from '../../components/student/learning-profile/placement-plan/PlacementPlanPanel'
+import ProfileSuggestedCourses from '../../components/student/learning-profile/ProfileSuggestedCourses'
 import { SegmentedTabs } from '../../components/student/learning-profile/controls'
 import { CourseDistribution, LearningCourseList, type ProfileNavigate } from '../../components/student/learning-profile/LearningCoursePanel'
 import CourseLearningAnalytics from '../../components/student/learning-profile/CourseLearningAnalytics'
 import CourseCompetencyPanel from '../../components/student/learning-profile/CourseCompetencyPanel'
-import SkillMasterySummaryCard from '../../components/student/learning-profile/SkillMasterySummaryCard'
 import GoalRoutePanel from '../../components/student/learning-profile/goal-route/GoalRoutePanel'
 import LearningPracticePanel from '../../components/student/learning-profile/LearningPracticePanel'
 import { useCourseCompetency } from '../../hooks/useCourseCompetency'
@@ -31,7 +30,7 @@ const linkedTabs: Record<string, string | undefined> = { plan: 'learning', pract
 interface LearningProfileProps { onNavigate: ProfileNavigate }
 
 function LearningProfile({ onNavigate }: LearningProfileProps) {
-  const { profile } = useCurrentUser()
+  const { profile, status: profileStatus, loadCurrentUser } = useCurrentUser()
   const tabsRef = useRef<HTMLDivElement>(null)
   const panelRef = useRef<HTMLElement>(null)
   const assessmentRef = useRef<HTMLElement>(null)
@@ -103,7 +102,7 @@ function LearningProfile({ onNavigate }: LearningProfileProps) {
   return (
     <StudentPageContainer width="fluid" className="space-y-4 pb-8">
       <StudentPageHeader title="Hồ sơ năng lực" description="Theo dõi quá trình học tập và sự tiến bộ của bạn." className={`${bannerStyles.pageHeading} mb-0 border-b-0 pb-0`} />
-      <LearningProfileBanner profile={profile} result={competency.data} resultStatus={competency.status} onEdit={() => onNavigate(studentRoutes.profile())} />
+      <LearningProfileBanner profile={profile} status={profileStatus} onRetry={() => void loadCurrentUser().catch(() => {})} />
       <div ref={tabsRef} className={bannerStyles.stickyTabs}><SegmentedTabs variant="profile" ariaLabel="Hồ sơ năng lực" tabs={tabs} active={activeTab} onChange={changeTab} idPrefix="hl-profile" /></div>
       <section ref={panelRef} role="tabpanel" id={`hl-profile-panel-${activeTab}`} aria-labelledby={`hl-profile-tab-${activeTab}`} className="space-y-4">
         {activeTab === 'overview' && <>
@@ -116,15 +115,10 @@ function LearningProfile({ onNavigate }: LearningProfileProps) {
             </aside>
           </div>
           <Card ref={evaluationRef} as="section" aria-label="Năng lực và kỹ năng" className="space-y-4 rounded-3xl p-5 max-[640px]:p-4" padding="none">
-            <CourseCompetencyPanel competency={competency} onNavigate={onNavigate} compact embedded />
-            {competency.status === 'ready' && Boolean(competency.data?.examCount) &&
-              <details className="border-t border-line pt-3">
-                <summary className="cursor-pointer text-sm font-semibold text-primary-text">Chi tiết mức độ nắm vững kỹ năng</summary>
-                <div className="mt-3"><SkillMasterySummaryCard onOpenRoadmap={() => onNavigate(studentRoutes.roadmap())} embedded /></div>
-              </details>}
+            <h2 className="text-lg font-bold text-text-heading">Đánh giá năng lực</h2>
             <PlacementPlanPanel onNavigate={onNavigate} />
+            <ProfileSuggestedCourses onNavigate={onNavigate} />
           </Card>
-          <SavedLearningGoals />
           <GoalRoutePanel onNavigate={onNavigate} />
         </>}
         {activeTab === 'learning' && <>

@@ -1,0 +1,94 @@
+.frame {
+  container-type: inline-size;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 12px;
+  color: white;
+  background:
+    radial-gradient(circle at 81% 75%, #ffffff30 0 28%, transparent 28.3% 33%, #ffffff20 33.3% 33.6%, transparent 34%),
+    linear-gradient(112deg, color-mix(in srgb, var(--ink), #081735 44%), var(--ink) 68%, var(--soft) 155%);
+}
+
+.frame[data-ended="true"] { filter: grayscale(1); }
+
+.portrait, .avatar {
+  position: absolute;
+  z-index: -1;
+  object-fit: contain;
+  object-position: center bottom;
+  width: 45%;
+  height: 98%;
+  bottom: 0;
+  right: 0;
+  filter: drop-shadow(0 1cqw 2cqw #0e224433);
+}
+
+.avatar {
+  width: 34%;
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 1cqw solid #ffffffb3;
+  object-fit: cover;
+  object-position: center;
+  right: 4%;
+  bottom: 19%;
+}
+
+.start, .live, .duration, .subject {
+  position: absolute;
+  padding: .85cqw 2cqw;
+  background: #081325cc;
+  font-size: 3.8cqw;
+  font-weight: 700;
+  line-height: 1.3;
+  border-radius: 1.6cqw;
+  font-variant-numeric: tabular-nums;
+}
+
+.start, .live { left: 4%; top: 7%; }
+.live { background: #d51228; }
+.live::before {
+  content: '';
+  display: inline-block;
+  width: 2.4cqw;
+  height: 2.4cqw;
+  margin-right: 1.4cqw;
+  border-radius: 50%;
+  background: white;
+}
+
+.title {
+  position: absolute;
+  left: 4%;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 55%;
+  font-size: 6.65cqw;
+  line-height: 1.17;
+  font-weight: 800;
+  letter-spacing: -.025em;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.duration { bottom: 5%; right: 3%; }
+.duration:empty { display: none; }
+.subject {
+  bottom: 7%;
+  left: 4%;
+  max-width: 55%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: var(--soft);
+  color: color-mix(in srgb, var(--ink), black 25%);
+  border-radius: 999px;
+  padding-inline: 2.8cqw;
+}

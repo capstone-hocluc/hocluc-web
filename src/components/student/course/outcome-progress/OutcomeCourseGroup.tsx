@@ -11,7 +11,7 @@ interface OutcomeCourseGroupProps {
   onOpenLesson: (lessonId: string, courseId?: string) => void
 }
 
-/** One child-course group: course title, achieved count, current-average bar and its CLO rows. */
+/** One child-course group: course title, achieved count, current-average bar and its learning outcome rows. */
 export default function OutcomeCourseGroup({ group, checkpoints, passThreshold, onOpenLesson }: OutcomeCourseGroupProps) {
   const threshold = passThreshold > 0 ? passThreshold : 0.7
   const averagePercent = group.currentAverage == null ? 0 : Math.round(group.currentAverage * 100)
@@ -39,7 +39,7 @@ export default function OutcomeCourseGroup({ group, checkpoints, passThreshold, 
         </span>
       </AccordionTrigger>
       <AccordionContent>
-        <ul className="space-y-3 border-t border-line p-3 max-[640px]:p-2.5">
+        <ul className="divide-y divide-line border-t border-line px-4 max-[640px]:px-3">
           {group.outcomes.map((outcome) => (
             <OutcomeProgressRow
               key={outcome.outcomeId}

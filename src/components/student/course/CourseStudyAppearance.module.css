@@ -54,7 +54,6 @@
 .phase {
   --phase-accent: #1e88ff;
   --phase-tint: #eff8ff;
-  border-color: color-mix(in srgb, var(--phase-accent) 23%, var(--color-surface));
   background: linear-gradient(110deg, var(--phase-tint), var(--color-surface) 85%);
 }
 

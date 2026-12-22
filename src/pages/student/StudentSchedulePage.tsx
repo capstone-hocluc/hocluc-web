@@ -18,7 +18,7 @@ export default function StudentSchedulePage() {
         <div className={styles.decoration} aria-hidden="true">
           <BookOpen size={58} /><FileText size={50} /><CalendarDays size={60} />
         </div>
-        <StudentPageHeader className={styles.heading} title="Lịch học của bạn" description="Theo dõi các buổi học trực tiếp và lịch học sắp tới của bạn." />
+        <StudentPageHeader className={styles.heading} title="Lịch học của bạn" />
       </div>
 
       {s.status === 'loading' ? (

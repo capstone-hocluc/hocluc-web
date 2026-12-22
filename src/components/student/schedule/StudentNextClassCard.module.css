@@ -15,25 +15,14 @@
   font-weight: 600;
 }
 
-.action {
-  position: relative;
-  flex-shrink: 0;
-  padding-top: 32px;
-}
+.cover { width: min(38%, 440px); }
+.action { flex-shrink: 0; }
 
-.mascot {
-  position: absolute;
-  left: 50%;
-  top: -22px;
-  width: 68px;
-  height: 68px;
-  transform: translateX(-50%);
-  object-fit: contain;
-  pointer-events: none;
+@media (max-width: 900px) {
+  .action { width: 100%; }
 }
 
 @media (max-width: 640px) {
   .card { padding: 12px; }
-  .mascot { display: none; }
-  .action { padding-top: 0; }
+  .cover { width: 100%; }
 }

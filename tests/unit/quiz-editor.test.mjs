@@ -123,3 +123,14 @@ test('a chapter quiz pass mark is optional, sent when typed, and a saved one can
   assert.deepEqual(formErrors.mapTeacherQuizValidationErrors({ passingPercentage: 'passingPercentage must be between 0 and 100' }).fields,
     { passing: 'passingPercentage must be between 0 and 100' })
 })
+
+test('settings changed from the quiz list send only what changed', () => {
+  const marked = { ...quiz, type: 'CHAPTER', passingPercentage: 70, durationMinutes: 30, maxAttempts: 1 }
+  const loaded = settings.quizEditorSettingsOf(marked)
+  assert.deepEqual(settings.quizSettingsChanges(loaded, marked, false), {})
+  assert.deepEqual(settings.quizSettingsChanges({ ...loaded, passingPercentage: '70.0', title: ' Đọc hiểu ' }, marked, false), {})
+  assert.deepEqual(settings.quizSettingsChanges({ ...loaded, passingPercentage: '80', showAnswers: true }, marked, false),
+    { passingPercentage: 80, showAnswers: true })
+  // Learners have sat it: the rules are not sent even when the form holds other ones.
+  assert.deepEqual(settings.quizSettingsChanges({ ...loaded, passingPercentage: '80', showAnswers: true }, marked, true), { showAnswers: true })
+})

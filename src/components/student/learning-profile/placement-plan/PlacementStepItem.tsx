@@ -1,14 +1,12 @@
 import Button from '../../../ui/Button'
 import { ShoppingCart } from '../../../console/icons'
-import type { PlacementStep, PlacementSubjectScore } from '../../../../services/placementPlanService'
+import type { PlacementStep } from '../../../../services/placementPlanService'
 import CourseThumb from './CourseThumb'
 import { formatPercent, formatVnd } from './placement-plan-format'
 import { placementSubject } from './placement-subject'
 
 interface PlacementStepItemProps {
   step: PlacementStep
-  /** The subject's line in the latest sitting, for how many answers were right. */
-  subject: PlacementSubjectScore | undefined
   adding: string | null
   onAdd: (courseId: string) => void
   onOpenCourse: (courseId: string, owned?: boolean) => void
@@ -20,7 +18,7 @@ const statusLabel = { OWNED: 'Đã có', TO_BUY: 'Nên học', NO_COURSE: 'Chưa
  * One stop of the suggested route: the course cover, then the subject and the course. Beside its rail on narrow
  * screens the cover sits at the card's side; in the wide row it tops the card.
  */
-export default function PlacementStepItem({ step, subject, adding, onAdd, onOpenCourse }: PlacementStepItemProps) {
+export default function PlacementStepItem({ step, adding, onAdd, onOpenCourse }: PlacementStepItemProps) {
   const { Icon, tone, soft } = placementSubject(step.categoryName)
   const owned = step.status === 'OWNED'
   const course = step.course
@@ -37,12 +35,9 @@ export default function PlacementStepItem({ step, subject, adding, onAdd, onOpen
         </div>
       </div>
       <div className="flex min-w-0 flex-1 flex-col gap-1.5 p-3">
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <p className="inline-flex max-w-full items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold" style={{ background: soft, color: tone }}>
-            <Icon size={13} className="shrink-0" /><span className="truncate" title={step.categoryName}>{step.categoryName}</span>{' '}<span className="shrink-0">· {formatPercent(step.percentage)}</span>
-          </p>
-          {subject && <span className="text-xs text-text-body">{subject.correctCount}/{subject.totalCount} câu{subject.fewQuestions ? ' · ít câu' : ''}</span>}
-        </div>
+        <p className="inline-flex max-w-full items-center gap-1 self-start rounded-full px-2 py-0.5 text-xs font-bold" style={{ background: soft, color: tone }}>
+          <Icon size={13} className="shrink-0" /><span className="truncate" title={step.categoryName}>{step.categoryName}</span>{' '}<span className="shrink-0">· {formatPercent(step.percentage)}</span>
+        </p>
         {course
           ? <button type="button" className="line-clamp-2 text-left text-sm leading-snug font-bold text-text-heading hover:text-primary-text hover:underline focus-visible:outline-2 focus-visible:outline-focus-ring" onClick={() => onOpenCourse(course.courseId, owned)}>
               {course.title}{course.broaderSubject ? ' (môn rộng hơn)' : ''}

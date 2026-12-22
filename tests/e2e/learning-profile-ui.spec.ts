@@ -795,21 +795,23 @@ test('Learning goal dialog keeps both steps compact and preserves subject select
   ]))
 })
 
-test('Overview shows aggregated competency and learning shows the subject breakdown', async ({ page }) => {
+test('The learning tab shows the competency by scope with the subject breakdown, the overview does not', async ({ page }) => {
   await installProfile(page)
   await page.goto(profilePath)
-  // The overview opens on the general assessment; a course's own is picked from the scopes.
-  const summary = page.getByRole('region', { name: 'Đánh giá năng lực', exact: true })
+  // The overview shows the placement result instead of the general assessment.
+  await expect(page.getByRole('region', { name: 'Lộ trình từ bài kiểm tra đầu vào', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Đánh giá năng lực chung', exact: true })).toHaveCount(0)
+  await page.getByRole('tab', { name: 'Học tập', exact: true }).click()
+  const learning = page.getByRole('tabpanel', { name: 'Học tập', exact: true })
+  // The learning tab opens on the general assessment; a course's own is picked from the scopes.
+  const summary = learning.getByRole('region', { name: 'Đánh giá năng lực', exact: true })
   await expect(summary.getByRole('heading', { name: 'Đánh giá năng lực chung', exact: true })).toBeVisible()
   await summary.getByRole('button', { name: 'Phạm vi đánh giá', exact: true }).click()
   await page.getByRole('option', { name: 'Khóa ĐGNL QA', exact: true }).click()
   await expect(summary.getByRole('heading', { name: 'Đánh giá năng lực theo khóa', exact: true })).toBeVisible()
   await expect(summary.getByText('60%', { exact: true })).toBeVisible()
   await expect(summary.getByText('1 đề', { exact: true })).toBeVisible()
-  await page.getByRole('tab', { name: 'Học tập', exact: true }).click()
-  await expect(
-    page.getByRole('tabpanel', { name: 'Học tập', exact: true }).getByRole('list', { name: 'Các lĩnh vực năng lực', exact: true })
-  ).toContainText('33.33%')
+  await expect(learning.getByRole('list', { name: 'Các lĩnh vực năng lực', exact: true })).toContainText('33.33%')
 })
 
 test('The old course address opens the study page and Back returns to My courses', async ({ page }) => {
@@ -1021,16 +1023,21 @@ test('Learning profile builds a child-course roadmap from the placement result a
   const panel = page.getByRole('region', { name: 'Lộ trình từ bài kiểm tra đầu vào', exact: true })
   await expect(panel.getByRole('button', { name: 'Đã hết lượt làm bài' })).toBeDisabled()
   await expect(panel.getByText('Nộp khi hết giờ, câu chưa làm tính là sai.', { exact: true })).toBeVisible()
-  // The general competency above already shows the scores by subject: the panel names only the sitting it is built from.
-  await expect(panel).toContainText('45% · Cơ bản')
-  await expect(panel.getByRole('list', { name: 'Kết quả theo môn' })).toHaveCount(0)
+  // The latest sitting: the overall ring, then each subject weakest first, flagging the ones to work on.
+  await expect(panel.getByRole('img', { name: 'Tổng điểm 45%, mức Cơ bản' })).toBeVisible()
+  const subjects = panel.getByRole('list', { name: 'Kết quả theo môn' }).getByRole('listitem')
+  await expect(subjects).toHaveCount(3)
+  await expect(subjects.first()).toContainText('Toán học')
+  await expect(subjects.first()).toContainText('3/10 câu · Cần học thêm')
+  // a subject the test asked few questions on is flagged
+  await expect(subjects.nth(1)).toContainText('1/2 câu · ít câu · Cần học thêm')
+  await expect(subjects.nth(2)).toContainText('Logic')
+  await expect(subjects.nth(2)).not.toContainText('Cần học thêm')
   const steps = panel.getByRole('list', { name: 'Lộ trình đề xuất' }).getByRole('listitem')
   await expect(steps).toHaveCount(2)
   await expect(steps.first()).toContainText('Toán học · 30%')
   await expect(steps.first()).toContainText('300.000 ₫')
-  // each stop says how many answers were right, and flags a subject the test asked few questions on
   await expect(steps.nth(1)).toContainText('Tiếng Anh · 50%')
-  await expect(steps.nth(1).getByText('1/2 câu · ít câu', { exact: true })).toBeVisible()
   const cheap = panel.getByRole('article', { name: 'Gói nền tảng QA' })
   await expect(cheap).toContainText('Gợi ý')
   await expect(cheap).toContainText('Rẻ hơn 100.000 ₫ so với mua lẻ các khóa này')
@@ -1072,20 +1079,22 @@ test('Learning profile uses real categories and progress and restores the select
   await expect(mascot).toHaveAttribute('src', '/mascot/01.png')
   await expect.poll(() => mascot.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true)
   const banner = mascot.locator('xpath=ancestor::section[1]')
-  // Under a 1160px-wide banner the goal and competency groups stack.
+  // The goals and the self-assessed subjects share one block in the banner.
   expect((await banner.boundingBox())!.height).toBeLessThan(360)
-  // The banner follows the assessment scope: nothing graded in general yet, then the picked course's own result.
-  const general = page.getByRole('region', { name: 'Năng lực đánh giá chung', exact: true })
-  await expect(general.getByText('Chưa có dữ liệu', { exact: true })).toHaveCount(2)
-  await page.getByRole('button', { name: 'Phạm vi đánh giá', exact: true }).click()
-  await page.getByRole('option', { name: 'Khóa ĐGNL QA', exact: true }).click()
-  const picked = page.getByRole('region', { name: 'Năng lực theo khóa đang chọn', exact: true })
-  await expect(picked.getByText('60%', { exact: true })).toBeVisible()
-  await expect(picked.getByText('Trung bình', { exact: true })).toBeVisible()
+  const goals = page.getByRole('region', { name: 'Mục tiêu học tập của bạn', exact: true })
+  await expect(goals.getByText('Kỳ thi', { exact: true })).toBeVisible()
+  await expect(goals.getByText('Môn tự đánh giá', { exact: true })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Mục tiêu và môn học tự đánh giá', exact: true })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Phân tích AI', exact: true })).toHaveCount(0)
   await page.screenshot({ path: testInfo.outputPath('overview-desktop.png'), fullPage: true })
   await page.getByRole('tab', { name: 'Học tập', exact: true }).click()
-  await expect(page.getByText('33.33%', { exact: true })).toBeVisible()
+  // The assessment scope is picked on the learning tab.
+  const assessment = page.getByRole('tabpanel', { name: 'Học tập', exact: true }).getByRole('region', { name: 'Đánh giá năng lực', exact: true })
+  await assessment.getByRole('button', { name: 'Phạm vi đánh giá', exact: true }).click()
+  await page.getByRole('option', { name: 'Khóa ĐGNL QA', exact: true }).click()
+  await expect(assessment.getByText('60%', { exact: true })).toBeVisible()
+  await expect(assessment.getByText('Trung bình', { exact: true })).toBeVisible()
+  await expect(assessment.getByText('33.33%', { exact: true })).toBeVisible()
   await page.screenshot({ path: testInfo.outputPath('competency-desktop.png'), fullPage: true })
 
   await page.getByRole('button', { name: 'Làm đề miễn phí', exact: true }).click()
@@ -1132,16 +1141,14 @@ test('Learning profile distinguishes an absent assessment from a failed assessme
   const state = await installProfile(page)
   state.placementStatus = 503
   state.secondCourse = true
-  // the course's own assessment, opened from its address
-  await page.goto(`${profilePath}?courseId=${QUIZ_IDS.course}`, { waitUntil: 'domcontentloaded' })
-  const assessment = page.getByRole('region', { name: 'Đánh giá năng lực', exact: true })
+  // the course's own assessment, opened from its address on the learning tab
+  await page.goto(`${profilePath}?tab=learning&courseId=${QUIZ_IDS.course}`, { waitUntil: 'domcontentloaded' })
+  const assessment = page.getByRole('tabpanel', { name: 'Học tập', exact: true }).getByRole('region', { name: 'Đánh giá năng lực', exact: true })
   await expect(assessment.getByText('Không thể tải đánh giá năng lực', { exact: true })).toBeVisible()
   await expect(assessment.getByText(/^Chưa có kết quả đánh giá cho khóa này\./)).toHaveCount(0)
   state.placementStatus = 404
   await assessment.getByRole('button', { name: 'Thử lại', exact: true }).click()
   await expect(assessment.getByText(/^Chưa có kết quả đánh giá cho khóa này\./)).toBeVisible()
-  await expect(page.getByText('Mức năng lực', { exact: true })).toBeVisible()
-  await page.getByRole('tab', { name: 'Học tập', exact: true }).click()
   await expect(page.getByText('1/2 bài hoàn thành', { exact: true })).toBeVisible()
   await expect(page.getByText('Không thể tải tiến độ khóa học này', { exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: /Khóa ĐGNL QA/ })).toBeVisible()

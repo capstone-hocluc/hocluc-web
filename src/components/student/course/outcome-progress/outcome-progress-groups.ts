@@ -9,13 +9,24 @@ export interface OutcomeCourseGroupData {
   currentAverage: number | null
 }
 
-function latestMastery(outcome: StudentOutcome, checkpoints: OutcomeCheckpoint[]) {
+function clampMastery(mastery: number | null | undefined) {
+  return mastery == null || Number.isNaN(mastery) ? null : Math.max(0, Math.min(1, mastery))
+}
+
+/** Where a learning outcome started (on entering the course) and where it stands now, each 0–1 or null. */
+export function outcomeEnds(outcome: StudentOutcome, checkpoints: OutcomeCheckpoint[]) {
+  const entryCheckpoint = checkpoints.find((checkpoint) => checkpoint.kind === 'ENTRY')
   const lastCheckpoint = [...checkpoints].reverse().find((checkpoint) => checkpoint.kind === 'END' || checkpoint.kind === 'CURRENT')
     ?? checkpoints[checkpoints.length - 1]
-  const point = outcome.points.find((item) => item.checkpointKey === lastCheckpoint?.key)
+  const entryPoint = entryCheckpoint && outcome.points.find((item) => item.checkpointKey === entryCheckpoint.key)
+  const lastPoint = outcome.points.find((item) => item.checkpointKey === lastCheckpoint?.key)
     ?? outcome.points[outcome.points.length - 1]
-  const mastery = point?.mastery
-  return mastery == null || Number.isNaN(mastery) ? null : Math.max(0, Math.min(1, mastery))
+  return {
+    entry: clampMastery(entryPoint?.mastery),
+    entryLabel: entryCheckpoint?.label ?? 'Vào khóa',
+    current: clampMastery(lastPoint?.mastery),
+    currentLabel: lastCheckpoint?.label ?? 'Hiện tại',
+  }
 }
 
 export function isAssessedOutcome(outcome: StudentOutcome) {
@@ -44,7 +55,7 @@ export function groupOutcomesByCourse(
   return order.map((courseId) => {
     const group = groups.get(courseId)!
     const masteryValues = group.outcomes
-      .map((outcome) => latestMastery(outcome, checkpoints))
+      .map((outcome) => outcomeEnds(outcome, checkpoints).current)
       .filter((value): value is number => value != null)
     const currentAverage = masteryValues.length
       ? masteryValues.reduce((sum, value) => sum + value, 0) / masteryValues.length

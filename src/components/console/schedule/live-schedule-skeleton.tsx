@@ -1,3 +1,5 @@
+import agenda from '../../student/schedule/StudentAgendaCard.module.css'
+import next from '../../student/schedule/StudentNextClassCard.module.css'
 import Skeleton from '../../ui/Skeleton'
 
 export type LiveScheduleSkeletonVariant =
@@ -37,9 +39,30 @@ export default function LiveScheduleSkeleton({ variant }: { variant: LiveSchedul
   if (variant === 'student') {
     return (
       <div className="space-y-5" role="status" aria-label="Đang tải lịch học">
-        <Skeleton className="h-32 w-full rounded-xl" />
-        <Skeleton className="h-64 w-full rounded-xl" />
-        <Skeleton className="h-20 w-full rounded-xl" />
+        <div className={next.card}>
+          <div className={next.cover}><Skeleton className="aspect-video w-full" /></div>
+          <Skeleton className="h-28 flex-1" />
+          <Skeleton className={`${next.action} h-10 w-32 rounded-full`} />
+        </div>
+        <div className="space-y-5 rounded-2xl border border-line-card p-4 sm:p-5">
+          <div className="flex flex-wrap justify-between gap-3">
+            <Skeleton className="h-10 w-48" />
+            <Skeleton className="h-10 w-full sm:w-72" />
+            <Skeleton className="h-10 w-52" />
+          </div>
+          <div className={agenda.grid}>
+            {Array.from({ length: 4 }, (_, i) => (
+              <div key={i} className="space-y-3">
+                <Skeleton className="aspect-video w-full" />
+                <div className="flex gap-3">
+                  <Skeleton className="size-10 rounded-full" />
+                  <Skeleton className="h-16 flex-1" />
+                </div>
+                <Skeleton className="h-9 w-32 rounded-full" />
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
     )
   }

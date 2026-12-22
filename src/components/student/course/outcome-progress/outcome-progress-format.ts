@@ -15,9 +15,3 @@ export function formatMasteryPercent(mastery: number | null | undefined) {
 export function formatThresholdPercent(threshold: number) {
   return Math.round(threshold * 100)
 }
-
-export function formatCheckpointDate(value: string) {
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return ''
-  return date.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' })
-}
