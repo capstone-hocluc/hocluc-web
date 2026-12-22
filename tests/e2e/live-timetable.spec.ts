@@ -251,6 +251,7 @@ test('an administrator replays a finished class from its detail', async ({ page 
   const day = startOfLocalWeek(localToday())
   const finished: ConsoleLiveClass = {
     id: 'lc-finished',
+    provider: 'ZOOM_VIDEO_SDK',
     title: 'Buổi đã dạy xong',
     startTime: localDateTimeToInstant(day, 9, 0),
     endTime: localDateTimeToInstant(day, 11, 0),
@@ -281,6 +282,8 @@ test('an administrator replays a finished class from its detail', async ({ page 
   await page.getByRole('button', { name: 'Xem chi tiết Buổi đã dạy xong', exact: true }).click()
   const sheet = page.getByRole('dialog', { name: 'Chi tiết buổi học', exact: true })
   await expect(sheet.getByRole('link', { name: 'Xem lại', exact: true })).toHaveAttribute('href', 'https://files.example.invalid/replay.mp4')
+  // The class met in HocLuc's own room, not on its teacher's Zoom.
+  await expect(sheet.getByText('Phòng HocLuc', { exact: true })).toBeVisible()
 
   expect(fixtureProblems(page)).toMatchObject({ unmatchedRequests: [], pageErrors: [] })
 })

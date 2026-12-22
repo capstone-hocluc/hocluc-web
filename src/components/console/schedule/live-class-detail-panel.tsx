@@ -104,9 +104,11 @@ export default function LiveClassDetailPanel({
               value:
                 liveClass.status === 'CANCELLED'
                   ? null
-                  : liveClass.teacherName
-                    ? `Zoom của ${liveClass.teacherName}`
-                    : 'Zoom',
+                  : liveClass.provider === 'ZOOM_VIDEO_SDK'
+                    ? 'Phòng HocLuc'
+                    : liveClass.teacherName
+                      ? `Zoom của ${liveClass.teacherName}`
+                      : 'Zoom',
             },
             { label: 'Chỗ đã giữ', value: seatCount, required: true },
             { label: 'Chỗ còn lại', value: liveClass.seatsLeft ?? undefined },
