@@ -100,6 +100,10 @@ const stream = {
   attachVideo: async () => document.createElement('video-player'),
   detachVideo: async () => [],
   isStartShareScreenWithVideoElement: () => true,
+  isShareLocked: () => Boolean(window.roomShareLocked),
+  lockShare: async (locked) => {
+    window.roomShareLocked = locked;
+  },
   startShareScreen: async (target) => {
     if (getComputedStyle(target).display === 'none' || !target.clientWidth) throw Error('Share target has no layout');
     if (window.rejectRoomShare) return { errorCode: 6200 };

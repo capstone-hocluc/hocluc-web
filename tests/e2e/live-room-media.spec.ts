@@ -46,8 +46,21 @@ test('history includes class messages and own messages after reloading', async (
   await expect(page.getByText('Chào lớp', { exact: true })).toHaveCount(1)
 })
 
-test('shares into a rendered preview and handles a denied browser picker', async ({ page }) => {
+test('a student has no share button and does not lock sharing', async ({ page }) => {
   await openLiveRoom(page)
+  await expect(page.getByRole('button', { name: 'Trò chuyện' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Chia sẻ', exact: true })).toHaveCount(0)
+  expect(await page.evaluate(() => Boolean((window as { roomShareLocked?: boolean }).roomShareLocked))).toBe(false)
+})
+
+test('the teacher shares and locks sharing for everyone else', async ({ page }) => {
+  await openLiveRoom(page, { teacher: true })
+  await expect(page.getByRole('button', { name: 'Chia sẻ', exact: true })).toBeVisible()
+  await expect.poll(() => page.evaluate(() => Boolean((window as { roomShareLocked?: boolean }).roomShareLocked))).toBe(true)
+})
+
+test('shares into a rendered preview and handles a denied browser picker', async ({ page }) => {
+  await openLiveRoom(page, { teacher: true })
   const share = page.getByRole('button', { name: 'Chia sẻ', exact: true })
   await share.click()
   await expect(page.locator('video.hocluc-local-share')).toHaveAttribute('data-active', 'true')
@@ -63,7 +76,7 @@ test('shares into a rendered preview and handles a denied browser picker', async
 })
 
 test('explains when the browser cannot share', async ({ page }) => {
-  await openLiveRoom(page, { unsupportedShare: true })
+  await openLiveRoom(page, { unsupportedShare: true, teacher: true })
   await page.getByRole('button', { name: 'Chia sẻ', exact: true }).click()
   await expect(page.getByText('Trình duyệt không hỗ trợ chia sẻ màn hình')).toBeVisible()
 })
@@ -164,4 +177,21 @@ test('lights the local mic from SDK levels in a solo room and clears it on silen
   await roomEvent(page, 'current-audio-level-change', { level: 6 })
   await mutedMic.click()
   await expect(indicator).not.toHaveClass(/animate-pulse/)
+})
+
+test('the schedule fetches the room files only for a HocLuc room opening within two hours', async ({ page }) => {
+  await openLiveRoom(page, { teacher: true })
+  const soon = await page.evaluate(async () => {
+    const module = '/src/hooks/useZoomRoomPreload.ts'
+    const { opensRoomSoon } = await import(/* @vite-ignore */ module)
+    const now = Date.parse('2026-12-22T12:00:00Z')
+    const at = (minutes: number) => new Date(now + minutes * 60_000).toISOString()
+    const room = (status: string, start: number, end: number, provider: string | null = 'ZOOM_VIDEO_SDK') =>
+      opensRoomSoon({ provider, status, startTime: at(start), endTime: at(end) }, now)
+    return {
+      inAnHour: room('SCHEDULED', 60, 150), inThreeHours: room('SCHEDULED', 180, 270), live: room('LIVE', -30, 60),
+      ownZoom: room('SCHEDULED', 30, 120, 'ZOOM'), over: room('SCHEDULED', -120, -30), none: opensRoomSoon(null, now),
+    }
+  })
+  expect(soon).toEqual({ inAnHour: true, inThreeHours: false, live: true, ownZoom: false, over: false, none: false })
 })
