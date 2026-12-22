@@ -99,7 +99,7 @@ function useFolded() {
 }
 
 /** The rows at `depth`, along a guide line under the chevron of the row they hang from. */
-function GuidedList({ depth, label, children }: { depth: number; label?: string; children: ReactNode }) {
+export function GuidedList({ depth, label, children }: { depth: number; label?: string; children: ReactNode }) {
   return (
     <ul
       aria-label={label}
@@ -111,7 +111,7 @@ function GuidedList({ depth, label, children }: { depth: number; label?: string;
   )
 }
 
-function EmptyOutline({ depth, children }: { depth: number; children: ReactNode }) {
+export function EmptyOutline({ depth, children }: { depth: number; children: ReactNode }) {
   return (
     <p className="py-1.5 text-xs text-text-tertiary" style={{ paddingLeft: depth * INDENT_PX + 30 }}>
       {children}

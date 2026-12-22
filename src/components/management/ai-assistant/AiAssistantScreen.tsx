@@ -32,7 +32,7 @@ import DocHeader from '../exam-doc/DocHeader'
 import DocSheet from '../exam-doc/DocSheet'
 import DocRuler from '../exam-doc/DocRuler'
 import DocToolbar from '../exam-doc/DocToolbar'
-import TemplateLibrary from '../exam-doc/templates/TemplateLibrary'
+import { requestQuestion } from '../quiz/exam-rail-open'
 import ExamListTab from './exam-list-tab'
 import WorkspaceTree, { ShowExamListButton } from './WorkspaceTree'
 import { parentHeadingText, partHeadings, questionsToBlocks } from '../exam-doc/draft-to-doc'
@@ -937,7 +937,6 @@ export default function AiAssistantScreen({
   const renderTree = (chrome: {
     onCollapse?: () => void
     onClose?: () => void
-    templates?: ReactNode
     outline?: ReactNode
     className: string
     style?: CSSProperties
@@ -965,11 +964,17 @@ export default function AiAssistantScreen({
       onDelete={(id) => setPendingDelete(ai.conversations.find((item) => item.id === id) ?? null)}
       outlined={outlined}
       onOutlineChange={showOutline}
-      exams={onOpenExam && <ExamListTab onOpen={onOpenExam} />}
+      exams={onOpenExam && (
+        <ExamListTab
+          onOpen={(id, questionId) => {
+            requestQuestion(id, questionId)
+            onOpenExam(id)
+          }}
+        />
+      )}
       {...chrome}
     />
   )
-  const composeTemplates = examDoc.mode === 'FREE' ? <TemplateLibrary /> : undefined
   const composeOutline =
     examDoc.mode === 'FREE' ? (
       <EditorOutlineTree
@@ -1142,7 +1147,6 @@ export default function AiAssistantScreen({
                 <>
                   {renderTree({
                     onCollapse: () => setOutlineOpen(false),
-                    templates: composeTemplates,
                     outline: composeOutline,
                     style: { width: widths.outline },
                     className: 'hidden shrink-0 border-r border-card-border bg-card-background xl:flex',
@@ -1343,7 +1347,6 @@ export default function AiAssistantScreen({
             <SheetTitle className="sr-only">Đề của tôi</SheetTitle>
             {renderTree({
               onClose: () => setOutlineSheet(false),
-              templates: composeTemplates,
               outline: composeOutline,
               className: 'flex h-full w-full',
             })}

@@ -48,6 +48,8 @@ const ROW_ACTION =
 const TAB_CLASS =
   'inline-flex h-7 min-w-0 items-center justify-center truncate rounded-lg px-2.5 text-[13px] font-medium text-text-secondary transition-colors outline-none hover:text-text-primary focus-visible:ring-2 focus-visible:ring-input-primary-focus-border data-[state=active]:bg-card-background data-[state=active]:text-primary-text data-[state=active]:shadow-xs dark:data-[state=active]:bg-background-gray-tertiary'
 
+const PANEL_HEADER = 'flex h-12 shrink-0 items-center gap-1 pr-2 pl-3'
+
 const PAPER_STATUS: Record<BankIngestStatus, { label: string; tone: StatusTone } | null> = {
   PENDING: { label: 'Đang chờ', tone: 'neutral' },
   RUNNING: { label: 'Đang đọc', tone: 'info' },
@@ -93,6 +95,67 @@ export function ShowExamListButton({
     >
       <List size={18} strokeWidth={1.8} />
     </button>
+  )
+}
+
+/**
+ * The left panel of the workspace and of the quiz editors: a row with the arrow that puts it away and the list's
+ * actions, then its title (left out where tabs name the list) and the list.
+ */
+export function ExamListPanel({
+  title,
+  actions,
+  onCollapse,
+  onClose,
+  className = '',
+  style,
+  children,
+}: {
+  title?: string
+  actions?: ReactNode
+  /** Puts the panel away beside the paper. */
+  onCollapse?: () => void
+  /** Closes the panel where it is a drawer. */
+  onClose?: () => void
+  className?: string
+  style?: CSSProperties
+  children: ReactNode
+}) {
+  const hide = onCollapse ?? onClose
+  const hideLabel = onCollapse ? 'Thu gọn danh sách đề' : 'Đóng danh sách đề'
+  return (
+    <aside
+      aria-label="Danh sách đề"
+      className={cn('flex-col bg-card-background', className)}
+      style={style}
+    >
+      <div className="flex h-12 shrink-0 items-center gap-1 px-2">
+        {hide && (
+          <button
+            type="button"
+            onClick={hide}
+            aria-label={hideLabel}
+            title={hideLabel}
+            className={ICON_BUTTON}
+          >
+            <ArrowLeft size={18} strokeWidth={1.8} />
+          </button>
+        )}
+        <div className="ml-auto flex items-center gap-1">{actions}</div>
+      </div>
+      {title ? (
+        <>
+          <header className={PANEL_HEADER}>
+            <h2 className="min-w-0 flex-1 truncate pl-1 text-sm font-semibold text-text-primary">
+              {title}
+            </h2>
+          </header>
+          <div className="min-h-0 flex-1">{children}</div>
+        </>
+      ) : (
+        children
+      )}
+    </aside>
   )
 }
 
@@ -547,34 +610,20 @@ export default function WorkspaceTree({
       </Menu.Root>
     </>
   )
-  const header = 'flex h-12 shrink-0 items-center gap-1 pr-2 pl-3'
-  const hide = onCollapse ?? onClose
-  const hideLabel = onCollapse ? 'Thu gọn danh sách đề' : 'Đóng danh sách đề'
 
   return (
-    <aside
-      aria-label="Danh sách đề"
-      className={cn('flex-col bg-card-background', className)}
+    <ExamListPanel
+      title={templates || exams ? undefined : 'Đề của tôi'}
+      actions={actions}
+      onCollapse={onCollapse}
+      onClose={onClose}
+      className={className}
       style={style}
     >
-      <div className="flex h-12 shrink-0 items-center gap-1 px-2">
-        {hide && (
-          <button
-            type="button"
-            onClick={hide}
-            aria-label={hideLabel}
-            title={hideLabel}
-            className={ICON_BUTTON}
-          >
-            <ArrowLeft size={18} strokeWidth={1.8} />
-          </button>
-        )}
-        <div className="ml-auto flex items-center gap-1">{actions}</div>
-      </div>
       {templates || exams ? (
         // The tabs name the panel, so it carries no title of its own.
         <Tabs.Root defaultValue="exams" className="flex min-h-0 flex-1 flex-col">
-          <header className={header}>
+          <header className={PANEL_HEADER}>
             <Tabs.List
               aria-label="Tài liệu"
               className="grid w-full min-w-0 auto-cols-fr grid-flow-col gap-1 rounded-xl bg-background-gray-secondary p-1"
@@ -609,15 +658,8 @@ export default function WorkspaceTree({
           )}
         </Tabs.Root>
       ) : (
-        <>
-          <header className={header}>
-            <h2 className="min-w-0 flex-1 truncate pl-1 text-sm font-semibold text-text-primary">
-              Đề của tôi
-            </h2>
-          </header>
-          <div className="min-h-0 flex-1">{tree}</div>
-        </>
+        tree
       )}
-    </aside>
+    </ExamListPanel>
   )
 }

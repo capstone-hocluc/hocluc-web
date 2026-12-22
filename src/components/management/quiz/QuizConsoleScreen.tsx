@@ -11,6 +11,7 @@ import { TeacherAttempts } from '../quiz-review-screens'
 import QuizScreen from './QuizScreen'
 import MockExamScreen from './MockExamScreen'
 import QuizDetails from './QuizDetails'
+import { OpenQuizContext } from './exam-rail-open'
 import { Tabs, TabsContent } from '../../ui/Tabs'
 
 /** The last action's message, for the tab it was made on. */
@@ -65,6 +66,7 @@ function QuizPage({ role, page, readOnly, openedFrom, onOpenedFrom, notice, onNo
   return <Tabs value={menu} onValueChange={switchTab} activationMode="manual" className="min-w-0">
     <TabsContent value={menu} className="flex min-w-0 flex-col gap-4">
       {shownNotice && !workspaceOpen && <Notice role="status">{shownNotice}</Notice>}
+      <OpenQuizContext.Provider value={openEditor}>
       {menu === 'attempts'
         ? <TeacherAttempts navigation={navigation} />
         : menu === 'mock-exams'
@@ -73,6 +75,7 @@ function QuizPage({ role, page, readOnly, openedFrom, onOpenedFrom, notice, onNo
             forceCopyIds={forceCopyIds} onForceCopy={onForceCopy} onAction={setNotice} />
         : <QuizScreen navigation={navigation} readOnly={readOnly}
             startCreating={creating} editorId={editing} onEditorChange={openEditor} onAction={setNotice} />}
+      </OpenQuizContext.Provider>
     </TabsContent>
   </Tabs>
 }

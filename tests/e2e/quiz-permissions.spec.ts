@@ -1069,7 +1069,7 @@ test('mobile question controls add a question on the sheet without overflow', as
   await page.goto(`/console/staff/quizzes/${QUIZ_IDS.quiz}/edit`, { waitUntil: 'domcontentloaded' })
   await waitForEditor(page)
   // The list opens as a drawer; adding a question closes it on the new "Câu 2." of the sheet.
-  await page.getByRole('button', { name: 'Danh sách câu', exact: true }).click()
+  await page.getByRole('button', { name: 'Hiện danh sách đề', exact: true }).click()
   await questionRail(page).getByRole('button', { name: 'Thêm câu hỏi', exact: true }).click()
   await expect(questionRail(page)).toHaveCount(0)
   await writeSheetQuestion(page, 'Câu hỏi vừa thêm', ['Một', 'Hai', 'Ba', 'Bốn'], 0)

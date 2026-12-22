@@ -1831,7 +1831,7 @@ test('the exam list groups drafts, published exams and loaded papers, and keeps 
   await expect(published.getByRole('listitem')).toHaveText([/^Đề kiểm tra đã gửi.*Word$/, /^Đề giữa kỳ đã giao.*Quiz$/])
   // A paper read to the end carries no tag: its group says what it is.
   await expect(papers.getByRole('listitem')).toHaveText(['Đề mẫu 2021'])
-  // The back arrow and actions share a row above the two full-width tabs.
+  // The back arrow and actions share a row above the two full-width tabs. The templates are not offered for now.
   await expect(panel.getByRole('tab', { name: 'Đề', exact: true })).toHaveAttribute('aria-selected', 'true')
   await expect(panel.getByRole('heading')).toHaveCount(0)
   await expect(panel.getByRole('button', { name: 'Thêm đề', exact: true })).toBeVisible()
@@ -1839,12 +1839,13 @@ test('the exam list groups drafts, published exams and loaded papers, and keeps 
   const add = await panel.getByRole('button', { name: 'Thêm đề', exact: true }).boundingBox()
   const settings = await panel.getByRole('button', { name: 'Tùy chỉnh danh sách' }).boundingBox()
   const examTab = await panel.getByRole('tab', { name: 'Đề', exact: true }).boundingBox()
-  const templateTab = await panel.getByRole('tab', { name: 'Mẫu đề thi' }).boundingBox()
+  const consoleTab = await panel.getByRole('tab', { name: 'Đề thi', exact: true }).boundingBox()
+  await expect(panel.getByRole('tab')).toHaveText(['Đề', 'Đề thi'])
   expect(add?.y).toBe(back?.y)
   expect(settings?.y).toBe(back?.y)
   expect(add?.x).toBeGreaterThan(back?.x ?? 0)
   expect(examTab?.y).toBeGreaterThan(back?.y ?? 0)
-  expect(examTab?.width).toBeCloseTo(templateTab?.width ?? 0, 0)
+  expect(examTab?.width).toBeCloseTo(consoleTab?.width ?? 0, 0)
   await expect(panel.getByRole('button', { name: /Nạp đề/ })).toHaveCount(0)
   await expect(page.getByRole('banner').getByRole('button', { name: /Đề mới|Danh sách đề|Thêm đề/ })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Hiện danh sách đề', exact: true })).toBeHidden()
@@ -1874,6 +1875,47 @@ test('the exam list groups drafts, published exams and loaded papers, and keeps 
   await expect(papers).toHaveCount(0)
   await expect(drafts).toHaveCount(0)
   await expect(panel.getByRole('button', { name: 'Mở Bản nháp', exact: true })).toBeVisible()
+})
+
+test('the "Đề thi" tab unfolds the questions of a console exam and opens it at the one picked', async ({ page }) => {
+  await installAiFixture(page, 'MANAGER', { conversations: [savedExam], documents: { 'conv-9': examDocument() } })
+  const examId = '50000000-0000-0000-0000-0000000000a1'
+  const quiz = {
+    id: examId, type: 'EXAM', status: 'PUBLISHED', title: 'Đề thi thử số 1', description: null, courseId: null, courseTitle: null,
+    chapterId: null, chapterTitle: null, lessonId: null, lessonTitle: null, durationMinutes: 90, maxAttempts: 1, passingPercentage: null,
+    showAnswers: false, availableFrom: null, availableUntil: null, practiceAllowed: false, totalMarks: null, marksSum: null,
+    questionCount: 30, missingAnswerCount: 0, needsReviewCount: 0, attemptCount: 0, locked: false, publishProblems: [], createdById: null,
+    createdAt: stamp, updatedAt: stamp,
+  }
+  const questions = Array.from({ length: 30 }, (_, index) => ({
+    id: `exam-question-${index + 1}`, sequence: index + 1, sectionId: null, groupId: null, questionText: `Đầu bài số ${index + 1}`,
+    questionType: 'SINGLE_CHOICE', categoryId: null, categoryName: null, explanation: null, imageUrl: null, sourcePage: null, marks: 1,
+    marksFixed: false, needsReview: false, reviewNote: null, correctLabels: 'A',
+    options: ['A', 'B'].map((label, option) => ({ id: `${index}-${label}`, label, sequence: option + 1, text: `Ý ${label}`, correct: option === 0 })),
+  }))
+  await page.route('**/api/v1/teacher/quizzes**', (route) =>
+    route.fulfill({ json: { success: true, status: 200, data: [quiz, { ...quiz, id: 'lesson-quiz', type: 'LESSON', title: 'Quiz của bài học' }] } })
+  )
+  await page.route(`**/api/v1/teacher/quizzes/${examId}/labels`, (route) =>
+    route.fulfill({ json: { success: true, status: 200, data: { labels: [], patterns: [], progress: null, status: null, areas: null } } })
+  )
+  await page.route(`**/api/v1/teacher/quizzes/${examId}`, (route) =>
+    route.fulfill({ json: { success: true, status: 200, data: { quiz, sections: [], groups: [], questions, pages: [] } } })
+  )
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/console/manager/ai-assistant?c=conv-9')
+  await expect(docEditor(page)).toContainText(EXAM_STEMS[0], { timeout: 15_000 })
+
+  const panel = page.getByRole('complementary', { name: 'Danh sách đề', exact: true })
+  await panel.getByRole('tab', { name: 'Đề thi', exact: true }).click()
+  await expect(panel.getByRole('button', { name: 'Quiz của bài học', exact: true })).toHaveCount(0)
+  await expect(panel.getByRole('button', { name: 'Mở trình soạn Đề thi thử số 1', exact: true })).toBeVisible()
+  await panel.getByRole('button', { name: 'Đề thi thử số 1', exact: true }).click()
+  await expect(panel.getByRole('button', { name: /^Câu \d+$/ })).toHaveCount(30)
+  await expect(page).toHaveURL(/ai-assistant/)
+  await panel.getByRole('button', { name: 'Câu 25', exact: true }).click()
+  await expect(page).toHaveURL(new RegExp(`/mock-exams/${examId}/edit$`))
+  await expect(page.locator('[data-exam-item="exam-question-25"]')).toBeInViewport()
 })
 
 test('an exam\'s menu copies its link, renames it and unfolds its outline under it, as a double click does', async ({ page }) => {
@@ -3694,9 +3736,7 @@ test('the first edit of a new exam creates its conversation, which keeps the tex
   }).toPass()
   await page.keyboard.press('Enter')
   await page.keyboard.type(line)
-  const panel = page.getByRole('complementary', { name: 'Danh sách đề', exact: true })
-  await panel.getByRole('tab', { name: 'Mẫu đề thi', exact: true }).click()
-  await panel.getByRole('button', { name: 'Chèn mẫu Hướng dẫn làm bài', exact: true }).click()
+  await dropTemplate(sheet.locator(':scope > p', { hasText: line }), 'instructions')
   await expect(saveStatus(page)).toHaveText('Đã lưu')
 
   // One conversation, named after the heading; its document is saved from version 0 without being read back,
@@ -4732,16 +4772,25 @@ test('a link to an unsafe address is refused and a web address is linked', async
   await expect(link).toHaveText(NOTE)
 })
 
+/** Drops a template on the sheet just under (or above) the line `block`, as a drag from the library does (its tab is hidden for now). */
+async function dropTemplate(block: Locator, template: string, above = false) {
+  await block.scrollIntoViewIfNeeded()
+  const box = await rectOf(block)
+  const dataTransfer = await block.page().evaluateHandle((id) => {
+    const transfer = new DataTransfer()
+    transfer.setData('application/x-hocluc-snippet', id)
+    return transfer
+  }, template)
+  await block.dispatchEvent('drop', { dataTransfer, clientX: above ? box.x + 1 : box.x + box.width - 1, clientY: box.y + box.height / 2 })
+}
+
 test('a four-option template is numbered after the last question of the document', async ({ page }) => {
   await installAiFixture(page, 'MANAGER', { conversations: [savedExam], documents: { 'conv-9': examDocument() } })
   await openSavedExam(page)
   const sheet = docEditor(page)
 
-  // The caret after the options of the last question, then the template from "Mẫu đề thi".
-  await sheet.locator('[data-choice-grid]').last().locator('.exam-choice-body').last().click()
-  const panel = page.getByRole('complementary', { name: 'Danh sách đề', exact: true })
-  await panel.getByRole('tab', { name: 'Mẫu đề thi', exact: true }).click()
-  await panel.getByRole('button', { name: 'Chèn mẫu Bốn phương án, tự xếp hàng', exact: true }).click()
+  // Dropped under the options of the last question, above the end line.
+  await dropTemplate(sheet.locator(':scope > p', { hasText: '--- HẾT ---' }), 'choice-auto', true)
 
   const lines = questionLines(sheet)
   await expect(lines).toHaveCount(EXAM_STEMS.length + 1)
@@ -4754,21 +4803,13 @@ test('a four-option template is numbered after the last question of the document
   const blocks = await sheetBlocks(sheet)
   expect(blocks.at(-3)).toBe('Câu 5. Viết câu dẫn.')
   expect(blocks.at(-1)).toBe('--- HẾT ---')
-  // The first tab lists the exams again.
-  await panel.getByRole('tab', { name: 'Đề', exact: true }).click()
-  await expect(
-    panel.getByRole('list', { name: 'Bản nháp', exact: true }).getByRole('button', { name: savedExam.title, exact: true })
-  ).toHaveAttribute('aria-current', 'location')
 })
 
 test('the ĐGNL template lays out the whole paper: its parts, their question ranges, the end line and a 120-answer key', async ({ page }) => {
   await installAiFixture(page, 'MANAGER', { conversations: [savedExam], documents: { 'conv-9': noteDocument() } })
   await openSavedDocument(page, NOTE)
   const sheet = docEditor(page)
-  await caretAtEndOf(page, NOTE)
-  const panel = page.getByRole('complementary', { name: 'Danh sách đề', exact: true })
-  await panel.getByRole('tab', { name: 'Mẫu đề thi', exact: true }).click()
-  await panel.getByRole('button', { name: 'Chèn mẫu ĐGNL', exact: true }).click()
+  await dropTemplate(sheet.locator(':scope > p', { hasText: NOTE }), 'dgnl')
 
   await expect(sheet.locator(':scope > h2, :scope > h3')).toHaveText([
     'PHẦN 1. SỬ DỤNG NGÔN NGỮ',
