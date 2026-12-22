@@ -3,6 +3,7 @@ import Panel from '../console/panel'
 import type { TeacherTodoItem } from '../../hooks/useTeacherSchedule'
 import type { ConsoleLiveClass } from '../../services/liveClassService'
 import { dateKeyOfInstant, formatDdMm, shortDayLabel } from '../../lib/liveScheduleFormat'
+import CountLimitedScroll from './CountLimitedScroll'
 
 interface Props {
   todos: TeacherTodoItem[]
@@ -15,6 +16,7 @@ export default function TeacherTodoPanel({ todos, onOpenContent }: Props) {
       {todos.length === 0 ? (
         <p className="text-sm text-text-tertiary">Không có việc cần xử lý.</p>
       ) : (
+        <CountLimitedScroll count={3} rowSelector="li" label="Danh sách việc cần làm">
         <ul className="flex flex-col gap-3">
           {todos.map((item) => {
             const dateKey = dateKeyOfInstant(item.liveClass.startTime)
@@ -42,6 +44,7 @@ export default function TeacherTodoPanel({ todos, onOpenContent }: Props) {
             )
           })}
         </ul>
+        </CountLimitedScroll>
       )}
     </Panel>
   )

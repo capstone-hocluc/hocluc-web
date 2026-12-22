@@ -19,13 +19,31 @@ import LiveClassListView from '../../components/console/schedule/live-class-list
 import ScheduleViewToggle from '../../components/console/schedule/schedule-view-toggle'
 import LiveClassContentDialog from '../../components/console/schedule/live-class-content-dialog'
 import { FilterToolbar } from '../../components/console/filter-toolbar'
+import SelectField from '../../components/console/select-field'
+import CountLimitedScroll from '../../components/teacher/CountLimitedScroll'
 import { useTeacherSchedule } from '../../hooks/useTeacherSchedule'
 import { END_CLASS_TEXT, formatWeekRangeLabel } from '../../lib/liveScheduleFormat'
 import { teacherNeedsZoom, type ConsoleLiveClass } from '../../services/liveClassService'
 
+const STATUS_OPTIONS = [
+  { id: 'all', label: 'Trạng thái: Tất cả' },
+  { id: 'SCHEDULED', label: 'Sắp diễn ra' },
+  { id: 'LIVE', label: 'Đang dạy' },
+  { id: 'COMPLETED', label: 'Đã dạy' },
+  { id: 'CANCELLED', label: 'Đã hủy' },
+  { id: 'TEACHER_ABSENT', label: 'Giảng viên vắng' },
+  { id: 'DRAFT', label: 'Chưa công bố' },
+]
+
 export default function TeacherSchedulePage() {
   const t = useTeacherSchedule()
   const [view, setView] = useState<'week' | 'list'>('list')
+  const [statusFilter, setStatusFilter] = useState('all')
+  const filteredClasses = t.weekClasses.filter(item => statusFilter === 'all' ||
+    (item.published === false ? 'DRAFT' : item.status) === statusFilter)
+  const statusSelect = <SelectField ariaLabel="Lọc theo trạng thái buổi học" options={STATUS_OPTIONS}
+    value={statusFilter} onChange={setStatusFilter} searchable={false}
+    triggerClassName="h-9 min-w-36 text-xs shadow-none" />
   const weekLabel = formatWeekRangeLabel(t.weekStart)
   const zoomMissing = teacherNeedsZoom(t.zoomAccount)
   const startLabelOf = (liveClass: ConsoleLiveClass) =>
@@ -76,17 +94,21 @@ export default function TeacherSchedulePage() {
                   onPrev={t.goPrevWeek}
                   onNext={t.goNextWeek}
                 />
+                {view === 'week' && statusSelect}
                 <ScheduleViewToggle view={view} onChange={setView} />
               </FilterToolbar>
               {view === 'week' ? <LiveWeekGrid
                 bare
                 weekStart={t.weekStart}
-                classes={t.weekClasses}
+                classes={filteredClasses}
                 selectedId={t.selectedClass?.id}
                 onSelect={(item) => t.setSelectedClass(item)}
                 mode="teacher"
                 showLegend={false}
-              /> : <LiveClassListView classes={t.weekClasses} selectedId={t.selectedClass?.id} onSelect={t.setSelectedClass} />}
+              /> : <CountLimitedScroll count={5} rowSelector="tbody > tr" label="Bảng lịch dạy">
+                <LiveClassListView classes={filteredClasses} selectedId={t.selectedClass?.id} onSelect={t.setSelectedClass}
+                  statusHeader={statusSelect} emptyMessage="Không có buổi học phù hợp trong tuần này." />
+              </CountLimitedScroll>}
             </section>
             <div className="flex w-full shrink-0 flex-col gap-5 lg:w-[320px]">
               <TeacherZoomCard

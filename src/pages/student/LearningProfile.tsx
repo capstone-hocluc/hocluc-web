@@ -8,7 +8,6 @@ import { SegmentedTabs } from '../../components/student/learning-profile/control
 import { CourseDistribution, LearningCourseList, type ProfileNavigate } from '../../components/student/learning-profile/LearningCoursePanel'
 import CourseLearningAnalytics from '../../components/student/learning-profile/CourseLearningAnalytics'
 import CourseCompetencyPanel from '../../components/student/learning-profile/CourseCompetencyPanel'
-import GoalRoutePanel from '../../components/student/learning-profile/goal-route/GoalRoutePanel'
 import LearningPracticePanel from '../../components/student/learning-profile/LearningPracticePanel'
 import { useCourseCompetency } from '../../hooks/useCourseCompetency'
 import LearningProfileBanner from '../../components/student/learning-profile/LearningProfileBanner'
@@ -119,7 +118,6 @@ function LearningProfile({ onNavigate }: LearningProfileProps) {
             <PlacementPlanPanel onNavigate={onNavigate} />
             <ProfileSuggestedCourses onNavigate={onNavigate} />
           </Card>
-          <GoalRoutePanel onNavigate={onNavigate} />
         </>}
         {activeTab === 'learning' && <>
           <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-xl font-bold text-primary-text">Tổng quan học tập</h2><p className="mt-1 text-sm text-text-body">Tiếp tục học, theo dõi kết quả và lịch sử luyện đề.</p></div><Button size="sm" shape="pill" appearance="outline" className="border-primary-text text-primary-text not-disabled:hover:bg-primary/6" onClick={() => onNavigate(studentRoutes.courses())}>Khóa học của tôi<ArrowRight size={16} /></Button></div>
