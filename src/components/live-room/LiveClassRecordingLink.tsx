@@ -6,16 +6,17 @@ interface LiveClassRecordingLinkProps {
   liveClass: ConsoleLiveClass
   size?: 'sm' | 'md'
   shape?: 'default' | 'pill'
-  teacher?: boolean
+  /** The class's teacher or the back office: also sees a recording while it is still processing. */
+  host?: boolean
 }
 
 export default function LiveClassRecordingLink({
   liveClass,
   size = 'sm',
   shape = 'default',
-  teacher = false,
+  host = false,
 }: LiveClassRecordingLinkProps) {
-  const { url, status } = useLiveClassRecording(liveClass, teacher)
+  const { url, status } = useLiveClassRecording(liveClass, host)
 
   if (!url) return status ? <span role="status" className="text-sm text-text-secondary">{status}</span> : null
 

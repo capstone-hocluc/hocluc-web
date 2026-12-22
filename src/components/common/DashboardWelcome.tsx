@@ -9,7 +9,7 @@ type PersonnelRole = Exclude<UserRole, 'STUDENT'>
 interface DashboardWelcomeProps {
   role: UserRole
   title: string
-  description: string
+  description?: string
   action?: ReactNode
 }
 
@@ -19,14 +19,14 @@ export default function DashboardWelcome({ role, title, description, action }: D
       <div className="min-w-0">
         <p className="dashboard-role">{ROLE_LABELS[role]}</p>
         <h1>{title}</h1>
-        <p className="dashboard-description">{description}</p>
+        {description && <p className="dashboard-description">{description}</p>}
       </div>
       {action && <div className="dashboard-welcome-action">{action}</div>}
     </header>
   )
 }
 
-const ROLE_COPY: Record<PersonnelRole, { title: string; description: string }> = {
+const ROLE_COPY: Record<PersonnelRole, { title: string; description?: string }> = {
   ADMINISTRATOR: {
     title: 'Tổng quan hệ thống',
     description: 'Theo dõi tài khoản và truy cập các công cụ quản trị Hocluc.',
@@ -41,7 +41,6 @@ const ROLE_COPY: Record<PersonnelRole, { title: string; description: string }> =
   },
   TEACHER: {
     title: 'Không gian giảng dạy',
-    description: 'Theo dõi lịch dạy, kết nối Zoom và xem các lớp của bạn.',
   },
   MENTOR: {
     title: 'Đồng hành cùng học viên',
@@ -57,7 +56,7 @@ const ACTIONS: Record<PersonnelRole, string[]> = {
   ADMINISTRATOR: ['users', 'learners', 'courses', 'orders'],
   MANAGER: ['courses', 'schedules', 'enrollments'],
   STAFF: ['learners', 'enrollments', 'orders', 'schedules'],
-  TEACHER: ['schedule', 'live-booking', 'courses'],
+  TEACHER: ['schedule', 'kpi', 'courses'],
   MENTOR: ['chat'],
 }
 
@@ -69,7 +68,7 @@ const ACTION_DESCRIPTIONS: Record<string, string> = {
   schedules: 'Sắp xếp các buổi học',
   schedule: 'Các buổi dạy của bạn',
   enrollments: 'Đăng ký và quyền học tập',
-  'live-booking': 'Đặt buổi giải đáp theo chỉ tiêu của bạn',
+  kpi: 'Chỉ tiêu và đánh giá của bạn',
   chat: 'Trao đổi cùng học viên',
 }
 
@@ -88,7 +87,7 @@ export function DashboardActions({ role, onNavigate }: {
   return (
     <section className="dashboard-actions" aria-label="Truy cập nhanh">
       <h2>Truy cập nhanh</h2>
-      <div className="dashboard-action-grid">
+      <div className="dashboard-action-grid" data-count={actions.length}>
         {actions.map(({ key, title, icon: Icon }) => (
           <button key={key} type="button" className="dashboard-action" onClick={() => onNavigate(key)}>
             <span className="dashboard-action-icon"><Icon size={20} /></span>

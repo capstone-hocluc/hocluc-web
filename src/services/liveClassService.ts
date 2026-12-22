@@ -30,6 +30,8 @@ export interface ConsoleLiveClass {
   meetingUrl?: string | null
   startUrl?: string | null
   recordingUrl?: string | null
+  /** ZOOM_VIDEO_SDK: the class meets in a room inside HocLuc rather than on its teacher's Zoom. */
+  provider?: string | null
   joinable?: boolean
   joinPrice?: number
   admitted?: boolean
