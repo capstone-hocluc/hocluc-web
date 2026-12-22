@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { closeEditorSettings, editorMenuItem, installQuizFixture, openEditorSettings, QUIZ_IDS, sheetQuestionLines, sheetSaves, waitForEditor } from './quiz-permissions-fixture'
+import type { QuizSheetSave } from '../../src/services/teacherQuizService'
 
 const option = (id: string, label: string, text: string, correct = false) => ({ id, label, sequence: label.charCodeAt(0) - 64, text, correct })
 const question = (id: string, sequence: number, text: string, options: ReturnType<typeof option>[], extra: Record<string, unknown> = {}) => ({
@@ -272,4 +273,36 @@ test('the micro skills open from the tools menu once the sheet is saved', async 
   await (await editorMenuItem(page, 'Công cụ', 'Gắn micro skill…')).click()
   await expect(page.getByRole('dialog')).toBeVisible()
   expect(state.questions[0].questionText).toContain('mới')
+})
+
+test('a question keeps its picture however the link to it is signed, and takes another one from the sheet', async ({ page }) => {
+  const state = await installQuizFixture(page, 'STAFF')
+  const link = (file: string, signature: string) =>
+    `https://files.example.invalid/hocluc/quiz-question/${file}.png?X-Amz-Expires=3600&X-Amz-Signature=${signature}`
+  state.questions[0].imageUrl = link('do-thi', 'first')
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto(`/console/staff/mock-exams/${QUIZ_IDS.exam}/edit`)
+  await waitForEditor(page)
+  const saves = () => sheetSaves(state, QUIZ_IDS.exam).map(({ body }) => body as unknown as QuizSheetSave)
+  await expect.poll(() => saves().length).toBe(1)
+  expect(saves()[0].questions).toEqual([{ id: QUIZ_IDS.question }])
+
+  // Read again, the quiz has a link signed anew, while the sheet shows the one it was written with.
+  state.questions[0].imageUrl = link('do-thi', 'second')
+  await page.reload()
+  await waitForEditor(page)
+  await sheetQuestionLines(page).first().click()
+  await page.keyboard.type('mới')
+  await expect.poll(() => saves().length).toBe(2)
+  expect(saves()[1].questions[0].question?.questionText).toContain('mới')
+  expect(saves()[1].questions[0].question).not.toHaveProperty('imageUrl')
+
+  const sheet = state.sheets[QUIZ_IDS.exam]
+  sheet.content = JSON.parse(JSON.stringify(sheet.content).replace(link('do-thi', 'first'), link('hinh-khac', 'first')))
+  await page.reload()
+  await waitForEditor(page)
+  await sheetQuestionLines(page).first().click()
+  await page.keyboard.type('hơn')
+  await expect.poll(() => saves().length).toBe(3)
+  expect(saves()[2].questions[0].question?.imageUrl).toBe(link('hinh-khac', 'first'))
 })
