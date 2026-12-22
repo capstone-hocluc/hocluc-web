@@ -224,7 +224,15 @@ test('learning profile shows skill mastery summary card and suggested courses sh
     route.fulfill({ json: { success: true, status: 200, data: suggested } })
   )
 
-  // The skill details sit under the general assessment, so the student needs a graded general result first.
+  // The skill details sit under the placement result, so the student needs a graded placement sitting first.
+  await page.route('**/api/v1/learning/placement-plan/me', (route) => route.fulfill({ json: { success: true, status: 200, data: {
+    status: 'READY', currency: 'VND', separateTotal: 0, steps: [], bundles: [],
+    placementQuiz: { quizId: 'placement-general', title: 'Đề đánh giá QA', durationMinutes: 30, attemptsUsed: 1, maxAttempts: 2, locked: false, lockReason: null, inProgressAttemptId: null },
+    result: { resultId: 'result-general', quizId: 'placement-general', quizTitle: 'Đề đánh giá QA', takenAt: '2026-12-01T08:00:00Z', overallPercentage: 60,
+      level: 'INTERMEDIATE', autoSubmitted: false, subjects: [
+        { categoryId: 'cat-math', categoryName: 'Toán học', correctCount: 6, totalCount: 10, percentage: 60, level: 'INTERMEDIATE', needsWork: true, fewQuestions: false },
+      ] },
+  } } }))
   const general: CourseCompetency = {
     courseId: null, courseTitle: 'Đánh giá chung', studentId: QUIZ_IDS.user,
     examCount: 1, totalQuestions: 10, correctCount: 6, wrongCount: 4, score: 6, maxScore: 10, overallPercentage: 60,
