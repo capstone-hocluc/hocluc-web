@@ -22,6 +22,7 @@ import SubjectScopeEditor from './subject-scope-editor'
 import FactGrid from './fact-grid'
 import MentorProfilePanel from './mentor-profile-panel'
 import TeacherDocumentsPanel from './teacher-documents-panel'
+import TeacherPortraitPanel from './teacher-portrait-panel'
 import TeacherZoomPanel from './teacher-zoom-panel'
 import StudentLearningDiagnosticPanel from '../console/student-diagnostic/StudentLearningDiagnosticPanel'
 import UserDetailSkeleton from './UserDetailSkeleton'
@@ -53,7 +54,7 @@ interface UserDetailDialogProps {
 
 const LISTED_COURSES = 3
 
-type UserTab = 'overview' | 'learning' | 'diagnostic' | 'profile' | 'mentor' | 'zoom' | 'documents' | 'subjects' | 'system'
+type UserTab = 'overview' | 'learning' | 'diagnostic' | 'profile' | 'mentor' | 'zoom' | 'documents' | 'portrait' | 'subjects' | 'system'
 
 const GENDER_LABELS: Record<string, string> = { MALE: 'Nam', FEMALE: 'Nữ', OTHER: 'Khác' }
 const TRACK_LABELS: Record<string, string> = {
@@ -90,6 +91,9 @@ function UserDetail({
   const showZoomTab =
     user?.role === 'TEACHER' && (viewer?.role === 'ADMINISTRATOR' || viewer?.role === 'MANAGER' || viewer?.role === 'STAFF')
   const showDocumentsTab = showZoomTab
+  // Class thumbnails show the teacher's full-body cutout; administrators and managers set it, as the API allows.
+  const showPortraitTab = showZoomTab && !teacherView
+  const canEditPortrait = viewer?.role === 'ADMINISTRATOR' || viewer?.role === 'MANAGER'
   const showMentorTab =
     user?.role === 'MENTOR' && (viewer?.role === 'ADMINISTRATOR' || viewer?.role === 'MANAGER' || viewer?.role === 'STAFF')
   const showDiagnosticTab =
@@ -284,6 +288,7 @@ function UserDetail({
                   {showMentorTab && <ConsoleTabsTrigger value="mentor">Hồ sơ Mentor</ConsoleTabsTrigger>}
                   {showZoomTab && <ConsoleTabsTrigger value="zoom">Zoom</ConsoleTabsTrigger>}
                   {showDocumentsTab && <ConsoleTabsTrigger value="documents">Giấy tờ</ConsoleTabsTrigger>}
+                  {showPortraitTab && <ConsoleTabsTrigger value="portrait">Ảnh toàn thân</ConsoleTabsTrigger>}
                   {showSubjectTab && <ConsoleTabsTrigger value="subjects">Chuyên môn</ConsoleTabsTrigger>}
                   <ConsoleTabsTrigger value="system">Hệ thống</ConsoleTabsTrigger>
                 </ConsoleTabsList>
@@ -354,6 +359,12 @@ function UserDetail({
                   {showDocumentsTab && (
                     <ConsoleTabsContent value="documents">
                       <TeacherDocumentsPanel teacherId={user.id} />
+                    </ConsoleTabsContent>
+                  )}
+
+                  {showPortraitTab && (
+                    <ConsoleTabsContent value="portrait">
+                      <TeacherPortraitPanel teacherId={user.id} portraitUrl={user.portraitUrl} canEdit={canEditPortrait} />
                     </ConsoleTabsContent>
                   )}
 
