@@ -33,6 +33,9 @@ function pageOf({ entityType, entityId }: Pick<UserNotification, 'entityType' | 
         : null
     case 'LIVE_CLASS':
       return student ? studentRoutes.schedule() : role === 'TEACHER' ? '/console/teacher/schedule' : null
+    case 'AVAILABILITY_ROUND':
+      // A manager asks for the teacher's free time: the round's form on the schedule page.
+      return role === 'TEACHER' && entityId ? `/console/teacher/schedule?availabilityRound=${enc(entityId)}` : null
     case 'STUDENT_SOLVE':
       return student ? studentRoutes.tutor() : null
     case 'CHAT_CONVERSATION':
