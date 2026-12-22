@@ -322,6 +322,8 @@ test('each notification opens the page its role can reach', async ({ page }) => 
       sentToThisRole: to('STAFF', 'COURSE', 'id 1', 'STAFF'),
       sentToAnotherRole: to('STAFF', 'COURSE', 'id 1', 'TEACHER'),
       mentorChat: to('MENTOR', 'CHAT_CONVERSATION'), staffChat: to('STAFF', 'CHAT_CONVERSATION'),
+      teacherRound: to('TEACHER', 'AVAILABILITY_ROUND'), teacherRoundWithoutId: to('TEACHER', 'AVAILABILITY_ROUND', null),
+      managerRound: to('MANAGER', 'AVAILABILITY_ROUND'),
       signedOut: to(null, 'COURSE'),
     }
   })
@@ -337,6 +339,8 @@ test('each notification opens the page its role can reach', async ({ page }) => 
     sentToThisRole: '/console/staff/courses?courseId=id%201',
     sentToAnotherRole: null,
     mentorChat: '/console/mentor/chat?conversationId=id%201', staffChat: null,
+    teacherRound: '/console/teacher/schedule?availabilityRound=id%201', teacherRoundWithoutId: null,
+    managerRound: null,
     signedOut: null,
   })
 })

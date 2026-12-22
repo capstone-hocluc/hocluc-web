@@ -46,13 +46,15 @@ export default function TeacherSchedulePage() {
     triggerClassName="h-9 min-w-36 text-xs shadow-none" />
   const weekLabel = formatWeekRangeLabel(t.weekStart)
   const zoomMissing = teacherNeedsZoom(t.zoomAccount)
+  // A round named in the link (from its email or notification) opens on its form, even when this page is already open.
+  const linkedRound = new URLSearchParams(window.location.search).get('availabilityRound') ?? ''
   const startLabelOf = (liveClass: ConsoleLiveClass) =>
     !t.canOpenClass(liveClass) ? t.openFromText(liveClass) : liveClass.status === 'COMPLETED' ? 'Mở lại lớp' : 'Vào dạy'
 
   return (
     <div className="space-y-5">
       <TeacherPageHeader title="Lịch dạy" />
-      <ConsoleTabs defaultValue={new URLSearchParams(window.location.search).has('availabilityRound') ? 'availability' : 'teaching'}>
+      <ConsoleTabs key={linkedRound} defaultValue={linkedRound ? 'availability' : 'teaching'}>
         <ConsoleTabsList aria-label="Lịch giảng viên">
           <ConsoleTabsTrigger value="teaching">Lịch dạy</ConsoleTabsTrigger>
           <ConsoleTabsTrigger value="availability">Đăng ký lịch rảnh</ConsoleTabsTrigger>
