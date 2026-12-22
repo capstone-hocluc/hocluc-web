@@ -3,7 +3,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import JSZip from 'jszip'
 import { roleHome } from '../../src/lib/role-home'
 import type { UserRole } from '../../src/services/userService'
-import { installQuizFixture } from './quiz-permissions-fixture'
+import { QUIZ_IDS, installQuizFixture } from './quiz-permissions-fixture'
 
 // The AI assistant pages talk to /api/v1/ai-assistant only. The fixture below answers
 // those calls and writes one scripted run to the event stream, so the browser tests
@@ -2964,7 +2964,7 @@ test('a mock exam the assistant proposes starts from the paper it named once the
 
   const dialog = page.getByRole('dialog', { name: 'Soạn đề mô phỏng theo Đề VACT 2025?' })
   await expect(dialog).toContainText('4 câu hiện có sẽ bị thay', { timeout: 15_000 })
-  await dialog.getByRole('button', { name: 'Soạn đề' }).click()
+  await dialog.getByRole('button', { name: 'Thay đề' }).click()
 
   await expect.poll(() => messagePosts(state).length).toBe(2)
   expect(messagePosts(state).at(-1)?.body).toMatchObject({
@@ -2972,6 +2972,55 @@ test('a mock exam the assistant proposes starts from the paper it named once the
     content,
     config: { confirmed: true, bankSourceId: 'source-vact' },
   })
+})
+
+test('a mock exam the assistant proposes on an empty exam starts at once, with no dialog', async ({ page }) => {
+  const content = 'Soạn đề mô phỏng theo đề Đề VACT 2025'
+  const { state } = await installAiFixture(page, 'MANAGER', {
+    composeAgent: true,
+    agentEvents: [['tool', { tool: 'compose_mock_exam', arguments: { paper: 'Đề VACT 2025' } }]],
+    agentEnd: {
+      status: 'DONE',
+      reply: 'Mình bắt đầu soạn đề mô phỏng theo đề Đề VACT 2025.',
+      confirm: { action: 'mock', sourceId: 'source-vact', name: 'Đề VACT 2025', total: 0, content },
+    },
+  })
+  await openAssistant(page)
+
+  await page.getByRole('textbox', { name: 'Tin nhắn cho trợ lý AI' }).fill('soạn đề giống đề VACT 2025')
+  await page.getByRole('button', { name: 'Gửi tin nhắn' }).click()
+
+  await expect.poll(() => messagePosts(state).length, { timeout: 15_000 }).toBe(2)
+  expect(messagePosts(state).at(-1)?.body).toMatchObject({
+    mode: 'mock-exam',
+    content,
+    config: { confirmed: true, agreed: true, bankSourceId: 'source-vact' },
+  })
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+})
+
+test('the quiz editor\'s assistant composes the set it hands over at once, with no dialog', async ({ page }) => {
+  const request = 'Soạn 5 câu Toán, mức trung bình'
+  const { state } = await installAiFixture(page, 'MANAGER', {
+    composeAgent: true,
+    agentEvents: [['tool', { tool: 'compose_exam', arguments: { request } }]],
+    agentEnd: {
+      status: 'DONE',
+      reply: 'Mình bắt đầu soạn câu hỏi, soạn xong sẽ thêm vào cuối bài.',
+      confirm: { action: 'compose', total: 0, kept: 0, content: request },
+    },
+  })
+  await page.setViewportSize({ width: 1440, height: 900 })
+  // On a wide screen the assistant rests open beside a draft exam.
+  await page.goto(`/console/manager/mock-exams/${QUIZ_IDS.exam}/edit`)
+
+  const input = page.getByRole('textbox', { name: 'Tin nhắn cho trợ lý AI' })
+  await input.fill('soạn thêm 5 câu toán mức trung bình')
+  await page.getByRole('button', { name: 'Gửi tin nhắn' }).click()
+
+  await expect.poll(() => messagePosts(state).length, { timeout: 15_000 }).toBe(2)
+  expect(messagePosts(state)[1]?.body).toMatchObject({ mode: 'compose', content: request, config: { confirmed: true, agreed: true } })
+  await expect(page.getByRole('dialog')).toHaveCount(0)
 })
 
 test('a send that fails shows its error once and gives the typed message back', async ({ page }) => {
