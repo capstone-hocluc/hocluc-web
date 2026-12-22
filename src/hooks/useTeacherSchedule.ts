@@ -87,7 +87,7 @@ export function useTeacherSchedule() {
     () => ({
       from: localDateTimeToInstant(weekStart, 0, 0),
       to: localDateTimeToInstant(addLocalDays(weekStart, 7), 0, 0),
-      includeCancelled: false,
+      includeCancelled: true,
     }),
     [weekStart]
   )

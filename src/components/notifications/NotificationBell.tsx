@@ -13,6 +13,7 @@ import NotificationProvider from './NotificationProvider'
 import { NotificationTime } from './NotificationDetail'
 
 const ICONS: Record<string, typeof Bell> = {
+  AVAILABILITY_ROUND: CalendarDays,
   COURSE: BookOpen,
   LIVE_CLASS: CalendarDays,
   ORDER: ShoppingBag,
