@@ -1,4 +1,5 @@
-import { ArrowRight, BookOpen, Sparkles } from '../../console/icons'
+import { ArrowRight, BookOpen, ShoppingCart, Sparkles } from '../../console/icons'
+import Button from '../../ui/Button'
 import StatusBadge from '../../ui/StatusBadge'
 import { formatCoursePrice, formatDate, formatExamLabel } from '../../../lib/courseFormat'
 import type { Course } from '../../../services/courseService'
@@ -9,15 +10,18 @@ interface SuggestedCourseCardProps {
   course: Course
   compact: boolean
   onOpen: (course: Course) => void
+  /** Puts a course not bought yet in the cart; without it the card only opens the course. */
+  cart?: { adding: string | null; onAdd: (course: Course) => void }
 }
 
-export default function SuggestedCourseCard({ course, compact, onOpen }: SuggestedCourseCardProps) {
+export default function SuggestedCourseCard({ course, compact, onOpen, cart }: SuggestedCourseCardProps) {
   const goalChip = goalFitChip(course.goalFit)
   const levelChip = levelFitChip(course.levelFit)
   const reasons = (course.fitReasons ?? []).filter(Boolean)
 
   return (
-    <button type="button" className={styles.card} onClick={() => onOpen(course)}>
+    <article className={styles.card}>
+    <button type="button" className={styles.open} onClick={() => onOpen(course)}>
       <div className={styles.cover}>
         {course.imageUrl ? <img src={course.imageUrl} alt="" loading="lazy" /> : <BookOpen size={48} />}
         {course.recommended && <span className={styles.recommended}><Sparkles size={13} />Phù hợp nhất</span>}
@@ -61,5 +65,13 @@ export default function SuggestedCourseCard({ course, compact, onOpen }: Suggest
         </div>
       </div>
     </button>
+    {cart && !course.purchased && (
+      <div className={styles.cartBar}>
+        <Button size="sm" shape="pill" appearance="outline" className="w-full" disabled={cart.adding !== null} onClick={() => cart.onAdd(course)}>
+          <ShoppingCart size={15} />{cart.adding === course.id ? 'Đang thêm…' : 'Thêm vào giỏ'}
+        </Button>
+      </div>
+    )}
+    </article>
   )
 }

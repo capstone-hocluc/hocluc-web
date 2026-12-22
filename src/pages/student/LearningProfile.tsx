@@ -4,6 +4,7 @@ import MascotState from '../../components/common/MascotState'
 import StreakCard from '../../components/credits/StreakCard'
 import SavedLearningGoals from '../../components/student/learning-profile/SavedLearningGoals'
 import PlacementPlanPanel from '../../components/student/learning-profile/placement-plan/PlacementPlanPanel'
+import ProfileSuggestedCourses from '../../components/student/learning-profile/ProfileSuggestedCourses'
 import { SegmentedTabs } from '../../components/student/learning-profile/controls'
 import { CourseDistribution, LearningCourseList, type ProfileNavigate } from '../../components/student/learning-profile/LearningCoursePanel'
 import CourseLearningAnalytics from '../../components/student/learning-profile/CourseLearningAnalytics'
@@ -123,6 +124,7 @@ function LearningProfile({ onNavigate }: LearningProfileProps) {
                 <div className="mt-3"><SkillMasterySummaryCard onOpenRoadmap={() => onNavigate(studentRoutes.roadmap())} embedded /></div>
               </details>}
             <PlacementPlanPanel onNavigate={onNavigate} />
+            <ProfileSuggestedCourses onNavigate={onNavigate} />
           </Card>
           <SavedLearningGoals />
           <GoalRoutePanel onNavigate={onNavigate} />
