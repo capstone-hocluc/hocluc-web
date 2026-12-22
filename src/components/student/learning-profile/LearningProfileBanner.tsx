@@ -1,6 +1,7 @@
 import { Pencil } from '../../console/icons'
 import Button from '../../ui/Button'
 import Card from '../../ui/Card'
+import { formatTargetExam } from '../../../lib/courseFormat'
 import { getUserDisplayName } from '../../../lib/userDisplay'
 import type { ResourceStatus } from '../../../hooks/usePageResource'
 import type { UserProfile } from '../../../services/userService'
@@ -18,7 +19,7 @@ const levels: Record<string, string> = { BEGINNER: 'Cơ bản', INTERMEDIATE: 'T
 
 export default function LearningProfileBanner({ profile, result, resultStatus, onEdit }: Props) {
   const saved = profile?.studentProfile
-  const exam = saved?.targetExam === 'VNUHCM_DGNL' ? 'ĐGNL ĐHQG TP.HCM' : 'Chưa có dữ liệu'
+  const exam = formatTargetExam(saved?.targetExam, saved?.targetExamYear) || 'Chưa có dữ liệu'
   const resultPlaceholder = resultStatus === 'loading' ? 'Đang tải…' : resultStatus !== 'ready' ? 'Chưa tải được kết quả' : 'Chưa có dữ liệu'
   const name = getUserDisplayName(profile) || 'bạn'
   return <Card as="section" className={`${styles.banner} p-5 max-[640px]:p-4`}>
@@ -38,7 +39,7 @@ export default function LearningProfileBanner({ profile, result, resultStatus, o
       <section className="min-w-0 rounded-3xl bg-surface p-4" aria-labelledby="profile-goal-heading">
         <h3 id="profile-goal-heading" className="mb-2 text-base font-bold text-text-heading">Mục tiêu học tập của bạn</h3>
         <dl className={styles.metrics}>
-          <BannerMetric label="Kỳ thi" value={`${exam}${saved?.targetExamYear ? ` · ${saved.targetExamYear}` : ''}`} />
+          <BannerMetric label="Kỳ thi" value={exam} />
           <BannerMetric label="Điểm mục tiêu" value={saved?.targetScore == null ? 'Chưa có dữ liệu' : `${saved.targetScore} / 1200`} />
         </dl>
       </section>

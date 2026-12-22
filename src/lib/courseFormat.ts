@@ -19,6 +19,12 @@ export function formatExamLabel(value?: string) {
   return EXAM_LABELS[value] || prettifyEnum(value)
 }
 
+/** A student's target exam with its year, written the same wherever the profile shows it; '' when none is set. */
+export function formatTargetExam(exam?: string | null, year?: number | null) {
+  const label = formatExamLabel(exam ?? undefined)
+  return label && year ? `${label} · ${year}` : label
+}
+
 export const COURSE_ENTRY_LEVEL_LABELS = {
   BEGINNER: 'Cơ bản',
   INTERMEDIATE: 'Trung bình',
