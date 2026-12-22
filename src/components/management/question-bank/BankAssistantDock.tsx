@@ -29,7 +29,6 @@ export default function BankAssistantDock({ open, docked, busy, onClose, onUse }
   return (
     <EmbeddedAssistantDock chat={chat} open={open} docked={docked} busy={busy}
       greeting="Bạn muốn soạn câu hỏi nào?"
-      confirmDescription="Soạn xong, bạn chọn câu muốn đưa vào ô soạn."
       dockedClassName={BANK_DOCK_BOX}
       onClose={onClose}
       footer={questions.length > 0 && (

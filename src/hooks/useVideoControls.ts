@@ -70,6 +70,13 @@ export function useVideoControls(
     }
   }, [client, startAudio])
 
+  // Only the teacher shares a screen. The host locks sharing for the whole session, so Zoom refuses a
+  // student's share from any app, not only from this page.
+  useEffect(() => {
+    if (!teacher || !client || !stream || !client.isHost() || stream.isShareLocked()) return
+    void Promise.resolve(stream.lockShare(true)).catch(() => undefined)
+  }, [client, stream, teacher])
+
   const run = async (operation: () => Promise<unknown>, failure: (error: unknown) => string) => {
     setNotice('')
     try {

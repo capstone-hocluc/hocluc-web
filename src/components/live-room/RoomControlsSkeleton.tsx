@@ -6,7 +6,7 @@ export default function RoomControlsSkeleton({ teacher }: { teacher: boolean }) 
     <div className="flex shrink-0 flex-wrap items-center justify-center gap-x-4 gap-y-2 border-t border-card-border bg-card-background px-4 py-2 lg:grid lg:grid-cols-[1fr_auto_1fr]" aria-hidden="true">
       <div className="hidden lg:block" />
       <div className="flex items-center justify-center gap-1">
-        {Array.from({ length: teacher ? 7 : 6 }, (_, index) => (
+        {Array.from({ length: teacher ? 7 : 5 }, (_, index) => (
           <div key={index} className="flex min-w-16 flex-col items-center gap-1.5 px-1.5 py-1">
             <Skeleton className="size-11" />
             <Skeleton className="h-2.5 w-12" />

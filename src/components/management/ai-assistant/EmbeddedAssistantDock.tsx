@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react'
+import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react'
 import type { AssistantRuntime } from '@assistant-ui/react'
 import type { useAiAssistant } from '../../../hooks/useAiAssistant'
 import Button from '../../console/button'
@@ -25,8 +25,6 @@ interface Props {
   placeholder?: string
   /** What the screen does with the questions the assistant wrote, under the chat. */
   footer?: ReactNode
-  /** Said in the dialog that asks before a new set of questions is composed. */
-  confirmDescription: string
   /** The files of the exam and its answer key, where the screen has a sheet they come from. */
   actions?: Pick<ChatActions, 'onDownload' | 'onAnswerKey'>
   /** The docked panel's own box: its width and edges. */
@@ -38,11 +36,13 @@ interface Props {
 
 /**
  * The AI assistant's chat inside another screen (the quiz editor, the question bank's editor): the same chat box, its
- * list of conversations, and the dialog that asks before a set of questions is composed. What happens to the questions
- * the assistant writes is the screen's own (`footer`).
+ * list of conversations. A set of questions the assistant hands over is composed as soon as its turn is over, with no
+ * dialog: anything the assistant needs to know it asks in the chat. Only a set that would replace the questions the
+ * conversation already holds waits for the teacher to agree. What happens to the questions it writes is the screen's
+ * own (`footer`).
  */
 export default function EmbeddedAssistantDock({
-  chat, open, docked, busy, greeting, starters, placeholder, footer, confirmDescription, actions, dockedClassName, onClose, onSelectConversation,
+  chat, open, docked, busy, greeting, starters, placeholder, footer, actions, dockedClassName, onClose, onSelectConversation,
 }: Props) {
   const runtimeRef = useRef<AssistantRuntime | null>(null)
   const [historyOpen, setHistoryOpen] = useState(false)
@@ -82,7 +82,19 @@ export default function EmbeddedAssistantDock({
   }
 
   const request = chat.confirmRequest
-  const canConfirm = request?.action === 'compose' || request?.action === 'mock'
+  const handedOver = request?.action === 'compose' || request?.action === 'mock' ? request : null
+  const startNow = handedOver && handedOver.total === 0 && !chat.running && !busy ? handedOver : null
+  function compose(proposal: NonNullable<typeof handedOver>) {
+    chat.dismissConfirm()
+    void chat.send(proposal.content, {
+      mode: proposal.action === 'mock' ? 'mock-exam' : 'compose',
+      compose: { confirmed: true, agreed: true, ...(proposal.action === 'mock' ? { bankSourceId: proposal.sourceId } : {}) },
+    })
+  }
+  const composeNow = useEffectEvent(compose)
+  useEffect(() => {
+    if (startNow) composeNow(startNow)
+  }, [startNow])
   const panel = (
     <ChatPanel messages={chat.messages} mode="compose" pending={chat.running} loading={loading}
       greeting={greeting} starters={starters} placeholder={placeholder} notice={chat.notice} onDismissNotice={() => chat.setNotice(null)}
@@ -113,6 +125,13 @@ export default function EmbeddedAssistantDock({
         onChooseSubject: (id, subject) => void chat.chooseSubject(id, subject).then(giveBack),
         onAnswerReadingPermission: busy ? undefined : (id, allow) => void chat.answerReadingPermission(id, allow),
       }}>
+        {open && handedOver && handedOver.total > 0 && (
+          <ConfirmDialog
+            title={handedOver.action === 'mock' ? `Soạn đề mô phỏng theo ${handedOver.name}?` : 'Soạn đề mới thay đề hiện tại?'}
+            description={`${handedOver.total} câu hiện có sẽ bị thay.`}
+            cancelLabel="Giữ đề" confirmLabel="Thay đề" variant="danger" onCancel={chat.dismissConfirm}
+            onConfirm={() => compose(handedOver)} />
+        )}
         {docked ? (open && panel) : (
           <SheetOverlay isOpen={open} onOpenChange={(shown) => { if (!shown) onClose() }}>
             <SheetContent side="right" showCloseButton={false} className="gap-0 p-0 sm:max-w-md">
@@ -120,18 +139,6 @@ export default function EmbeddedAssistantDock({
               {panel}
             </SheetContent>
           </SheetOverlay>
-        )}
-        {open && canConfirm && (
-          <ConfirmDialog title={request.action === 'mock' ? `Soạn câu hỏi theo ${request.name}?` : 'Soạn loạt câu hỏi mới?'}
-            description={confirmDescription}
-            cancelLabel="Hủy" confirmLabel="Soạn câu hỏi" onCancel={chat.dismissConfirm}
-            onConfirm={() => {
-              chat.dismissConfirm()
-              void chat.send(request.content, {
-                mode: request.action === 'mock' ? 'mock-exam' : 'compose',
-                compose: { confirmed: true, agreed: true, ...(request.action === 'mock' ? { bankSourceId: request.sourceId } : {}) },
-              })
-            }} />
         )}
       </ChatActionsProvider>
     </AssistantChatProvider>

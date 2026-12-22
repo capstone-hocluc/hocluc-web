@@ -22,6 +22,7 @@ import { FilterToolbar } from '../../components/console/filter-toolbar'
 import SelectField from '../../components/console/select-field'
 import CountLimitedScroll from '../../components/teacher/CountLimitedScroll'
 import { useTeacherSchedule } from '../../hooks/useTeacherSchedule'
+import { useZoomRoomPreload } from '../../hooks/useZoomRoomPreload'
 import { END_CLASS_TEXT, formatWeekRangeLabel } from '../../lib/liveScheduleFormat'
 import { teacherNeedsZoom, type ConsoleLiveClass } from '../../services/liveClassService'
 
@@ -37,6 +38,7 @@ const STATUS_OPTIONS = [
 
 export default function TeacherSchedulePage() {
   const t = useTeacherSchedule()
+  useZoomRoomPreload(t.nextClass, t.nowMs)
   const [view, setView] = useState<'week' | 'list'>('list')
   const [statusFilter, setStatusFilter] = useState('all')
   const filteredClasses = t.weekClasses.filter(item => statusFilter === 'all' ||

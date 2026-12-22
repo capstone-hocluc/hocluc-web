@@ -52,7 +52,6 @@ export default function QuizAssistantDock({
       <EmbeddedAssistantDock chat={chat} open={open} docked={docked} busy={busy || writing.landing}
         greeting="Thầy cô muốn soạn câu hỏi nào cho bài này?" starters={STARTERS}
         placeholder="Ví dụ: Thêm 5 câu mức trung bình, kèm lời giải…"
-        confirmDescription="Các câu soạn xong được viết thêm vào cuối bài."
         actions={{ onDownload: writing.download, onAnswerKey: writing.writeKey }}
         dockedClassName="flex w-[var(--console-docked-sheet-width,min(460px,36vw))] shrink-0 border-l border-card-border"
         onClose={onClose}

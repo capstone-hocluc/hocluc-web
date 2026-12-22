@@ -504,9 +504,10 @@ export default function AiAssistantScreen({
   // Looked up once the draft is in, so opening an exam asks once (not for the empty draft, then again for its questions).
   const bank = useDraftBank(ai.draftLoading ? null : (ai.activeId ?? null), bankKey, bankAllowed)
   const [pendingReplace, setPendingReplace] = useState<{ total: number; kept: number } | null>(null)
-  // A new exam the assistant starts on an empty sheet replaces nothing: it goes once the assistant's turn is over. The
-  // exam is counted again then; one that holds questions after all is replaced only when the teacher agrees.
-  const composeAsk = ai.confirmRequest?.action === 'compose' ? ai.confirmRequest : null
+  // A new exam (or a mock of a loaded paper) the assistant starts on an empty sheet replaces nothing: it goes once the
+  // assistant's turn is over, with no dialog; anything the assistant needs to know it asks in the chat. The exam is
+  // counted again then; one that holds questions after all is replaced only when the teacher agrees.
+  const composeAsk = ai.confirmRequest?.action === 'compose' || ai.confirmRequest?.action === 'mock' ? ai.confirmRequest : null
   const replaceTotal = composeAsk
     ? Math.max(
         composeAsk.total,
@@ -515,11 +516,19 @@ export default function AiAssistantScreen({
       )
     : 0
   const startNow = composeAsk && replaceTotal === 0 && composeAsk.content ? composeAsk : null
-  const startExam = useEffectEvent((request: Extract<AiConfirmRequest, { action: 'compose' }>) => {
+  function beginExam(request: Extract<AiConfirmRequest, { action: 'compose' | 'mock' }>) {
     ai.dismissConfirm()
     keepSheetWork(request.after)
-    void sendMessage(request.content, 'proposal')
-  })
+    if (request.action === 'mock') {
+      void ai.send(request.content, {
+        mode: 'mock-exam',
+        compose: { confirmed: true, agreed: true, bankSourceId: request.sourceId },
+      })
+    } else {
+      void sendMessage(request.content, 'proposal')
+    }
+  }
+  const startExam = useEffectEvent(beginExam)
   useEffect(() => {
     if (startNow && !ai.running) startExam(startNow)
   }, [startNow, ai.running])
@@ -1380,28 +1389,16 @@ export default function AiAssistantScreen({
           />
         )}
 
-        {ai.confirmRequest?.action === 'mock' && (
+        {ai.confirmRequest?.action === 'mock' && replaceTotal > 0 && (
           <ConfirmDialog
             title={`Soạn đề mô phỏng theo ${ai.confirmRequest.name}?`}
-            description={
-              ai.confirmRequest.total > 0
-                ? `${ai.confirmRequest.total} câu hiện có sẽ bị thay, kể cả ${ai.paper.questions.filter((question) => question.kept).length} câu đã giữ.`
-                : 'Đề mới theo cấu trúc và mức độ của đề này.'
-            }
-            cancelLabel="Chưa soạn"
-            confirmLabel="Soạn đề"
-            variant={ai.confirmRequest.total > 0 ? 'danger' : undefined}
+            description={`${replaceTotal} câu hiện có sẽ bị thay, kể cả ${ai.paper.questions.filter((question) => question.kept).length} câu đã giữ.`}
+            cancelLabel="Giữ đề"
+            confirmLabel="Thay đề"
+            variant="danger"
             onCancel={ai.dismissConfirm}
             onConfirm={() => {
-              const request = ai.confirmRequest
-              ai.dismissConfirm()
-              if (request?.action === 'mock') {
-                keepSheetWork(request.after)
-                void ai.send(request.content, {
-                  mode: 'mock-exam',
-                  compose: { confirmed: true, agreed: true, bankSourceId: request.sourceId },
-                })
-              }
+              if (composeAsk) beginExam(composeAsk)
             }}
           />
         )}
@@ -1415,12 +1412,7 @@ export default function AiAssistantScreen({
             variant="danger"
             onCancel={ai.dismissConfirm}
             onConfirm={() => {
-              const request = ai.confirmRequest?.action === 'compose' ? ai.confirmRequest : null
-              ai.dismissConfirm()
-              if (request?.content) {
-                keepSheetWork(request.after)
-                void sendMessage(request.content, 'proposal')
-              }
+              if (composeAsk?.content) beginExam(composeAsk)
             }}
           />
         )}
