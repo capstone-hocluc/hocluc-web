@@ -50,6 +50,7 @@ export function useTeacherSchedule() {
   const [contentTarget, setContentTarget] = useState<ConsoleLiveClass | null>(null)
   const [moveTarget, setMoveTarget] = useState<ConsoleLiveClass | null>(null)
   const [cancelTarget, setCancelTarget] = useState<ConsoleLiveClass | null>(null)
+  const [endTarget, setEndTarget] = useState<ConsoleLiveClass | null>(null)
   const [busy, setBusy] = useState(false)
   const [zoomBusy, setZoomBusy] = useState(false)
   const [initialZoomFeedback] = useState(() => {
@@ -147,9 +148,10 @@ export function useTeacherSchedule() {
     liveClass.published !== false &&
     liveClass.status === 'SCHEDULED' &&
     nowMs < Date.parse(liveClass.startTime)
+  /** A class ended early can be opened again until its scheduled end. */
   const canOpenClass = (liveClass: ConsoleLiveClass) =>
     liveClass.published !== false &&
-    (liveClass.status === 'LIVE' || liveClass.status === 'SCHEDULED') &&
+    ['LIVE', 'SCHEDULED', 'COMPLETED'].includes(liveClass.status) &&
     nowMs >= Date.parse(liveClass.startTime) - openMs &&
     nowMs <= Date.parse(liveClass.endTime)
   const openFromText = (liveClass: ConsoleLiveClass) =>
@@ -265,17 +267,19 @@ export function useTeacherSchedule() {
     }
   }
 
-  const handleEnd = async (liveClass: ConsoleLiveClass) => {
+  const runEnd = async () => {
+    if (!endTarget) return
     setBusy(true)
     setErrorMessage('')
     try {
-      await endLiveClass(liveClass.id)
+      await endLiveClass(endTarget.id)
       setSelectedClass(null)
       setNotice('Đã kết thúc buổi học.')
       reloadAll()
     } catch (error) {
       setErrorMessage(getErrorMessage(error))
     } finally {
+      setEndTarget(null)
       setBusy(false)
     }
   }
@@ -365,7 +369,9 @@ export function useTeacherSchedule() {
       setSelectedClass(null)
     },
     handleStart,
-    handleEnd,
+    endTarget,
+    setEndTarget,
+    runEnd,
     rules,
     moveTarget,
     openMove,

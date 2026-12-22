@@ -229,3 +229,8 @@ export function canCancelLiveBooking(
   const until = liveClass.cancelBookingUntil ? Date.parse(liveClass.cancelBookingUntil) : Number.NaN
   return Number.isFinite(until) && nowMs <= until
 }
+
+/** What a teacher reads before ending a class. */
+export const END_CLASS_TEXT = 'Phòng học đóng với mọi học viên. Bạn có thể mở lại lớp đến hết giờ học.'
+/** The same inside the room, where leaving without ending is the other choice. */
+export const END_CLASS_IN_ROOM_TEXT = `Nếu chỉ ra ngoài một lúc, hãy chọn Rời lớp. ${END_CLASS_TEXT}`

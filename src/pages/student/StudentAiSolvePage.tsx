@@ -16,14 +16,13 @@ import { ApiError } from '../../lib/api'
 import { getErrorMessage } from '../../lib/errors'
 import { formatDateTime } from '../../lib/courseFormat'
 import { CREDIT_UNIT, refreshCredits, useCredits } from '../../lib/credits'
+import { useSolveOptions } from '../../hooks/useSolveOptions'
 import { creditService, type SolveRequest } from '../../services/creditService'
 import { cn } from '../../lib/cn'
 
-/** What one photo costs; the backend charges it and refuses when the balance is short. */
-const SOLVE_PRICE = 2
-const MAX_BYTES = 5 * 1024 * 1024
 const ACCEPTED = ['image/png', 'image/jpeg', 'image/webp']
 const POLL_MS = 2500
+const megabytes = (bytes: number) => (bytes / (1024 * 1024)).toLocaleString('vi-VN', { maximumFractionDigits: 1 })
 
 interface StudentAiSolvePageProps {
   onOpenWallet: () => void
@@ -76,6 +75,8 @@ function StudentAiSolvePage({ onOpenWallet, onBack }: StudentAiSolvePageProps) {
 
 function AskCard({ onQueued, onOpenWallet }: { onQueued: (request: SolveRequest) => void; onOpenWallet: () => void }) {
   const { balance } = useCredits()
+  const { options, loading: loadingOptions } = useSolveOptions()
+  const sizeLimit = options ? `tối đa ${megabytes(options.maxImageBytes)} MB` : null
   const input = useRef<HTMLInputElement>(null)
   const [file, setFile] = useState<File | null>(null)
   const [preview, setPreview] = useState<string | null>(null)
@@ -96,15 +97,15 @@ function AskCard({ onQueued, onOpenWallet }: { onQueued: (request: SolveRequest)
   const pick = (picked: File | undefined) => {
     setError(null)
     if (!picked) return
-    if (!ACCEPTED.includes(picked.type) || picked.size > MAX_BYTES) {
-      setError('Chọn một ảnh PNG, JPG hoặc WEBP, tối đa 5 MB.')
+    if (!ACCEPTED.includes(picked.type) || (options && picked.size > options.maxImageBytes)) {
+      setError(`Chọn một ảnh PNG, JPG hoặc WEBP${sizeLimit ? `, ${sizeLimit}` : ''}.`)
       return
     }
     setFile(picked)
     showPreview(picked)
   }
 
-  const short = balance !== null && balance.available < SOLVE_PRICE
+  const short = balance !== null && options !== null && balance.available < options.price
 
   const send = async () => {
     if (!file) return
@@ -149,7 +150,7 @@ function AskCard({ onQueued, onOpenWallet }: { onQueued: (request: SolveRequest)
           <>
             <ImagePlus size={32} />
             <span className="text-sm font-semibold text-text-body">Chụp hoặc chọn ảnh một bài tập</span>
-            <span className="text-xs">PNG, JPG, WEBP · tối đa 5 MB</span>
+            <span className="text-xs">PNG, JPG, WEBP{sizeLimit && ` · ${sizeLimit}`}</span>
           </>
         )}
       </button>
@@ -164,9 +165,9 @@ function AskCard({ onQueued, onOpenWallet }: { onQueued: (request: SolveRequest)
         />
       </Field>
 
-      {short && (
+      {short && options && (
         <Notice tone="warning" className="flex flex-wrap items-center gap-3">
-          <span>Bạn cần {SOLVE_PRICE} {CREDIT_UNIT} để gửi một ảnh.</span>
+          <span>Bạn cần {options.price} {CREDIT_UNIT} để gửi một ảnh.</span>
           <Button appearance="ghost" size="sm" onClick={onOpenWallet}>
             Mua {CREDIT_UNIT}
           </Button>
@@ -175,10 +176,12 @@ function AskCard({ onQueued, onOpenWallet }: { onQueued: (request: SolveRequest)
       {error && <Notice tone="danger">{error}</Notice>}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <span className="inline-flex items-center gap-1.5 text-sm text-text-body">
-          Mỗi ảnh <CreditAmount value={SOLVE_PRICE} />
-          <span className="text-text-muted">· hoàn lại nếu không giải được</span>
-        </span>
+        {loadingOptions ? <Skeleton className="h-5 w-56 rounded-md" /> : options && options.price > 0 ? (
+          <span className="inline-flex items-center gap-1.5 text-sm text-text-body">
+            Mỗi ảnh <CreditAmount value={options.price} />
+            <span className="text-text-muted">· hoàn lại nếu không giải được</span>
+          </span>
+        ) : <span />}
         <Button disabled={!file || sending || short} onClick={() => void send()}>
           {sending ? 'Đang gửi...' : 'Gửi ảnh'}
         </Button>

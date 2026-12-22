@@ -25,7 +25,7 @@ import { useVideoParticipants } from '../../hooks/useVideoParticipants'
 import { useVideoRecording } from '../../hooks/useVideoRecording'
 import { useVideoSdkRoom } from '../../hooks/useVideoSdkRoom'
 import { ApiError } from '../../lib/api'
-import { dateKeyOfInstant, formatDdMmYyyy, formatTimeRangeFromInstants } from '../../lib/liveScheduleFormat'
+import { END_CLASS_IN_ROOM_TEXT, dateKeyOfInstant, formatDdMmYyyy, formatTimeRangeFromInstants } from '../../lib/liveScheduleFormat'
 import { endLiveClass, type LiveRoom } from '../../services/liveClassService'
 
 interface VideoSdkRoomProps {
@@ -180,7 +180,7 @@ export default function VideoSdkRoom({ room, liveClassId, teacher, onLeave, onRe
       {confirmEnd && (
         <ConfirmDialog
           title="Kết thúc buổi học?"
-          description="Phòng học đóng với mọi người và học viên không thể vào lại buổi học này."
+          description={END_CLASS_IN_ROOM_TEXT}
           cancelLabel="Quay lại"
           confirmLabel="Kết thúc buổi"
           busyLabel="Đang kết thúc…"

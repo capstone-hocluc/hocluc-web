@@ -18,6 +18,7 @@ async function install(page: Page, role = 'STUDENT') {
     balanceFailures: 0,
     streakFailures: 0,
     solvePolls: 0,
+    solvePrice: 2,
     freezeBought: 0,
     freezes: 1,
     ordersFailures: 0,
@@ -94,6 +95,7 @@ async function install(page: Page, role = 'STUDENT') {
     }
     if (path === `/api/v1/orders/${ORDER}/payment`) return answer(payment)
     if (path === `/api/v1/orders/${ORDER}`) return answer(order)
+    if (path === '/api/v1/student/ai/options') return answer({ price: state.solvePrice, maxImageBytes: 3 * 1024 * 1024 })
     if (path === '/api/v1/student/ai/solve' && method === 'POST')
       return answer({ id: REQUEST, status: 'QUEUED', note: null, creditCost: 2, creditStatus: 'HELD', solution: null, error: null,
         imageUrl: null, createdAt: stamp, finishedAt: null })
@@ -267,6 +269,21 @@ test('reopening an order that is already paid does not play the arrival again', 
   await expect(page).toHaveURL(/\/student\/wallet$/)
   await expect(page.getByRole('button', { name: '42 Star' })).toBeVisible()
   await expect(page.getByText('+120 Star')).toHaveCount(0)
+  expect(state.pageErrors).toEqual([])
+})
+
+test('the AI tutor asks for the price the admin set', async ({ page }) => {
+  const state = await install(page)
+  state.balance = { ...state.balance, available: 1 }
+  state.solvePrice = 1
+  await page.goto('/student/tutor')
+  await expect(page.getByText('PNG, JPG, WEBP · tối đa 3 MB')).toBeVisible()
+  await page.locator('input[type=file]').setInputFiles({ name: 'bai.png', mimeType: 'image/png', buffer: PNG })
+  await expect(page.getByRole('button', { name: 'Gửi ảnh' })).toBeEnabled()
+
+  state.solvePrice = 3
+  await page.reload()
+  await expect(page.getByText('Bạn cần 3 Star để gửi một ảnh.')).toBeVisible()
   expect(state.pageErrors).toEqual([])
 })
 
