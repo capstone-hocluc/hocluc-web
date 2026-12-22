@@ -314,6 +314,7 @@ test('suggests five days for five sessions of the same subject and previews the 
   await panel(page).getByRole('button', { name: 'Đề xuất lịch', exact: true }).click()
   await expect.poll(() => mock.previewBodies.length).toBe(1)
   expect(proposed[0].subjectIds).toEqual(Array(5).fill(SUBJECT_A))
+  expect(proposed[0].sessions).toEqual(Array(5).fill({ subjectId: SUBJECT_A, startTime: '19:30', endTime: '21:30' }))
   const rows = mock.previewBodies[0].sessions as LiveProgramSessionInput[]
   expect(rows).toHaveLength(5)
   expect(new Set(rows.map((row) => row.dayOfWeek)).size).toBe(5)

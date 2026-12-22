@@ -254,10 +254,12 @@ export default function WeeklyLivePanel({ onCreated, onOpenAvailability }: Props
     invalidatePreview()
     try {
       // Suggest a weekly pattern, then revalidate that exact pattern across the full range before creation.
+      // Each row keeps its own time; only the day and the teacher are proposed.
       const answer = await proposeLiveProgram({
         seriesName: seriesName.trim(), startDate, endDate,
         subjectIds: rows.map((row) => row.subjectId),
         slots: proposalDays.map((dayOfWeek) => ({ dayOfWeek, startTime: rows[0].startTime, endTime: rows[0].endTime })),
+        sessions: rows.map((row) => ({ subjectId: row.subjectId, startTime: row.startTime, endTime: row.endTime })),
       })
       const weeks = [...new Set(answer.sessions.map((session) => session.weekStart))].sort()
       const week = weeks.find((key) => answer.sessions.filter((session) => session.weekStart === key).length === rows.length)
@@ -265,7 +267,8 @@ export default function WeeklyLivePanel({ onCreated, onOpenAvailability }: Props
       const candidates = answer.sessions.filter((session) => session.weekStart === week)
       const used = new Set<number>()
       const next = rows.map((row) => {
-        const index = candidates.findIndex((session, i) => !used.has(i) && session.subjectId === row.subjectId)
+        const index = candidates.findIndex((session, i) => !used.has(i) && session.subjectId === row.subjectId
+          && session.start.slice(0, 5) === row.startTime && session.end.slice(0, 5) === row.endTime)
         if (index < 0) return { ...row, teacherId: '' }
         used.add(index)
         const session = candidates[index]
@@ -480,7 +483,7 @@ export default function WeeklyLivePanel({ onCreated, onOpenAvailability }: Props
           </Button>
         ))}
       </div>
-      <p className="m-0 text-xs text-text-tertiary">Khi bấm “Đề xuất lịch”, hệ thống chỉ chọn trong các ngày được bật và dùng giờ của buổi đầu tiên. Bạn có thể chỉnh kết quả trước khi tạo.</p>
+      <p className="m-0 text-xs text-text-tertiary">Khi bấm “Đề xuất lịch”, hệ thống chỉ chọn trong các ngày được bật, giữ nguyên giờ bạn đặt cho từng buổi và mỗi ngày một buổi. Bạn có thể chỉnh kết quả trước khi tạo.</p>
 
 
       {sessions.length > 0 && <LiveProgramCalendar sessions={sessions} />}

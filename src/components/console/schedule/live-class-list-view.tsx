@@ -83,13 +83,31 @@ export default function LiveClassListView({
         id: 'course',
         header: 'Khóa học',
         meta: { className: 'min-w-56 text-text-secondary' },
-        cell: ({ row }) => row.original.courseTitle ?? '—',
+        cell: ({ row }) => {
+          const item = row.original
+          // A weekly live-program session belongs to no course: its subject and series say what it is.
+          const main = item.courseTitle ?? item.subjectName ?? item.seriesName
+          if (!main) return '—'
+          const detail = item.courseTitle
+            ? item.subjectName
+            : item.subjectName && item.seriesName ? `Chuỗi ${item.seriesName}` : 'Live hàng tuần, không thuộc khóa'
+          return (
+            <div>
+              <p>{main}</p>
+              {detail && <p className="text-xs text-text-tertiary">{detail}</p>}
+            </div>
+          )
+        },
       },
       {
         id: 'admitted',
         header: 'Đã vào lớp',
         meta: { className: 'whitespace-nowrap tabular-nums' },
-        cell: ({ row }) => row.original.admittedCount ?? 0,
+        cell: ({ row }) => {
+          const seats = row.original.bookedCount ?? row.original.admittedCount ?? 0
+          const left = row.original.seatsLeft
+          return left != null ? `${seats}/${seats + left}` : seats
+        },
       },
       {
         id: 'status',

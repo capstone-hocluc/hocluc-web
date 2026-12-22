@@ -106,6 +106,8 @@ export async function proposeLiveProgram(body: {
   endDate: string
   subjectIds: string[]
   slots: { dayOfWeek: DayOfWeek; startTime: string; endTime: string }[]
+  /** Each weekly session with the time chosen for it; the backend then proposes only the day and teacher. */
+  sessions?: { subjectId: string; startTime: string; endTime: string }[]
 }): Promise<LiveProgramPreview> {
   const response = await request<LiveProgramPreview>('/api/v1/live-programs/propose', {
     method: 'POST', auth: true, body,
