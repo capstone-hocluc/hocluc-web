@@ -10,7 +10,6 @@ import {
   ChevronDown,
   ChevronRight,
   EyeOff,
-  ListTree,
   Pencil,
   PlayCircle,
   Plus,
@@ -46,6 +45,8 @@ import LessonVideoUploadAction from './lesson-video-upload-action'
 import LessonUploadProgress from './lesson-upload-progress'
 import { useLessonVideoUploads } from './use-lesson-video-uploads'
 import LessonSkillsDialog from './lesson-skills-dialog'
+import LessonVideoLabelFlow from './lesson-video-label-flow'
+import LessonVideoRows from './lesson-video-rows'
 import DraftSkillChips from './draft-skill-chips'
 import { useInlineSkillSuggestions } from './use-inline-skill-suggestions'
 import { getLessonLabels } from '../../../services/lessonLabelService'
@@ -82,6 +83,9 @@ interface Removal {
   run: () => Promise<unknown>
   reload: () => void | Promise<void>
 }
+
+const lessonVideos = (lesson: LessonAdmin) =>
+  [...(lesson.labels?.videos ?? [])].sort((a, b) => a.sequence - b.sequence)
 
 const lessonMeta = (lesson: LessonAdmin) => {
   const type =
@@ -131,10 +135,19 @@ export default function CourseContentPanel({
     chapterId: string
     lesson: LessonAdmin | null
   } | null>(null)
+  const [videoLabelEditor, setVideoLabelEditor] = useState<{ lessonId: string; chapterId: string; videoId: string } | null>(null)
   const [labelEditor, setLabelEditor] = useState<{ lessonId: string; chapterId: string } | null>(
     null
   )
   const [openChapters, setOpenChapters] = useState<ReadonlySet<string>>(() => new Set())
+  // Videos show as soon as a lesson has one, so what is kept is the lessons folded by hand.
+  const [closedLessons, setClosedLessons] = useState<ReadonlySet<string>>(() => new Set())
+  const toggleLessonVideos = (lessonId: string) =>
+    setClosedLessons((old) => {
+      const next = new Set(old)
+      if (!next.delete(lessonId)) next.add(lessonId)
+      return next
+    })
   const [lessons, setLessons] = useState<Record<string, LessonAdmin[]>>({})
   const [lessonsBusy, setLessonsBusy] = useState(false)
   const [quickPublishOpen, setQuickPublishOpen] = useState(false)
@@ -643,20 +656,63 @@ export default function CourseContentPanel({
                                       )}
                                     />
                                   )}
+                                  {/* A lesson of any type may carry videos: they open under it like lessons under a chapter. */}
+                                  {lessonVideos(lesson).length > 0 ? (
+                                    <Button
+                                      size="icon"
+                                      appearance="ghost"
+                                      aria-label={
+                                        closedLessons.has(lesson.id)
+                                          ? `Mở video của ${lesson.title}`
+                                          : `Thu gọn video của ${lesson.title}`
+                                      }
+                                      aria-expanded={!closedLessons.has(lesson.id)}
+                                      aria-controls={`lesson-videos-${lesson.id}`}
+                                      onClick={() => toggleLessonVideos(lesson.id)}
+                                    >
+                                      {closedLessons.has(lesson.id) ? (
+                                        <ChevronRight size={16} />
+                                      ) : (
+                                        <ChevronDown size={16} />
+                                      )}
+                                    </Button>
+                                  ) : (
+                                    // Keeps the titles in line with those of the lessons that open.
+                                    (lessons[chapter.id] ?? []).some((item) => lessonVideos(item).length > 0) && (
+                                      <span className="w-9 shrink-0" aria-hidden="true" />
+                                    )
+                                  )}
                                   <div className="min-w-0 flex-1">
                                     <p className="truncate text-sm font-medium text-text-primary">
                                       {lesson.title}
                                     </p>
-                                    {!readOnly && lesson.labels?.skills
-                                      .filter((skill) => skill.primary)
-                                      .map((skill) => (
-                                        <Status key={skill.code} tone="neutral">
-                                          {skill.code}
-                                        </Status>
-                                      ))}
                                     <p className="text-xs text-text-tertiary">
                                       {lessonMeta(lesson)}
                                     </p>
+                                    {!readOnly && (canLabel || Boolean(lesson.labels?.skills.length)) && (
+                                      <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                                        {(lesson.labels?.skills ?? [])
+                                          .filter((skill) => skill.primary)
+                                          .map((skill) => (
+                                            <Status key={skill.code} tone="neutral" title={skill.nameVi ?? undefined}>
+                                              {skill.code}
+                                            </Status>
+                                          ))}
+                                        {canLabel && (
+                                          <Button
+                                            size="sm"
+                                            appearance="ghost"
+                                            aria-label={`Gắn nhãn kỹ năng cho ${lesson.title}`}
+                                            disabled={busy}
+                                            onClick={() =>
+                                              setLabelEditor({ lessonId: lesson.id, chapterId: chapter.id })
+                                            }
+                                          >
+                                            {lesson.labels?.skills.length ? 'Sửa kỹ năng' : '+ Gắn kỹ năng'}
+                                          </Button>
+                                        )}
+                                      </div>
+                                    )}
                                     {suggestions.byLesson.has(lesson.id) && (
                                       <div className="mt-1.5">
                                         <DraftSkillChips
@@ -688,20 +744,6 @@ export default function CourseContentPanel({
                                     )}
                                     {!readOnly && (
                                       <>
-                                        {canLabel && (
-                                          <IconAction
-                                            hover="info"
-                                            label={`Gắn nhãn kỹ năng cho ${lesson.title}`}
-                                            icon={ListTree}
-                                            disabled={busy}
-                                            onClick={() =>
-                                              setLabelEditor({
-                                                lessonId: lesson.id,
-                                                chapterId: chapter.id,
-                                              })
-                                            }
-                                          />
-                                        )}
                                         {lesson.contentType === 'VIDEO' && (
                                           <LessonVideoUploadAction
                                             lesson={lesson}
@@ -782,6 +824,21 @@ export default function CourseContentPanel({
                                       </>
                                     )}
                                   </div>
+                                  {lesson.labels && lessonVideos(lesson).length > 0 && !closedLessons.has(lesson.id) && (
+                                    <LessonVideoRows
+                                      id={`lesson-videos-${lesson.id}`}
+                                      lessonTitle={lesson.title}
+                                      labels={lesson.labels}
+                                      videos={lessonVideos(lesson)}
+                                      disabled={busy}
+                                      onLabel={
+                                        !readOnly && canLabel
+                                          ? (videoId) =>
+                                              setVideoLabelEditor({ lessonId: lesson.id, chapterId: chapter.id, videoId })
+                                          : undefined
+                                      }
+                                    />
+                                  )}
                                 </li>
                               ))}
                             </ul>
@@ -835,6 +892,17 @@ export default function CourseContentPanel({
           }}
         />
       )}
+      {!readOnly && videoLabelEditor && (
+        <LessonVideoLabelFlow
+          lessonId={videoLabelEditor.lessonId}
+          videoId={videoLabelEditor.videoId}
+          categoryId={categoryId}
+          onClose={() => {
+            void loadLessons(videoLabelEditor.chapterId)
+            setVideoLabelEditor(null)
+          }}
+        />
+      )}
       {!readOnly && labelEditor && (
         <LessonSkillsDialog
           lessonId={labelEditor.lessonId}
@@ -851,7 +919,13 @@ export default function CourseContentPanel({
         <LessonEditorDialog
           chapterId={lessonEditor.chapterId}
           lesson={lessonEditor.lesson}
-          onClose={() => setLessonEditor(null)}
+          categoryId={categoryId}
+          canLabel={canLabel}
+          onClose={() => {
+            // Videos are saved as they are added, before the form is, so closing it may still have changed the row.
+            if (lessonEditor.lesson) void loadLessons(lessonEditor.chapterId)
+            setLessonEditor(null)
+          }}
           onSaved={() => {
             const chapterId = lessonEditor.chapterId
             setLessonEditor(null)

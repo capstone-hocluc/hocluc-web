@@ -17,6 +17,7 @@ import ExamSettingsDialog from './ExamSettingsDialog'
 import QuizDockSkeleton from './QuizDockSkeleton'
 import QuizImportDialog from './QuizImportDialog'
 import QuizLabelStatus from './QuizLabelStatus'
+import QuizLabelsDialog from './QuizLabelsDialog'
 import QuizQuestionSkill from './QuizQuestionSkill'
 import QuizSectionControls from './QuizSectionControls'
 import QuizSettingsDialog from './QuizSettingsDialog'
@@ -80,6 +81,7 @@ export default function QuizEditorForm({
   const freeSheet = canEditContent
   const [sheetHandle, setSheetHandle] = useState<QuizSheetHandle | null>(null)
   const [sheetState, setSheetState] = useState<SaveState>('saved')
+  const [labelsOpen, setLabelsOpen] = useState(false)
   const onSheetReady = useCallback((handle: QuizSheetHandle | null) => {
     setSheetHandle(handle)
     attachSheet(handle ? handle.flush : null)
@@ -146,6 +148,11 @@ export default function QuizEditorForm({
         else setLeaveConfirmOpen(true)
       })
     },
+  }
+  /** The labels belong to the saved questions, so the sheet is saved before they are shown. */
+  async function openLabels() {
+    if (freeSheet && sheetHandle && !(await sheetHandle.flush())) return
+    setLabelsOpen(true)
   }
   const settingsCommand: EditorCommand = { label: 'Thiết lập', disabled: busy, run: () => showSettings(true) }
   const saveCommand: EditorCommand = {
@@ -306,6 +313,7 @@ export default function QuizEditorForm({
             <Button appearance="outline" size="sm" onClick={() => { if (railBeside) setRailHidden(false); else setRailOpen(true) }}>Danh sách câu</Button>
           )}
           <div ref={setDocToolbar} className="min-w-40 flex-1" />
+          <Button appearance="outline" size="sm" disabled={busy || ambiguousQuestionSave} onClick={() => void openLabels()}>Gắn micro skill</Button>
         </div>
       )}
       footer={<div ref={setDocStatus} className="shrink-0" />}
@@ -364,6 +372,13 @@ export default function QuizEditorForm({
 
       <QuizImportDialog quizId={serverQuizId} open={importOpen} onClose={() => setImportOpen(false)} onReload={onReload} onBusyChange={setBusy}
         beforeImport={freeSheet && sheetHandle ? async () => (await sheetHandle.flush()) !== null : undefined} />
+
+      {labelsOpen && (
+        <QuizLabelsDialog quizId={serverQuizId} title={settings.title} onClose={() => {
+          setLabelsOpen(false)
+          quizLabels.reloadInBackground()
+        }} />
+      )}
 
       {leaveConfirmOpen && (
         <ConfirmDialog

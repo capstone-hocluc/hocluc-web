@@ -467,7 +467,6 @@ export async function installLabelsTrace(page: Page, options: Options = {}) {
       chapterDomainCodes: state.chapterDomains,
       skills: [],
       videos: [],
-      markers: [],
       microSkillCodes: [],
       domainCodes: [],
       patternCodes: [],

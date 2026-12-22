@@ -4,7 +4,7 @@ import ResourceState from '../../components/student/common/ResourceState'
 import StudentPageContainer from '../../components/student/layout/StudentPageContainer'
 import Skeleton from '../../components/ui/Skeleton'
 import { usePageResource } from '../../hooks/usePageResource'
-import { getAttempt, getAttemptReview, getQuiz, type QuizReview } from '../../services/assessmentService'
+import { getAttempt, getAttemptReview, getQuiz, type QuizReview, type QuizReviewRewatch } from '../../services/assessmentService'
 import { ApiError } from '../../lib/api'
 
 interface QuizReviewPageProps {
@@ -12,9 +12,10 @@ interface QuizReviewPageProps {
   onBackToQuiz: (quizId: string) => void
   backLabel?: string
   onOpenCompetency?: (courseId: string) => void
+  onRewatch?: (rewatch: QuizReviewRewatch) => void
 }
 
-function QuizReviewPage({ attemptId, onBackToQuiz, backLabel = 'Quay lại bài kiểm tra', onOpenCompetency }: QuizReviewPageProps) {
+function QuizReviewPage({ attemptId, onBackToQuiz, backLabel = 'Quay lại bài kiểm tra', onOpenCompetency, onRewatch }: QuizReviewPageProps) {
   const {
     data,
     status,
@@ -51,7 +52,7 @@ function QuizReviewPage({ attemptId, onBackToQuiz, backLabel = 'Quay lại bài 
       notFound={{ title: 'Không tìm thấy kết quả bài kiểm tra.' }}
       error={{ title: 'Không thể tải kết quả bài kiểm tra.' }} />
     {status === 'ready' && data && <ReviewWorkspace key={attemptId} {...data} onRetry={reload}
-      onBack={() => onBackToQuiz(data.quiz.replacedByQuizId ?? data.quiz.id)} backLabel={backLabel} onOpenCompetency={onOpenCompetency} />}
+      onBack={() => onBackToQuiz(data.quiz.replacedByQuizId ?? data.quiz.id)} backLabel={backLabel} onOpenCompetency={onOpenCompetency} onRewatch={onRewatch} />}
   </StudentPageContainer>
 }
 

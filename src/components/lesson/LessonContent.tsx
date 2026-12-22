@@ -20,6 +20,8 @@ interface LessonContentProps {
   /** Heartbeat and end-of-video checkpoint; the page owns the progress request. */
   onProgressCheckpoint?: () => void
   activeVideoId?: string
+  /** Start this video from this second instead of the saved watch position. */
+  startAt?: { videoId: string; seconds: number } | null
   onSelectVideo?: (videoId: string) => void
   hideVideoChooser?: boolean
   textFooter?: ReactNode
@@ -54,6 +56,7 @@ function LessonContent({
   onPause,
   onProgressCheckpoint,
   activeVideoId,
+  startAt,
   onSelectVideo,
   hideVideoChooser = false,
   textFooter,
@@ -70,8 +73,10 @@ function LessonContent({
     enabled: hasAccess && (lesson.contentType === 'VIDEO' || videos.length > 0),
     videoRef,
     resumeSeconds:
-      lesson.progress?.videos?.find((item) => item.videoId === selectedVideoIdForStream)
-        ?.watchedSeconds ?? 0,
+      startAt && startAt.videoId === selectedVideoIdForStream
+        ? startAt.seconds
+        : lesson.progress?.videos?.find((item) => item.videoId === selectedVideoIdForStream)
+          ?.watchedSeconds ?? 0,
     onHeartbeat: () => onProgressCheckpoint?.(),
   })
 

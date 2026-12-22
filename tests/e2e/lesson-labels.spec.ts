@@ -1,6 +1,6 @@
 import { signIn } from './support/sign-in'
 import { expect, test } from '@playwright/test'
-import type { LessonLabelsResponse, LessonSuggestionResponse } from '../../src/types/lessonLabels'
+import type { LessonLabelsResponse, LessonMarkerResponse, LessonSuggestionResponse } from '../../src/types/lessonLabels'
 
 type LabelService = typeof import('../../src/services/lessonLabelService')
 type AdminService = typeof import('../../src/services/lessonAdminService')
@@ -16,12 +16,13 @@ const labels: LessonLabelsResponse = {
   videos: [{
     videoId: 'video-1', title: 'Video', durationSeconds: null, sequence: 1,
     microSkills: [{ code: 'TV.M01', nameVi: null, skillCode: null, inActiveSet: false }],
-  }],
-  markers: [{
-    id: 'marker-1', videoId: null, videoTitle: null, second: 530, time: '08:50',
-    title: 'Mốc cũ', microSkillCode: 'TV.M01',
+    markers: [{ id: 'marker-1', second: 530, time: '08:50', title: 'Mốc cũ', microSkillCode: 'TV.M01' }],
   }],
   microSkillCodes: ['TV.M01'], domainCodes: ['TV.D01'], patternCodes: [], prerequisiteSkillCodes: [],
+}
+
+const marker: LessonMarkerResponse = {
+  id: 'marker-1', videoId: null, videoTitle: null, second: 530, time: '08:50', title: 'Mốc cũ', microSkillCode: 'TV.M01',
 }
 
 const suggestions: LessonSuggestionResponse[] = ['MARKER', 'VIDEO', 'SKILL'].map((matchedBy) => ({
@@ -31,7 +32,7 @@ const suggestions: LessonSuggestionResponse[] = ['MARKER', 'VIDEO', 'SKILL'].map
   videoId: matchedBy === 'VIDEO' ? 'video-1' : null,
   videoTitle: matchedBy === 'VIDEO' ? 'Video' : null,
   second: matchedBy === 'SKILL' ? null : matchedBy === 'VIDEO' ? 0 : 530,
-  marker: matchedBy === 'MARKER' ? labels.markers[0] : null,
+  marker: matchedBy === 'MARKER' ? marker : null,
 }))
 
 test('lesson label services send the new contract and preserve nullable fields and match order', async ({ page }) => {
@@ -61,9 +62,9 @@ test('lesson label services send the new contract and preserve nullable fields a
     return {
       labels: await service.getLessonLabels('lesson/1'),
       skills: await service.replaceLessonSkills('lesson/1', { skills: [{ code: 'TV.S01', primary: true }] }),
-      video: await service.replaceVideoMicroSkills('lesson/1', 'video/1', { microSkills: ['TV.M01'] }),
-      markers: await service.replaceMarkers('lesson/1', {
-        markers: [{ videoId: 'video-1', second: 530, title: 'Ôn lại', microSkillCode: 'TV.M01' }],
+      video: await service.replaceVideoLabels('lesson/1', 'video/1', {
+        microSkills: ['TV.M01'],
+        markers: [{ second: 530, title: 'Ôn lại', microSkillCode: 'TV.M01' }],
       }),
       bySkill: await service.findByLabel({ skillCode: 'TV.S01 & test' }),
       byMicro: await service.findByLabel({ microSkillCode: 'TV.M01' }),
@@ -72,7 +73,7 @@ test('lesson label services send the new contract and preserve nullable fields a
     }
   })
   expect(result.labels).toEqual(labels)
-  for (const key of ['skills', 'video', 'markers'] as const) expect(result[key]).toEqual(labels)
+  for (const key of ['skills', 'video'] as const) expect(result[key]).toEqual(labels)
   expect(result.bySkill).toEqual(suggestions)
   expect(result.byMicro).toEqual(suggestions)
   expect(result.suggestions).toEqual(suggestions)
@@ -80,8 +81,7 @@ test('lesson label services send the new contract and preserve nullable fields a
   expect(calls).toEqual([
     { path: '/api/v1/authoring/lessons/lesson%2F1/labels', query: '', method: 'GET', body: null, auth: 'Bearer label-service-test' },
     { path: '/api/v1/authoring/lessons/lesson%2F1/labels', query: '', method: 'PUT', body: { skills: [{ code: 'TV.S01', primary: true }] }, auth: 'Bearer label-service-test' },
-    { path: '/api/v1/authoring/lessons/lesson%2F1/videos/video%2F1/labels', query: '', method: 'PUT', body: { microSkills: ['TV.M01'] }, auth: 'Bearer label-service-test' },
-    { path: '/api/v1/authoring/lessons/lesson%2F1/markers', query: '', method: 'PUT', body: { markers: [{ videoId: 'video-1', second: 530, title: 'Ôn lại', microSkillCode: 'TV.M01' }] }, auth: 'Bearer label-service-test' },
+    { path: '/api/v1/authoring/lessons/lesson%2F1/videos/video%2F1/labels', query: '', method: 'PUT', body: { microSkills: ['TV.M01'], markers: [{ second: 530, title: 'Ôn lại', microSkillCode: 'TV.M01' }] }, auth: 'Bearer label-service-test' },
     { path: '/api/v1/authoring/lessons/by-label', query: '?skillCode=TV.S01+%26+test', method: 'GET', body: null, auth: 'Bearer label-service-test' },
     { path: '/api/v1/authoring/lessons/by-label', query: '?microSkillCode=TV.M01', method: 'GET', body: null, auth: 'Bearer label-service-test' },
     { path: '/api/v1/lessons/suggestions', query: '?skillCode=TV.S01&microSkillCode=TV.M01', method: 'GET', body: null, auth: 'Bearer label-service-test' },
@@ -104,15 +104,14 @@ test('empty replacements and suggestions with a single code are supported', asyn
     const servicePath = '/src/services/lessonLabelService.ts'
     const service: LabelService = await import(/* @vite-ignore */ servicePath)
     await service.replaceLessonSkills('lesson-1', { skills: [] })
-    await service.replaceVideoMicroSkills('lesson-1', 'video-1', { microSkills: [] })
-    await service.replaceMarkers('lesson-1', { markers: [] })
+    await service.replaceVideoLabels('lesson-1', 'video-1', { microSkills: [], markers: [] })
     return [
       await service.getLessonSuggestions({ skillCode: 'TV.S01' }),
       await service.getLessonSuggestions({ microSkillCode: 'TV.M01' }),
       await service.findByLabel({ skillCode: 'TV.S01' }),
     ]
   })
-  expect(bodies).toEqual([{ skills: [] }, { microSkills: [] }, { markers: [] }])
+  expect(bodies).toEqual([{ skills: [] }, { microSkills: [], markers: [] }])
   expect(queries).toEqual(['?skillCode=TV.S01', '?microSkillCode=TV.M01'])
   expect(result).toEqual([[], [], []])
 })

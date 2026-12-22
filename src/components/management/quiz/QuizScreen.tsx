@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { ApiError } from '../../../lib/api'
 import { getErrorMessage } from '../../../lib/errors'
 import { usePageResource } from '../../../hooks/usePageResource'
-import { Copy, Eye, Pencil, Plus, Send, Settings, Trash2, X } from '../../console/icons'
+import { Copy, Eye, ListTree, Pencil, Plus, Send, Settings, Trash2, X } from '../../console/icons'
 import {
   deleteTeacherQuiz,
   duplicateTeacherQuiz,
@@ -18,6 +18,7 @@ import PageHeading from '../../console/page-heading'
 import QuizCatalog from './QuizCatalog'
 import QuizCreateDialog from './QuizCreateDialog'
 import QuizDetails from './QuizDetails'
+import QuizLabelsDialog from './QuizLabelsDialog'
 import QuizEditor from './QuizEditor'
 import QuizListSettingsDialog from './QuizListSettingsDialog'
 import { isExamLocked as quizIsLocked } from './exam-settings'
@@ -40,6 +41,7 @@ export default function QuizScreen({ navigation, onAction, startCreating = false
   const quizzes = usePageResource(() => getTeacherQuizzes(), [])
   const [creating, setCreating] = useState(!readOnly && startCreating)
   const [viewingId, setViewingId] = useState<string | null>(null)
+  const [labelling, setLabelling] = useState<TeacherQuizRecord | null>(null)
   const [busyId, setBusyId] = useState<string | null>(null)
   const [confirmDelete, setConfirmDelete] = useState<TeacherQuizRecord | null>(null)
   const [confirmPublish, setConfirmPublish] = useState<TeacherQuizRecord | null>(null)
@@ -104,6 +106,7 @@ export default function QuizScreen({ navigation, onAction, startCreating = false
         renderActions={(quiz) => <RowActions>
                   <IconAction label="Xem nội dung" icon={Eye} onClick={() => setViewingId(quiz.id)} />
                   {!readOnly && <>
+                  <IconAction label="Gắn kỹ năng và micro skill" icon={ListTree} onClick={() => setLabelling(quiz)} />
                   <IconAction
                     label={quiz.status !== 'DRAFT' || quizIsLocked(quiz) || forceCopyIds.has(quiz.id) ? 'Tạo bản nháp sửa' : 'Chỉnh sửa'}
                     icon={Pencil}
@@ -153,6 +156,9 @@ export default function QuizScreen({ navigation, onAction, startCreating = false
                   </>}
         </RowActions>} />
 
+      {!readOnly && labelling && (
+        <QuizLabelsDialog quizId={labelling.id} title={labelling.title} onClose={() => setLabelling(null)} />
+      )}
       {!readOnly && creating && (
         <QuizCreateDialog onClose={() => { setCreating(false); if (startCreating) onEditorChange(null) }}
           onCreated={(created) => {

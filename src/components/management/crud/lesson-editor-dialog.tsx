@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useState, type FormEvent, type ReactNode } from 'react'
 import ConsoleDialog from '../../console/dialog'
 import Button from '../../console/button'
 import Field, { fieldControlClass, textareaControlClass } from '../../console/form-field'
@@ -13,21 +13,38 @@ import {
 } from '../../../services/lessonAdminService'
 import { getFieldErrors } from '../../../lib/errors'
 import { crudError, unknownMutation } from './crud-errors'
+import LessonSkillsField from './lesson-skills-field'
 import LessonVideosField from './lesson-videos-field'
 
 interface Props {
   chapterId: string
   lesson: LessonAdmin | null
+  /** The course's subject, whose skills label the lesson. */
+  categoryId: string | null
+  /** Whether the viewer may label the videos. */
+  canLabel: boolean
   onClose: () => void
   onSaved: () => void
 }
 
-export default function LessonEditorDialog({ chapterId, lesson, onClose, onSaved }: Props) {
+/** A field made of several buttons: a <label> around them would name each after the whole field and pass clicks on. */
+function FieldGroup({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div role="group" aria-label={label} className="flex min-w-0 flex-col gap-2">
+      <span className="text-sm font-semibold text-text-primary">{label}</span>
+      {children}
+    </div>
+  )
+}
+
+export default function LessonEditorDialog({ chapterId, lesson, categoryId, canLabel, onClose, onSaved }: Props) {
   const [contentType, setContentType] = useState<LessonContentType>(lesson?.contentType ?? 'TEXT')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [uncertain, setUncertain] = useState(false)
+  // Labelling a video may give the lesson its skills, so they are read again after it.
+  const [skillsRead, setSkillsRead] = useState(0)
   // Optional blocks stay folded unless the lesson already uses them.
   const hasOptional = Boolean(
     lesson &&
@@ -114,11 +131,21 @@ export default function LessonEditorDialog({ chapterId, lesson, onClose, onSaved
             disabled={busy}
           />
         </Field>
-        {contentType === 'VIDEO' &&
+        {lesson && canLabel && (
+          <FieldGroup label="Kỹ năng của bài">
+            <LessonSkillsField key={skillsRead} lessonId={lesson.id} categoryId={categoryId} />
+          </FieldGroup>
+        )}
+        {(contentType === 'VIDEO' || Boolean(lesson?.labels?.videos.length)) &&
           (lesson ? (
-            <Field label="Video của bài">
-              <LessonVideosField lessonId={lesson.id} />
-            </Field>
+            <FieldGroup label="Video của bài">
+              <LessonVideosField
+                lessonId={lesson.id}
+                categoryId={categoryId}
+                canLabel={canLabel}
+                onLabelled={() => setSkillsRead((old) => old + 1)}
+              />
+            </FieldGroup>
           ) : (
             <Notice tone="info">Lưu bài học trước, rồi mở lại để thêm video cho bài.</Notice>
           ))}

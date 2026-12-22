@@ -4,7 +4,6 @@ import type {
   FindLessonsByLabelQuery,
   LessonLabelsRequest,
   LessonLabelsResponse,
-  LessonMarkersRequest,
   LessonSkillSuggestion,
   LessonSuggestionsQuery,
   LessonSuggestionResponse,
@@ -36,7 +35,8 @@ export async function replaceLessonSkills(
   }))
 }
 
-export async function replaceVideoMicroSkills(
+/** Replaces one video's micro-skills and markers; each micro-skill must belong to a skill of the lesson. */
+export async function replaceVideoLabels(
   lessonId: string,
   videoId: string,
   body: LessonVideoLabelsRequest
@@ -47,14 +47,6 @@ export async function replaceVideoMicroSkills(
   ))
 }
 
-export async function replaceMarkers(
-  lessonId: string,
-  body: LessonMarkersRequest
-): Promise<LessonLabelsResponse> {
-  return data(await request<LessonLabelsResponse>(`${path(lessonId)}/markers`, {
-    auth: true, method: 'PUT', body,
-  }))
-}
 
 function queryString(query: LessonSuggestionsQuery): string {
   const params = new URLSearchParams()

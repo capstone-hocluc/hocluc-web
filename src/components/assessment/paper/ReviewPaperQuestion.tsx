@@ -1,4 +1,4 @@
-import type { QuizReviewQuestion } from '../../../services/assessmentService'
+import type { QuizReviewQuestion, QuizReviewRewatch } from '../../../services/assessmentService'
 import { isMultipleChoice, pickedOptionIds } from '../../../lib/quiz-answers'
 import { bySequence } from '../../../lib/sequence'
 import { optionColumns } from '../../management/quiz/paper-layout'
@@ -14,7 +14,21 @@ const VERDICT_TEXT: Record<ReviewVerdict, string> = { correct: 'Đúng', incorre
  * A graded question as marked on the paper: the verdict in the margin, the right options' bubbles green, a wrong pick
  * red, each labelled in words too, then the solution under the options. Only shown when answers may be revealed.
  */
-function ReviewPaperQuestion({ question, number }: { question: QuizReviewQuestion; number: number }) {
+function rewatchText(rewatch: QuizReviewRewatch) {
+  const where = rewatch.videoTitle && rewatch.videoTitle !== rewatch.lessonTitle
+    ? `${rewatch.lessonTitle} · ${rewatch.videoTitle}` : rewatch.lessonTitle
+  if (rewatch.matchedBy === 'MARKER' && rewatch.second != null)
+    return `${where}, từ phút ${Math.floor(rewatch.second / 60)}:${String(rewatch.second % 60).padStart(2, '0')}`
+  return where
+}
+
+function ReviewPaperQuestion({ question, number, onRewatch }: {
+  question: QuizReviewQuestion
+  number: number
+  /** Opens the lesson (and video minute) the mistake points back to. */
+  onRewatch?: (rewatch: QuizReviewRewatch) => void
+}) {
+  const mistake = question.mistake
   const verdict = reviewVerdict(question)
   const picked = pickedOptionIds(question)
   const multiple = isMultipleChoice(question.questionType ?? '')
@@ -49,6 +63,22 @@ function ReviewPaperQuestion({ question, number }: { question: QuizReviewQuestio
           )
         })}
       </ul>
+      {mistake && (mistake.errorName || mistake.microSkillName || mistake.rewatch) && (
+        <aside className={styles.solution} aria-label={`Gợi ý ôn lại câu ${number}`}>
+          {mistake.errorName && <p><strong>Lỗi bạn mắc:</strong> {mistake.errorName}</p>}
+          {mistake.microSkillName && <p><strong>Cần ôn:</strong> {mistake.microSkillName}</p>}
+          {mistake.rewatch && (
+            <p>
+              <strong>{mistake.rewatch.matchedBy === 'SKILL' ? 'Học lại:' : 'Xem lại:'}</strong>{' '}
+              {onRewatch
+                ? <button type="button" className="font-medium text-primary underline underline-offset-2" onClick={() => onRewatch(mistake.rewatch!)}>
+                  {rewatchText(mistake.rewatch)}
+                </button>
+                : rewatchText(mistake.rewatch)}
+            </p>
+          )}
+        </aside>
+      )}
       {question.explanation && (
         <PaperText text={question.explanation} className={styles.solution} lead={<><strong>Lời giải:</strong>{' '}</>} />
       )}

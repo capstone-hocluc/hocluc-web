@@ -44,6 +44,13 @@ function LessonPage({
   const [completing, setCompleting] = useState(false)
   const [navigationOpen, setNavigationOpen] = useState(() => window.innerWidth > 760)
   const [selectedVideoId, setSelectedVideoId] = useState('')
+  // A link back from a wrong answer names the video and the second to start from (?video=…&t=…).
+  const [startAt] = useState(() => {
+    const params = new URLSearchParams(window.location.search)
+    const videoId = params.get('video')
+    const seconds = Number(params.get('t') ?? 0)
+    return videoId ? { videoId, seconds: Number.isFinite(seconds) && seconds > 0 ? Math.floor(seconds) : 0 } : null
+  })
   const [switchingVideo, setSwitchingVideo] = useState(false)
   const activeVideoRef = useRef('')
   const watchedByVideoRef = useRef<Record<string, number>>({})
@@ -68,6 +75,7 @@ function LessonPage({
       if (data.contentType === 'VIDEO' || data.videos?.length) setNavigationOpen(false)
       const videos = bySequence(data.videos ?? [])
       const initialVideo =
+        videos.find((video) => video.id === startAt?.videoId) ??
         videos.find((video) => video.id === data.progress?.lastVideoId) ?? videos[0]
       activeVideoRef.current = initialVideo?.id ?? ''
       setSelectedVideoId(activeVideoRef.current)
@@ -355,6 +363,7 @@ function LessonPage({
                       void selectVideo(id)
                     }}
                     onNavigateLesson={navigateLesson}
+                    onOpenQuiz={(id) => void leaveLesson(() => onOpenQuiz(id))}
                   />
                 </aside>
               )}
@@ -380,6 +389,7 @@ function LessonPage({
                   onPause={handlePause}
                   onProgressCheckpoint={saveIfAdvanced}
                   activeVideoId={selectedVideoId}
+                  startAt={startAt}
                   onSelectVideo={(id) => {
                     void selectVideo(id)
                   }}

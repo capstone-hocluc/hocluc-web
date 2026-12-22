@@ -6,11 +6,14 @@ import Button from '../../console/button'
 import StatusBadge from '../../console/status'
 import { Skeleton } from '../../tailgrids/core/skeleton'
 import type { QuizLabelResource } from './useQuizLabels'
+import QuizOptionLabels from './QuizOptionLabels'
 
-export default function QuizQuestionSkill({ quizId, questionId, resource }: {
+export default function QuizQuestionSkill({ quizId, questionId, resource, optionTexts }: {
   quizId: string
   questionId: string
   resource: QuizLabelResource
+  /** The words of each option by id, where the paper itself is not in view. */
+  optionTexts?: Record<string, string>
 }) {
   const [editing, setEditing] = useState(false)
   const [pattern, setPattern] = useState('')
@@ -63,6 +66,7 @@ export default function QuizQuestionSkill({ quizId, questionId, resource }: {
         }}>Sửa nhãn</Button>
       )}
       {error && <span className="text-xs text-badge-error-text" role="alert">{error}</span>}
+      {label?.state === 'LABELLED' && label.patternCode && !editing && <QuizOptionLabels quizId={quizId} questionId={questionId} optionTexts={optionTexts} />}
     </div>
   )
 }
