@@ -316,6 +316,12 @@ html[data-console] :where(nav button, label, th) {
     padding: 16px;
   }
 }
+/* Three shortcuts sit in one row rather than two and a stray one. */
+@media (min-width: 1280px) {
+  .dashboard-action-grid[data-count='3'] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
 @media (max-width: 560px) {
   .dashboard-action-grid {
     grid-template-columns: 1fr;
