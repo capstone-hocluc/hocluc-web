@@ -279,6 +279,8 @@ interface AiFixtureOptions {
   askAnswer?: string
   /** A compose run already going when the page opens: the draft reports it, with the last event before it began. */
   runningAfter?: string
+  /** The only conversation that run is in; every one without it. */
+  runningIn?: string
   /** Papers loaded into the bank, listed with the exams. */
   bankSources?: Record<string, unknown>[]
   /** What a paper's reading answers, and its stream (null: the stream cannot be opened). */
@@ -375,6 +377,8 @@ async function installAiFixture(page: Page, role: UserRole = 'MANAGER', options:
     restored: false,
     /** A compose run is still going (only an endless one: the others end with their stream). */
     composeGoing: false,
+    /** Set to end the run already going as the page opened (runningAfter): its last event. */
+    openRunEnd: null as [string, unknown] | null,
     /** Sends are refused as another exam being composed; a test turns it off to let a retry through. */
     busy: options.busyElsewhere === true,
     /** The bank question each draft question saved to the bank became. */
@@ -667,8 +671,10 @@ async function installAiFixture(page: Page, role: UserRole = 'MANAGER', options:
       // Until the message is posted there is nothing to replay; the client reconnects
       // after two seconds, by which time the scripted run is ready.
       const body =
-        options.runningAfter && !state.posted
-          ? state.cancelled
+        options.runningAfter && !state.posted && (!options.runningIn || options.runningIn === conversationId)
+          ? state.openRunEnd
+            ? sse(state.openRunEnd)
+          : state.cancelled
             ? sse(['end', { status: 'CANCELLED', written: 0 }])
             : (request.headers()['last-event-id'] ?? '') !== options.runningAfter
               ? // Reconnected after the replay: nothing new has happened since the last event it saw.
@@ -723,7 +729,7 @@ async function installAiFixture(page: Page, role: UserRole = 'MANAGER', options:
       const draft = state.drafts.get(conversationId) ?? emptyDraft(conversation)
       const segments = action.split('/')
       if (segments.length === 1) {
-        return reply(options.runningAfter && !state.cancelled
+        return reply(options.runningAfter && !state.cancelled && !state.openRunEnd && (!options.runningIn || options.runningIn === conversationId)
           ? { ...draft, run: { mode: 'compose', status: 'RUNNING', progress: 'Đã soạn 1/2 câu', afterEventId: options.runningAfter } }
           : { ...draft, ...(options.composeAgent ? { composeAgent: true } : {}) })
       }
@@ -6005,4 +6011,319 @@ test('with the assistant on, "Duyệt" hands it the comment to weigh instead of 
       mode: 'compose',
       content: 'Câu 1 cần duyệt: Hệ thống thêm nhãn không xác định được dạng câu. Xử lý giúp mình theo nhận xét này.',
     })
+})
+
+const REVIEW_STEMS = ['Tính giá trị của biểu thức x cộng 1.', 'Rút gọn biểu thức hai x trừ x.', 'Tính đạo hàm của x mũ 3.']
+
+/** A saved exam of three questions the check left for review, opened while the assistant is still writing on it. */
+const reviewWhileWriting = (mode: DocumentMode = 'FREE'): AiFixtureOptions => {
+  const items = REVIEW_STEMS.map((stem, index) => ({
+    ...item(savedExam.id, `item-r${index + 1}`, index + 1, stem, { passed: false, needsReview: true, reasons: [`Nhận xét số ${index + 1}`], warnings: [] }),
+    kept: true,
+  }))
+  const ids = items.map((entry) => entry.id)
+  return {
+    conversations: [savedExam],
+    runningAfter: '41',
+    runningIn: savedExam.id,
+    // The run wrote the last question, which comes again as the run is followed from its start.
+    liveItems: items.slice(-1),
+    messages: {
+      [savedExam.id]: [{ id: 'user-1', conversationId: savedExam.id, role: 'USER', mode: 'compose', content: 'Soạn đề Toán', createdAt: stamp }],
+    },
+    drafts: {
+      [savedExam.id]: {
+        draft: { id: `draft-${savedExam.id}`, conversationId: savedExam.id, name: savedExam.title, examFormat: 'VACT_2025', status: 'DRAFT' },
+        items,
+      },
+    },
+    documents: {
+      [savedExam.id]:
+        mode === 'STRUCTURED'
+          ? structuredDocument(savedExam.title, ids)
+          : {
+              mode: 'FREE',
+              version: 2,
+              updatedAt: stamp,
+              content: {
+                type: 'doc',
+                attrs: { deliveredItems: ids },
+                content: [
+                  heading(1, 'ĐỀ ÔN TẬP'),
+                  ...REVIEW_STEMS.flatMap((stem, index) => [
+                    { type: 'paragraph', attrs: { examItem: ids[index] }, content: [run(`Câu ${index + 1}. `, 'bold'), run(stem)] },
+                    choiceGrid('2', '3', '4', '5'),
+                  ]),
+                  paragraph(run('--- HẾT ---', 'bold')),
+                ],
+              },
+            },
+    },
+  }
+}
+
+const RUN_DONE: [string, unknown] = ['end', { status: 'DONE', written: 3, reused: 0, needsReview: 3 }]
+/** Ends the run the page opened during, its reply kept as the server keeps it. */
+function endOpenRun(state: AiFixtureState, end: [string, unknown] = RUN_DONE) {
+  if (end[0] === 'end') {
+    state.messages.get(savedExam.id)?.push({
+      id: 'assistant-2', conversationId: savedExam.id, role: 'ASSISTANT', mode: 'compose', content: 'Mình đã soạn xong.', createdAt: stamp,
+    })
+  }
+  state.openRunEnd = end
+}
+
+/** Opens the comment of question `number` from its mark on the sheet. */
+async function openReviewMark(page: Page, number: number) {
+  await docEditor(page).locator(`[data-review-item="item-r${number}"][data-review-side="right"]`).click()
+  const comment = page.getByRole('dialog', { name: `Nhận xét câu ${number}`, exact: true })
+  await expect(comment).toBeVisible()
+  return comment
+}
+
+async function approveMark(page: Page, number: number, note = '') {
+  const comment = await openReviewMark(page, number)
+  if (note) await comment.getByRole('textbox', { name: 'Yêu cầu sửa' }).fill(note)
+  await comment.getByRole('button', { name: 'Duyệt', exact: true }).click()
+  await expect(comment.getByRole('heading', { name: `Câu ${number} · Chờ AI sửa`, exact: true })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(comment).toHaveCount(0)
+}
+
+const waitingFixes = (page: Page) => page.getByRole('status', { name: 'Câu chờ AI sửa', exact: true })
+const stopButton = (page: Page) => page.getByRole('button', { name: 'Dừng tạo câu trả lời' })
+const fixesSent = (state: AiFixtureState) =>
+  messagePosts(state).map((entry) => (entry.body as { config: { instruction: string } }).config.instruction)
+
+async function openWhileWriting(page: Page) {
+  await openSavedDocument(page, REVIEW_STEMS[0])
+  await expect(stopButton(page)).toBeVisible()
+}
+
+test('fixes approved while the assistant writes wait, then go one by one in order, and a note being typed stays', async ({ page }) => {
+  test.setTimeout(60_000)
+  const { state } = await installAiFixture(page, 'MANAGER', reviewWhileWriting())
+  await openWhileWriting(page)
+
+  await approveMark(page, 2, 'đổi số liệu')
+  await approveMark(page, 1)
+  await expect(waitingFixes(page)).toContainText('Chờ AI sửa câu 2, 1.')
+  // Approved again with other words: the same fix, in its place, with the new note.
+  const second = await openReviewMark(page, 2)
+  await expect(second.getByText('Ghi chú: đổi số liệu', { exact: true })).toBeVisible()
+  await second.getByRole('button', { name: 'Sửa lại', exact: true }).click()
+  await expect(second.getByRole('textbox', { name: 'Yêu cầu sửa' })).toHaveValue('đổi số liệu')
+  await second.getByRole('textbox', { name: 'Yêu cầu sửa' }).fill('đổi cả đáp án')
+  await second.getByRole('button', { name: 'Duyệt', exact: true }).click()
+  await expect(second.getByText('Ghi chú: đổi cả đáp án', { exact: true })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(waitingFixes(page)).toContainText('Chờ AI sửa câu 2, 1.')
+  expect(messagePosts(state)).toHaveLength(0)
+
+  const third = await openReviewMark(page, 3)
+  const note = third.getByRole('textbox', { name: 'Yêu cầu sửa' })
+  await note.pressSequentially('đang gõ')
+  endOpenRun(state)
+  const expected = ['Sửa câu 2: đổi cả đáp án (nhận xét của AI: Nhận xét số 2)', 'Sửa câu 1 theo nhận xét: Nhận xét số 1']
+  await expect.poll(() => fixesSent(state), { timeout: 20_000 }).toEqual(expected)
+  await expect(stopButton(page)).toHaveCount(0, { timeout: 15_000 })
+  await expect(waitingFixes(page)).toHaveCount(0)
+  // The caret never left the box: the words typed next go on in it, not into the sheet.
+  await expect(note).toBeFocused()
+  await page.keyboard.type(' dở')
+  await expect(note).toHaveValue('đang gõ dở')
+  // Closed without approving, the words are there when the comment is opened again.
+  await page.keyboard.press('Escape')
+  await expect((await openReviewMark(page, 3)).getByRole('textbox', { name: 'Yêu cầu sửa' })).toHaveValue('đang gõ dở')
+  expect(fixesSent(state)).toEqual(expected)
+})
+
+test('a question is approved as soon as it is written, and its fix goes once the exam has its answer key', async ({ page }) => {
+  test.setTimeout(60_000)
+  const { state } = await installAiFixture(page, 'MANAGER', { endless: true, writtenSoFar: 1 })
+  await openAssistant(page)
+  await page.getByRole('textbox', { name: 'Tin nhắn cho trợ lý AI' }).fill('Soạn 2 câu đại số cơ bản')
+  await page.getByRole('button', { name: 'Gửi tin nhắn' }).click()
+
+  await docEditor(page).getByRole('button', { name: 'Cần duyệt: xem nhận xét', exact: true }).last().click({ timeout: 15_000 })
+  const comment = page.getByRole('dialog', { name: 'Nhận xét câu 1', exact: true })
+  await comment.getByRole('textbox', { name: 'Yêu cầu sửa' }).fill('dễ hơn')
+  await comment.getByRole('button', { name: 'Duyệt', exact: true }).click()
+  await expect(comment.getByText('Ghi chú: dễ hơn', { exact: true })).toBeVisible()
+  await expect(stopButton(page)).toBeVisible()
+  expect(messagePosts(state)).toHaveLength(1)
+
+  // Whether the answer key is on the sheet as the fix is sent.
+  const keyed = page.waitForRequest((request) => request.method() === 'POST' && request.url().endsWith('/messages'))
+    .then(() => docEditor(page).getByRole('heading', { name: 'HƯỚNG DẪN GIẢI', exact: true }).count())
+  state.endless = false
+  await expect.poll(() => messagePosts(state).length, { timeout: 20_000 }).toBe(2)
+  expect(messagePosts(state)[1].body).toMatchObject({ mode: 'revise', config: { items: [{ itemId: 'item-1', number: 1 }] } })
+  expect(await keyed).toBe(1)
+  await expect(docEditor(page)).toContainText('Tính giá trị của biểu thức hai x cộng một khi x bằng ba.', { timeout: 15_000 })
+})
+
+test('after a run that fails the approved fixes stay until sent, and one the server refuses keeps its note', async ({ page }) => {
+  test.setTimeout(60_000)
+  const { state } = await installAiFixture(page, 'MANAGER', reviewWhileWriting())
+  await openWhileWriting(page)
+  await approveMark(page, 1, 'đổi số liệu')
+  endOpenRun(state, ['error', { message: 'Máy chủ AI đang bận.' }])
+
+  await expect(waitingFixes(page)).toContainText('Chưa gửi AI sửa câu 1.', { timeout: 15_000 })
+  await page.waitForTimeout(2_000)
+  expect(messagePosts(state)).toHaveLength(0)
+
+  state.busy = true
+  await waitingFixes(page).getByRole('button', { name: 'Gửi', exact: true }).click()
+  await expect(replyError(page).last()).toContainText('Bạn đang có một đề khác đang soạn', { timeout: 15_000 })
+  await page.waitForTimeout(2_000)
+  expect(messagePosts(state)).toHaveLength(1)
+  const comment = await openReviewMark(page, 1)
+  await expect(comment.getByText('Ghi chú: đổi số liệu', { exact: true })).toBeVisible()
+
+  state.busy = false
+  await comment.getByRole('button', { name: 'Gửi', exact: true }).click()
+  await expect.poll(() => messagePosts(state).length, { timeout: 15_000 }).toBe(2)
+  expect(fixesSent(state)[1]).toBe('Sửa câu 1: đổi số liệu (nhận xét của AI: Nhận xét số 1)')
+  await expect(waitingFixes(page)).toHaveCount(0)
+})
+
+test('stopping the run sends no approved fix, and one can be taken back', async ({ page }) => {
+  const { state } = await installAiFixture(page, 'MANAGER', reviewWhileWriting())
+  await openWhileWriting(page)
+  await approveMark(page, 1)
+  await approveMark(page, 2)
+  await stopButton(page).click()
+  await expect(waitingFixes(page)).toContainText('Chưa gửi AI sửa câu 1, 2.', { timeout: 15_000 })
+  const comment = await openReviewMark(page, 1)
+  await comment.getByRole('button', { name: 'Bỏ', exact: true }).click()
+  await expect(comment.getByRole('heading', { name: 'Câu 1 · Cần duyệt', exact: true })).toBeVisible()
+  await expect(waitingFixes(page)).toContainText('Chưa gửi AI sửa câu 2.')
+  await page.waitForTimeout(2_000)
+  expect(messagePosts(state)).toHaveLength(0)
+})
+
+test('a question deleted before its turn is dropped with a word, and the next goes by the number it has then', async ({ page }) => {
+  test.setTimeout(60_000)
+  const { state } = await installAiFixture(page, 'MANAGER', reviewWhileWriting('STRUCTURED'))
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/console/manager/ai-assistant')
+  await expect(questionPaper(page)).toContainText(REVIEW_STEMS[0], { timeout: 15_000 })
+  await expect(stopButton(page)).toBeVisible()
+
+  // The dialog that pages through the exam opens during the run too.
+  await page.getByRole('button', { name: 'Lưu', exact: true }).click()
+  await page.getByRole('dialog', { name: 'Lưu đề' }).getByRole('button', { name: 'Xem từng câu', exact: true }).click()
+  for (const number of [1, 2]) {
+    const review = page.getByRole('dialog', { name: `Câu ${number}`, exact: true })
+    await expect(review.getByRole('textbox', { name: 'Yêu cầu sửa' })).toHaveValue('')
+    await review.getByRole('textbox', { name: 'Yêu cầu sửa' }).fill(`ghi chú ${number}`)
+    await review.getByRole('button', { name: 'Duyệt', exact: true }).click()
+    await expect(review.getByText(`Ghi chú: ghi chú ${number}`, { exact: true })).toBeVisible()
+    if (number === 1) await review.getByRole('button', { name: 'Câu sau', exact: true }).click()
+  }
+  await page.keyboard.press('Escape')
+  await expect(waitingFixes(page)).toContainText('Chờ AI sửa câu 1, 2.')
+
+  await page.locator('#exam-question-item-r1').getByRole('button', { name: /^Xo[áà]/ }).first().click()
+  await expect(page.locator('#exam-question-item-r1')).toHaveCount(0)
+  endOpenRun(state)
+  await expect(page.getByText('Câu 1 đã bị xoá hoặc thay nội dung nên không gửi AI sửa nữa.')).toBeVisible({ timeout: 15_000 })
+  await expect.poll(() => messagePosts(state).length, { timeout: 15_000 }).toBe(1)
+  expect(messagePosts(state)[0].body).toMatchObject({
+    config: { items: [{ itemId: 'item-r2', number: 1 }], instruction: 'Sửa câu 1: ghi chú 2 (nhận xét của AI: Nhận xét số 2)' },
+  })
+})
+
+test('a fix waiting on one exam is not sent on another, and goes when its own run ends', async ({ page }) => {
+  test.setTimeout(60_000)
+  const other: Conversation = { ...savedExam, id: 'conv-8', title: 'Đề hình học' }
+  const options = reviewWhileWriting()
+  const { state } = await installAiFixture(page, 'MANAGER', { ...options, conversations: [savedExam, other] })
+  await openWhileWriting(page)
+  await approveMark(page, 2)
+  await page.getByText('Đề hình học', { exact: true }).first().click()
+  await expect(docEditor(page)).not.toContainText(REVIEW_STEMS[0])
+  await expect(waitingFixes(page)).toHaveCount(0)
+  await page.waitForTimeout(2_000)
+  expect(messagePosts(state)).toHaveLength(0)
+
+  await page.getByText(savedExam.title, { exact: true }).first().click()
+  await expect(docEditor(page)).toContainText(REVIEW_STEMS[0], { timeout: 15_000 })
+  await expect(waitingFixes(page)).toContainText('câu 2.')
+  endOpenRun(state)
+  await expect.poll(() => messagePosts(state).map((entry) => entry.path), { timeout: 20_000 }).toEqual([`${BASE}/conversations/${savedExam.id}/messages`])
+})
+
+/** Reloads the page and waits for the exam of `reviewWhileWriting` to be back on the sheet. */
+async function reloadExam(page: Page) {
+  await page.reload()
+  await expect(docEditor(page)).toContainText(REVIEW_STEMS[1], { timeout: 15_000 })
+}
+
+const storedFixes = (page: Page) => page.evaluate(() => localStorage.getItem('hocluc.aiAssistant.reviewFixes'))
+
+test('a reload during the run keeps the approved fixes, which go once it ends', async ({ page }) => {
+  test.setTimeout(60_000)
+  const { state } = await installAiFixture(page, 'MANAGER', reviewWhileWriting())
+  await openWhileWriting(page)
+  await approveMark(page, 2, 'đổi số liệu')
+  await reloadExam(page)
+  await expect(stopButton(page)).toBeVisible()
+  await expect(waitingFixes(page)).toContainText('Chờ AI sửa câu 2.')
+  const comment = await openReviewMark(page, 2)
+  await comment.getByRole('button', { name: 'Sửa lại', exact: true }).click()
+  await expect(comment.getByRole('textbox', { name: 'Yêu cầu sửa' })).toHaveValue('đổi số liệu')
+  await page.keyboard.press('Escape')
+  expect(messagePosts(state)).toHaveLength(0)
+
+  endOpenRun(state)
+  await expect.poll(() => fixesSent(state), { timeout: 20_000 }).toEqual(['Sửa câu 2: đổi số liệu (nhận xét của AI: Nhận xét số 2)'])
+  await expect(waitingFixes(page)).toHaveCount(0)
+  await expect.poll(() => storedFixes(page)).toBeNull()
+})
+
+test('fixes left when the run ended with the page away wait for "Gửi", which drops a question rewritten since', async ({ page }) => {
+  test.setTimeout(60_000)
+  const { state } = await installAiFixture(page, 'MANAGER', reviewWhileWriting())
+  await openWhileWriting(page)
+  await approveMark(page, 1)
+  await approveMark(page, 2, 'đổi số liệu')
+  // Off the page as the run ends, having written question 1 anew.
+  await page.goto('about:blank')
+  endOpenRun(state)
+  // An answer is the last word of the chat: a finished turn like any other, still no reason to send.
+  state.messages.get(savedExam.id)?.push(
+    { id: 'user-3', conversationId: savedExam.id, role: 'USER', mode: 'ask', content: 'Đề có mấy câu?', createdAt: stamp },
+    { id: 'assistant-4', conversationId: savedExam.id, role: 'ASSISTANT', mode: 'ask', content: 'Đề có 3 câu.', suggestions: [], createdAt: stamp }
+  )
+  const first = state.drafts.get(savedExam.id)?.items[0]
+  if (first) first.question = question('Tính giá trị của biểu thức x cộng 9.')
+  await page.goto('/console/manager/ai-assistant')
+  await expect(docEditor(page)).toContainText(REVIEW_STEMS[1], { timeout: 15_000 })
+
+  await expect(waitingFixes(page)).toContainText('Chưa gửi AI sửa câu 1, 2.')
+  await page.waitForTimeout(2_000)
+  expect(messagePosts(state)).toHaveLength(0)
+  await waitingFixes(page).getByRole('button', { name: 'Gửi', exact: true }).click()
+  await expect(page.getByText('Câu 1 đã bị xoá hoặc thay nội dung nên không gửi AI sửa nữa.')).toBeVisible()
+  await expect.poll(() => messagePosts(state).length, { timeout: 15_000 }).toBe(1)
+  expect(messagePosts(state)[0].body).toMatchObject({ config: { items: [{ itemId: 'item-r2', number: 2 }] } })
+  await expect.poll(() => storedFixes(page)).toBeNull()
+})
+
+test('fixes another account left in the browser are not shown, and go', async ({ page }) => {
+  const { state } = await installAiFixture(page, 'MANAGER', reviewWhileWriting())
+  await openWhileWriting(page)
+  await approveMark(page, 1)
+  await page.evaluate(() => {
+    const key = 'hocluc.aiAssistant.reviewFixes'
+    localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key) ?? '{}'), owner: 'someone-else' }))
+  })
+  await reloadExam(page)
+  await expect(stopButton(page)).toBeVisible()
+  await expect(waitingFixes(page)).toHaveCount(0)
+  expect(await storedFixes(page)).toBeNull()
+  expect(messagePosts(state)).toHaveLength(0)
 })

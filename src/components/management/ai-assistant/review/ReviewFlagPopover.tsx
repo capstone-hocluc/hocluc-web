@@ -1,21 +1,23 @@
 import { useMemo } from 'react'
 import { Popover, PopoverAnchor, PopoverContent } from '../../../ui/Popover'
+import type { ReviewMarkAnchor } from '../use-sheet-review-marks'
 import ReviewComment from './ReviewComment'
+import type { ReviewFix } from './use-review-queue'
 
 /** The comment a review mark on the sheet opens, beside the mark: what the check said, a box to say more, "Duyệt". */
 export default function ReviewFlagPopover({
   anchor,
   number,
   reasons,
-  running,
+  fix,
   onClose,
   onApprove,
 }: {
   /** The mark that was clicked. */
-  anchor: HTMLElement
+  anchor: ReviewMarkAnchor
   number: number
   reasons: readonly string[]
-  running: boolean
+  fix: ReviewFix
   onClose: () => void
   onApprove: (note: string) => void
 }) {
@@ -24,7 +26,7 @@ export default function ReviewFlagPopover({
     <Popover open onOpenChange={(open) => !open && onClose()}>
       <PopoverAnchor virtualRef={virtualRef} />
       <PopoverContent side="right" align="start" className="w-80 overflow-hidden p-0" aria-label={`Nhận xét câu ${number}`}>
-        <ReviewComment className="rounded-none border-0" title={`Câu ${number} · Cần duyệt`} reasons={reasons} running={running} onApprove={onApprove} />
+        <ReviewComment className="rounded-none border-0" number={number} reasons={reasons} fix={fix} onApprove={onApprove} />
       </PopoverContent>
     </Popover>
   )

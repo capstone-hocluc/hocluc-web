@@ -12,6 +12,7 @@ import ExamFigure from '../ExamFigure'
 import { ConsoleSubTabsList, ConsoleSubTabsTrigger, ConsoleTabs } from '../../../console/tabs'
 import QuestionVersionDiff from './QuestionVersionDiff'
 import ReviewComment from './ReviewComment'
+import type { ReviewFix } from './use-review-queue'
 
 const SOURCE_LABELS = { ai: 'AI soạn', bank: 'Từ ngân hàng', manual: 'Tự soạn' } as const
 
@@ -32,14 +33,14 @@ export interface ExamQuestionReview {
 export default function ExamQuestionReviewDialog({
   review,
   questions,
-  running,
+  fixOf,
   onClose,
   onApprove,
   onSave,
 }: {
   review: ExamQuestionReview
   questions: readonly ExamPaperQuestion[]
-  running: boolean
+  fixOf: (id: string) => ReviewFix
   onClose: () => void
   onApprove: (question: ExamPaperQuestion, number: number, note: string) => void
   /** Goes on to "Lưu đề"; absent when the viewer may not save. */
@@ -47,11 +48,16 @@ export default function ExamQuestionReviewDialog({
 }) {
   const byId = new Map(questions.map((question) => [question.id, question]))
   const ids = review.ids.filter((id) => byId.has(id))
-  const [index, setIndex] = useState(() => Math.max(0, ids.indexOf(review.startId)))
+  // The question shown stays the one shown when a question before it leaves the exam; `index` is where it was.
+  const [current, setCurrent] = useState(() => ({ id: review.startId, index: Math.max(0, ids.indexOf(review.startId)) }))
   const [view, setView] = useState<'now' | 'compare'>(review.compare ? 'compare' : 'now')
-  const at = Math.min(index, Math.max(0, ids.length - 1))
+  const found = ids.indexOf(current.id)
+  const at = found >= 0 ? found : Math.min(current.index, Math.max(0, ids.length - 1))
+  const show = (index: number) => setCurrent({ id: ids[index], index })
   const question = byId.get(ids[at] ?? '')
   const number = question ? (review.numberOf.get(question.id) ?? at + 1) : 0
+  const fix = question ? fixOf(question.id) : null
+  const waits = fix !== null && fix.queued !== null
   const pattern = question?.patternName ?? question?.patternCode ?? null
   const previous = question?.previous ?? null
   // A question the AI never rewrote has nothing to compare.
@@ -60,7 +66,7 @@ export default function ExamQuestionReviewDialog({
   const top = useRef<HTMLDivElement>(null)
   useEffect(() => {
     top.current?.scrollIntoView({ block: 'start' })
-  }, [at])
+  }, [question?.id])
   const correct = question?.options.filter((option) => option.correct).map((option) => option.label).join(', ') ?? ''
 
   return (
@@ -77,14 +83,14 @@ export default function ExamQuestionReviewDialog({
               Lưu đề
             </Button>
           )}
-          <Button appearance="ghost" aria-label="Câu trước" disabled={at === 0} onClick={() => setIndex(at - 1)}>
+          <Button appearance="ghost" aria-label="Câu trước" disabled={at === 0} onClick={() => show(at - 1)}>
             <ChevronLeft size={16} aria-hidden />
             Câu trước
           </Button>
           <span className="min-w-16 self-center text-center text-sm text-text-tertiary tabular-nums" aria-live="polite">
             {ids.length > 0 ? `${at + 1} / ${ids.length}` : '0 / 0'}
           </span>
-          <Button appearance="ghost" aria-label="Câu sau" disabled={at >= ids.length - 1} onClick={() => setIndex(at + 1)}>
+          <Button appearance="ghost" aria-label="Câu sau" disabled={at >= ids.length - 1} onClick={() => show(at + 1)}>
             Câu sau
             <ChevronRight size={16} aria-hidden />
           </Button>
@@ -94,7 +100,11 @@ export default function ExamQuestionReviewDialog({
       {question ? (
         <div ref={top} className="flex flex-col gap-5">
           <div className="flex flex-wrap items-center gap-2">
-            {question.needsReview && <Status tone="warning">Cần duyệt</Status>}
+            {waits ? (
+              <Status tone="info">Chờ AI sửa</Status>
+            ) : (
+              question.needsReview && <Status tone="warning">Cần duyệt</Status>
+            )}
             <Status tone="neutral">Độ khó: {DIFFICULTY_LABELS[question.difficulty]}</Status>
             <Status tone="neutral">{SOURCE_LABELS[question.source]}</Status>
             {question.source === 'bank' && question.sourceTitle && (
@@ -144,8 +154,13 @@ export default function ExamQuestionReviewDialog({
                   </section>
                 </>
               )}
-              {(question.needsReview || question.reasons.length > 0) && (
-                <ReviewComment reasons={question.reasons} running={running} onApprove={(note) => onApprove(question, number, note)} />
+              {fix && (waits || question.needsReview || question.reasons.length > 0) && (
+                <ReviewComment
+                  key={question.id}
+                  reasons={question.reasons}
+                  fix={fix}
+                  onApprove={(note) => onApprove(question, number, note)}
+                />
               )}
             </div>
             <aside className="min-w-0" aria-label="Phân loại câu hỏi">
