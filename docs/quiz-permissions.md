@@ -33,7 +33,7 @@ Với area là `staff`, `manager`, `admin` hoặc `teacher`:
 - `/console/{area}/mock-exams`: đề thi thử EXAM.
 - `/console/{area}/placements`: PLACEMENT độc lập với khóa; chỉ `staff`, `manager`, `admin`. Đường `/new`, `/{quizId}/edit` chỉ writer; Teacher bị chặn trước khi tải dữ liệu.
 - `/console/{area}/attempts`: bài làm và thống kê bằng màn dùng chung.
-- `/console/{area}/quizzes/{quizId}` và `/mock-exams/{quizId}`: đọc nội dung qua GET editor response, không mount form ghi.
+- `/console/{area}/quizzes/{quizId}` và `/mock-exams/{quizId}`: đọc nội dung qua GET editor response, không mount form ghi. Với đề thi, writer có thêm nút tạo bản nháp sửa và (đề EXAM chưa lưu trữ) công tắc cho xem đáp án.
 - `/console/{area}/quizzes/new`, `/quizzes/{quizId}/edit`, `/mock-exams/new`, `/mock-exams/{quizId}/edit`: chỉ writer được mở.
 - Teacher URL cũ `/console/teacher/my-courses/{courseId}/quiz` chỉ đọc; đường `/quiz/new` bị chặn.
 

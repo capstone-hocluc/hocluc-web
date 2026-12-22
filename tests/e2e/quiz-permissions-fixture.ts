@@ -277,7 +277,7 @@ export async function installQuizFixture(page: Page, role: UserRole, { authentic
       if (!action && method === 'PUT') { Object.assign(q, body); return answer(q) }
       if (!action && method === 'DELETE') { state.quizzes = state.quizzes.filter(item => item.id !== q.id); return answer(null) }
       if (action === 'publish' || action === 'unpublish') { q.status = action === 'publish' ? 'PUBLISHED' : q.attemptCount ? 'ARCHIVED' : 'DRAFT'; return answer(q) }
-      if (action === 'duplicate') { const copy = { ...q, id: '50000000-0000-0000-0000-000000000005', title: `${q.title} bản sao`, status: 'DRAFT' as const }; state.quizzes.push(copy); return answer(copy) }
+      if (action === 'duplicate') { const copy = { ...q, id: '50000000-0000-0000-0000-000000000005', title: `${q.title} bản sao`, status: 'DRAFT' as const, locked: false, attemptCount: 0 }; state.quizzes.push(copy); return answer(copy) }
       if (action === 'questions' && method === 'POST') {
         const added = (body.questions as TeacherQuizQuestion[]).map((v, index) => ({ ...question(), ...v,
           id: `60000000-0000-0000-0000-${String(state.nextQuestion++).padStart(12, '0')}`,

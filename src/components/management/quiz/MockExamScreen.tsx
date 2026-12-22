@@ -2,14 +2,13 @@ import { useState, type ReactNode } from 'react'
 import { ApiError } from '../../../lib/api'
 import { getErrorMessage } from '../../../lib/errors'
 import { usePageResource } from '../../../hooks/usePageResource'
-import { Copy, Eye, ListTree, KeyRound, Pencil, Plus, Send, Trash2, X } from '../../console/icons'
+import { Copy, Eye, ListTree, Plus, Send, Trash2, X } from '../../console/icons'
 import {
   deleteTeacherQuiz,
   duplicateTeacherQuiz,
   getTeacherQuizzes,
   publishTeacherQuiz,
   unpublishTeacherQuiz,
-  updateTeacherQuiz,
   type TeacherQuizRecord,
 } from '../../../services/teacherQuizService'
 import Button from '../../console/button'
@@ -18,9 +17,7 @@ import { IconAction, RowActions } from '../../console/icon-action'
 import PageHeading from '../../console/page-heading'
 import ExamCreateDialog from './ExamCreateDialog'
 import PlacementPublishDialog from './PlacementPublishDialog'
-import QuizAnswerReviewDialog from './QuizAnswerReviewDialog'
 import QuizCatalog from './QuizCatalog'
-import QuizDetails from './QuizDetails'
 import QuizLabelsDialog from './QuizLabelsDialog'
 import QuizEditor from './QuizEditor'
 import { isExamLocked as isLocked } from './exam-settings'
@@ -37,21 +34,22 @@ interface TeacherMockExamsProps {
   editorId?: string | null
   /** Opens a quiz in the editor (an id) or goes back to the list (null), through the address. */
   onEditorChange: (id: string | null) => void
-  onBack: () => void
+  /** Opens the read-only content page of an exam, through the address. */
+  onView: (id: string) => void
+  /** Drafts that were published before: they are changed through a copy. */
+  forceCopyIds: ReadonlySet<string>
+  onForceCopy: (id: string) => void
   onAction: (message: string) => void
 }
 
 /** Mock exams and placement tests in one list; which of the two an exam is, is chosen when it is made. */
-export default function MockExamScreen({ navigation, onAction, readOnly = true, startCreating = false, editorId = null, onEditorChange }: TeacherMockExamsProps) {
+export default function MockExamScreen({ navigation, onAction, readOnly = true, startCreating = false, editorId = null, onEditorChange, onView, forceCopyIds, onForceCopy }: TeacherMockExamsProps) {
   const quizzes = usePageResource(() => getTeacherQuizzes(), [])
   const [creating, setCreating] = useState(!readOnly && startCreating)
-  const [viewingId, setViewingId] = useState<string | null>(null)
   const [labelling, setLabelling] = useState<TeacherQuizRecord | null>(null)
   const [busyId, setBusyId] = useState<string | null>(null)
   const [confirmDelete, setConfirmDelete] = useState<TeacherQuizRecord | null>(null)
   const [confirmPublish, setConfirmPublish] = useState<TeacherQuizRecord | null>(null)
-  const [answerSettingsQuiz, setAnswerSettingsQuiz] = useState<TeacherQuizRecord | null>(null)
-  const [forceCopyIds, setForceCopyIds] = useState<Set<string>>(() => new Set())
 
   const refresh = () => quizzes.reload()
   const runAction = async (
@@ -64,9 +62,7 @@ export default function MockExamScreen({ navigation, onAction, readOnly = true, 
     setBusyId(quiz.id)
     try {
       await operation()
-      if (forceCopyAfterSuccess) {
-        setForceCopyIds((current) => new Set(current).add(quiz.id))
-      }
+      if (forceCopyAfterSuccess) onForceCopy(quiz.id)
       onAction(successMessage)
       refresh()
     } catch (error) {
@@ -81,31 +77,14 @@ export default function MockExamScreen({ navigation, onAction, readOnly = true, 
     }
   }
 
-  const openExamForEdit = async (exam: TeacherQuizRecord) => {
-    if (readOnly) return
-    const shouldDuplicate =
-      exam.status !== 'DRAFT' || isLocked(exam) || forceCopyIds.has(exam.id)
-    if (!shouldDuplicate) {
-      onEditorChange(exam.id)
-      return
-    }
-    if (readOnly || busyId) return
-    setBusyId(exam.id)
-    try {
-      const copy = await duplicateTeacherQuiz(exam.id)
-      onAction('Đã tạo bản nháp để chỉnh sửa. Đề gốc chưa bị thay đổi.')
-      refresh()
-      onEditorChange(copy.id)
-    } catch (error) {
-      onAction(getErrorMessage(error))
-    } finally {
-      setBusyId(null)
-    }
+  /** A draft that can still be written opens in the editor; any other exam is only read, and never copied by opening it. */
+  const openExam = (exam: TeacherQuizRecord) => {
+    if (busyId) return
+    if (readOnly || exam.status !== 'DRAFT' || isLocked(exam) || forceCopyIds.has(exam.id)) onView(exam.id)
+    else onEditorChange(exam.id)
   }
 
   const publishConfirmation = confirmPublish ? quizPublishConfirmation(confirmPublish) : null
-
-  if (viewingId) return <QuizDetails quizId={viewingId} onBack={() => setViewingId(null)} />
 
   if (!readOnly && editorId) {
     return (
@@ -133,17 +112,11 @@ export default function MockExamScreen({ navigation, onAction, readOnly = true, 
         action={!readOnly && <Button onClick={() => setCreating(true)}><Plus size={16} />Tạo đề</Button>} />
       {navigation}
       <QuizCatalog items={examItems} status={quizzes.status}
-        errorMessage={quizzes.errorMessage} onRetry={refresh} readOnly={readOnly} exam
+        errorMessage={quizzes.errorMessage} onRetry={refresh} readOnly={readOnly} exam onOpen={openExam}
         renderActions={(exam) => <RowActions>
-                  <IconAction label="Xem nội dung" icon={Eye} onClick={() => setViewingId(exam.id)} />
+                  <IconAction label="Mở đề" icon={Eye} disabled={busyId !== null} onClick={() => openExam(exam)} />
                   {!readOnly && <>
                   <IconAction label="Gắn kỹ năng và micro skill" icon={ListTree} onClick={() => setLabelling(exam)} />
-                  <IconAction
-                    label={exam.status !== 'DRAFT' || isLocked(exam) || forceCopyIds.has(exam.id) ? 'Tạo bản nháp sửa' : 'Chỉnh sửa'}
-                    icon={Pencil}
-                    disabled={busyId !== null}
-                    onClick={() => void openExamForEdit(exam)}
-                  />
                   {exam.status !== 'ARCHIVED' && (
                     <IconAction
                       label={exam.status === 'PUBLISHED' ? 'Ẩn đề' : 'Xuất bản'}
@@ -158,9 +131,6 @@ export default function MockExamScreen({ navigation, onAction, readOnly = true, 
                           exam.status === 'PUBLISHED' ? 'Đã ẩn đề.' : publishedMessage(exam), exam.status === 'PUBLISHED')
                       }}
                     />
-                  )}
-                  {exam.type === 'EXAM' && exam.status !== 'ARCHIVED' && (
-                    <IconAction label="Cấu hình xem đáp án" icon={KeyRound} disabled={busyId !== null} onClick={() => setAnswerSettingsQuiz(exam)} />
                   )}
                   <IconAction label="Sao chép thành bản nháp" icon={Copy} disabled={busyId !== null}
                     onClick={() => void runAction(exam, () => duplicateTeacherQuiz(exam.id), 'Đã sao chép đề thành bản nháp.')} />
@@ -180,14 +150,6 @@ export default function MockExamScreen({ navigation, onAction, readOnly = true, 
             refresh()
             onEditorChange(created.id)
           }} />
-      )}
-      {!readOnly && answerSettingsQuiz && (
-        <QuizAnswerReviewDialog quiz={answerSettingsQuiz} busy={busyId === answerSettingsQuiz.id}
-          onCancel={() => setAnswerSettingsQuiz(null)}
-          onSave={(showAnswers) => void runAction(answerSettingsQuiz, async () => {
-            await updateTeacherQuiz(answerSettingsQuiz.id, { showAnswers })
-            setAnswerSettingsQuiz(null)
-          }, 'Đã lưu cấu hình xem đáp án.')} />
       )}
       {!readOnly && confirmPublish?.type === 'PLACEMENT' && (
         <PlacementPublishDialog

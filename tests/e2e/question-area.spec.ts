@@ -133,7 +133,7 @@ test('a published placement exam read on the list lets staff place its questions
     return route.fulfill({ json: { success: true, data: current } })
   })
   await page.goto('/console/staff/mock-exams')
-  await page.getByRole('row').filter({ hasText: state.quizzes[0].title }).getByRole('button', { name: 'Xem nội dung' }).click()
+  await page.getByRole('row').filter({ hasText: state.quizzes[0].title }).getByRole('button', { name: 'Mở đề', exact: true }).click()
 
   const list = page.getByRole('list', { name: 'Lĩnh vực của từng câu' })
   await expect(list.getByRole('button', { name: 'Lĩnh vực của câu 1: Đang xác định' })).toBeVisible()
