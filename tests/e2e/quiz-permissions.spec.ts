@@ -281,8 +281,18 @@ for (const [screen, type] of [['quizzes', 'QUICK'], ['mock-exams', 'EXAM']] as c
     quiz.attemptCount = 1
     await page.goto(`/console/staff/${screen}`)
     const row = page.getByRole('row').filter({ has: page.getByRole('heading', { name: quiz.title, exact: true }) })
-    await row.getByRole('button', { name: 'Cấu hình xem đáp án' }).click()
-    await page.getByRole('dialog').getByRole('button', { name: 'Bật xem đáp án' }).click()
+    if (screen === 'quizzes') {
+      // The list's settings: the rules stay locked once learners have sat it, answer review still changes.
+      await row.getByRole('button', { name: 'Thiết lập' }).click()
+      const settings = page.getByRole('dialog', { name: 'Thiết lập bài kiểm tra' })
+      await expect(settings.getByLabel('Điểm đạt (%)')).toBeDisabled()
+      await settings.getByText('Cho phép xem đáp án sau khi nộp', { exact: true }).click()
+      await expect(settings.getByRole('checkbox', { name: 'Cho phép xem đáp án sau khi nộp' })).toBeChecked()
+      await settings.getByRole('button', { name: 'Lưu' }).click()
+    } else {
+      await row.getByRole('button', { name: 'Cấu hình xem đáp án' }).click()
+      await page.getByRole('dialog').getByRole('button', { name: 'Bật xem đáp án' }).click()
+    }
     await expect(page.getByRole('dialog')).toHaveCount(0)
     expect(writes(state)).toMatchObject([{ method: 'PUT', path: `/api/v1/teacher/quizzes/${quiz.id}`, body: { showAnswers: true } }])
     expect(Object.keys(writes(state)[0].body)).toEqual(['showAnswers'])
