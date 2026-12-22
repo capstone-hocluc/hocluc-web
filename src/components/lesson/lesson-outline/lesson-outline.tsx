@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import { RefreshCw } from '../../console/icons'
 import Button from '../../ui/Button'
 import Progress from '../../ui/Progress'
@@ -8,6 +9,7 @@ import { usePageResource } from '../../../hooks/usePageResource'
 import { bySequence } from '../../../lib/sequence'
 import LessonOutlineChapter from './lesson-outline-chapter'
 import LessonOutlineItem from './lesson-outline-item'
+import LessonOutlineQuiz from './lesson-outline-quiz'
 import { lessonMeta } from './lesson-meta'
 
 interface Props {
@@ -16,6 +18,7 @@ interface Props {
   activeVideoId: string
   onSelectVideo: (videoId: string) => void
   onNavigateLesson: (lessonId: string) => void
+  onOpenQuiz: (quizId: string) => void
 }
 
 const kindOf = (contentType: string) => (contentType === 'VIDEO' ? 'VIDEO' : 'TEXT')
@@ -39,18 +42,20 @@ function OutlineSkeleton() {
   )
 }
 
-/** The course outline beside the lesson: chapters that fold, lessons with their state, the course's progress. */
+/** The course outline beside the lesson: chapters that fold, lessons and quizzes with their state, the course's progress. */
 export default function LessonOutline({
   courseId,
   lesson,
   activeVideoId,
   onSelectVideo,
   onNavigateLesson,
+  onOpenQuiz,
 }: Props) {
   const {
     data: study,
     status,
     reload,
+    reloadInBackground,
   } = usePageResource(() => getCourseStudy(courseId), [courseId])
   const seen = new Set<string>()
   const chapters = study
@@ -72,6 +77,16 @@ export default function LessonOutline({
       chapter.completedLessonCount +
         (chapter.lessons.some((item) => finishedHere(item.id, item.status)) ? 1 : 0)
     )
+  // Finishing the open lesson may unlock its chapter's quizzes, so the outline is read once more.
+  const justFinished = chapters.some((chapter) =>
+    chapter.lessons.some((item) => finishedHere(item.id, item.status))
+  )
+  const refreshed = useRef(false)
+  useEffect(() => {
+    if (!justFinished || refreshed.current) return
+    refreshed.current = true
+    reloadInBackground()
+  }, [justFinished, reloadInBackground])
   const total = chapters.reduce((sum, chapter) => sum + chapter.lessonCount, 0)
   const done = chapters.reduce((sum, chapter) => sum + doneIn(chapter), 0)
   const percent = total > 0 ? Math.round((done * 100) / total) : 0
@@ -159,9 +174,19 @@ export default function LessonOutline({
                   }}
                 >
                   {current && renderVideos()}
+                  {(current ? lesson.quizzes : item.quizzes).length > 0 && (
+                    <ul className="m-0 list-none p-0" aria-label={`Bài kiểm tra của ${item.title}`}>
+                      {(current ? lesson.quizzes : item.quizzes).map((quiz) => (
+                        <LessonOutlineQuiz key={quiz.id} nested quiz={quiz} onOpenQuiz={onOpenQuiz} />
+                      ))}
+                    </ul>
+                  )}
                 </LessonOutlineItem>
               )
             })}
+            {chapter.quizzes.map((quiz) => (
+              <LessonOutlineQuiz key={quiz.id} quiz={quiz} onOpenQuiz={onOpenQuiz} />
+            ))}
           </LessonOutlineChapter>
         ))}
       {status === 'ready' && !inOutline && (

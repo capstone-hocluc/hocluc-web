@@ -7,7 +7,7 @@ import PaperZoom from './paper/PaperZoom'
 import ReviewPaperQuestion from './paper/ReviewPaperQuestion'
 import { savedPaperZoom, savePaperZoom } from './paper/paper-zoom'
 import { reviewVerdict, type ReviewVerdict } from './paper/review-verdict'
-import type { QuizDetail, QuizAttemptSummary, QuizQuestion, QuizReview } from '../../services/assessmentService'
+import type { QuizDetail, QuizAttemptSummary, QuizQuestion, QuizReview, QuizReviewRewatch } from '../../services/assessmentService'
 import { bySequence } from '../../lib/sequence'
 import { cn } from '../../lib/cn'
 import { formatTimeSpent } from '../../lib/formatTimeSpent'
@@ -20,9 +20,10 @@ type Filter = 'all' | ReviewVerdict
 const labels: Record<Filter, string> = { all: 'Tất cả', correct: 'Đúng', incorrect: 'Sai', unanswered: 'Chưa trả lời' }
 
 /** A graded attempt read back on the paper it was taken on: the score and the filters on the left, the marked paper on the right. */
-export default function ReviewWorkspace({ quiz, result, review, answersHidden, reviewFailed, onRetry, onBack, backLabel, onOpenCompetency }: {
+export default function ReviewWorkspace({ quiz, result, review, answersHidden, reviewFailed, onRetry, onBack, backLabel, onOpenCompetency, onRewatch }: {
   quiz: QuizDetail; result: QuizAttemptSummary; review: QuizReview | null; answersHidden: boolean; reviewFailed: boolean;
   onRetry: () => void; onBack: () => void; backLabel: string; onOpenCompetency?: (courseId: string) => void;
+  onRewatch?: (rewatch: QuizReviewRewatch) => void;
 }) {
   const [filter, setFilter] = useState<Filter>('all')
   const [activeId, setActiveId] = useState('')
@@ -97,7 +98,7 @@ export default function ReviewWorkspace({ quiz, result, review, answersHidden, r
             meta={filter === 'all' ? `Bài làm lần ${result.attemptNumber} · ${questions.length} câu` : `${labels[filter]}: ${visible.length}/${questions.length} câu`}
             renderQuestion={question => <div className={reviewStyles.question} tabIndex={-1} onFocusCapture={() => setActiveId(question.id)}
               ref={element => { if (element) refs.current.set(question.id, element); else refs.current.delete(question.id) }}>
-              <ReviewPaperQuestion question={paper.byId.get(question.id)!} number={paper.numbers.get(question.id)!} />
+              <ReviewPaperQuestion question={paper.byId.get(question.id)!} number={paper.numbers.get(question.id)!} onRewatch={onRewatch} />
             </div>} />
         </>}
       </section>

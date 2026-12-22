@@ -200,6 +200,7 @@ function StudentRoutes({
             key={route.attemptId}
             attemptId={route.attemptId}
             backLabel={isProfileReturn ? 'Quay lại hồ sơ năng lực' : undefined}
+            onRewatch={(rewatch) => navigate(studentRoutes.lessonAt(rewatch.courseId, rewatch.lessonId, rewatch.videoId, rewatch.second))}
             onOpenCompetency={(courseId) => navigate(`/student/learning-profile?tab=learning&courseId=${encodeURIComponent(courseId)}`)}
             onBackToQuiz={(quizId) => isProfileReturn ? navigate(quizReturnTo!) : navigateQuiz(studentRoutes.quiz(quizId))}
           />

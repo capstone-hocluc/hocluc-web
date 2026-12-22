@@ -1,4 +1,7 @@
 import { expect, test, type Page, type Locator } from '@playwright/test'
+import { readFileSync } from 'node:fs'
+import type { LessonAdmin } from '../../src/services/lessonAdminService'
+import type { LessonLabelsResponse, LessonVideoLabels, LessonVideoLabelsRequest } from '../../src/types/lessonLabels'
 import { COURSE_KINDS, IDS, installCrudFixture, fixtureProblems, STAMP } from './core-crud-fixture'
 
 async function selectOption(scope: Page | Locator, page: Page, label: string, option: string) {
@@ -432,6 +435,136 @@ test('staff who label the course are offered label suggestions for its lessons',
   await expect
     .poll(() => [...new Set(suggestionReads)])
     .toEqual([`GET /api/v1/authoring/courses/${IDS.section}/skill-suggestions?status=PENDING`])
+})
+
+test('videos open as a level under their lesson, whatever its type, and take their labels there', async ({ page }) => {
+  const state = await installCrudFixture(page)
+  state.chapters.push({
+    id: 'chapter-1', courseId: IDS.section, title: 'Hàm số & đồ thị', description: null, sequence: 1, published: true,
+    sectionId: null, sectionTitle: null, updatedAt: STAMP, domainCodes: [],
+  })
+  const lesson = (id: string, title: string, sequence: number): LessonAdmin => ({
+    id, chapterId: 'chapter-1', title, description: null, contentType: 'TEXT', content: null, videoUrl: null,
+    durationSeconds: null, sequence, published: true, preview: false, instructorContent: null, instructorNotes: null,
+    updatedAt: STAMP,
+  })
+  state.lessons['chapter-1'] = [lesson('lesson-1', 'Đọc đồ thị hàm số', 1), lesson('lesson-2', 'Ghép hàm với đồ thị', 2)]
+  const labels = (lessonId: string, videos: LessonVideoLabels[]): LessonLabelsResponse => ({
+    lessonId, lessonTitle: 'Bài', chapterId: 'chapter-1', chapterTitle: 'Hàm số & đồ thị', subjectCategoryId: null,
+    subjectName: null, labelSetVersion: null, chapterDomainCodes: [], microSkillCodes: [], domainCodes: [],
+    patternCodes: [], prerequisiteSkillCodes: [], videos,
+    skills: !skilled ? [] : [{
+      code: 'MA.S19', primary: true, nameVi: 'Tiệm cận', domainCodes: [], prerequisiteSkillCode: null, inActiveSet: true,
+      microSkills: [{ code: 'MA.M027', nameVi: 'Tìm tiệm cận', suggestedDrill: null }],
+    }],
+  })
+  let skilled = false
+  let video: LessonVideoLabels = { videoId: 'video-1', fileId: 'file-1', title: 'tc-2', durationSeconds: 64, sequence: 1, microSkills: [], markers: [] }
+  let saved: LessonVideoLabelsRequest | undefined
+  await page.route('**/api/v1/question-bank/me/scopes', (route) =>
+    route.fulfill({ json: { success: true, data: { administrator: true, authorSubjectIds: [], reviewerSubjectIds: [] } } })
+  )
+  await page.route('**/api/v1/authoring/courses/*/skill-suggestions*', (route) =>
+    route.fulfill({ json: { success: true, data: { courseId: IDS.section, run: null, suggestions: [] } } })
+  )
+  await page.route('**/api/v1/authoring/lessons/lesson-2/labels', (route) =>
+    route.fulfill({ json: { success: true, data: labels('lesson-2', []) } })
+  )
+  await page.route('**/api/v1/authoring/lessons/lesson-1/**', (route) => {
+    if (route.request().method() === 'PUT' && route.request().url().endsWith('/lesson-1/labels')) skilled = true
+    else if (route.request().method() === 'PUT') {
+      saved = route.request().postDataJSON() as LessonVideoLabelsRequest
+      video = {
+        ...video,
+        microSkills: saved.microSkills.map((code) => ({ code, nameVi: 'Tìm tiệm cận', skillCode: 'MA.S19', inActiveSet: true })),
+        markers: saved.markers.map((marker, index) => ({ ...marker, id: `marker-${index}`, time: '0:25' })),
+      }
+    }
+    return route.fulfill({ json: { success: true, data: labels('lesson-1', [video]) } })
+  })
+  await page.route('**/api/v1/master-data/**', (route) =>
+    route.fulfill({ json: { success: true, data: new URL(route.request().url()).pathname.endsWith('/skills') ? [{ code: 'MA.S19', nameVi: 'Tiệm cận', domainCodes: [] }] : [] } })
+  )
+  await page.route('**/api/v1/admin/videos/file-1/preview-url', (route) =>
+    route.fulfill({ json: { success: true, data: { url: 'http://127.0.0.1:5192/api/video-fixture.mp4', expiresInSeconds: 900 } } })
+  )
+  const mp4 = readFileSync(new URL('./fixtures/video-thumbnail.mp4', import.meta.url))
+  await page.route('**/api/video-fixture.mp4', (route) => {
+    const range = /^bytes=(\d+)-(\d*)$/.exec(route.request().headers().range ?? '')
+    if (!range) return route.fulfill({ contentType: 'video/mp4', body: mp4 })
+    const [start, end] = [Number(range[1]), range[2] ? Number(range[2]) : mp4.length - 1]
+    return route.fulfill({
+      status: 206, contentType: 'video/mp4', body: mp4.subarray(start, end + 1),
+      headers: { 'content-range': `bytes ${start}-${end}/${mp4.length}` },
+    })
+  })
+  await page.goto('/staff/courses')
+  await page.getByRole('button', { name: 'SECTION Đại số', exact: true }).click()
+  await page.getByRole('tab', { name: 'Nội dung', exact: true }).click()
+  await page.getByRole('button', { name: 'Mở Hàm số & đồ thị', exact: true }).click()
+
+  const videos = page.getByRole('list', { name: 'Video của Đọc đồ thị hàm số', exact: true })
+  await expect(videos).toContainText('tc-2')
+  await expect(page.getByRole('button', { name: /video của Ghép hàm với đồ thị/ })).toHaveCount(0)
+
+  // The row shows a frame of the video itself, loaded once it comes into view.
+  await videos.scrollIntoViewIfNeeded()
+  await expect(videos.locator('video')).toBeVisible()
+  await page.screenshot({ path: test.info().outputPath('lesson-video-new.png') })
+
+  // A video takes its micro-skills from the lesson's skills: with none, the way there leads back to the video.
+  await videos.getByRole('button', { name: 'Gắn micro skill cho video tc-2', exact: true }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('button', { name: 'Chọn kỹ năng cho bài', exact: true }).click()
+  await dialog.getByText('Tiệm cận').first().click()
+  await dialog.getByRole('button', { name: 'Lưu nhãn', exact: true }).click()
+
+  // A marker starts at the second being watched.
+  const player = dialog.getByLabel('Video tc-2', { exact: true })
+  await expect.poll(() => player.evaluate((element: HTMLVideoElement) => element.readyState)).toBeGreaterThan(0)
+  await player.evaluate((element: HTMLVideoElement) => { element.currentTime = 1.4 })
+  await dialog.getByText('MA.M027Tìm tiệm cận').first().click()
+  await dialog.getByRole('button', { name: 'Thêm mốc', exact: true }).click()
+  await expect(dialog.getByLabel('Thời điểm mốc 1', { exact: true })).toHaveValue('0:01')
+  await dialog.getByLabel('Micro skill mốc 1', { exact: true }).selectOption('MA.M027')
+  await dialog.getByLabel('Thời điểm mốc 1', { exact: true }).fill('2:00')
+  await dialog.getByRole('button', { name: 'Lưu nhãn video', exact: true }).click()
+  await expect(dialog).toContainText('video chỉ dài 1:04')
+  await dialog.getByLabel('Thời điểm mốc 1', { exact: true }).fill('0:25')
+  await page.screenshot({ path: test.info().outputPath('video-labels.png') })
+  await dialog.getByRole('button', { name: 'Lưu nhãn video', exact: true }).click()
+  await expect(dialog).toContainText('Đã lưu nhãn video')
+  expect(saved).toEqual({ microSkills: ['MA.M027'], markers: [{ second: 25, title: 'Tìm tiệm cận', microSkillCode: 'MA.M027' }] })
+
+  await dialog.getByRole('button', { name: 'Đóng', exact: true }).last().click({ timeout: 5000 })
+  await expect(videos.getByRole('list', { name: 'Mốc thời gian của tc-2', exact: true })).toContainText('00:25')
+  await page.screenshot({ path: test.info().outputPath('lesson-videos.png') })
+
+  // The lesson's own form labels its videos too, on top of the form and without losing what was typed in it.
+  await page.route('**/api/v1/lessons/lesson-1/videos', (route) =>
+    route.fulfill({ json: { success: true, data: [{ id: 'video-1', lessonId: 'lesson-1', title: 'tc-2', videoUrl: null, fileId: 'file-1', fileName: 'tc-2.mp4', durationSeconds: 64, sequence: 1, createdAt: STAMP }] } })
+  )
+  await page.getByRole('button', { name: 'Sửa bài học Đọc đồ thị hàm số', exact: true }).click()
+  const form = page.getByRole('dialog', { name: 'Sửa bài học', exact: true })
+  await form.getByLabel('Tên bài học').fill('Đọc đồ thị')
+  // So are the lesson's skills, shown by name with the main one marked.
+  await expect(form.getByText('MA.S19 · Tiệm cận (chính)', { exact: true })).toBeVisible()
+  await form.getByRole('button', { name: 'Sửa kỹ năng', exact: true }).click()
+  const skills = page.getByRole('dialog', { name: 'Nhãn bài học', exact: true })
+  await skills.getByRole('button', { name: 'Lưu nhãn', exact: true }).click()
+  await expect(skills).toBeHidden()
+  await expect(form.getByLabel('Tên bài học')).toHaveValue('Đọc đồ thị')
+  await page.screenshot({ path: test.info().outputPath('lesson-form.png') })
+  await form.getByRole('button', { name: 'Gắn micro skill cho video tc-2', exact: true }).click()
+  const over = page.getByRole('dialog', { name: 'Micro skill và mốc thời gian của video', exact: true })
+  await expect(over.getByLabel('Thời điểm mốc 1', { exact: true })).toHaveValue('0:25')
+  await over.getByRole('button', { name: 'Đóng', exact: true }).last().click()
+  await expect(over).toBeHidden()
+  await expect(form.getByLabel('Tên bài học')).toHaveValue('Đọc đồ thị')
+  await form.getByRole('button', { name: 'Hủy', exact: true }).click()
+
+  await page.getByRole('button', { name: 'Thu gọn video của Đọc đồ thị hàm số', exact: true }).click()
+  await expect(videos).toBeHidden()
 })
 
 test('staff closes an unpaid order from its detail', async ({ page }) => {

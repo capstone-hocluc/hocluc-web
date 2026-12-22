@@ -718,7 +718,6 @@ export async function installCrudFixture(
         chapterDomainCodes: chapter?.domainCodes ?? [],
         skills: [],
         videos: [],
-        markers: [],
         microSkillCodes: [],
         domainCodes: [],
         patternCodes: [],

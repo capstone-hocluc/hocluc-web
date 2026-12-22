@@ -1,12 +1,17 @@
 import type { ReactNode } from 'react'
-import { Check, FileText, Play } from '../../console/icons'
+import { Check, FileText, Play, Target } from '../../console/icons'
 
 interface Props {
   title: string
   meta: string
-  kind: 'VIDEO' | 'TEXT'
+  kind: 'VIDEO' | 'TEXT' | 'QUIZ'
   current: boolean
   done: boolean
+  /** Added to the meta once done; null when the meta says it already. */
+  doneLabel?: string | null
+  disabled?: boolean
+  /** Why the row cannot be opened. */
+  hint?: string
   nested?: boolean
   onClick: () => void
   children?: ReactNode
@@ -19,18 +24,23 @@ export default function LessonOutlineItem({
   kind,
   current,
   done,
+  doneLabel = 'Đã xong',
+  disabled = false,
+  hint,
   nested = false,
   onClick,
   children,
 }: Props) {
-  const Icon = kind === 'VIDEO' ? Play : FileText
+  const Icon = kind === 'VIDEO' ? Play : kind === 'QUIZ' ? Target : FileText
   return (
     <li>
       <button
         type="button"
         aria-current={current ? (nested ? 'true' : 'page') : undefined}
+        disabled={disabled}
+        title={hint}
         onClick={onClick}
-        className={`relative flex w-full items-start gap-3 text-left transition-colors hover:bg-surface-brand focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-ring ${
+        className={`relative flex w-full items-start gap-3 text-left transition-colors hover:bg-surface-brand disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-transparent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-ring ${
           nested ? 'py-2.5 pr-4 pl-12' : 'py-3 pr-4 pl-5'
         } ${current ? 'bg-surface-brand' : ''}`}
       >
@@ -54,7 +64,7 @@ export default function LessonOutlineItem({
           >
             {title}
           </span>
-          <span className="text-sm text-text-secondary">{done ? `${meta} · Đã xong` : meta}</span>
+          <span className="text-sm text-text-secondary">{done && doneLabel ? `${meta} · ${doneLabel}` : meta}</span>
         </span>
       </button>
       {children}

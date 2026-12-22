@@ -25,6 +25,14 @@ export const studentRoutes = {
     `/student/courses/${enc(courseId)}/study${tab ? `?tab=${tab}` : ''}`,
   lesson: (courseId: string, lessonId: string) =>
     `/student/courses/${enc(courseId)}/study/lessons/${enc(lessonId)}`,
+  /** A lesson opened on one video, from a given second: where a wrong answer sends the student back to. */
+  lessonAt: (courseId: string, lessonId: string, videoId: string | null, second: number | null) => {
+    const params = new URLSearchParams()
+    if (videoId) params.set('video', videoId)
+    if (videoId && second != null && second > 0) params.set('t', String(second))
+    const query = params.toString()
+    return `/student/courses/${enc(courseId)}/study/lessons/${enc(lessonId)}${query ? `?${query}` : ''}`
+  },
   quiz: (quizId: string) => `/student/assessments/quizzes/${enc(quizId)}`,
   quizAttempt: (quizId: string, attemptId: string) =>
     `/student/assessments/quizzes/${enc(quizId)}/attempts/${enc(attemptId)}`,

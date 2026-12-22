@@ -18,11 +18,18 @@ import DragHandle from './drag-handle'
 import { arrayMove, useDragReorder } from './use-drag-reorder'
 import { moved } from './course-content-draft'
 import { formatVideoDuration } from '../video-library/video-library-format'
+import VideoThumb from '../video-library/video-thumb'
+import LessonVideoLabelFlow from './lesson-video-label-flow'
 import LessonVideoPickerDialog from './lesson-video-picker-dialog'
 import LessonVideoLinkDialog from './lesson-video-link-dialog'
 
 /** The lesson's videos: drag to reorder, remove, and add from the library, by upload or by link. */
-export default function LessonVideosField({ lessonId }: { lessonId: string }) {
+export default function LessonVideosField({ lessonId, categoryId, canLabel, onLabelled }: {
+  lessonId: string
+  categoryId: string | null
+  canLabel: boolean
+  onLabelled?: () => void
+}) {
   const resource = useScheduleResource(`lesson-videos:${lessonId}`, () => getLessonVideos(lessonId))
   const [videos, setVideos] = useState<LessonVideoAdmin[]>([])
   // The list follows the server copy; a local edit stays until the server answers with a new one.
@@ -36,6 +43,7 @@ export default function LessonVideosField({ lessonId }: { lessonId: string }) {
   const [error, setError] = useState('')
   const [picker, setPicker] = useState(false)
   const [link, setLink] = useState(false)
+  const [labelling, setLabelling] = useState<string | null>(null)
   const [uploading, setUploading] = useState<{ name: string; percent: number } | null>(null)
   const fileInput = useRef<HTMLInputElement>(null)
   const occupied = busy || uploading !== null
@@ -135,6 +143,7 @@ export default function LessonVideosField({ lessonId }: { lessonId: string }) {
                 )}
               >
                 <DragHandle {...drag.handleProps(video.id, `video ${video.title}`, occupied)} />
+                <VideoThumb fileId={video.fileId ?? undefined} className="w-20" />
                 <div className="flex min-w-0 flex-1 flex-col">
                   <span className="truncate text-sm font-medium text-text-primary">
                     {index + 1}. {video.title || video.fileName || `Video ${index + 1}`}
@@ -144,6 +153,17 @@ export default function LessonVideosField({ lessonId }: { lessonId: string }) {
                     {video.fileId ? ' · từ thư viện' : ' · link ngoài'}
                   </span>
                 </div>
+                {canLabel && (
+                  <Button
+                    size="sm"
+                    appearance="outline"
+                    aria-label={`Gắn micro skill cho video ${video.title}`}
+                    disabled={occupied}
+                    onClick={() => setLabelling(video.id)}
+                  >
+                    Gắn micro skill
+                  </Button>
+                )}
                 <Button
                   size="sm"
                   appearance="ghost"
@@ -196,6 +216,17 @@ export default function LessonVideosField({ lessonId }: { lessonId: string }) {
       <p className="text-sm text-text-tertiary">
         Gỡ khỏi bài chỉ bỏ liên kết, video vẫn ở trong thư viện.
       </p>
+      {labelling && (
+        <LessonVideoLabelFlow
+          lessonId={lessonId}
+          videoId={labelling}
+          categoryId={categoryId}
+          onClose={() => {
+            setLabelling(null)
+            onLabelled?.()
+          }}
+        />
+      )}
       {picker && (
         <LessonVideoPickerDialog
           lessonId={lessonId}

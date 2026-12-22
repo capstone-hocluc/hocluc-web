@@ -151,6 +151,32 @@ export interface QuizReviewOption {
   sequence: number
 }
 
+/** Where a student goes back to for what a wrong answer showed missing: a video minute, a whole video, or a lesson. */
+export interface QuizReviewRewatch {
+  lessonId: string
+  lessonTitle: string
+  chapterId: string
+  chapterTitle: string
+  courseId: string
+  courseTitle: string
+  matchedBy: 'MARKER' | 'VIDEO' | 'SKILL'
+  videoId: string | null
+  videoTitle: string | null
+  /** The marker's second, 0 for a whole video, null for a lesson. */
+  second: number | null
+}
+
+/** What the picked wrong option says about the student; null codes when nobody labelled it. */
+export interface QuizReviewMistake {
+  optionId: string | null
+  errorCode: string | null
+  errorName: string | null
+  microSkillCode: string | null
+  microSkillName: string | null
+  skillCode: string | null
+  rewatch: QuizReviewRewatch | null
+}
+
 export interface QuizReviewQuestion {
   questionId: string
   sequence: number
@@ -165,6 +191,8 @@ export interface QuizReviewQuestion {
   selectedOptionIds?: string[] | null
   answered: boolean
   correct: boolean
+  /** Only on a question answered wrong or left blank, when the system knows what to go back to. */
+  mistake?: QuizReviewMistake | null
 }
 
 export interface QuizReview {
