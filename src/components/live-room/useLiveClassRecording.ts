@@ -3,8 +3,9 @@ import { safeExternalUrl } from '../../lib/scheduling'
 import { getLiveClassRecordings } from '../../services/courseService'
 import type { ConsoleLiveClass } from '../../services/liveClassService'
 
-export function useLiveClassRecording(liveClass: ConsoleLiveClass, teacher: boolean) {
-  const wanted = liveClass.status === 'COMPLETED' && (teacher || (liveClass.recordingCount ?? 0) > 0)
+/** `host` is the class's teacher or the back office, who wait for a recording still being copied from Zoom. */
+export function useLiveClassRecording(liveClass: ConsoleLiveClass, host: boolean) {
+  const wanted = liveClass.status === 'COMPLETED' && (host || (liveClass.recordingCount ?? 0) > 0)
   const [recording, setRecording] = useState<{ url: string | null; status: string }>({ url: null, status: '' })
 
   useEffect(() => {
@@ -28,7 +29,7 @@ export function useLiveClassRecording(liveClass: ConsoleLiveClass, teacher: bool
         const processing = recordings.some((item) => item.status === 'PROCESSING')
         const failed = recordings.some((item) => item.status === 'FAILED')
         setRecording({ url: null, status: processing ? 'Đang xử lý bản ghi' : failed ? 'Không tải được bản ghi' : '' })
-        if (processing || (teacher && !recordings.length)) timer = setTimeout(() => void refresh(), 10_000)
+        if (processing || (host && !recordings.length)) timer = setTimeout(() => void refresh(), 10_000)
       } catch {
         if (!abort.signal.aborted) setRecording({ url: null, status: 'Không tải được bản ghi' })
       }
@@ -38,7 +39,7 @@ export function useLiveClassRecording(liveClass: ConsoleLiveClass, teacher: bool
       abort.abort()
       clearTimeout(timer)
     }
-  }, [wanted, liveClass.id, teacher])
+  }, [wanted, liveClass.id, host])
 
   return wanted ? recording : { url: null, status: '' }
 }

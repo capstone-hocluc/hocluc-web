@@ -17,6 +17,7 @@ import KeyFacts from '../detail/key-facts'
 import { CalendarClock, RotateCcw, Trash2, UserRound } from '../icons'
 import LiveClassAdmissionsSection from './live-class-admissions-section'
 import LiveClassStatus from './live-class-status'
+import LiveClassRecordingLink from '../../live-room/LiveClassRecordingLink'
 
 interface Props {
   liveClass: ConsoleLiveClass
@@ -68,6 +69,7 @@ export default function LiveClassDetailPanel({
           chips={
             <>
               <LiveClassStatus status={liveClass.status} published={liveClass.published} />
+              <LiveClassRecordingLink liveClass={liveClass} host />
               {liveClass.refunded && <Status tone="warning">Đã hoàn Star</Status>}
               {liveClass.lateCancel && <Status tone="warning">Hủy sát giờ</Status>}
               {liveClass.makeupForId && <Status tone="info">Buổi bù</Status>}
