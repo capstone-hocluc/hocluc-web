@@ -84,6 +84,12 @@ export interface ProblemSolution {
   readable: boolean | null
 }
 
+/** What the next photo costs and how large it may be, as the admin set them. */
+export interface SolveOptions {
+  price: number
+  maxImageBytes: number
+}
+
 export interface SolveRequest {
   id: string
   status: 'QUEUED' | 'DONE' | 'FAILED'
@@ -142,6 +148,11 @@ export const creditService = {
       body: { requestId },
     })
     return need(response.data, 'Không mua được.')
+  },
+
+  async solveOptions(): Promise<SolveOptions> {
+    const response = await request<SolveOptions>('/api/v1/student/ai/options', { auth: true })
+    return need(response.data, 'Không tải được giá.')
   },
 
   async solve(image: File, note: string): Promise<SolveRequest> {
