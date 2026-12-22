@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { ConsoleTabs, ConsoleTabsContent, ConsoleTabsList, ConsoleTabsTrigger } from '../../components/console/tabs'
 import TeacherAvailabilityRegistration from '../../components/teacher/TeacherAvailabilityRegistration'
+import ConfirmDialog from '../../components/console/confirm-dialog'
 import Notice from '../../components/console/notice'
 import TeacherScheduleMakeups from '../../components/teacher/booking/TeacherScheduleMakeups'
 import TeacherPageHeader from '../../components/teacher/TeacherPageHeader'
@@ -19,7 +20,7 @@ import ScheduleViewToggle from '../../components/console/schedule/schedule-view-
 import LiveClassContentDialog from '../../components/console/schedule/live-class-content-dialog'
 import { FilterToolbar } from '../../components/console/filter-toolbar'
 import { useTeacherSchedule } from '../../hooks/useTeacherSchedule'
-import { formatWeekRangeLabel } from '../../lib/liveScheduleFormat'
+import { END_CLASS_TEXT, formatWeekRangeLabel } from '../../lib/liveScheduleFormat'
 import { teacherNeedsZoom, type ConsoleLiveClass } from '../../services/liveClassService'
 
 export default function TeacherSchedulePage() {
@@ -28,7 +29,7 @@ export default function TeacherSchedulePage() {
   const weekLabel = formatWeekRangeLabel(t.weekStart)
   const zoomMissing = teacherNeedsZoom(t.zoomAccount)
   const startLabelOf = (liveClass: ConsoleLiveClass) =>
-    t.canOpenClass(liveClass) ? 'Vào dạy' : t.openFromText(liveClass)
+    !t.canOpenClass(liveClass) ? t.openFromText(liveClass) : liveClass.status === 'COMPLETED' ? 'Mở lại lớp' : 'Vào dạy'
 
   return (
     <div className="space-y-5">
@@ -63,7 +64,7 @@ export default function TeacherSchedulePage() {
               zoomMissing={zoomMissing}
               onOpenContent={() => t.setContentTarget(t.nextClass)}
               onStart={() => void t.handleStart(t.nextClass!)}
-              onEnd={() => void t.handleEnd(t.nextClass!)}
+              onEnd={() => t.setEndTarget(t.nextClass)}
             />
           )}
 
@@ -120,7 +121,11 @@ export default function TeacherSchedulePage() {
           makeupDays={t.makeupDays}
           onClose={() => t.setSelectedClass(null)}
           onStart={() => void t.handleStart(t.selectedClass!)}
-          onEnd={() => void t.handleEnd(t.selectedClass!)}
+          onEnd={() => {
+            const target = t.selectedClass
+            t.setSelectedClass(null)
+            t.setEndTarget(target)
+          }}
           onOpenContent={() => {
             const target = t.selectedClass
             t.setSelectedClass(null)
@@ -136,6 +141,20 @@ export default function TeacherSchedulePage() {
             t.setSelectedClass(null)
             if (target) t.openCancel(target)
           }}
+        />
+      )}
+
+      {t.endTarget && (
+        <ConfirmDialog
+          title="Kết thúc buổi học?"
+          description={END_CLASS_TEXT}
+          cancelLabel="Quay lại"
+          confirmLabel="Kết thúc buổi"
+          busyLabel="Đang kết thúc…"
+          variant="danger"
+          busy={t.busy}
+          onCancel={() => t.setEndTarget(null)}
+          onConfirm={() => void t.runEnd()}
         />
       )}
 

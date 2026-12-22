@@ -23,7 +23,7 @@ import { useRoomDisplay } from '../hooks/useRoomDisplay'
 import { useZoomMeeting } from '../hooks/useZoomMeeting'
 import { ApiError } from '../lib/api'
 import { TEACHER_ZOOM_CARD_PATH } from '../lib/console-routes'
-import { dateKeyOfInstant, formatDdMmYyyy, formatTimeRangeFromInstants } from '../lib/liveScheduleFormat'
+import { END_CLASS_IN_ROOM_TEXT, dateKeyOfInstant, formatDdMmYyyy, formatTimeRangeFromInstants } from '../lib/liveScheduleFormat'
 import { safeExternalUrl } from '../lib/scheduling'
 import { endLiveClass, getLiveRoom, zoomErrorMessage, type LiveRoom } from '../services/liveClassService'
 
@@ -226,7 +226,7 @@ export default function LiveRoomPage({ liveClassId, teacher = false, onLeave }: 
           title="Kết thúc buổi học?"
           description={fallbackMessage
             ? 'Buổi học sẽ được đánh dấu đã kết thúc trên HocLuc. Nếu đang dạy bằng Zoom, hãy kết thúc phòng họp trong Zoom.'
-            : 'Học viên sẽ không thể vào lại buổi học này.'}
+            : END_CLASS_IN_ROOM_TEXT}
           cancelLabel="Quay lại"
           confirmLabel="Kết thúc buổi"
           busyLabel="Đang kết thúc…"

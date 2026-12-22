@@ -449,6 +449,58 @@ test('teacher schedule shows admissions without attendance controls and edits se
   expect(state.pageErrors).toEqual([])
 })
 
+test('a teacher confirms ending a class and can open it again before its scheduled end', async ({ page }) => {
+  const state = await installQuizFixture(page, 'TEACHER')
+  await page.route('**/api/v1/teacher/absence-reports', (route) => route.fulfill(answer([])))
+  await page.route('**/api/v1/teacher/zoom', (route) =>
+    route.fulfill(answer({ connected: false, zoomEmail: null, planType: null, zoomEnabled: true, videoSdk: true, useForClasses: false, status: null, lastError: null }))
+  )
+  await page.route('**/api/v1/teacher/live-quotas', (route) => route.fulfill(answer([QUOTA_MATH])))
+  await page.route('**/api/v1/teacher/live-kpi**', (route) => route.fulfill(answer(EMPTY_KPI)))
+
+  const at = (minutes: number) => new Date(Date.now() + minutes * 60_000).toISOString()
+  let current: ConsoleLiveClass = { id: 'lc-live', title: 'Buổi đang dạy', startTime: at(-10), endTime: at(50), status: 'LIVE', detailsFilled: true }
+  const over: ConsoleLiveClass = { id: 'lc-over', title: 'Buổi đã qua giờ', startTime: at(-90), endTime: at(-30), status: 'COMPLETED', detailsFilled: true }
+  const calls: string[] = []
+  await page.route('**/api/v1/live-classes**', async (route) => {
+    const path = new URL(route.request().url()).pathname
+    if (path === '/api/v1/live-classes') return route.fulfill(answer([over, current]))
+    if (path === '/api/v1/live-classes/rules') return route.fulfill(answer(LIVE_CLASS_RULES))
+    const action = path.split('/').at(-1)!
+    if (action === 'admissions') return route.fulfill(answer([]))
+    if (action === 'end' || action === 'start') {
+      calls.push(action)
+      current = { ...current, status: action === 'end' ? 'COMPLETED' : 'LIVE' }
+      return route.fulfill(answer(current))
+    }
+    return route.fulfill(answer(null, 409))
+  })
+
+  await page.goto('/console/teacher/schedule')
+  await page.getByRole('button', { name: 'Kết thúc buổi', exact: true }).click()
+  const confirm = page.getByRole('dialog', { name: 'Kết thúc buổi học?', exact: true })
+  await confirm.getByRole('button', { name: 'Quay lại', exact: true }).click()
+  await expect(confirm).toBeHidden()
+  expect(calls).toEqual([])
+  await page.getByRole('button', { name: 'Kết thúc buổi', exact: true }).click()
+  await confirm.getByRole('button', { name: 'Kết thúc buổi', exact: true }).click()
+  await expect(page.getByText('Đã kết thúc buổi học.', { exact: true })).toBeVisible()
+  expect(calls).toEqual(['end'])
+
+  // Past its scheduled end a class stays closed.
+  await page.getByRole('button', { name: /Buổi đã qua giờ/ }).click()
+  const past = page.getByRole('dialog', { name: 'Buổi đã qua giờ', exact: true })
+  await expect(past).toBeVisible()
+  await expect(past.getByRole('button', { name: 'Mở lại lớp', exact: true })).toHaveCount(0)
+  await page.keyboard.press('Escape')
+
+  await page.getByRole('button', { name: /Buổi đang dạy/ }).click()
+  await page.getByRole('dialog', { name: 'Buổi đang dạy', exact: true }).getByRole('button', { name: 'Mở lại lớp', exact: true }).click()
+  await expect(page).toHaveURL(/\/live-classes\/lc-live\/room$/)
+  expect(calls).toEqual(['end', 'start'])
+  expect(state.pageErrors).toEqual([])
+})
+
 const QUOTA_MATH = {
   quotaId: 'quota-math',
   courseId: IDS.main,

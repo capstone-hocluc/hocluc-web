@@ -23,7 +23,7 @@ interface Props {
   nowMs: number
   busy: boolean
   canStart: boolean
-  /** "Vào dạy", or "Mở lớp từ HH:mm" while the class cannot be opened yet. */
+  /** "Vào dạy", "Mở lại lớp" for a class ended early, or "Mở lớp từ HH:mm" while the class cannot be opened yet. */
   startLabel: string
   canMove: boolean
   /** False once the class has started: the backend refuses a cancel then. */
@@ -113,7 +113,7 @@ export default function TeacherClassDetailDialog({
               Kết thúc buổi
             </Button>
           )}
-          {!isOver && liveClass.status !== 'CANCELLED' && (
+          {(liveClass.status === 'COMPLETED' ? canStart : !isOver && liveClass.status !== 'CANCELLED') && (
             <Button type="button" disabled={busy || !canStart} onClick={onStart}>
               {startLabel}
             </Button>
