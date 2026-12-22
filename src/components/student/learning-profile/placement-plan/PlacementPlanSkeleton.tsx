@@ -6,7 +6,7 @@ export default function PlacementPlanSkeleton() {
       <Skeleton className="h-20 rounded-2xl" />
       <div className="grid gap-3 xl:grid-cols-4">
         {[0, 1, 2, 3].map((stop) => <div key={stop} className="flex gap-3 xl:flex-col xl:gap-2">
-          <Skeleton className="size-9 shrink-0 rounded-full" />
+          <Skeleton className="size-6 shrink-0 rounded-full xl:self-center" />
           <Skeleton className="h-32 flex-1 rounded-2xl xl:h-72 xl:flex-none" />
         </div>)}
       </div>
