@@ -1,6 +1,7 @@
 // The workspace's left panel, laid out like a word processor's document tabs: every exam being composed and every
 // paper loaded into the bank, in groups that fold (drafts, exams that went out through "Xuất bản", loaded papers),
-// with the open one lit. Each exam's menu copies its link or unfolds its outline under it (a double click does too).
+// with the open one lit. A click on an exam opens it with its questions unfolded under it; on the open
+// one it folds and unfolds them. Each exam's menu copies its link or does the same with its outline.
 // The viewer picks the groups shown and the order. The exam templates are a second tab of the free document, and the
 // console's mock exams a tab of their own.
 import { useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
@@ -456,8 +457,7 @@ export default function WorkspaceTree({
           current={current}
           expanded={current && canOutline ? outlineShown : undefined}
           onToggle={() => showOutline(!outlineShown)}
-          onClick={open}
-          onDoubleClick={canOutline ? () => showOutline(!outlineShown) : undefined}
+          onClick={canOutline ? () => showOutline(!outlineShown) : open}
           trailing={
             <>
               {entry.kind === 'paper'
@@ -542,7 +542,7 @@ export default function WorkspaceTree({
                           current
                           expanded={canOutline ? isOutlined(UNSAVED_KEY) : undefined}
                           onToggle={() => onOutlineChange?.(UNSAVED_KEY, !isOutlined(UNSAVED_KEY))}
-                          onDoubleClick={
+                          onClick={
                             canOutline
                               ? () => onOutlineChange?.(UNSAVED_KEY, !isOutlined(UNSAVED_KEY))
                               : undefined

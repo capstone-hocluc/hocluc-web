@@ -985,10 +985,12 @@ test('a paper being read shows on the sheet word by word, with the stages of the
   await expect(turn.getByText('Phần 1 · câu 1–3')).toBeVisible()
   // A reading is no reply: nothing to copy or generate again.
   await expect(turn.getByRole('button', { name: /Tạo lại|Sao chép/ })).toHaveCount(0)
-  // the paper is lit in the list, among the loaded papers, with no outline of its questions under it
+  // the paper is lit in the list, among the loaded papers, with its questions under it; another click folds them
   const papers = page.getByRole('list', { name: 'Đề nạp vào kho', exact: true })
   await expect(papers.getByRole('button', { name: 'Đề mẫu 2021', exact: true })).toHaveAttribute('aria-current', 'location')
-  await expect(page.getByRole('list', { name: 'Đề của tôi', exact: true }).getByText('Câu 1.')).toHaveCount(0)
+  await expect(papers.getByRole('button', { name: /^Tới Câu 1\./ })).toBeVisible()
+  await papers.getByRole('button', { name: 'Đề mẫu 2021', exact: true }).click()
+  await expect(papers.getByText('Câu 1.')).toHaveCount(0)
 })
 
 // A teacher only teaches: the assistant, its papers and the exams it writes belong to staff.
@@ -1918,7 +1920,7 @@ test('the "Đề thi" tab unfolds the questions of a console exam and opens it a
   await expect(page.locator('[data-exam-item="exam-question-25"]')).toBeInViewport()
 })
 
-test('an exam\'s menu copies its link, renames it and unfolds its outline under it, as a double click does', async ({ page }) => {
+test('an exam\'s menu copies its link, renames it and unfolds its outline under it, as a click on the open exam does', async ({ page }) => {
   // The copied link is read back from a stand-in clipboard: the headless browser's own may refuse to be read.
   await page.addInitScript(() => {
     Object.defineProperty(navigator, 'clipboard', {
@@ -1962,7 +1964,11 @@ test('an exam\'s menu copies its link, renames it and unfolds its outline under 
   await page.getByRole('menuitem', { name: 'Ẩn bố cục', exact: true }).click()
   await expect(outline).toHaveCount(0)
 
-  // A double click on the row unfolds it too, and folds it again.
+  // A click on the open exam's row unfolds it too, and folds it again; a double click does what one click does.
+  await row.click()
+  await expect(outline).toBeVisible()
+  await row.click()
+  await expect(outline).toHaveCount(0)
   await row.dblclick()
   await expect(outline).toBeVisible()
   await row.dblclick()
@@ -1994,6 +2000,52 @@ test('an exam\'s menu copies its link, renames it and unfolds its outline under 
   await panel.getByRole('button', { name: 'Tùy chọn Đề Toán 10 đã sửa', exact: true }).click()
   await page.getByRole('menuitem', { name: 'Xoá', exact: true }).click()
   await expect(page.getByRole('dialog', { name: 'Xoá cuộc trò chuyện' })).toBeVisible()
+})
+
+test('a click on another exam of the list opens it with its questions, and keeps the drawer only for the open one', async ({ page }) => {
+  const other: Conversation = { ...savedExam, id: 'conv-8', title: 'Đề ôn tập khác' }
+  await installAiFixture(page, 'MANAGER', {
+    conversations: [savedExam, other],
+    documents: {
+      'conv-9': examDocument(),
+      'conv-8': { mode: 'FREE', content: tiptapDoc(heading(1, 'ĐỀ ÔN TẬP'), paragraph(run('Câu 1. Đầu bài của đề khác.'))), version: 1, updatedAt: stamp },
+    },
+    bankSources: [bankSource('src-1', 'Đề mẫu 2021', 'DONE', 1)],
+  })
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/console/manager/ai-assistant?c=conv-9')
+  await expect(docEditor(page)).toContainText(EXAM_STEMS[0], { timeout: 15_000 })
+  const panel = page.getByRole('complementary', { name: 'Danh sách đề', exact: true })
+  const outline = panel.getByRole('list', { name: 'Bố cục đề', exact: true })
+  await expect(outline).toHaveCount(0)
+
+  await panel.getByRole('button', { name: other.title, exact: true }).click()
+  await expect(docEditor(page)).toContainText('Đầu bài của đề khác.')
+  await expect(outline.getByRole('button', { name: /^Tới Câu/ })).toHaveText(['Câu 1. Đầu bài của đề khác.'])
+  // A double click opens an exam unfolded as one click does.
+  await panel.getByRole('button', { name: savedExam.title, exact: true }).dblclick()
+  await expect(outline.getByRole('button', { name: /^Tới Câu/ })).toHaveCount(EXAM_STEMS.length)
+  // A loaded paper unfolds too.
+  await panel.getByRole('button', { name: 'Đề mẫu 2021', exact: true }).click()
+  await expect(panel.getByRole('button', { name: 'Đề mẫu 2021', exact: true })).toHaveAttribute('aria-current', 'location')
+  await expect(panel.getByRole('button', { name: 'Thu gọn Đề mẫu 2021', exact: true })).toBeVisible()
+
+  // The new exam not saved yet folds and unfolds as the others do.
+  await panel.getByRole('button', { name: 'Thêm đề', exact: true }).click()
+  await panel.getByRole('button', { name: 'Đề thi mới', exact: true }).click()
+  await expect(panel.getByRole('button', { name: 'Thu gọn Đề thi mới', exact: true })).toBeVisible()
+
+  // In the drawer another exam closes it; the open one only unfolds.
+  await page.setViewportSize({ width: 800, height: 900 })
+  await page.goto('/console/manager/ai-assistant?c=conv-9')
+  await expect(docEditor(page)).toContainText(EXAM_STEMS[0], { timeout: 15_000 })
+  await page.getByRole('button', { name: 'Hiện danh sách đề', exact: true }).click()
+  const drawer = page.getByRole('dialog', { name: 'Đề của tôi', exact: true })
+  await drawer.getByRole('button', { name: savedExam.title, exact: true }).click()
+  await expect(drawer.getByRole('list', { name: 'Bố cục đề', exact: true })).toBeVisible()
+  await drawer.getByRole('button', { name: other.title, exact: true }).click()
+  await expect(drawer).toHaveCount(0)
+  await expect(docEditor(page)).toContainText('Đầu bài của đề khác.')
 })
 
 test('a compose run in the free document writes each question under its own part', async ({ page }) => {

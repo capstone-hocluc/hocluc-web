@@ -163,7 +163,7 @@ export default function AiAssistantScreen({
   const [editingId, setEditingId] = useState<string | null>(null)
   const [focusedId, setFocusedId] = useState<string | null>(null)
   const [pendingDelete, setPendingDelete] = useState<AiConversation | null>(null)
-  // Exams whose outline the viewer unfolded in the list ("Hiện bố cục", a double click), kept here so a paper opened
+  // Exams whose outline the viewer unfolded in the list (a click on its row, "Hiện bố cục"), kept here so a paper opened
   // from the list (its own workspace) keeps it too.
   const [outlined, setOutlined] = useState<ReadonlySet<string>>(() => new Set())
   const showOutline = useCallback(
