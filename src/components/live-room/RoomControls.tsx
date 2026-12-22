@@ -60,7 +60,7 @@ export default function RoomControls({ controls, devices, recording, teacher, pa
                 : <ControlButton label="Bật camera" icon={CameraOff} tone="off" onClick={controls.camera} />}
               {devices && <RoomDeviceMenu controls={devices} group="camera" />}
             </div>
-            <ControlButton label={sharing ? 'Dừng chia sẻ' : 'Chia sẻ'} icon={MonitorUp} tone={sharing ? 'active' : 'default'} onClick={controls.share} />
+            {teacher && <ControlButton label={sharing ? 'Dừng chia sẻ' : 'Chia sẻ'} icon={MonitorUp} tone={sharing ? 'active' : 'default'} onClick={controls.share} />}
             {recording && <ControlButton label={recording.on ? 'Dừng ghi hình' : 'Ghi hình'} icon={CircleDot} tone={recording.on ? 'off' : 'default'} disabled={recording.busy} onClick={recording.onToggle} />}
             <span className="mx-2 h-9 w-px bg-card-border" aria-hidden="true" />
           </>
