@@ -92,3 +92,24 @@
   border-radius: 999px;
   padding-inline: 2.8cqw;
 }
+
+.replay { display: block; border-radius: 12px; }
+.replay:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 3px; }
+.replay:hover .frame, .replay:focus-visible .frame { filter: none; }
+
+.play {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  display: grid;
+  place-items: center;
+  width: 16cqw;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #081325b3;
+  opacity: 0;
+  transform: translate(-50%, -50%);
+  transition: opacity .15s, background-color .15s, transform .15s;
+}
+.play svg { width: 45%; height: 45%; margin-left: 8%; fill: currentColor; }
+.replay:hover .play, .replay:focus-visible .play { opacity: 1; background: #d51228; transform: translate(-50%, -50%) scale(1.08); }
