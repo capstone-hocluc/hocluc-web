@@ -20,7 +20,7 @@ import type { ScheduleResourceStatus } from '../../../hooks/useScheduleResource'
 import BankPaperKeyActions from './BankPaperKeyActions'
 import BankPaperKeyDialog from './BankPaperKeyDialog'
 import BankSourceEditDialog from './BankSourceEditDialog'
-import { failureText } from './question-bank-labels'
+import { canSolve, failureText } from './question-bank-labels'
 import { useSourceActions } from './use-source-actions'
 
 const STATUS_LABELS: Record<BankIngestStatus, string> = {
@@ -184,7 +184,7 @@ export default function BankSourcesPanel({
             {!readOnly && row.original.status === 'DONE' && row.original.unlabelledCount > 0 && (
               <IconAction label="Thêm nhãn" icon={ListTree} hover="success" onClick={() => askLabelling(row.original)} />
             )}
-            {!readOnly && row.original.status === 'DONE' && (row.original.unansweredCount ?? 0) > 0 && (
+            {!readOnly && canSolve(row.original) && (
               <IconAction label="AI giải đề" icon={Sparkles} hover="info" onClick={() => askSolving(row.original)} />
             )}
             {!readOnly && row.original.status === 'DONE' && (

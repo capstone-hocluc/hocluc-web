@@ -546,6 +546,27 @@ test('a finished paper with unlabelled questions is labelled after a confirmatio
   expect(fixture.state.unmatched).toEqual([]); expect(fixture.state.pageErrors).toEqual([])
 })
 
+test('a paper with every answer but not every solution can still be solved, and says what the AI will write', async ({ page }) => {
+  const fixture = await install(page, 'STAFF', () => [{ ...source('DONE', 3), unansweredCount: 0, unexplainedCount: 2 }])
+  let solving = false
+  await page.route('**/api/v1/question-bank/sources/src-1/solve', (route) => {
+    solving = true
+    return route.fulfill({ status: 202, json: { success: true, status: 202, data: source('PENDING', 3), message: 'OK' } })
+  })
+  await page.goto('/console/staff/question-bank')
+  await page.getByRole('tab', { name: 'Đề đã nạp' }).click()
+
+  await page.getByRole('button', { name: 'AI giải đề' }).click()
+  const confirm = page.getByRole('dialog', { name: 'AI giải đề Đề mẫu 2021?' })
+  await expect(
+    confirm.getByText('AI viết lời giải cho 2 câu đã có đáp án. Phần AI viết chờ giáo viên xác nhận khi duyệt.', { exact: true })
+  ).toBeVisible()
+  await confirm.getByRole('button', { name: 'AI giải đề' }).click()
+  await expect.poll(() => solving).toBe(true)
+  await expect(confirm).toHaveCount(0)
+  expect(fixture.state.unmatched).toEqual([]); expect(fixture.state.pageErrors).toEqual([])
+})
+
 test('a paper opens in the AI workspace, and back returns to the bank', async ({ page }) => {
   const { state } = await install(page, 'STAFF', () => [source('DONE', 2)], () => reading('DONE', [readQuestion(1, 'Một')]))
   await page.goto('/console/staff/question-bank')
