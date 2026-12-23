@@ -11,6 +11,7 @@ import RoadmapReviewDialog from '../../components/student/roadmap/RoadmapReviewD
 import Notice from '../../components/ui/Notice'
 import { useStudentRoadmap } from '../../hooks/useStudentRoadmap'
 import { useRoadmapLessonActions } from '../../hooks/useRoadmapLessonActions'
+import { arrangeRoadmapAssessments } from '../../lib/roadmapAssessments'
 import { BookOpen, FileText, BookOpenCheck } from '../../components/console/icons'
 import styles from './StudentRoadmapPage.module.css'
 
@@ -29,7 +30,8 @@ export default function StudentRoadmapPage({
 }: StudentRoadmapPageProps) {
   const { roadmap, status, errorMessage, reload, selectedCourseId, selectCourse } =
     useStudentRoadmap()
-  const studyLessons = useRoadmapLessonActions(roadmap?.selectedCourseId)
+  const studyDetails = useRoadmapLessonActions(roadmap?.selectedCourseId)
+  const assessments = roadmap && studyDetails.data ? arrangeRoadmapAssessments(roadmap.phases, studyDetails.data.studies) : []
 
 
   return (
@@ -105,6 +107,12 @@ export default function StudentRoadmapPage({
 
               <div className={styles.layout}>
                 <div className={styles.main}>
+                  {roadmap.selectedCourseId && studyDetails.status === 'error' && <Notice tone="warning">
+                    Chưa tải được bài kiểm tra. <button type="button" className="underline" onClick={studyDetails.reload}>Thử lại</button>
+                  </Notice>}
+                  {Boolean(studyDetails.data?.failures.length) && <Notice tone="warning">
+                    Một số bài kiểm tra chưa tải được. <button type="button" className="underline" onClick={studyDetails.reload}>Thử lại</button>
+                  </Notice>}
                   {roadmap.phases.length === 0 ? (
                     <Notice tone="info">Khóa học này chưa có bài học nào.</Notice>
                   ) : (
@@ -114,7 +122,8 @@ export default function StudentRoadmapPage({
                         phase={phase}
                         index={index}
                         initiallyExpanded={index === roadmap.phases.findIndex(item => item.remainingLessons > 0)}
-                        studyLessons={studyLessons}
+                        studyLessons={studyDetails.data?.lessons ?? new Map()}
+                        assessments={assessments[index]}
                         onOpenLesson={onOpenLesson}
                         onOpenQuiz={onOpenQuiz}
                       />
