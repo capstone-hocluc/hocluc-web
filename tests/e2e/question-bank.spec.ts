@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page, type Route } from '@playwright/test'
 import { installQuizFixture } from './quiz-permissions-fixture'
 
 const label = {
@@ -65,6 +65,14 @@ async function openReadingSteps(page: Page) {
   }
 }
 
+const nearestPatterns = {
+  patterns: [
+    { code: 'MA.Q07', nameVi: 'Phương trình', probability: 0.61, current: true },
+    { code: 'MA.Q08', nameVi: 'Bất phương trình', probability: 0.22, current: false },
+  ],
+  none: 0.004,
+}
+
 /** Opens the first paper of the loaded-papers tab, which shows it in the AI workspace. */
 async function openPaper(page: Page) {
   await page.goto('/console/staff/question-bank')
@@ -100,7 +108,8 @@ const storedStream = (status = 'DONE', error: string | null = null) =>
 
 async function install(page: Page, role: 'MANAGER' | 'TEACHER' | 'STAFF', sources: () => Source[] = () => [],
   readings: () => unknown = () => reading('DONE', []), stream: () => string | null = () => storedStream(),
-  labelling: { ready: boolean; reason: string | null } = { ready: true, reason: null }) {
+  labelling: { ready: boolean; reason: string | null } = { ready: true, reason: null },
+  nearest: (route: Route) => Promise<void> = route => route.fulfill({ json: { success: true, status: 200, data: nearestPatterns } })) {
   const state = await installQuizFixture(page, role)
   const seen: string[] = []
   let relabelBody: unknown = null
@@ -145,6 +154,7 @@ async function install(page: Page, role: 'MANAGER' | 'TEACHER' | 'STAFF', source
       return ok(stats)
     }
     if (url.pathname.endsWith('/patterns')) return ok(patterns)
+    if (url.pathname.endsWith('/q-1/nearest-patterns')) return nearest(route)
     if (url.pathname.endsWith('/label')) {
       relabelBody = request.postDataJSON()
       return ok({ ...detail, label: { ...label, patternCode: 'MA.Q08', patternNameVi: 'Bất phương trình', confidence: null, labelSource: 'MANUAL' } })
@@ -320,6 +330,30 @@ test('a manager corrects a label and the screen asks the server to set the chose
   await dialog.getByRole('button', { name: 'Lưu nhãn' }).click()
 
   await expect.poll(fixture.relabelBody).toEqual({ patternCode: 'MA.Q08' })
+  expect(fixture.state.unmatched).toEqual([]); expect(fixture.state.pageErrors).toEqual([])
+})
+
+test('one question is labelled again from the patterns the model finds nearest', async ({ page }) => {
+  let failing = true
+  const fixture = await install(page, 'MANAGER', undefined, undefined, undefined, undefined, route => failing
+    ? route.fulfill({ status: 409, json: { success: false, status: 409, message: 'Trợ lý phân loại chưa trả lời được. Bạn thử lại nhé.' } })
+    : route.fulfill({ json: { success: true, status: 200, data: nearestPatterns } }))
+  await page.goto('/console/manager/question-bank')
+  await page.getByRole('row', { name: /2021/ }).click()
+  const dialog = page.getByRole('dialog')
+
+  await dialog.getByRole('button', { name: 'AI gán lại', exact: true }).click()
+  await expect(dialog.getByText('Trợ lý phân loại chưa trả lời được. Bạn thử lại nhé.')).toBeVisible()
+  failing = false
+  await dialog.getByRole('button', { name: 'Thử lại', exact: true }).click()
+  const nearest = dialog.getByRole('list', { name: 'Nhãn gần nhất' })
+  await expect(nearest.getByRole('button')).toHaveText(['Phương trình (đang gắn)61%', 'Bất phương trình22%'])
+  expect(fixture.relabelBody()).toBeNull()
+
+  await nearest.getByRole('button', { name: /^Bất phương trình/ }).click()
+  await expect.poll(fixture.relabelBody).toEqual({ patternCode: 'MA.Q08' })
+  await expect(nearest).toHaveCount(0)
+  await expect(dialog.getByRole('button', { name: 'AI gán lại', exact: true })).toBeVisible()
   expect(fixture.state.unmatched).toEqual([]); expect(fixture.state.pageErrors).toEqual([])
 })
 
@@ -509,6 +543,27 @@ test('a finished paper with unlabelled questions is labelled after a confirmatio
   await expect(confirm.getByText(/^Trợ lý phân loại thêm nhãn 3 câu chưa có nhãn/)).toBeVisible()
   await confirm.getByRole('button', { name: 'Thêm nhãn' }).click()
   await expect.poll(fixture.labelled).toBe(true)
+  expect(fixture.state.unmatched).toEqual([]); expect(fixture.state.pageErrors).toEqual([])
+})
+
+test('a paper with every answer but not every solution can still be solved, and says what the AI will write', async ({ page }) => {
+  const fixture = await install(page, 'STAFF', () => [{ ...source('DONE', 3), unansweredCount: 0, unexplainedCount: 2 }])
+  let solving = false
+  await page.route('**/api/v1/question-bank/sources/src-1/solve', (route) => {
+    solving = true
+    return route.fulfill({ status: 202, json: { success: true, status: 202, data: source('PENDING', 3), message: 'OK' } })
+  })
+  await page.goto('/console/staff/question-bank')
+  await page.getByRole('tab', { name: 'Đề đã nạp' }).click()
+
+  await page.getByRole('button', { name: 'AI giải đề' }).click()
+  const confirm = page.getByRole('dialog', { name: 'AI giải đề Đề mẫu 2021?' })
+  await expect(
+    confirm.getByText('AI viết lời giải cho 2 câu đã có đáp án. Phần AI viết chờ giáo viên xác nhận khi duyệt.', { exact: true })
+  ).toBeVisible()
+  await confirm.getByRole('button', { name: 'AI giải đề' }).click()
+  await expect.poll(() => solving).toBe(true)
+  await expect(confirm).toHaveCount(0)
   expect(fixture.state.unmatched).toEqual([]); expect(fixture.state.pageErrors).toEqual([])
 })
 

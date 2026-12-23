@@ -24,7 +24,8 @@ const STUCK_MS = 1500
 
 const allFixes = (fixes: readonly QueuedFix[]) => fixes
 
-const wordsOf = (question: ExamPaperQuestion) =>
+/** The question's words, as one string to compare with what it said earlier. */
+export const wordsOf = (question: ExamPaperQuestion) =>
   JSON.stringify([question.passage, question.prompt, question.options.map((option) => option.text)])
 
 /** The same approval, words and all (another tab's copy of it is another object). */

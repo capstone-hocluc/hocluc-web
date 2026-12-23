@@ -1,5 +1,8 @@
 import { useState } from 'react'
-import { getCourseExams } from '../../../services/courseService'
+import type { CourseStudy } from '../../../services/courseService'
+import { getCourseStudyAssessments } from '../../../services/studentAssessmentService'
+import Notice from '../../ui/Notice'
+import { quizTypeLabel } from '../../../lib/quiz-types'
 import { usePageResource } from '../../../hooks/usePageResource'
 import MascotState from '../../common/MascotState'
 import ResourceState from '../common/ResourceState'
@@ -17,11 +20,11 @@ const PAGE_SIZE = 6
 type ExamFilter = 'all' | 'todo' | 'done'
 
 interface CourseExamsTabProps {
-  courseId: string
+  study: CourseStudy
   onOpenQuiz: (quizId: string) => void
 }
 
-function CourseExamsTab({ courseId, onOpenQuiz }: CourseExamsTabProps) {
+function CourseExamsTab({ study, onOpenQuiz }: CourseExamsTabProps) {
   const [filter, setFilter] = useState<ExamFilter>(() => {
     const value = new URLSearchParams(window.location.search).get('examFilter')
     return value === 'todo' || value === 'done' ? value : 'all'
@@ -31,11 +34,12 @@ function CourseExamsTab({ courseId, onOpenQuiz }: CourseExamsTabProps) {
     return Number.isSafeInteger(value) && value > 0 ? value : 1
   })
   const {
-    data: exams,
+    data: catalog,
     status,
     errorMessage,
     reload,
-  } = usePageResource(() => getCourseExams(courseId), [courseId])
+  } = usePageResource(() => getCourseStudyAssessments(study), [study])
+  const exams = catalog?.items.map(item => item.exam)
   const doneCount = exams?.filter(hasCompletedExam).length ?? 0
   const filtered = (exams ?? []).filter((exam) => filter === 'all' || (filter === 'done' ? hasCompletedExam(exam) : !hasCompletedExam(exam)))
   const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
@@ -75,6 +79,9 @@ function CourseExamsTab({ courseId, onOpenQuiz }: CourseExamsTabProps) {
 
       {status === 'ready' && exams && (
         <Card as="section" padding="lg" radius="xl" className="border-0 p-0 shadow-none" aria-label="Bài thi của khóa học">
+          {Boolean(catalog?.failures.length) && <Notice tone="warning" className="mb-4">
+            Một số bài kiểm tra chưa tải được. <Button size="sm" appearance="outline" onClick={reload}>Thử lại</Button>
+          </Notice>}
           <div className={examStyles.toolbar}>
             <Tabs value={filter} onValueChange={(value) => updateView(value as ExamFilter, 1)}>
               <TabsList data-pill-tabs="" aria-label="Lọc bài thi" className={examStyles.filters}>
@@ -94,7 +101,7 @@ function CourseExamsTab({ courseId, onOpenQuiz }: CourseExamsTabProps) {
             />
           ) : (
             <div className={examStyles.grid} role="list" aria-label="Danh sách bài thi">
-              {visibleExams.map((exam) => <CourseExamCard key={exam.id} exam={exam} onOpenQuiz={onOpenQuiz} />)}
+              {visibleExams.map((exam) => <CourseExamCard key={exam.id} exam={exam} onOpenQuiz={onOpenQuiz} contextLabel={quizTypeLabel('type' in exam ? exam.type : null)} />)}
             </div>
           )}
           {pages > 1 && (

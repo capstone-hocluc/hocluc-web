@@ -1,5 +1,5 @@
 import type { StatusTone } from '../../console/status'
-import type { BankAnswerSource, BankLabel, BankQuestionStatus, BankDifficulty, BankOrigin } from '../../../services/questionBankService'
+import type { BankAnswerSource, BankLabel, BankQuestionStatus, BankDifficulty, BankOrigin, BankSource } from '../../../services/questionBankService'
 
 /** The five parts of the exam, as the master data prefixes its codes. */
 export const PART_LABELS: Record<string, string> = {
@@ -36,6 +36,21 @@ export function confidenceText(label: BankLabel | null): string {
 
 export const examName = (row: { year: number | null; sourceTitle: string | null; sourceNumber: number | null }) =>
   row.sourceNumber == null ? (row.sourceTitle ?? 'Câu hỏi') : `${row.year ?? row.sourceTitle ?? 'Đề'} · câu ${row.sourceNumber}`
+
+/** Whether the AI has something left to solve on a loaded paper: an answer to find, or a solution to write. */
+export const canSolve = (source: BankSource) =>
+  source.status === 'DONE' && (source.unansweredCount ?? 0) + (source.unexplainedCount ?? 0) > 0
+
+/** What the AI would do on the paper, as the confirmation says it. */
+export function solvingText(source: BankSource) {
+  const unanswered = source.unansweredCount ?? 0
+  const unexplained = source.unexplainedCount ?? 0
+  const work = [
+    unanswered > 0 && `chọn đáp án và viết lời giải ngắn cho ${unanswered} câu chưa có đáp án`,
+    unexplained > 0 && `viết lời giải cho ${unexplained} câu đã có đáp án`,
+  ].filter(Boolean)
+  return `AI ${work.join(', ')}. Phần AI viết chờ giáo viên xác nhận khi duyệt.`
+}
 
 /** A failure as people read it; papers that failed before the server said it this way still hold the technical text. */
 export const failureText = (error: string | null) =>

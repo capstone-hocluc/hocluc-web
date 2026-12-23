@@ -1,4 +1,4 @@
-import { getCourseStudy, type CourseStudy, type CourseStudyQuiz, type CourseExamSummary } from './courseService'
+import { getCourseExams, getCourseStudy, type CourseStudy, type CourseStudyQuiz, type CourseExamSummary } from './courseService'
 import { getLearningProfileCourses } from './learningProfileService'
 import { getFreeExams, type FreeExam } from './freeExamService'
 import { getErrorMessage } from '../lib/errors'
@@ -30,6 +30,15 @@ export async function getStudentFreeAssessments(): Promise<StudentAssessmentCata
 
 export async function getStudentCourseAssessments(): Promise<StudentAssessmentCatalog> {
   const courses = await getLearningProfileCourses()
+  return getCourseAssessmentCatalog(courses.map(({ enrollment, study, error }) => ({
+    id: enrollment.course.id, title: enrollment.course.title, study, error,
+  })))
+}
+
+/** Collect the same course and included-course quizzes used by the practice catalog. */
+export async function getCourseAssessmentCatalog(courses: {
+  id: string; title: string; study: CourseStudy | null; error: string | null
+}[]): Promise<StudentAssessmentCatalog> {
   const items = new Map<string, StudentAssessmentEntry>()
   const failures: StudentAssessmentCatalog['failures'] = []
   const addStudy = (study: CourseStudy, courseId: string, courseTitle: string) => {
@@ -46,10 +55,10 @@ export async function getStudentCourseAssessments(): Promise<StudentAssessmentCa
       chapter.lessons.forEach(lesson => lesson.quizzes.forEach(add))
     })))
   }
-  const knownStudies = new Map(courses.filter(course => course.study).map(course => [course.enrollment.course.id, course.study!]))
+  const knownStudies = new Map(courses.filter(course => course.study).map(course => [course.id, course.study!]))
   const gifts = new Map<string, { title: string; roots: { id: string; title: string }[] }>()
-  courses.forEach(({ enrollment, study, error }) => {
-    const root = { id: enrollment.course.id, title: enrollment.course.title }
+  courses.forEach(({ id, title, study, error }) => {
+    const root = { id, title }
     if (!study) { failures.push({ courseId: root.id, title: root.title, message: error || 'Chưa tải được nội dung khóa học.' }); return }
     addStudy(study, root.id, root.title)
     study.phases.forEach(phase => phase.gifts.forEach(gift => {
@@ -69,5 +78,24 @@ export async function getStudentCourseAssessments(): Promise<StudentAssessmentCa
       }
     }))
   }
-  return { items: [...items.values()], courses: courses.map(item => ({ id: item.enrollment.course.id, title: item.enrollment.course.title })), failures }
+  return { items: [...items.values()], courses: courses.map(({ id, title }) => ({ id, title })), failures }
+}
+
+/** Include chapter, lesson and bundled-course quizzes on the course's own exam tab. */
+export async function getCourseStudyAssessments(study: CourseStudy): Promise<StudentAssessmentCatalog> {
+  const [catalog, direct] = await Promise.all([
+    getCourseAssessmentCatalog([{ id: study.courseId, title: study.title, study, error: null }]),
+    getCourseExams(study.courseId).then(exams => ({ exams, error: null as unknown }))
+      .catch((error: unknown) => ({ exams: [] as CourseExamSummary[], error })),
+  ])
+  // With nothing else to list, the tab says why it is empty instead of "no exam yet".
+  if (direct.error && catalog.items.length === 0) throw direct.error
+  const byId = new Map(catalog.items.map(item => [item.exam.id, item]))
+  for (const exam of direct.exams) {
+    if (exam.type !== 'PLACEMENT') byId.set(exam.id, {
+      exam, type: exam.type, courseIds: [study.courseId], courseTitles: [study.title],
+    })
+  }
+  if (direct.error) catalog.failures.push({ courseId: study.courseId, title: study.title, message: getErrorMessage(direct.error) })
+  return { ...catalog, items: [...byId.values()] }
 }

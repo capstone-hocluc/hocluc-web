@@ -1,8 +1,10 @@
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { ChevronDown } from '../../console/icons'
 import Card from '../../ui/Card'
 import RoadmapLessonRow from './RoadmapLessonRow'
 import RoadmapLessonTile from './RoadmapLessonTile'
+import RoadmapAssessmentTile from './RoadmapAssessmentTile'
+import type { PhaseAssessments } from '../../../lib/roadmapAssessments'
 import type { RoadmapPhase } from '../../../services/roadmapService'
 import type { CourseStudyLesson } from '../../../services/courseService'
 import styles from './RoadmapPhaseCard.module.css'
@@ -12,6 +14,7 @@ interface RoadmapPhaseCardProps {
   index: number
   initiallyExpanded: boolean
   studyLessons: Map<string, CourseStudyLesson>
+  assessments?: PhaseAssessments
   onOpenLesson: (courseId: string, lessonId: string) => void
   onOpenQuiz: (quizId: string) => void
 }
@@ -21,6 +24,7 @@ export default function RoadmapPhaseCard({
   index,
   initiallyExpanded,
   studyLessons,
+  assessments,
   onOpenLesson,
   onOpenQuiz,
 }: RoadmapPhaseCardProps) {
@@ -43,18 +47,21 @@ export default function RoadmapPhaseCard({
         <ChevronDown size={20} className={`${styles.chevron}${expanded ? ` ${styles.chevronOpen}` : ''}`} />
       </button>
       {expanded && <>
-      {activeLessons.length > 0 && (
+      {(activeLessons.length > 0 || Boolean(assessments?.atEnd.length)) && (
         <div className="grid max-h-[640px] gap-3 overflow-y-auto pr-1 min-[740px]:grid-cols-2 min-[1350px]:grid-cols-3" tabIndex={activeLessons.length > 9 ? 0 : undefined} aria-label="Danh sách bài học">
           {activeLessons.map((lesson, index) => (
+            <Fragment key={lesson.lessonId}>
             <RoadmapLessonTile
-              key={lesson.lessonId}
               lesson={lesson}
               study={studyLessons.get(lesson.lessonId)}
               index={index}
               onOpenLesson={onOpenLesson}
               onOpenQuiz={onOpenQuiz}
             />
+            {assessments?.afterLesson.get(lesson.lessonId)?.map(quiz => <RoadmapAssessmentTile key={quiz.id} quiz={quiz} onOpenQuiz={onOpenQuiz} />)}
+            </Fragment>
           ))}
+          {assessments?.atEnd.map(quiz => <RoadmapAssessmentTile key={quiz.id} quiz={quiz} onOpenQuiz={onOpenQuiz} />)}
         </div>
       )}
 

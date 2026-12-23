@@ -143,7 +143,7 @@ export function ManagementScreen({
           />
         )
       case 'teacher-documents':
-        return <TeacherDocumentsManagement title={title} canManageTypes={role === 'ADMINISTRATOR'} />
+        return <TeacherDocumentsManagement title={title} canManageTypes={role === 'ADMINISTRATOR' || role === 'MANAGER'} />
       case 'learners':
         return (
           <UserManagement
@@ -229,7 +229,7 @@ export function ManagementScreen({
         return <EnrollmentManagement readOnly={readOnly} title={title} navigation={navigation} />
       case 'orders':
         return (
-          // Confirming a payment by hand stays administrator-only, as on the backend.
+          // Confirming a payment by hand is for an administrator or a manager, as on the backend.
           <OrderManagement
             readOnly={readOnly}
             canConfirm={role === 'ADMINISTRATOR' || role === 'MANAGER'}
@@ -241,14 +241,14 @@ export function ManagementScreen({
         return <RevenueManagement title={title} />
       case 'credits':
         return (
-          // Packs, campaigns and balance corrections: administrator and manager; streak rules and the grant: administrator.
+          // Staff reads this screen; administrators and managers change everything on it, as on the backend.
           <CreditManagement
             title={title}
             navigation={navigation}
             canEditPacks={role === 'ADMINISTRATOR' || role === 'MANAGER'}
             canAdjust={role === 'ADMINISTRATOR' || role === 'MANAGER'}
-            canGrant={role === 'ADMINISTRATOR'}
-            canEditStreak={role === 'ADMINISTRATOR'}
+            canGrant={role === 'ADMINISTRATOR' || role === 'MANAGER'}
+            canEditStreak={role === 'ADMINISTRATOR' || role === 'MANAGER'}
           />
         )
       case 'solution-queue':

@@ -33,7 +33,7 @@ const STATUS_OPTIONS = (Object.keys(COLLABORATION_LABELS) as MentorCollaboration
   label: COLLABORATION_LABELS[id],
 }))
 
-/** The back-office view of a mentor; administrators also edit it and keep the proof documents. */
+/** The back-office view of a mentor; managers and administrators also edit it and keep the proof documents. */
 export default function MentorProfilePanel({ userId, canEdit }: { userId: string; canEdit: boolean }) {
   const resource = useScheduleResource(`mentor-profile:${userId}`, () => getMentorProfile(userId))
   const [editing, setEditing] = useState(false)

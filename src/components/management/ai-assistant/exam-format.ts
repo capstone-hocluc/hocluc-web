@@ -144,6 +144,8 @@ export interface ExamPaperQuestion {
   /** False while the teacher has not accepted an AI or bank question yet. */
   kept: boolean
   needsReview: boolean
+  /** It waits for review because of its pattern, which the teacher can pick among the closest ones. */
+  patternInDoubt?: boolean
   /** What the check found, faults then warnings, once each. */
   reasons: string[]
   /** The check's faults: what is wrong with the question. */
@@ -457,6 +459,7 @@ export function buildPaper(
       source: item.source === 'AI' ? 'ai' : item.source === 'BANK' ? 'bank' : 'manual',
       kept: item.kept,
       needsReview: item.checkResult?.needsReview === true,
+      patternInDoubt: item.checkResult?.patternInDoubt === true,
       reasons: reviewReasons(item.checkResult),
       faults: findings(item.checkResult?.reasons),
       warnings: findings(item.checkResult?.warnings),

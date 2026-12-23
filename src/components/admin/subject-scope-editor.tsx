@@ -37,6 +37,9 @@ export default function SubjectScopeEditor({ userId, role }: { userId: string; r
   if (role === 'ADMINISTRATOR' && capabilities.length === 0) {
     return <p className="text-sm text-text-tertiary">Quản trị viên có mọi quyền ở mọi môn.</p>
   }
+  if (role === 'MANAGER') {
+    return <p className="text-sm text-text-tertiary">Quản lý được soạn và duyệt ở mọi môn.</p>
+  }
   if (capabilities.length === 0) {
     return <p className="text-sm text-text-tertiary">Vai trò của tài khoản này không nhận quyền theo môn.</p>
   }
