@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import CourseOverview from '../../components/student/course/CourseOverview'
 import StudyCurriculum from '../../components/student/course/StudyCurriculum'
-import CourseLiveClassesTab from '../../components/student/course/CourseLiveClassesTab'
 import CourseExamsTab from '../../components/student/course/CourseExamsTab'
 import OutcomeProgressSection from '../../components/student/course/outcome-progress/OutcomeProgressSection'
 import LiveStrip from '../../components/student/live/LiveStrip'
@@ -10,7 +9,7 @@ import ResourceState from '../../components/student/common/ResourceState'
 import StudentPageContainer from '../../components/student/layout/StudentPageContainer'
 import Skeleton from '../../components/ui/Skeleton'
 import Button from '../../components/ui/Button'
-import { BookOpen, CalendarDays, FileQuestion } from '../../components/console/icons'
+import { BookOpen, FileQuestion } from '../../components/console/icons'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../components/ui/Tabs'
 import { usePageResource } from '../../hooks/usePageResource'
 import { mergeCourseLiveClasses, useLiveStrip } from '../../hooks/useLiveStrip'
@@ -26,16 +25,15 @@ interface CourseStudyPageProps {
   onOpenQuiz: (quizId: string, tab?: 'exams') => void
 }
 
-type StudyTab = 'content' | 'exams' | 'live'
+type StudyTab = 'content' | 'exams'
 
 const TABS: { key: StudyTab; label: string }[] = [
   { key: 'content', label: 'Nội dung học' },
   { key: 'exams', label: 'Bài thi' },
-  { key: 'live', label: 'Lớp học trực tuyến' },
 ]
 
-// A SECTION bought on its own has no roadmap, live-class series or mock exam of its own.
-const MAIN_ONLY_TABS: StudyTab[] = ['exams', 'live']
+// A SECTION bought on its own has no roadmap or mock exam of its own.
+const MAIN_ONLY_TABS: StudyTab[] = ['exams']
 
 function isStudyTab(value: string | null): value is StudyTab {
   return TABS.some((tab) => tab.key === value)
@@ -73,7 +71,7 @@ function CourseStudyPage({
       `${window.location.pathname}${search.size ? `?${search}` : ''}${window.location.hash}`)
   }, [])
 
-  // A course bought as a single SECTION has no roadmap, live-class series or mock exam tabs.
+  // A course bought as a single SECTION has no roadmap or mock exam tabs.
   const isSection = study?.courseType === 'SECTION'
   const visibleTabs = isSection ? TABS.filter((tab) => !MAIN_ONLY_TABS.includes(tab.key)) : TABS
   const effectiveTab = visibleTabs.some((tab) => tab.key === activeTab) ? activeTab : 'content'
@@ -145,7 +143,7 @@ function CourseStudyPage({
               <TabsList className={styles.studyTabs} aria-label="Nội dung khóa học">
                 {visibleTabs.map((tab) => (
                   <TabsTrigger key={tab.key} value={tab.key}>
-                    {tab.key === 'content' ? <BookOpen size={18} /> : tab.key === 'exams' ? <FileQuestion size={18} /> : <CalendarDays size={18} />}
+                    {tab.key === 'content' ? <BookOpen size={18} /> : <FileQuestion size={18} />}
                     {tab.label}
                   </TabsTrigger>
                 ))}
@@ -163,10 +161,6 @@ function CourseStudyPage({
                   onOpenQuiz={onOpenQuiz}
                 />
                 <OutcomeProgressSection courseId={courseId} onOpenLesson={onOpenLesson} />
-              </TabsContent>
-
-              <TabsContent value="live">
-                <CourseLiveClassesTab courseId={courseId} />
               </TabsContent>
 
               <TabsContent value="exams">
