@@ -255,7 +255,10 @@ export default function QuestionBankScreen({ readOnly = false, title, onNavigate
         cell: ({ row }) => (
           <div className="flex items-center gap-2 whitespace-nowrap">
             {row.original.label && <span>{confidenceText(row.original.label)}</span>}
-            {row.original.reviewNeeded && <Status tone="warning">Cần duyệt</Status>}
+            {/* An approved question is in use already: the note left on it only asks for another look. */}
+            {row.original.reviewNeeded && (
+              <Status tone="warning">{row.original.status === 'APPROVED' ? 'Cần xem lại' : 'Cần duyệt'}</Status>
+            )}
           </div>
         ),
       },
@@ -458,7 +461,7 @@ export default function QuestionBankScreen({ readOnly = false, title, onNavigate
         </ConsoleTabsContent>
 
         <ConsoleTabsContent value="questions" className="gap-3 pt-4">
-          {stats.status === 'loading' || stats.status === 'idle' ? (
+          {[stats, scopes, ...(canReview ? [reviewStats] : [])].some(({ status }) => status === 'loading' || status === 'idle') ? (
             <StatsSkeleton />
           ) : stats.data ? (
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -467,12 +470,27 @@ export default function QuestionBankScreen({ readOnly = false, title, onNavigate
                 value={number.format(subjectTotal)}
                 icon={FileQuestion}
               />
-              <StatCard
-                label="Cần duyệt (toàn bộ)"
-                value={number.format(stats.data.needsReview)}
-                icon={AlertTriangle}
-                tone="warning"
-              />
+              {canReview && reviewStats.data ? (
+                // What a reviewer has to approve is the review tab's own list, so the count opens it.
+                <button
+                  type="button"
+                  className="cursor-pointer rounded-2xl text-start outline-none transition-shadow hover:shadow-md focus-visible:ring-2 focus-visible:ring-brand-500"
+                  onClick={() => {
+                    setSelected([])
+                    setReviewQuery({ reviewable: true, page: 0, size: 20 })
+                    setTab('review')
+                  }}
+                >
+                  <StatCard label="Chờ duyệt" value={number.format(reviewStats.data.total)} icon={AlertTriangle} tone="warning" />
+                </button>
+              ) : (
+                <StatCard
+                  label="Cần duyệt (toàn bộ)"
+                  value={number.format(stats.data.needsReview)}
+                  icon={AlertTriangle}
+                  tone="warning"
+                />
+              )}
               <StatCard
                 label="Chưa thêm nhãn (toàn bộ)"
                 value={number.format(stats.data.unlabelled)}

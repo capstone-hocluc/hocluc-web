@@ -194,6 +194,28 @@ export async function relabelBankQuestion(id: string, patternCode: string): Prom
   )
 }
 
+/** `probability`: 0..1, how likely the labelling model finds the pattern. `current`: the question has it now. */
+export interface BankNearestPattern {
+  code: string
+  nameVi: string
+  probability: number
+  current: boolean
+}
+
+export interface BankNearestPatterns {
+  /** Likeliest first. */
+  patterns: BankNearestPattern[]
+  /** How likely the question is of none of the label set. */
+  none: number
+}
+
+/** The patterns one question is closest to, for a person to pick from; each call asks the labelling model. STAFF and above. */
+export async function getNearestBankPatterns(id: string): Promise<BankNearestPatterns> {
+  return requireData(
+    await request<BankNearestPatterns>(`${BASE}/questions/${encodeURIComponent(id)}/nearest-patterns`, { auth: true })
+  )
+}
+
 /** A person settles a reading the reviewer disputed; the paper's next labelling then includes it. STAFF and above. */
 export async function approveBankReading(id: string): Promise<BankQuestionDetail> {
   return requireData(

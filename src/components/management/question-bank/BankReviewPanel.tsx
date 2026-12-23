@@ -71,7 +71,16 @@ function VersionCard({
   )
 }
 
-export default function BankReviewPanel({ id, onSaved }: { id: string; onSaved: () => void }) {
+export default function BankReviewPanel({
+  id,
+  settling = false,
+  onSaved,
+}: {
+  id: string
+  /** The question is approved already and only carries a note to settle: there is no change to ask for. */
+  settling?: boolean
+  onSaved: () => void
+}) {
   const versions = useScheduleResource(`bank-versions:${id}`, () => getBankVersions(id))
   const [comment, setComment] = useState('')
   const [busy, setBusy] = useState(false)
@@ -130,28 +139,32 @@ export default function BankReviewPanel({ id, onSaved }: { id: string; onSaved: 
         </ScheduleResourceState>
       )}
       {error && <Notice tone="danger">{error}</Notice>}
-      <label className="flex flex-col gap-2 text-sm font-medium text-text-primary">
-        Nhận xét
-        <textarea
-          value={comment}
-          onChange={(event) => setComment(event.target.value)}
-          rows={3}
-          className="w-full rounded-lg border border-card-border bg-card-background p-3 text-text-primary"
-          placeholder="Nhập nhận xét"
-        />
-      </label>
+      {!settling && (
+        <label className="flex flex-col gap-2 text-sm font-medium text-text-primary">
+          Nhận xét
+          <textarea
+            value={comment}
+            onChange={(event) => setComment(event.target.value)}
+            rows={3}
+            className="w-full rounded-lg border border-card-border bg-card-background p-3 text-text-primary"
+            placeholder="Nhập nhận xét"
+          />
+        </label>
+      )}
       <div className="flex flex-wrap gap-2">
         <Button size="sm" disabled={busy || !head} onClick={() => submit('approve')}>
           Duyệt
         </Button>
-        <Button
-          size="sm"
-          appearance="outline"
-          disabled={busy || !head || !comment.trim()}
-          onClick={() => submit('request-changes')}
-        >
-          Yêu cầu sửa
-        </Button>
+        {!settling && (
+          <Button
+            size="sm"
+            appearance="outline"
+            disabled={busy || !head || !comment.trim()}
+            onClick={() => submit('request-changes')}
+          >
+            Yêu cầu sửa
+          </Button>
+        )}
       </div>
     </section>
   )

@@ -25,6 +25,7 @@ import {
   type UserStatus,
   type UserSummary,
 } from '../../services/userService'
+import { useCurrentUser } from '../../hooks/useCurrentUser'
 import Button from '../console/button'
 import DataTable from '../console/data-table'
 import PageHeading from '../console/page-heading'
@@ -69,6 +70,8 @@ interface UserManagementProps {
 }
 
 function UserManagement({ audience, title, navigation, readOnly = false, canCreateUsers = false }: UserManagementProps) {
+  const { profile } = useCurrentUser()
+  const ownId = profile?.id
   const students = audience === 'students'
   const noun = students ? 'học viên' : 'tài khoản'
   const [page, setPage] = useState(0)
@@ -295,7 +298,8 @@ function UserManagement({ audience, title, navigation, readOnly = false, canCrea
                   <Eye size={16} />
                   Xem chi tiết
                 </DropdownMenuItem>
-                {!readOnly &&
+                {/* The backend refuses both on the signed-in account itself. */}
+                {!readOnly && row.original.id !== ownId &&
                   USER_STATUSES.filter((status) => status !== row.original.status).map((status) => (
                     <DropdownMenuItem
                       key={status}
@@ -306,7 +310,7 @@ function UserManagement({ audience, title, navigation, readOnly = false, canCrea
                       Chuyển sang {STATUS_LABELS[status].toLocaleLowerCase('vi-VN')}
                     </DropdownMenuItem>
                   ))}
-                {!readOnly && (
+                {!readOnly && row.original.id !== ownId && (
                   <DropdownMenuItem
                     isDisabled={deleteUserLoading}
                     className="text-badge-danger-text"
@@ -322,7 +326,7 @@ function UserManagement({ audience, title, navigation, readOnly = false, canCrea
         ),
       },
     ] as (ColumnDef<UserSummary> | false)[]).filter((column): column is ColumnDef<UserSummary> => Boolean(column)),
-    [deleteUserLoading, openUserDetail, readOnly, runUserUpdate, students, updatingUserId]
+    [deleteUserLoading, openUserDetail, ownId, readOnly, runUserUpdate, students, updatingUserId]
   )
 
   return (
