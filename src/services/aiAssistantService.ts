@@ -231,6 +231,24 @@ export interface AiCheckResult {
   reviewedAnswer?: unknown
   /** The level (DE, TB, KHO) the answer audit judged the question to be; null when it was not judged. */
   auditDifficulty?: string | null
+  /** The question waits for review because of its pattern: the closest ones can be offered to pick. */
+  patternInDoubt?: boolean
+}
+
+/** A pattern of the subject's label set a question may take, and how likely the labelling model finds it (0..1). */
+export interface AiPatternChoice {
+  code: string
+  name: string
+  probability: number
+  /** The question has this pattern now. */
+  current: boolean
+}
+
+export interface AiPatternChoices {
+  /** Likeliest first. */
+  patterns: AiPatternChoice[]
+  /** How likely the question is of no pattern of the label set. */
+  none: number
 }
 
 export interface AiDraftItem {
@@ -755,6 +773,32 @@ export async function setAiDraftItemKept(
   await request(
     `${BASE}/conversations/${encodeURIComponent(conversationId)}/draft/items/${encodeURIComponent(itemId)}/keep`,
     { auth: true, method: 'PATCH', body: { kept } }
+  )
+}
+
+/** The existing patterns a draft question is closest to; each request asks the labelling model. */
+export async function getNearestAiPatterns(conversationId: string, itemId: string): Promise<AiPatternChoices> {
+  return requireData(
+    await request<AiPatternChoices>(
+      `${BASE}/conversations/${encodeURIComponent(conversationId)}/draft/items/${encodeURIComponent(itemId)}/patterns`,
+      { auth: true }
+    ),
+    'Không tìm được nhãn gần nhất.'
+  )
+}
+
+/** Gives a draft question a pattern of its subject's label set; its words stay. */
+export async function setAiDraftItemPattern(
+  conversationId: string,
+  itemId: string,
+  patternCode: string
+): Promise<AiDraftItem> {
+  return requireData(
+    await request<AiDraftItem>(
+      `${BASE}/conversations/${encodeURIComponent(conversationId)}/draft/items/${encodeURIComponent(itemId)}/pattern`,
+      { auth: true, method: 'PUT', body: { patternCode } }
+    ),
+    'Không gán được nhãn cho câu này.'
   )
 }
 

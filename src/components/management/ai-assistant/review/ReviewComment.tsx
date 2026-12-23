@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useState } from 'react'
+import { useEffect, useEffectEvent, useState, type ReactNode } from 'react'
 import Button from '../../../console/button'
 import { fieldControlClass } from '../../../console/form-field'
 import { AlertTriangle } from '../../../console/icons'
@@ -16,6 +16,7 @@ export default function ReviewComment({
   number,
   className,
   reasons,
+  patternPicker,
   fix,
   onApprove,
 }: {
@@ -23,6 +24,8 @@ export default function ReviewComment({
   number?: number
   className?: string
   reasons: readonly string[]
+  /** The closest patterns to pick, for a question held back by its pattern; hidden while its fix waits. */
+  patternPicker?: ReactNode
   fix: ReviewFix
   /** `note`: the teacher's own words on what to change; empty when there are none. */
   onApprove: (note: string) => void
@@ -55,6 +58,7 @@ export default function ReviewComment({
           </li>
         ))}
       </ul>
+      {!waits && patternPicker}
       {waits && !editing ? (
         <>
           {fix.queued && <p className="m-0 whitespace-pre-wrap break-words text-text-primary">Ghi chú: {fix.queued}</p>}

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import Button from '../../../console/button'
 import ConsoleDialog from '../../../console/dialog'
 import Status from '../../../console/status'
@@ -34,6 +34,7 @@ export default function ExamQuestionReviewDialog({
   review,
   questions,
   fixOf,
+  patternPickerOf,
   onClose,
   onApprove,
   onSave,
@@ -41,6 +42,8 @@ export default function ExamQuestionReviewDialog({
   review: ExamQuestionReview
   questions: readonly ExamPaperQuestion[]
   fixOf: (id: string) => ReviewFix
+  /** The closest patterns to pick for a question held back by its pattern; null for any other. */
+  patternPickerOf: (question: ExamPaperQuestion, number: number) => ReactNode
   onClose: () => void
   onApprove: (question: ExamPaperQuestion, number: number, note: string) => void
   /** Goes on to "Lưu đề"; absent when the viewer may not save. */
@@ -158,6 +161,7 @@ export default function ExamQuestionReviewDialog({
                 <ReviewComment
                   key={question.id}
                   reasons={question.reasons}
+                  patternPicker={patternPickerOf(question, number)}
                   fix={fix}
                   onApprove={(note) => onApprove(question, number, note)}
                 />

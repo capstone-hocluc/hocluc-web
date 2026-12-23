@@ -18,6 +18,7 @@ import {
   sendAiMessage,
   uploadAiAttachment,
   setAiDraftItemKept,
+  setAiDraftItemPattern,
   updateAiDraftQuestion,
   type AiAssistantMode,
   type AiConversation,
@@ -1851,6 +1852,34 @@ export function useAiAssistant(
     [mutate, updateDraft]
   )
 
+  /** Gives a question the pattern the teacher picked; resolves the question as saved. */
+  const setPattern = useCallback(
+    async (itemId: string, patternCode: string): Promise<AiDraftItem | null> => {
+      const conversationId = activeIdRef.current
+      if (!conversationId) return null
+      setSaving((count) => count + 1)
+      try {
+        const saved = await setAiDraftItemPattern(conversationId, itemId, patternCode)
+        const current = draftRef.current
+        if (current && activeIdRef.current === conversationId) {
+          const { patternCode: code, patternName: name } = saved.question
+          updateDraft({
+            ...current,
+            items: current.items.map((entry) =>
+              entry.id === itemId
+                ? { ...entry, question: { ...entry.question, patternCode: code, patternName: name }, checkResult: saved.checkResult }
+                : entry
+            ),
+          })
+        }
+        return saved
+      } finally {
+        setSaving((count) => Math.max(0, count - 1))
+      }
+    },
+    [updateDraft]
+  )
+
   const deleteItem = useCallback(
     async (itemId: string) => {
       const conversationId = activeIdRef.current
@@ -1999,6 +2028,7 @@ export function useAiAssistant(
     reloadPapers: bank.refresh,
     updateQuestion,
     toggleKeep,
+    setPattern,
     deleteItem,
     moveItem,
     addManual,

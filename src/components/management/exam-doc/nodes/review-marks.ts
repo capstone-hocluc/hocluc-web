@@ -43,7 +43,7 @@ function flag(id: string, reasons: readonly string[], side: 'left' | 'right') {
   element.title = `Cần duyệt: ${reasons.length > 0 ? reasons.join('\n') : FALLBACK_REASON}`
   const dash = document.createElement('span')
   // Highlighter yellow, bright on the grey in light and dark alike.
-  dash.className = 'h-1.5 w-full rounded-full bg-yellow-300 shadow-[0_0_6px_rgb(253_224_71/0.7)]'
+  dash.className = 'h-1.5 w-full rounded-full bg-yellow-300'
   element.append(dash)
   return element
 }
