@@ -170,7 +170,7 @@ function CourseStudyPage({
               </TabsContent>
 
               <TabsContent value="exams">
-                <CourseExamsTab courseId={courseId} onOpenQuiz={(quizId) => onOpenQuiz(quizId, 'exams')} />
+                <CourseExamsTab study={study} onOpenQuiz={(quizId) => onOpenQuiz(quizId, 'exams')} />
               </TabsContent>
 
           </div>
