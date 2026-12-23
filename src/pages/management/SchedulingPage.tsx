@@ -7,6 +7,7 @@ import { FilterGroup, FilterSelect, FilterToolbar } from '../../components/conso
 import LiveScheduleSkeleton from '../../components/console/schedule/live-schedule-skeleton'
 import LiveWeekGrid from '../../components/console/schedule/live-week-grid'
 import LiveClassListView from '../../components/console/schedule/live-class-list-view'
+import LiveClassContentDialog from '../../components/console/schedule/live-class-content-dialog'
 import LiveClassDetailPanel from '../../components/console/schedule/live-class-detail-panel'
 import WeeklyLivePanel from '../../components/console/schedule/weekly-live-panel'
 import LiveClassRefundDialog from '../../components/console/schedule/live-class-refund-dialog'
@@ -19,6 +20,7 @@ import WeekNavigator from '../../components/console/schedule/week-navigator'
 import AvailabilityRoundsPanel from '../../components/console/schedule/availability-rounds-panel'
 import { useManagementSchedule } from '../../hooks/useManagementSchedule'
 import { formatWeekRangeLabel } from '../../lib/liveScheduleFormat'
+import type { ConsoleLiveClass } from '../../services/liveClassService'
 import type { ManagementRole } from '../../components/management/ManagementRouteGuard'
 import { ConsoleTabs, ConsoleTabsContent, ConsoleTabsList, ConsoleTabsTrigger } from '../../components/console/tabs'
 
@@ -36,6 +38,7 @@ export default function SchedulingPage({ role, navigation }: Props) {
   const [creationWarning, setCreationWarning] = useState<string[]>([])
   const canSchedule = role === 'STAFF' || role === 'MANAGER' || role === 'ADMINISTRATOR'
   const [activeTab, setActiveTab] = useState('calendar')
+  const [titleTarget, setTitleTarget] = useState<ConsoleLiveClass | null>(null)
   const canConfigure = role === 'MANAGER' || role === 'ADMINISTRATOR'
 
   return (
@@ -117,6 +120,7 @@ export default function SchedulingPage({ role, navigation }: Props) {
                 classes={s.displayedClasses}
                 selectedId={s.selectedClass?.id}
                 onSelect={(item) => s.setSelectedId(item.id)}
+                onEditTitle={canSchedule ? setTitleTarget : undefined}
               />
             )}
           </ScheduleResourceState>
@@ -166,6 +170,17 @@ export default function SchedulingPage({ role, navigation }: Props) {
             s.setMutationError('')
             s.setRefundTarget(s.selectedClass)
             s.setSelectedId(null)
+          }}
+        />
+      )}
+
+      {titleTarget && (
+        <LiveClassContentDialog
+          liveClass={titleTarget}
+          onClose={() => setTitleTarget(null)}
+          onSaved={() => {
+            setTitleTarget(null)
+            s.reloadClasses()
           }}
         />
       )}

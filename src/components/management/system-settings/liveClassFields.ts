@@ -31,6 +31,7 @@ export const liveClassFieldGroups: LiveClassFieldGroup[] = [
     fields: [
       { key: 'bookPrice', label: 'Đặt trước (Star)', max: 1000000 },
       { key: 'walkInPrice', label: 'Vào thẳng (Star)', max: 1000000 },
+      { key: 'outsiderMultiplier', label: 'Hệ số giá cho học sinh chưa mua khóa', min: 1, max: 10, hint: 'Chỉ lớp tuần không thuộc khóa nào; 2 = gấp đôi' },
     ],
   },
   {

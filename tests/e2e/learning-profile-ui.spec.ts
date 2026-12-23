@@ -224,7 +224,8 @@ test('Course curriculum keeps only overall progress and colors completed and act
   await page.screenshot({ path: testInfo.outputPath('curriculum-states-mobile.png'), fullPage: true })
 })
 
-test('Course live cards respect joinability, timezone, recordings, filters and pagination', async ({ page }, testInfo) => {
+// The course study page hides its Lớp học trực tuyến tab for now; run this again once the tab is back.
+test.skip('Course live cards respect joinability, timezone, recordings, filters and pagination', async ({ page }, testInfo) => {
   await installProfile(page)
   const base: CourseStudyLiveClass = { id: 'session-next', title: 'Buổi học gần nhất', startTime: '2026-11-17T03:00:00Z',
     endTime: '2026-11-17T04:00:00Z', timezone: 'Asia/Ho_Chi_Minh', status: 'SCHEDULED',
@@ -414,9 +415,8 @@ test('Course study tabs show empty mascots and the draggable tutor shows guidanc
   await expect(page.getByText('Khóa học chưa có bài thi', { exact: true })).toBeVisible()
   await expect(page.getByRole('tabpanel').locator('img[src="/mascot/03.png"]')).toBeVisible()
   await page.screenshot({ path: testInfo.outputPath('course-tabs-empty-desktop.png') })
-  await page.getByRole('tab', { name: 'Lớp học trực tuyến', exact: true }).click()
-  await expect(page.getByText('Chưa có lịch học trực tuyến', { exact: true })).toBeVisible()
-  await expect(page.getByRole('tabpanel').locator('img[src="/mascot/03.png"]')).toBeVisible()
+  // The live classes tab is hidden for now.
+  await expect(page.getByRole('tab', { name: 'Lớp học trực tuyến', exact: true })).toHaveCount(0)
   const launcher = page.getByRole('button', { name: 'Mở Gia sư AI', exact: true })
   const before = (await launcher.boundingBox())!
   await page.mouse.move(before.x + 48, before.y + 40)
@@ -426,7 +426,7 @@ test('Course study tabs show empty mascots and the draggable tutor shows guidanc
   const after = (await launcher.boundingBox())!
   expect(after.x).toBeLessThan(before.x - 100)
   await expect(page.getByRole('dialog')).toHaveCount(0)
-  await expect(page).toHaveURL(`${studyPath}?tab=live`)
+  await expect(page).toHaveURL(`${studyPath}?tab=exams`)
   await launcher.click()
   const guide = page.getByRole('dialog', { name: 'Học cùng Gia sư AI' })
   await expect(guide).toBeVisible()
@@ -438,12 +438,12 @@ test('Course study tabs show empty mascots and the draggable tutor shows guidanc
   await guide.screenshot({ path: testInfo.outputPath('tutor-guide-mobile.png') })
   await page.setViewportSize({ width: 1440, height: 900 })
   await guide.getByRole('button', { name: 'Để sau', exact: true }).click()
-  await expect(page).toHaveURL(`${studyPath}?tab=live`)
+  await expect(page).toHaveURL(`${studyPath}?tab=exams`)
   await launcher.click()
   await guide.getByRole('button', { name: 'Bắt đầu dùng', exact: true }).click()
   await expect(page).toHaveURL('/student/tutor')
   await page.getByRole('button', { name: 'Quay lại học tập', exact: true }).click()
-  await expect(page).toHaveURL(`${studyPath}?tab=live`)
+  await expect(page).toHaveURL(`${studyPath}?tab=exams`)
   await launcher.click()
   await expect(guide).toBeVisible()
   await guide.getByRole('button', { name: 'Bắt đầu dùng', exact: true }).click()

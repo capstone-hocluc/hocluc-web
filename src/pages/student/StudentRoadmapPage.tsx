@@ -131,7 +131,11 @@ export default function StudentRoadmapPage({
                   )}
                 </div>
                 <aside className={styles.aside}>
-                  <RoadmapProgressPanel phases={roadmap.phases} />
+                  <RoadmapProgressPanel
+                    phases={roadmap.phases}
+                    exams={studyDetails.status === 'error' ? 'error'
+                      : studyDetails.data ? studyDetails.data.studies.flatMap(study => study.exams ?? []) : null}
+                  />
                   <RoadmapReviewDialog
                     weakSkills={roadmap.weakSkills}
                     reviewQueue={roadmap.reviewQueue}

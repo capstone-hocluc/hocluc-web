@@ -22,6 +22,8 @@ export interface LiveClassRules {
   minBookings: number
   maxSeats: number
   feedbackDays: number
+  /** What a student who never bought a paid course pays for a class no course owns, as a multiple. */
+  outsiderMultiplier: number
 }
 
 /** The student's own seat after booking it or giving it up. */
