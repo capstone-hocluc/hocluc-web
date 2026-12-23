@@ -26,6 +26,7 @@ const EMPTY: LiveClassRules = {
   kpiMaxLateMinutes: 0,
   kpiMinTaughtPercent: 0,
   feedbackDays: 0,
+  outsiderMultiplier: 1,
 }
 
 /** The same limits the backend enforces, so a bad value is caught before the round trip. */

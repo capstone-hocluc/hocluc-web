@@ -1,6 +1,6 @@
 import { useMemo, type ReactNode } from 'react'
 import type { ColumnDef } from '@tanstack/react-table'
-import { ArrowUpRight } from '../icons'
+import { ArrowUpRight, Pencil } from '../icons'
 import type { ConsoleLiveClass } from '../../../services/liveClassService'
 import {
   dateKeyOfInstant,
@@ -20,6 +20,8 @@ interface Props {
   onSelect: (liveClass: ConsoleLiveClass) => void
   emptyMessage?: string
   statusHeader?: ReactNode
+  /** Opens the editor of a class's title and description; without it the list offers no pencil. */
+  onEditTitle?: (liveClass: ConsoleLiveClass) => void
 }
 
 export default function LiveClassListView({
@@ -28,6 +30,7 @@ export default function LiveClassListView({
   onSelect,
   emptyMessage = 'Không có buổi học nào trong tuần này.',
   statusHeader,
+  onEditTitle,
 }: Props) {
   const columns = useMemo<ColumnDef<ConsoleLiveClass>[]>(
     () => [
@@ -66,6 +69,22 @@ export default function LiveClassListView({
           return (
             <div className="flex flex-wrap items-center gap-2">
               <span className={cn('font-medium', isCancelled && 'line-through')}>{item.title}</span>
+              {/* The backend takes no new title once a class has ended or was cancelled. */}
+              {onEditTitle && !isCancelled && item.status !== 'COMPLETED' && (
+                <Button
+                  size="icon"
+                  appearance="ghost"
+                  className="size-7"
+                  aria-label={'Sửa tiêu đề ' + item.title}
+                  title="Sửa tiêu đề"
+                  onClick={(event) => {
+                    event.stopPropagation()
+                    onEditTitle(item)
+                  }}
+                >
+                  <Pencil size={15} />
+                </Button>
+              )}
               {item.refunded && <Status tone="warning">Đã hoàn Star</Status>}
               {isAttention && <Status tone="warning">Ngoài giờ rảnh</Status>}
               {item.hostZoomReconnectRequired && (
@@ -139,7 +158,7 @@ export default function LiveClassListView({
         ),
       },
     ],
-    [onSelect, selectedId, statusHeader]
+    [onEditTitle, onSelect, selectedId, statusHeader]
   )
 
   return (

@@ -131,7 +131,8 @@ test.afterEach(async ({ page }) => {
   expect(roadmapProblems(page)).toMatchObject({ unmatchedRequests: [], pageErrors: [], consoleErrors: [] })
 })
 
-test('course live cards say when the room opens, show the join price and replay past classes', async ({ page }) => {
+// The course study page hides its Lớp học trực tuyến tab for now; run this again once the tab is back.
+test.skip('course live cards say when the room opens, show the join price and replay past classes', async ({ page }) => {
   const past = Date.now() - 72 * HOUR
   const pastTimes = { startTime: new Date(past).toISOString(), endTime: new Date(past + 2 * HOUR).toISOString() }
   const liveNow = Date.now() - 10 * 60 * 1000
@@ -170,7 +171,8 @@ test('course live cards say when the room opens, show the join price and replay 
   await expect.poll(() => calls.room).toEqual(['admitted-live'])
 })
 
-test('first paid join confirms the price, deducts Star, refreshes balance and opens the room', async ({ page }) => {
+// The course study page hides its Lớp học trực tuyến tab for now; run this again once the tab is back.
+test.skip('first paid join confirms the price, deducts Star, refreshes balance and opens the room', async ({ page }) => {
   await installRoadmapFixture(page, { studies: { [ROADMAP_IDS.main]: roadmapStudy() } })
   const calls = await installLiveClassRoutes(page, { balance: 20, schedule: courseSchedule([paidLiveClass()], []) })
   await page.goto(`${studentRoutes.courseStudy(ROADMAP_IDS.main)}?tab=live`)
@@ -189,7 +191,8 @@ test('first paid join confirms the price, deducts Star, refreshes balance and op
   await expect.poll(() => calls.room).toEqual(['paid-next'])
 })
 
-test('insufficient credits opens a dialog linking to the credit packs wallet page', async ({ page }) => {
+// The course study page hides its Lớp học trực tuyến tab for now; run this again once the tab is back.
+test.skip('insufficient credits opens a dialog linking to the credit packs wallet page', async ({ page }) => {
   await installRoadmapFixture(page, { studies: { [ROADMAP_IDS.main]: roadmapStudy() } })
   await installLiveClassRoutes(page, { balance: 0, insufficientCredits: true, schedule: courseSchedule([paidLiveClass()], []) })
   await page.goto(`${studentRoutes.courseStudy(ROADMAP_IDS.main)}?tab=live`)

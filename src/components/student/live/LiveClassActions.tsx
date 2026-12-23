@@ -12,6 +12,8 @@ interface LiveClassActionsProps {
   showIcon?: boolean
   /** Called once the seat or the feedback changed, so the surrounding list can reload. */
   onChanged?: () => void
+  /** False where the card itself opens the recording, so it offers no separate replay button. */
+  replay?: boolean
 }
 
 /** Everything a student can do with one live class, on every surface that lists it. */
@@ -21,6 +23,7 @@ export default function LiveClassActions({
   shape = 'default',
   showIcon = false,
   onChanged,
+  replay = true,
 }: LiveClassActionsProps) {
   if (liveClass.status === 'CANCELLED') return null
 
@@ -39,7 +42,7 @@ export default function LiveClassActions({
   if (liveClass.status === 'COMPLETED') {
     return (
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <LiveClassRecordingLink liveClass={liveClass} size={size} shape={shape} />
+        {replay && <LiveClassRecordingLink liveClass={liveClass} size={size} shape={shape} />}
         <LiveClassFeedback liveClass={liveClass} size={size} onChanged={onChanged} />
       </div>
     )

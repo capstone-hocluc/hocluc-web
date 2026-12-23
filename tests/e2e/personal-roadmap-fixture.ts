@@ -386,6 +386,11 @@ export async function installPersonalRoadmapRoutes(page: Page) {
     masteryStatus: 200,
     mentorStudentsStatus: 200,
     roadmapGate: null as Promise<void> | null,
+    goalGap: {
+      targetExam: 'DGNL_HCM', targetExamYear: 2027, targetUniversityName: null, targetMajorName: null,
+      targetScore: null as number | null, targetScoreSource: 'NONE', scaleMax: 1200, estimatedScore: null,
+      estimateSource: 'NONE', estimatedAt: null, level: null, gap: null, examDate: null, daysLeft: null,
+    },
     requests: [] as Array<{ method: string; path: string; courseId: string | null }>,
   }
 
@@ -428,6 +433,8 @@ export async function installPersonalRoadmapRoutes(page: Page) {
         : state.roadmap
       return route.fulfill(ok(payload))
     }
+
+    if (path === '/api/v1/learning/goal-gap/me') return route.fulfill(ok(state.goalGap))
 
     if (path === '/api/v1/learning/mastery/me' || path.startsWith('/api/v1/learning/mastery/students/')) {
       if (state.masteryStatus >= 400) {

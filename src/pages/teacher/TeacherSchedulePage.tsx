@@ -111,7 +111,7 @@ export default function TeacherSchedulePage() {
                 showLegend={false}
               /> : <CountLimitedScroll count={5} rowSelector="tbody > tr" label="Bảng lịch dạy">
                 <LiveClassListView classes={filteredClasses} selectedId={t.selectedClass?.id} onSelect={t.setSelectedClass}
-                  statusHeader={statusSelect} emptyMessage="Không có buổi học phù hợp trong tuần này." />
+                  onEditTitle={t.setContentTarget} statusHeader={statusSelect} emptyMessage="Không có buổi học phù hợp trong tuần này." />
               </CountLimitedScroll>}
             </section>
             <div className="flex w-full shrink-0 flex-col gap-5 lg:w-[320px]">

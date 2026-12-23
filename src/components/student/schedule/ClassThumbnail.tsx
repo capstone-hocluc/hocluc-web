@@ -1,10 +1,12 @@
 import { useState, type CSSProperties } from 'react'
 import type { ConsoleLiveClass } from '../../../services/liveClassService'
+import { Play } from '../../console/icons'
 import { subjectFor } from '../../landing-page/course-subjects'
 import { durationLabel, startLabel } from './classPresentation'
 import styles from './ClassThumbnail.module.css'
 
-export default function ClassThumbnail({ item }: { item: ConsoleLiveClass }) {
+/** `playable`: the cover opens the class's recording, so it carries a play mark. */
+export default function ClassThumbnail({ item, playable = false }: { item: ConsoleLiveClass; playable?: boolean }) {
   const [failed, setFailed] = useState<string[]>([])
   const portrait = item.teacherPortraitUrl
   const avatar = item.teacherAvatarUrl
@@ -23,5 +25,6 @@ export default function ClassThumbnail({ item }: { item: ConsoleLiveClass }) {
     <strong className={styles.title}>{item.title}</strong>
     <span className={styles.subject}>{label}</span>
     <span className={styles.duration}>{durationLabel(item)}</span>
+    {playable && <span className={styles.play}><Play /></span>}
   </div>
 }
