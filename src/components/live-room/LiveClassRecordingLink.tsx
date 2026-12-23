@@ -1,4 +1,7 @@
 import Button from '../ui/Button'
+import AppLink from '../landing-page/AppLink'
+import { studentRoutes } from '../../lib/studentRoutes'
+import { replayLinkState } from '../student/live/replay/replayLink'
 import type { ConsoleLiveClass } from '../../services/liveClassService'
 import { useLiveClassRecording } from './useLiveClassRecording'
 
@@ -22,7 +25,10 @@ export default function LiveClassRecordingLink({
 
   return (
     <Button asChild size={size} shape={shape} appearance="outline">
-      <a href={url} target="_blank" rel="noreferrer">Xem lại</a>
+      {/* A student watches in the page like a lesson; the teacher and back office open the file itself. */}
+      {host
+        ? <a href={url} target="_blank" rel="noreferrer">Xem lại</a>
+        : <AppLink href={studentRoutes.liveReplay(liveClass.id)} state={replayLinkState()}>Xem lại</AppLink>}
     </Button>
   )
 }

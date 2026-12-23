@@ -7,6 +7,9 @@ import ClassThumbnail from './ClassThumbnail'
 import TeacherName from './TeacherName'
 import { classStatus, startLabel } from './classPresentation'
 import styles from './ClassThumbnail.module.css'
+import AppLink from '../../landing-page/AppLink'
+import { replayLinkState } from '../live/replay/replayLink'
+import { studentRoutes } from '../../../lib/studentRoutes'
 
 export default function ClassTile({ item, onChanged }: { item: ConsoleLiveClass; onChanged: () => void }) {
   const teacher = item.instructorName || item.teacherName
@@ -14,9 +17,9 @@ export default function ClassTile({ item, onChanged }: { item: ConsoleLiveClass;
   const recording = useLiveClassRecording(item, false)
   return <article className="flex min-w-0 flex-col gap-3">
     {recording.url
-      ? <a href={recording.url} target="_blank" rel="noreferrer" className={styles.replay} aria-label={`Xem lại ${item.title}`}>
+      ? <AppLink href={studentRoutes.liveReplay(item.id)} state={replayLinkState()} className={styles.replay} aria-label={`Xem lại ${item.title}`}>
           <ClassThumbnail item={item} playable />
-        </a>
+        </AppLink>
       : <ClassThumbnail item={item} />}
     <div className="flex gap-3">
       <Avatar src={item.teacherAvatarUrl ?? undefined} fallback={initialsOf(teacher || item.title)} />
