@@ -29,3 +29,8 @@ export function grantableRoles(viewerRole: UserRole | undefined): readonly UserR
   return viewerRole === 'MANAGER' ? PERSONNEL_ROLES.filter((role) => role !== 'ADMINISTRATOR') : PERSONNEL_ROLES
 }
 
+/** Whether the backend lets the viewer change an account of this role: a manager changes no administrator's. */
+export function mayManageAccount(viewerRole: UserRole | undefined, accountRole: UserRole): boolean {
+  return viewerRole !== 'MANAGER' || accountRole !== 'ADMINISTRATOR'
+}
+

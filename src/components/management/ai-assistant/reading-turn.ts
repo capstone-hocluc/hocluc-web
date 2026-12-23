@@ -1,6 +1,7 @@
 // A loaded paper being read (or already read) beside the chat, shown in the thread as the assistant's own turn: its
 // stages and the steps under them, timed like any run's. The page owns the reading; the chat only shows it.
 import { createContext, useContext } from 'react'
+import type { BankIngestStage } from '../../../services/bankReadingStream'
 import type { BankIngestStatus } from '../../../services/questionBankService'
 import type { ValueStore } from '../../../lib/value-store'
 import type { AiTraceStage } from './exam-format'
@@ -39,8 +40,9 @@ export const ReadingActionsContext = createContext<ReadingActions | null>(null)
 export const useReadingActions = () => useContext(ReadingActionsContext)
 
 /** Where a reading is, in the teacher's words. */
-export function readingStatus(status: BankIngestStatus, failed: boolean) {
-  if (status === 'PENDING') return 'Đề đang chờ AI đọc'
-  if (status === 'RUNNING') return 'AI đang đọc đề'
+export function readingStatus(status: BankIngestStatus, stage: BankIngestStage | null, failed: boolean) {
+  const solving = stage === 'SOLVE'
+  if (status === 'PENDING') return solving ? 'Đề đang chờ AI giải' : 'Đề đang chờ AI đọc'
+  if (status === 'RUNNING') return solving ? 'AI đang giải đề' : 'AI đang đọc đề'
   return failed ? 'Chưa nạp xong' : 'Đã nạp vào ngân hàng'
 }

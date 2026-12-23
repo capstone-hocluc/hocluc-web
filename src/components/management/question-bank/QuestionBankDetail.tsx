@@ -24,6 +24,7 @@ import { Skeleton } from '../../tailgrids/core/skeleton'
 import MathText from '../../ui/MathText'
 import BankReviewPanel from './BankReviewPanel'
 import BankAnswerPicker from './bank-answer-picker'
+import BankNearestPatterns from './bank-nearest-patterns'
 import BankLabelPath, { type LabelKind } from './bank-label-path'
 import QuestionPaperView from './QuestionPaperView'
 import {
@@ -84,7 +85,7 @@ function LabelPanel({
   onSaved: () => void
 }) {
   const label = question.label
-  const [editing, setEditing] = useState(false)
+  const [editing, setEditing] = useState<'pick' | 'nearest' | null>(null)
   const [patternCode, setPatternCode] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -99,14 +100,19 @@ function LabelPanel({
   const nameOf = (kind: LabelKind, code: string | null, fallback?: string | null) =>
     (code ? master.data?.[kind].find((item) => item.code === code)?.nameVi : null) ?? fallback ?? null
 
-  async function save() {
-    if (!patternCode || busy) return
+  function close() {
+    setEditing(null)
+    setPatternCode('')
+    setError('')
+  }
+
+  async function save(code: string) {
+    if (!code || busy) return
     setBusy(true)
     setError('')
     try {
-      await relabelBankQuestion(question.id, patternCode)
-      setPatternCode('')
-      setEditing(false)
+      await relabelBankQuestion(question.id, code)
+      close()
       onSaved()
     } catch (reason) {
       setError(getErrorMessage(reason))
@@ -164,13 +170,30 @@ function LabelPanel({
         </section>
       )}
       {!readOnly && !editing && (
-        <div>
-          <Button size="sm" appearance="outline" onClick={() => setEditing(true)}>
+        <div className="flex flex-wrap gap-2">
+          {/* The labelling model only places a question among the patterns of its subject. */}
+          {question.categoryId && (
+            <Button size="sm" appearance="outline" onClick={() => setEditing('nearest')}>
+              {label ? 'AI gán lại' : 'AI gán nhãn'}
+            </Button>
+          )}
+          <Button size="sm" appearance="outline" onClick={() => setEditing('pick')}>
             {label ? 'Sửa nhãn' : 'Thêm nhãn'}
           </Button>
         </div>
       )}
-      {!readOnly && editing && (
+      {!readOnly && editing === 'nearest' && (
+        <div className="flex flex-col gap-3">
+          <BankNearestPatterns questionId={question.id} busy={busy} onPick={(code) => void save(code)} />
+          {error && <Notice tone="danger">{error}</Notice>}
+          <div>
+            <Button size="sm" appearance="ghost" disabled={busy} onClick={close}>
+              Hủy
+            </Button>
+          </div>
+        </div>
+      )}
+      {!readOnly && editing === 'pick' && (
         <div className="flex flex-col gap-3">
           <SearchSelectField
             ariaLabel="Dạng câu đúng"
@@ -198,18 +221,14 @@ function LabelPanel({
           )}
           {error && <Notice tone="danger">{error}</Notice>}
           <div className="flex gap-2">
-            <Button size="sm" onClick={save} disabled={!patternCode || busy}>
+            <Button size="sm" onClick={() => void save(patternCode)} disabled={!patternCode || busy}>
               {busy ? 'Đang lưu...' : 'Lưu nhãn'}
             </Button>
             <Button
               size="sm"
               appearance="ghost"
               disabled={busy}
-              onClick={() => {
-                setEditing(false)
-                setPatternCode('')
-                setError('')
-              }}
+              onClick={close}
             >
               Hủy
             </Button>
@@ -368,7 +387,9 @@ function QuestionBody({
         </section>
         {question.reviewNotes && <Notice tone="warning">{question.reviewNotes}</Notice>}
         <ReviewPanel question={question} readOnly={legacyReadOnly} onSaved={onSaved} />
-        {question.canReview && <BankReviewPanel key={question.id} id={question.id} onSaved={onSaved} />}
+        {question.canReview && (
+          <BankReviewPanel key={question.id} id={question.id} settling={question.status === 'APPROVED'} onSaved={onSaved} />
+        )}
       </div>
       <aside className="min-w-0" aria-label="Phân loại câu hỏi">
         <LabelPanel question={question} patterns={patterns} readOnly={legacyReadOnly} onSaved={onSaved} />

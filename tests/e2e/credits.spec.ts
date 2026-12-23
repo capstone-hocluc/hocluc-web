@@ -472,16 +472,17 @@ test('an administrator sets up a reward campaign and changes the streak rules', 
   expect(state.pageErrors).toEqual([])
 })
 
-test('a manager runs reward campaigns but only reads the streak rules and cannot run the one-time grant', async ({ page }) => {
-  await install(page, 'MANAGER')
+test('a manager runs reward campaigns, the streak rules and the one-time grant', async ({ page }) => {
+  const state = await install(page, 'MANAGER')
   await page.goto('/console/manager/credits')
   await page.getByRole('tab', { name: 'Sự kiện thưởng' }).click()
   await expect(page.getByRole('button', { name: 'Thêm chương trình' })).toBeVisible()
   await page.getByRole('tab', { name: 'Chuỗi học' }).click()
-  await expect(page.getByLabel('Thưởng mỗi ngày học')).toBeDisabled()
-  await expect(page.getByRole('button', { name: 'Thêm mốc' })).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Lưu', exact: true })).toHaveCount(0)
+  await page.getByLabel('Thưởng mỗi ngày học').fill('2')
+  await page.getByRole('button', { name: 'Lưu', exact: true }).click()
+  await expect(page.getByText('Đã lưu quy tắc chuỗi.')).toBeVisible()
+  expect(state.adminWrites.at(-1)).toMatchObject({ method: 'PUT', body: { dailyReward: 2 } })
   await page.getByRole('tab', { name: 'Số dư học viên' }).click()
   await expect(page.getByRole('row', { name: /Nguyễn An/ })).toBeVisible()
-  await expect(page.getByRole('button', { name: /Tặng Star cho người đang có quyền hỏi mentor/ })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /Tặng Star cho người đang có quyền hỏi mentor/ })).toBeVisible()
 })

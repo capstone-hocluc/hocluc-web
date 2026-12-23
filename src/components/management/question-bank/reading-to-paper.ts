@@ -177,9 +177,11 @@ function partState(part: BankStreamPart): AiTraceState {
 /** The run as the stages the compose run shows: done up to the step it is on, the parts read one by one. */
 export function readingStages(view: LiveReading): AiTraceStage[] {
   const finished = view.status === 'DONE'
+  // the AI solving a paper that came without a key is a step of its own, after all the others
+  const steps: BankIngestStage[] = view.stage === 'SOLVE' ? [...STEPS, 'SOLVE'] : STEPS
   // the key table is read between the questions and the review
-  const current = view.stage === 'KEY_TABLE' ? STEPS.indexOf('QUESTIONS') + 0.5 : view.stage ? STEPS.indexOf(view.stage) : -1
-  return STEPS.map((stage, index) => {
+  const current = view.stage === 'KEY_TABLE' ? steps.indexOf('QUESTIONS') + 0.5 : view.stage ? steps.indexOf(view.stage) : -1
+  return steps.map((stage, index) => {
     const state: AiTraceState = finished || index < current ? 'done' : index === current && view.status !== 'FAILED' ? 'running' : 'pending'
     const items: AiTraceItem[] | undefined =
       stage === 'QUESTIONS' && view.parts.length > 0

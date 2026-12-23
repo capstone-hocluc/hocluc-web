@@ -32,7 +32,7 @@ export interface MentorStats {
   assignedToday: number
 }
 
-/** The whole profile, for the back office. Documents are listed for administrators only. */
+/** The whole profile, for the back office. Documents are listed for managers and administrators only. */
 export interface MentorProfileAdmin {
   userId: string
   email: string

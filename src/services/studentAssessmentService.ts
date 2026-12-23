@@ -85,15 +85,17 @@ export async function getCourseAssessmentCatalog(courses: {
 export async function getCourseStudyAssessments(study: CourseStudy): Promise<StudentAssessmentCatalog> {
   const [catalog, direct] = await Promise.all([
     getCourseAssessmentCatalog([{ id: study.courseId, title: study.title, study, error: null }]),
-    getCourseExams(study.courseId).then(exams => ({ exams, error: null as string | null }))
-      .catch(error => ({ exams: [] as CourseExamSummary[], error: getErrorMessage(error) })),
+    getCourseExams(study.courseId).then(exams => ({ exams, error: null as unknown }))
+      .catch((error: unknown) => ({ exams: [] as CourseExamSummary[], error })),
   ])
+  // With nothing else to list, the tab says why it is empty instead of "no exam yet".
+  if (direct.error && catalog.items.length === 0) throw direct.error
   const byId = new Map(catalog.items.map(item => [item.exam.id, item]))
   for (const exam of direct.exams) {
     if (exam.type !== 'PLACEMENT') byId.set(exam.id, {
       exam, type: exam.type, courseIds: [study.courseId], courseTitles: [study.title],
     })
   }
-  if (direct.error) catalog.failures.push({ courseId: study.courseId, title: study.title, message: direct.error })
+  if (direct.error) catalog.failures.push({ courseId: study.courseId, title: study.title, message: getErrorMessage(direct.error) })
   return { ...catalog, items: [...byId.values()] }
 }

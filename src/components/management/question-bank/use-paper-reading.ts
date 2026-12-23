@@ -73,13 +73,17 @@ export function usePaperReading(sourceId: string, sourceStatus: BankIngestStatus
     )
       .then(() => setStreaming((current) => (current === 'polling' ? current : 'closed')))
       .catch((error) => {
-        if (error instanceof BankStreamUnavailable) setStreaming('polling')
+        if (!(error instanceof BankStreamUnavailable)) return
+        setStreaming('polling')
+        // no `end` will say the work is over: what is stored may already have changed
+        soon()
       })
     return () => {
       controller.abort()
       window.clearTimeout(refreshTimer.current)
     }
-  }, [sourceId])
+    // Followed again at each change of the paper's state: a finished paper may be given work again (solved, labelled).
+  }, [sourceId, sourceStatus])
 
   // without the stream: asked now and then while the paper is busy
   const busy = sourceStatus === 'PENDING' || sourceStatus === 'RUNNING'
@@ -95,5 +99,5 @@ export function usePaperReading(sourceId: string, sourceStatus: BankIngestStatus
       ? { ...live, status: reading.status, stage: reading.stage, progress: reading.progress, error: reading.error }
       : live
 
-  return { reading, error: stored.error, view, streaming, busy }
+  return { reading, error: stored.error, view, streaming, busy, refresh: refreshStored }
 }

@@ -779,6 +779,18 @@ test('the administrator opens, cancels, and saves the role editor from the badge
   expect(roleWrites()).toMatchObject([{ body: { role: 'STAFF' } }])
 })
 
+test('the signed-in administrator cannot change the status of or delete their own account', async ({ page }) => {
+  await installCrudFixture(page, 'ADMINISTRATOR')
+  // The fixture signs in as the account this list shows.
+  await page.goto('/admin/users')
+  await page.getByRole('row', { name: /Giáo viên QA/ }).getByRole('button', { name: /^Thao tác với/ }).click()
+  await expect(page.getByRole('menuitem')).toHaveText(['Xem chi tiết'])
+
+  await page.goto('/admin/learners')
+  await page.getByRole('row', { name: /Học viên/ }).getByRole('button', { name: /^Thao tác với/ }).click()
+  await expect(page.getByRole('menuitem', { name: 'Xóa tài khoản', exact: true })).toBeVisible()
+})
+
 test('staff sees account details without the administrator editor', async ({ page }) => {
   await installCrudFixture(page)
   await page.goto('/staff/users')

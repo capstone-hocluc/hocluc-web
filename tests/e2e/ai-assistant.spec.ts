@@ -999,6 +999,70 @@ test('a paper being read shows on the sheet word by word, with the stages of the
   await expect(papers.getByText('Câu 1.')).toHaveCount(0)
 })
 
+test('a loaded paper shows the answers and solutions the bank holds, and the AI solves the ones still missing', async ({ page }, testInfo) => {
+  const solvedOne = { ...paperQuestion(1, 'Giải x + 1 = 3'), explanation: 'Chuyển vế được $x = 2$.' }
+  const open = paperQuestion(2, 'Tính 1 + 2')
+  const unsolved = { ...open, options: open.options.map((option) => ({ ...option, correct: false })) }
+  const solvedTwo = {
+    ...open,
+    options: open.options.map((option) => ({ ...option, correct: option.label === 'B' })),
+    explanation: 'Cộng lại được 3.',
+    review: { status: 'NEEDS_HUMAN', note: 'Đáp án do AI giải, cần giáo viên xác nhận' },
+  }
+  let status = 'DONE'
+  let solved = false
+  const { bank, quiz } = await installAiFixture(page, 'MANAGER', {
+    bankSources: [{ ...bankSource('src-1', 'Đề mẫu 2021', 'DONE', 2), unansweredCount: 1 }],
+    bankReading: (id) => bankReading(id, status, [solvedOne, solved ? solvedTwo : unsolved] as ReturnType<typeof paperQuestion>[]),
+    bankStream: () =>
+      sseEvents(
+        ['snapshot', {
+          sourceId: 'src-1', live: false, status, stage: status === 'DONE' ? 'DONE' : 'SOLVE', progress: null, error: null, parts: [],
+          labelled: 0, labelTotal: 0, reviewed: 0, reviewTotal: 0, rereading: 0, needsPerson: 0,
+        }],
+        ['end', { status, error: null }],
+      ),
+  })
+  await page.route('**/api/v1/question-bank/sources/src-1/solve', (route) => {
+    status = 'PENDING'
+    const queued = { ...bankSource('src-1', 'Đề mẫu 2021', 'PENDING', 2), unansweredCount: 1, finishedAt: stamp }
+    bank.sources = [queued]
+    return route.fulfill({ status: 202, json: { success: true, status: 202, data: queued, message: 'OK' } })
+  })
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/console/manager/ai-assistant')
+  await page.getByRole('list', { name: 'Đề của tôi', exact: true }).getByRole('button', { name: 'Đề mẫu 2021', exact: true }).click()
+
+  const sheet = readingSheet(page)
+  await expect.poll(() => afterEndLine(sheet)).toEqual([
+    'BẢNG ĐÁP ÁN', 'Câu12Đáp ánA—', 'HƯỚNG DẪN GIẢI', 'Câu 1. Chọn A.', expect.stringContaining('Chuyển vế được'), 'Câu 2. Chọn —.',
+  ])
+  const header = page.locator('header.exam-doc-ui')
+  const solve = header.getByRole('button', { name: 'AI giải đề', exact: true })
+  await expect(header.getByRole('button', { name: 'Nạp đáp án', exact: true })).toBeVisible()
+  await page.screenshot({ path: testInfo.outputPath('loaded-paper-actions.png') })
+
+  await solve.click()
+  await page.getByRole('dialog').getByRole('button', { name: 'AI giải đề', exact: true }).click()
+  const chat = page.getByRole('complementary', { name: 'Trợ lý AI' })
+  await expect(chat.getByText('Đề đang chờ AI giải', { exact: true })).toBeVisible()
+  await expect(chat.getByText(/^Đang làm · /)).toHaveCount(0)
+  await expect(solve).toHaveCount(0)
+
+  status = 'DONE'
+  solved = true
+  bank.sources = [{ ...bankSource('src-1', 'Đề mẫu 2021', 'DONE', 2), unansweredCount: 0 }]
+  await expect.poll(() => afterEndLine(sheet), { timeout: 15_000 }).toEqual([
+    'BẢNG ĐÁP ÁN', 'Câu12Đáp ánAB', 'Câu cần thầy cô kiểm tra lại trước khi dùng: 2.', 'HƯỚNG DẪN GIẢI',
+    'Câu 1. Chọn A.', expect.stringContaining('Chuyển vế được'), 'Câu 2. Chọn B.', 'Cộng lại được 3.',
+  ])
+  await sheet.getByText('HƯỚNG DẪN GIẢI').scrollIntoViewIfNeeded()
+  await page.screenshot({ path: testInfo.outputPath('loaded-paper-solved.png') })
+  await expect(header.getByRole('button', { name: 'Nạp đáp án', exact: true })).toBeVisible()
+  await expect(solve).toHaveCount(0)
+  expect(quiz.unmatched).toEqual([])
+})
+
 // A teacher only teaches: the assistant, its papers and the exams it writes belong to staff.
 test('a teacher has no assistant: no menu entry, and its address leads back to the teaching overview', async ({ page }) => {
   const { state } = await installAiFixture(page, 'TEACHER')
@@ -2324,6 +2388,102 @@ test('the key names the questions the check judged easier or harder than asked, 
     'Câu AI ước lượng dễ hơn mức yêu cầu: 1.',
     'Câu AI ước lượng khó hơn mức yêu cầu: 2.',
   ])
+})
+
+test('a question held back by its pattern offers the closest existing ones, and a click labels it with no run', async ({ page }, testInfo) => {
+  const doubted = item('conv-9', 'item-1', 1, 'Tổng số năm kinh nghiệm của các bác sĩ trực là bao nhiêu?', {
+    passed: false,
+    needsReview: true,
+    patternInDoubt: true,
+    reasons: ['Dạng câu: hợp với dạng có sẵn "Ghép cặp, phân công" hơn dạng cần soạn "Kết hợp nhiều dữ liệu"'],
+  })
+  const { state } = await installAiFixture(page, 'MANAGER', {
+    conversations: [savedExam],
+    messages: { 'conv-9': [] },
+    drafts: {
+      'conv-9': {
+        draft: { id: 'draft-conv-9', conversationId: 'conv-9', name: savedExam.title, examFormat: 'VACT_2025', status: 'DRAFT' },
+        items: [doubted],
+      },
+    },
+    documents: {
+      'conv-9': {
+        mode: 'FREE',
+        version: 2,
+        updatedAt: stamp,
+        content: {
+          type: 'doc',
+          attrs: { deliveredItems: ['item-1'] },
+          content: [
+            { type: 'paragraph', attrs: { examItem: 'item-1' }, content: [run('Câu 1. ', 'bold'), run(String(doubted.question.text))] },
+            choiceGrid('14', '16', '18', '20'),
+            paragraph(run('--- HẾT ---', 'bold')),
+          ],
+        },
+      },
+    },
+  })
+  const answer = (data: unknown) => ({ json: { success: true, status: 200, data, message: 'OK' } })
+  const base = `**${BASE}/conversations/conv-9/draft/items/item-1`
+  let lookups = 0
+  let failing = true
+  await page.route(`${base}/patterns`, (route) => {
+    lookups += 1
+    if (failing) {
+      return route.fulfill({
+        status: 503,
+        json: { success: false, status: 503, message: 'Trợ lý phân loại chưa trả lời được. Thầy cô thử lại nhé.' },
+      })
+    }
+    return route.fulfill(
+      answer({
+        patterns: [
+          { code: 'LR.Q08', name: 'Ghép cặp, phân công', probability: 0.55, current: false },
+          { code: 'LR.Q11', name: 'Kết hợp nhiều dữ liệu', probability: 0.31, current: true },
+          { code: 'LR.Q02', name: 'Sắp xếp thứ tự', probability: 0.004, current: false },
+        ],
+        none: 0.05,
+      })
+    )
+  })
+  const picks: unknown[] = []
+  await page.route(`${base}/pattern`, (route) => {
+    picks.push(route.request().postDataJSON())
+    return route.fulfill(
+      answer({
+        ...doubted,
+        question: { ...doubted.question, patternCode: 'LR.Q08', patternName: 'Ghép cặp, phân công' },
+        checkResult: { passed: true, needsReview: false, patternConfirmed: true, reasons: [], warnings: [] },
+      })
+    )
+  })
+  await openSavedDocument(page, 'Tổng số năm kinh nghiệm')
+  const mark = docEditor(page).locator('[data-review-side="right"]')
+
+  await mark.click()
+  const picker = page.getByRole('region', { name: 'Nhận xét của AI' })
+  await expect(picker.getByText('Trợ lý phân loại chưa trả lời được. Thầy cô thử lại nhé.')).toBeVisible()
+  failing = false
+  await picker.getByRole('button', { name: 'Thử lại' }).click()
+  const nearest = picker.getByRole('region', { name: 'Chọn nhãn gần nhất' })
+  await expect(nearest.getByRole('button')).toHaveText([
+    'Ghép cặp, phân công55%',
+    'Kết hợp nhiều dữ liệu (đang gắn)31%',
+    'Sắp xếp thứ tự<1%',
+  ])
+  await page.screenshot({ path: testInfo.outputPath('pick-nearest-label.png') })
+  // Opened again, the same question is not looked up again.
+  await page.keyboard.press('Escape')
+  await expect(picker).toBeHidden()
+  await mark.click()
+  await nearest.getByRole('button', { name: 'Ghép cặp, phân công' }).click()
+
+  await expect(page.getByText('Đã gán nhãn "Ghép cặp, phân công" cho câu 1')).toBeVisible()
+  await expect(picker).toBeHidden()
+  await expect(mark).toHaveCount(0)
+  expect(picks).toEqual([{ patternCode: 'LR.Q08' }])
+  expect(lookups).toBe(2)
+  expect(state.requests.filter((entry) => entry.method === 'POST' && entry.path.endsWith('/messages'))).toEqual([])
 })
 
 test('a short solution style the server read from the words is shown, and the key is written again without doubling', async ({ page }) => {
@@ -5521,7 +5681,8 @@ test.describe('ruler indents', () => {
       await expect(marker(page, name)).toHaveAttribute('aria-disabled', 'true')
       await expect(marker(page, name)).not.toHaveAttribute('tabindex')
     }
-    const line = sheet.locator(':scope > p', { hasText: /^Câu 1\./ })
+    // The answers follow the paper, with a line of their own for question 1.
+    const line = questionLines(sheet)
     await line.click()
     const from = await centreOf(marker(page, 'Thụt lề trái'))
     await page.mouse.move(from.x, from.y)

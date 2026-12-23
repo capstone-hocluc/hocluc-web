@@ -1,7 +1,8 @@
 import { expect, test, type Page } from '@playwright/test'
 import { installQuizFixture } from './quiz-permissions-fixture'
 
-async function install(page: Page, role: 'STAFF' | 'TEACHER', reviewer = role === 'STAFF') {
+/** `noted`: approved questions that still carry a note, such as a label the model was unsure of. */
+async function install(page: Page, role: 'STAFF' | 'TEACHER', reviewer = role === 'STAFF', noted: string[] = []) {
   const state = await installQuizFixture(page, role)
   const calls: Array<{ path: string; method: string; body: unknown; search: string }> = []
   const statuses: Record<string, string> = {
@@ -25,8 +26,8 @@ async function install(page: Page, role: 'STAFF' | 'TEACHER', reviewer = role ==
     hasFigure: false,
     hasFormula: false,
     answerSource: 'NONE',
-    reviewNeeded: false,
-    reviewNotes: null,
+    reviewNeeded: noted.includes(id),
+    reviewNotes: noted.includes(id) ? 'Trợ lý phân loại chưa chắc dạng câu (0.55)' : null,
     extractConfidence: null,
     label: null,
     reviewStatus: null,
@@ -40,7 +41,7 @@ async function install(page: Page, role: 'STAFF' | 'TEACHER', reviewer = role ==
     approvedVersionNo: 1,
     createdByName: 'QA',
     canEdit: false,
-    canReview: statuses[id] === 'IN_REVIEW',
+    canReview: statuses[id] === 'IN_REVIEW' || noted.includes(id),
     canRetire: statuses[id] === 'APPROVED',
     canRestore: statuses[id] === 'RETIRED',
     options: [{ label: 'A', text: 'Một', correct: true }],
@@ -62,7 +63,7 @@ async function install(page: Page, role: 'STAFF' | 'TEACHER', reviewer = role ==
     if (path.endsWith('/stats')) {
       const reviewable = url.searchParams.get('reviewable') === 'true'
       return ok({
-        total: reviewable ? 2 : 7,
+        total: reviewable ? 2 + noted.length : 7,
         needsReview: 2,
         unlabelled: 4,
         byPart: {},
@@ -113,7 +114,7 @@ async function install(page: Page, role: 'STAFF' | 'TEACHER', reviewer = role ==
     if (path.endsWith('/questions')) {
       const ids =
         url.searchParams.get('reviewable') === 'true'
-          ? ['q-1', 'q-2']
+          ? ['q-1', 'q-2', ...noted]
           : ['q-1', 'q-2', 'q-3', 'q-4']
       return ok({
         content: ids.map(detail),
@@ -124,8 +125,9 @@ async function install(page: Page, role: 'STAFF' | 'TEACHER', reviewer = role ==
         last: true,
       })
     }
-    const match = path.match(/\/questions\/(q-\d)(?:\/(request-changes|retire))?$/)
+    const match = path.match(/\/questions\/(q-\d)(?:\/(approve|request-changes|retire))?$/)
     if (match) {
+      if (match[2] === 'approve') noted = noted.filter((id) => id !== match[1])
       if (match[2] === 'retire') statuses[match[1]] = 'RETIRED'
       if (match[2] === 'request-changes') statuses[match[1]] = 'CHANGES_REQUESTED'
       return ok(detail(match[1]))
@@ -182,6 +184,30 @@ test('reviewer compares versions, requests changes and approves selected questio
   await page.getByRole('button', { name: 'Duyệt đã chọn' }).click()
   await expect(page.getByText('Đã duyệt 1 câu.')).toBeVisible()
   await expect(page.getByText(/Không còn đủ điều kiện/)).toBeVisible()
+  expect(state.unmatched).toEqual([])
+  expect(state.pageErrors).toEqual([])
+})
+
+test('an approved question with a note left is approved from the review tab', async ({ page }) => {
+  const { state, calls } = await install(page, 'STAFF', true, ['q-3'])
+  await page.goto('/console/staff/question-bank')
+  // The count of what is waiting opens the list it counts.
+  await page.getByRole('button', { name: /^3\s*Chờ duyệt$/ }).click()
+  const reviewTab = page.getByRole('tabpanel', { name: 'Chờ duyệt' })
+  const row = reviewTab.getByRole('row', { name: /Nội dung q-3/ })
+  await expect(row.getByText('Đã duyệt', { exact: true })).toBeVisible()
+  await expect(row.getByText('Cần xem lại', { exact: true })).toBeVisible()
+  await reviewTab.getByText('Nội dung q-3').click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByText('Trợ lý phân loại chưa chắc dạng câu (0.55)')).toBeVisible()
+  await expect(dialog.getByRole('button', { name: 'Yêu cầu sửa' })).toHaveCount(0)
+  await expect(dialog.getByLabel('Nhận xét')).toHaveCount(0)
+  await dialog.getByRole('button', { name: 'Duyệt', exact: true }).click()
+  await expect.poll(() => calls.some((call) => call.method === 'POST' && call.path.endsWith('/q-3/approve'))).toBe(true)
+  await expect(dialog.getByRole('button', { name: 'Duyệt', exact: true })).toHaveCount(0)
+  await dialog.getByRole('button', { name: 'Close' }).click()
+  await expect(reviewTab.getByText('Nội dung q-3')).toHaveCount(0)
+  await expect(reviewTab.getByRole('button', { name: 'Tất cả môn (2)', exact: true })).toBeVisible()
   expect(state.unmatched).toEqual([])
   expect(state.pageErrors).toEqual([])
 })

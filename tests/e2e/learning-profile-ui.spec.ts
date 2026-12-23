@@ -306,6 +306,7 @@ test('Course live cards respect joinability, timezone, recordings, filters and p
 
 test('Course exam cards preserve backend states, zero scores and the return to exams on desktop and mobile', async ({ page }, testInfo) => {
   await installProfile(page)
+  await installStudyWithoutQuizzes(page)
   const base: CourseExamSummary = { id: 'exam-new', type: 'EXAM', title: 'Đề thi thử số 1', questionCount: 120,
     durationMinutes: 150, maxAttempts: 3, passingPercentage: 60, showAnswers: false,
     availableFrom: null, availableUntil: null, practiceAllowed: false, attemptsUsed: 0,
@@ -378,8 +379,29 @@ test('Course exam cards preserve backend states, zero scores and the return to e
   await expect(cards).toHaveCount(6)
 })
 
+test('The course exam tab also lists lesson quizzes and keeps them when the exam list fails', async ({ page }) => {
+  await installProfile(page)
+  const exam: Pick<CourseExamSummary, 'id' | 'title'> = { id: 'exam-new', title: 'Đề thi thử số 1' }
+  let responseStatus = 200
+  await page.route(url => url.pathname === `/api/v1/courses/${QUIZ_IDS.course}/exams`, route => route.fulfill({
+    status: responseStatus, json: responseStatus === 200 ? { success: true, data: [{ ...exam, type: 'EXAM', questionCount: 120,
+      attemptsUsed: 0, bestPercentage: null, passed: false, locked: false }] } : { success: false, message: 'Không thể lấy đề kiểm thử' },
+  }))
+  await page.goto(`/student/courses/${QUIZ_IDS.course}/study?tab=exams`, { waitUntil: 'domcontentloaded' })
+  const cards = page.getByRole('list', { name: 'Danh sách bài thi', exact: true }).getByRole('listitem')
+  await expect(cards.filter({ hasText: exam.title })).toHaveCount(1)
+  const listed = await cards.count()
+  expect(listed).toBeGreaterThan(1)
+  await expect(page.getByText('Một số bài kiểm tra chưa tải được.')).toHaveCount(0)
+  responseStatus = 500
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  await expect(page.getByText('Một số bài kiểm tra chưa tải được.')).toBeVisible()
+  await expect(cards).toHaveCount(listed - 1)
+})
+
 test('Course study tabs show empty mascots and the draggable tutor shows guidance on every click', async ({ page }, testInfo) => {
   await installProfile(page)
+  await installStudyWithoutQuizzes(page)
   await page.route(url => url.pathname === `/api/v1/courses/${QUIZ_IDS.course}/exams`, route => route.fulfill({ json: { success: true, data: [] } }))
   await page.route(url => url.pathname === `/api/v1/courses/${QUIZ_IDS.course}/live-classes`, route => route.fulfill({ json: { success: true, data: { next: null, upcoming: [], past: [] } } }))
   await page.route(url => url.pathname === '/api/v1/student/ai/requests', route => route.fulfill({ json: { success: true, data: { content: [], last: true } } }))
@@ -871,6 +893,18 @@ test('My courses links to the catalog and AI returns to its course or lesson aft
   await expect(page).toHaveURL('/student/courses')
   expect(state.pageErrors).toEqual([])
 })
+
+/** A course whose lessons and chapters carry no quiz, so its exam tab holds only the course's own exams. */
+async function installStudyWithoutQuizzes(page: Page) {
+  await page.route(url => url.pathname === `/api/v1/courses/${QUIZ_IDS.course}/study`, route => route.fulfill({ json: { success: true, data: {
+    courseId: QUIZ_IDS.course, courseType: 'MAIN', title: 'Khóa học Student', totalLessons: 1, completedLessons: 0, progressPercentage: 0,
+    continueLessonId: QUIZ_IDS.lesson, continueSectionCourseId: QUIZ_IDS.otherCourse,
+    phases: [{ id: null, sequence: 1, gifts: [], sections: [{ sectionCourseId: QUIZ_IDS.otherCourse, title: 'Nội dung khóa', sequence: 1,
+      lessonCount: 1, completedLessonCount: 0, progressPercentage: 0, chapters: [{ id: QUIZ_IDS.chapter, title: 'Chương học', sequence: 1,
+        lessonCount: 1, completedLessonCount: 0, completed: false, quizzes: [],
+        lessons: [{ id: QUIZ_IDS.lesson, title: 'Bài học', status: 'NOT_STARTED', contentType: 'TEXT', sequence: 1, quizzes: [] }] }] }] }],
+  } } }))
+}
 
 async function installProfile(page: Page) {
   const quiz = await installQuizFixture(page, 'STUDENT')

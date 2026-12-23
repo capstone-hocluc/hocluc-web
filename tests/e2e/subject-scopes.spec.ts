@@ -18,6 +18,14 @@ interface Grant {
   capability: string
 }
 
+/** Replaces the account list with one account and answers its details. */
+async function onlyAccount(page: Page, account: typeof adminSummary) {
+  const answer = (data: unknown) => ({ json: { success: true, status: 200, message: 'OK', data } })
+  await page.route((url) => url.pathname === '/api/v1/users', (route) =>
+    route.fulfill(answer({ content: [account], pageNumber: 0, pageSize: 20, totalElements: 1, totalPages: 1, last: true })))
+  await page.route((url) => url.pathname === `/api/v1/users/${account.id}`, (route) => route.fulfill(answer(account)))
+}
+
 /** The subject rights of the accounts the spec opens, plus the PUT bodies they were replaced with. */
 async function installScopes(page: Page, initial: Record<string, Grant[]>) {
   const grants = { ...initial }
@@ -133,39 +141,46 @@ test('an administrator account is told it already has every right in every subje
 }) => {
   await installCrudFixture(page, 'ADMINISTRATOR')
   await installScopes(page, { [ADMIN_USER]: [] })
-  await page.route(
-    (url) => url.pathname === '/api/v1/users',
-    async (route) => {
-      await route.fulfill({
-        json: {
-          success: true,
-          status: 200,
-          message: 'OK',
-          data: {
-            content: [adminSummary],
-            pageNumber: 0,
-            pageSize: 20,
-            totalElements: 1,
-            totalPages: 1,
-            last: true,
-          },
-        },
-      })
-    }
-  )
-  await page.route(
-    (url) => url.pathname === `/api/v1/users/${ADMIN_USER}`,
-    async (route) => {
-      await route.fulfill({
-        json: { success: true, status: 200, message: 'OK', data: adminSummary },
-      })
-    }
-  )
+  await onlyAccount(page, adminSummary)
   await page.goto('/admin/users')
   const dialog = await openSubjectTab(page, /Quản trị QA/)
 
   await expect(dialog.getByText('Quản trị viên có mọi quyền ở mọi môn.', { exact: true })).toBeVisible()
   await expect(dialog.getByRole('checkbox')).toHaveCount(0)
+})
+
+test('a manager account is told it authors and reviews every subject', async ({ page }) => {
+  await installCrudFixture(page, 'ADMINISTRATOR')
+  await installScopes(page, { [ADMIN_USER]: [] })
+  await onlyAccount(page, { ...adminSummary, role: 'MANAGER' })
+  await page.goto('/admin/users')
+  const dialog = await openSubjectTab(page, /Quản trị QA/)
+
+  await expect(dialog.getByText('Quản lý được soạn và duyệt ở mọi môn.', { exact: true })).toBeVisible()
+  await expect(dialog.getByRole('checkbox')).toHaveCount(0)
+})
+
+test('a manager changes other accounts but only reads an administrator account', async ({ page }) => {
+  await installCrudFixture(page, 'MANAGER')
+  await installScopes(page, { [ADMIN_USER]: [] })
+  await onlyAccount(page, adminSummary)
+  await page.goto('/manager/users')
+  const actions = page.getByRole('button', { name: /^Thao tác với/ })
+  await actions.click()
+  await expect(page.getByRole('menuitem')).toHaveText(['Xem chi tiết'])
+  await page.getByRole('menuitem', { name: 'Xem chi tiết', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'Chi tiết tài khoản', exact: true })
+  await expect(dialog.locator('aside').getByText('Quản trị viên', { exact: true })).toBeVisible()
+  await expect(dialog.getByRole('button', { name: 'Đổi vai trò', exact: true })).toHaveCount(0)
+  await expect(dialog.getByRole('button', { name: 'Sửa thông tin', exact: true })).toHaveCount(0)
+
+  await onlyAccount(page, { ...adminSummary, role: 'STAFF' })
+  await page.goto('/manager/users')
+  await actions.click()
+  await expect(page.getByRole('menuitem', { name: 'Xóa tài khoản', exact: true })).toBeVisible()
+  await page.getByRole('menuitem', { name: 'Xem chi tiết', exact: true }).click()
+  await expect(dialog.getByRole('button', { name: 'Đổi vai trò', exact: true })).toBeVisible()
+  await expect(dialog.getByRole('button', { name: 'Sửa thông tin', exact: true })).toBeVisible()
 })
 
 test('the subject rights table fits a 390px viewport without scrolling the page sideways', async ({

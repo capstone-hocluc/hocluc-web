@@ -23,10 +23,11 @@ import { useChatDock } from './use-chat-dock'
 import ExamPaper from './ExamPaper'
 import SaveExamDialog from './save/SaveExamDialog'
 import ExamQuestionReviewDialog, { type ExamQuestionReview } from './review/ExamQuestionReviewDialog'
+import PatternPicker from './review/PatternPicker'
 import { FALLBACK_REVIEW_REASON } from './review/ReviewComment'
 import ReviewFlagPopover from './review/ReviewFlagPopover'
 import ReviewQueueNotice from './review/ReviewQueueNotice'
-import { useReviewQueue } from './review/use-review-queue'
+import { useReviewQueue, wordsOf } from './review/use-review-queue'
 import { savedQuizStatus } from './save/saved-quiz-status'
 import Status from '../../console/status'
 import { useDraftBank } from './use-draft-bank'
@@ -66,6 +67,7 @@ import { downloadDocument, downloadPdf } from '../exam-doc/export'
 import { useDocEditor } from '../exam-doc/use-doc-editor'
 import { useExamDocument } from '../exam-doc/use-exam-document'
 import type { BankSource } from '../../../services/questionBankService'
+import { canSolve } from '../question-bank/question-bank-labels'
 import { useSourceActions } from '../question-bank/use-source-actions'
 import PaperReadingWorkspace from './PaperReadingWorkspace'
 import SheetWriting from './SheetWriting'
@@ -637,6 +639,28 @@ export default function AiAssistantScreen({
     return sendMessage(request)
   }
 
+  /** The closest patterns to pick for a question held back by its pattern; a pick is saved at once, with no run. */
+  function patternPickerOf(question: ExamPaperQuestion, number: number) {
+    if (!question.patternInDoubt || !ai.activeId) return null
+    return (
+      <PatternPicker
+        conversationId={ai.activeId}
+        itemId={question.id}
+        words={wordsOf(question)}
+        onPick={async (choice) => {
+          try {
+            const saved = await ai.setPattern(question.id, choice.code)
+            if (!saved) return
+            showSuccessToast(`Đã gán nhãn "${choice.name}" cho câu ${number}`)
+            if (!saved.checkResult?.needsReview) setReviewFlag(null)
+          } catch (error) {
+            showErrorToast(getErrorMessage(error))
+          }
+        }}
+      />
+    )
+  }
+
   /**
    * The rewritten questions that still keep their earlier words, each with the last reply that rewrote it: only the
    * words just before its latest rewrite are kept, so an older reply has nothing of its own to show.
@@ -1128,6 +1152,8 @@ export default function AiAssistantScreen({
             ? () => sourceActions.askLabelling(viewingPaper)
             : undefined
         }
+        onSolve={canImport && canSolve(viewingPaper) ? () => sourceActions.askSolving(viewingPaper) : undefined}
+        onKeyApplied={canImport && viewingPaper.status === 'DONE' ? refreshPapers : undefined}
         labellingBlocker={labelling && !labelling.ready ? labelling.reason : null}
       >
         {sourceActions.dialogs}
@@ -1356,6 +1382,7 @@ export default function AiAssistantScreen({
             review={review}
             questions={writtenQuestions}
             fixOf={reviewQueue.fixOf}
+            patternPickerOf={patternPickerOf}
             onClose={() => setReview(null)}
             onApprove={approveFix}
             onSave={canSave ? () => {
@@ -1374,6 +1401,7 @@ export default function AiAssistantScreen({
               anchor={reviewFlag.anchor}
               number={number}
               reasons={question.reasons}
+              patternPicker={patternPickerOf(question, number)}
               fix={reviewQueue.fixOf(question.id)}
               onClose={() => setReviewFlag(null)}
               onApprove={(note) => approveFix(question, number, note)}
