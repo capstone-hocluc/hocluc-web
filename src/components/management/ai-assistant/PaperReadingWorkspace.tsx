@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import type { BankSource } from '../../../services/questionBankService'
 import Button from '../../console/button'
-import { ListTree } from '../../console/icons'
+import { FileCheck2, ListTree, Sparkles } from '../../console/icons'
 import Notice from '../../console/notice'
 import { ConsoleSubTabsList, ConsoleSubTabsTrigger, ConsoleTabs, ConsoleTabsContent } from '../../console/tabs'
 import { SheetContent, SheetOverlay, SheetTitle } from '../../tailgrids/core/sheet'
@@ -11,6 +11,7 @@ import ResizeHandle from '../../ui/ResizeHandle'
 import DocHeader from '../exam-doc/DocHeader'
 import DocSheet from '../exam-doc/DocSheet'
 import DocRuler from '../exam-doc/DocRuler'
+import { replaceAnswerKey } from '../exam-doc/answer-key'
 import { scrollToPos } from '../exam-doc/doc-outline'
 import { EditorOutlineTree } from '../exam-doc/doc-tree'
 import { draftToDoc } from '../exam-doc/draft-to-doc'
@@ -20,12 +21,14 @@ import { liveDraftKey } from '../exam-doc/nodes/live-draft-widget'
 import { useFollowWriting } from '../exam-doc/use-follow-writing'
 import { useReadOnlyEditor } from '../exam-doc/use-read-only-editor'
 import { useWheelZoom } from '../exam-doc/use-wheel-zoom'
+import BankPaperKeyDialog from '../question-bank/BankPaperKeyDialog'
 import { failureText } from '../question-bank/question-bank-labels'
 import type { ShownQuestion } from '../question-bank/ReadingPaper'
 import { readItemId, readingStages, readingToPaper } from '../question-bank/reading-to-paper'
 import { usePaperReading } from '../question-bank/use-paper-reading'
 import PaperPagesView from './PaperPagesView'
 import PaperReadingCard from './PaperReadingCard'
+import type { ExamPaper } from './exam-format'
 import { ReadingActionsContext, readingStatus, type ReadingActions, type ReadingTurn } from './reading-turn'
 import { ShowExamListButton } from './WorkspaceTree'
 import { DIVIDER_WIDTH, PANEL_LIMITS, usePanelWidths } from './use-panel-widths'
@@ -70,6 +73,10 @@ interface PaperReadingWorkspaceProps {
   onLoadAgain?: () => void
   /** Given for a finished paper with unlabelled questions the viewer may have labelled. */
   onLabel?: () => void
+  /** Given for a finished paper with questions the AI can still answer. */
+  onSolve?: () => void
+  /** Given for a finished paper the viewer may upload an answer key for; runs once one is put on its questions. */
+  onKeyApplied?: () => void
   /** Why Jev cannot label now, shown when questions stay unlabelled. */
   labellingBlocker?: string | null
   /** Hands the reading to the assistant's chat, which shows it as its own turn; null once the paper is closed. */
@@ -96,12 +103,15 @@ export default function PaperReadingWorkspace({
   chatBar,
   onLoadAgain,
   onLabel,
+  onSolve,
+  onKeyApplied,
   labellingBlocker,
   onReading,
   children,
   account,
 }: PaperReadingWorkspaceProps) {
-  const { reading, error, view, streaming, busy } = usePaperReading(source.id, source.status)
+  const { reading, error, view, streaming, busy, refresh } = usePaperReading(source.id, source.status)
+  const [addingKey, setAddingKey] = useState(false)
   const [outlineOpen, setOutlineOpen] = useState(true)
   const [outlineSheet, setOutlineSheet] = useState(false)
   const [paperView, setPaperView] = useState<PaperView>('read')
@@ -112,8 +122,14 @@ export default function PaperReadingWorkspace({
   const read = useMemo(() => (reading ? readingToPaper(source.title, reading, view) : null), [reading, view, source.title])
   // The sheet is laid out again only when the questions on it change, not at every word being written.
   const paperJson = read ? JSON.stringify(read.paper) : null
-  const doc = useMemo(() => (paperJson ? draftToDoc(JSON.parse(paperJson)) : null), [paperJson])
+  const paper = useMemo<ExamPaper | null>(() => (paperJson ? JSON.parse(paperJson) : null), [paperJson])
+  const doc = useMemo(() => (paper ? draftToDoc(paper) : null), [paper])
   const { editor, pages } = useReadOnlyEditor(doc, 'Đề đang đọc (chỉ đọc)')
+  // The answers and solutions the bank holds follow the paper, as they do an exam the AI wrote.
+  const answered = reading?.finished === true && paper !== null && paper.questions.some((question) => question.options.some((option) => option.correct))
+  useEffect(() => {
+    if (editor && !editor.isDestroyed && doc && paper && answered) replaceAnswerKey(editor, paper, 'full')
+  }, [editor, doc, paper, answered])
   const stages = useMemo(() => readingStages(view), [view])
 
   // The reading as the chat shows it: a turn of its own, timed from when its reading began (or, still waiting, from
@@ -121,13 +137,14 @@ export default function PaperReadingWorkspace({
   const running = view.status === 'PENDING' || view.status === 'RUNNING'
   const failure = view.error ?? reading?.error ?? null
   const blocker = view.status === 'DONE' && source.unlabelledCount > 0 ? (labellingBlocker ?? null) : null
-  const began = source.startedAt ?? source.createdAt
+  // A finished paper waiting for more work (solving, labels) has not begun it: its start is still the last run's.
+  const began = view.status === 'PENDING' && source.finishedAt ? null : (source.startedAt ?? source.createdAt)
   const endedAt = source.finishedAt ? Date.parse(source.finishedAt) : view.endedAt
   const turn = useMemo<ReadingTurn>(
     () => ({
       title: source.title,
       running,
-      status: readingStatus(view.status, failure !== null),
+      status: readingStatus(view.status, view.stage, failure !== null),
       progress: running ? view.progress : null,
       error: failure ? failureText(failure) : null,
       stages,
@@ -137,7 +154,7 @@ export default function PaperReadingWorkspace({
       labellingBlocker: blocker,
       polling: streaming === 'polling' && busy,
     }),
-    [source.title, began, running, view.status, view.progress, failure, stages, endedAt, blocker, streaming, busy]
+    [source.title, began, running, view.status, view.stage, view.progress, failure, stages, endedAt, blocker, streaming, busy]
   )
   useEffect(() => onReading(turn), [onReading, turn])
   useEffect(() => () => onReading(null), [onReading])
@@ -235,11 +252,27 @@ export default function PaperReadingWorkspace({
           onNew={onNew}
           account={account}
           actions={
-            onLabel && view.status === 'DONE' ? (
-              <Button size="sm" onClick={onLabel}>
-                <ListTree size={15} />
-                <span className="hidden md:inline">Thêm nhãn</span>
-              </Button>
+            view.status === 'DONE' && (onKeyApplied || onSolve || onLabel) ? (
+              <>
+                {onKeyApplied && (
+                  <Button size="sm" appearance="outline" aria-label="Nạp đáp án" onClick={() => setAddingKey(true)}>
+                    <FileCheck2 size={15} />
+                    <span className="hidden md:inline">Nạp đáp án</span>
+                  </Button>
+                )}
+                {onSolve && (
+                  <Button size="sm" aria-label="AI giải đề" onClick={onSolve}>
+                    <Sparkles size={15} />
+                    <span className="hidden md:inline">AI giải đề</span>
+                  </Button>
+                )}
+                {onLabel && (
+                  <Button size="sm" aria-label="Thêm nhãn" onClick={onLabel}>
+                    <ListTree size={15} />
+                    <span className="hidden md:inline">Thêm nhãn</span>
+                  </Button>
+                )}
+              </>
             ) : undefined
           }
         />
@@ -378,6 +411,18 @@ export default function PaperReadingWorkspace({
           </SheetContent>
         </SheetOverlay>
 
+        {addingKey && (
+          <BankPaperKeyDialog
+            source={source}
+            reread={false}
+            onClose={() => setAddingKey(false)}
+            onApplied={() => {
+              refresh()
+              onKeyApplied?.()
+            }}
+            onQueued={noop}
+          />
+        )}
         {children}
       </div>
     </ExamDocContext.Provider>

@@ -195,11 +195,13 @@ export function applyEvent(state: LiveReading, event: BankStreamEvent): LiveRead
         error: event.data.error,
         live: false,
         ended: true,
-        log: note(
-          state,
-          event.data.status === 'DONE' ? 'Nạp đề xong' : `Dừng vì lỗi: ${event.data.error ?? 'không rõ'}`,
-          event.data.status === 'DONE' ? 'success' : 'danger'
-        ),
+        // A paper still waiting for its turn ends the stream too: nothing went wrong.
+        log:
+          event.data.status === 'DONE'
+            ? note(state, 'Nạp đề xong', 'success')
+            : event.data.status === 'FAILED'
+              ? note(state, `Dừng vì lỗi: ${event.data.error ?? 'không rõ'}`, 'danger')
+              : state.log,
       }
     }
   }

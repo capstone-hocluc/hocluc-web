@@ -999,6 +999,70 @@ test('a paper being read shows on the sheet word by word, with the stages of the
   await expect(papers.getByText('Câu 1.')).toHaveCount(0)
 })
 
+test('a loaded paper shows the answers and solutions the bank holds, and the AI solves the ones still missing', async ({ page }, testInfo) => {
+  const solvedOne = { ...paperQuestion(1, 'Giải x + 1 = 3'), explanation: 'Chuyển vế được $x = 2$.' }
+  const open = paperQuestion(2, 'Tính 1 + 2')
+  const unsolved = { ...open, options: open.options.map((option) => ({ ...option, correct: false })) }
+  const solvedTwo = {
+    ...open,
+    options: open.options.map((option) => ({ ...option, correct: option.label === 'B' })),
+    explanation: 'Cộng lại được 3.',
+    review: { status: 'NEEDS_HUMAN', note: 'Đáp án do AI giải, cần giáo viên xác nhận' },
+  }
+  let status = 'DONE'
+  let solved = false
+  const { bank, quiz } = await installAiFixture(page, 'MANAGER', {
+    bankSources: [{ ...bankSource('src-1', 'Đề mẫu 2021', 'DONE', 2), unansweredCount: 1 }],
+    bankReading: (id) => bankReading(id, status, [solvedOne, solved ? solvedTwo : unsolved] as ReturnType<typeof paperQuestion>[]),
+    bankStream: () =>
+      sseEvents(
+        ['snapshot', {
+          sourceId: 'src-1', live: false, status, stage: status === 'DONE' ? 'DONE' : 'SOLVE', progress: null, error: null, parts: [],
+          labelled: 0, labelTotal: 0, reviewed: 0, reviewTotal: 0, rereading: 0, needsPerson: 0,
+        }],
+        ['end', { status, error: null }],
+      ),
+  })
+  await page.route('**/api/v1/question-bank/sources/src-1/solve', (route) => {
+    status = 'PENDING'
+    const queued = { ...bankSource('src-1', 'Đề mẫu 2021', 'PENDING', 2), unansweredCount: 1, finishedAt: stamp }
+    bank.sources = [queued]
+    return route.fulfill({ status: 202, json: { success: true, status: 202, data: queued, message: 'OK' } })
+  })
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/console/manager/ai-assistant')
+  await page.getByRole('list', { name: 'Đề của tôi', exact: true }).getByRole('button', { name: 'Đề mẫu 2021', exact: true }).click()
+
+  const sheet = readingSheet(page)
+  await expect.poll(() => afterEndLine(sheet)).toEqual([
+    'BẢNG ĐÁP ÁN', 'Câu12Đáp ánA—', 'HƯỚNG DẪN GIẢI', 'Câu 1. Chọn A.', expect.stringContaining('Chuyển vế được'), 'Câu 2. Chọn —.',
+  ])
+  const header = page.locator('header.exam-doc-ui')
+  const solve = header.getByRole('button', { name: 'AI giải đề', exact: true })
+  await expect(header.getByRole('button', { name: 'Nạp đáp án', exact: true })).toBeVisible()
+  await page.screenshot({ path: testInfo.outputPath('loaded-paper-actions.png') })
+
+  await solve.click()
+  await page.getByRole('dialog').getByRole('button', { name: 'AI giải đề', exact: true }).click()
+  const chat = page.getByRole('complementary', { name: 'Trợ lý AI' })
+  await expect(chat.getByText('Đề đang chờ AI giải', { exact: true })).toBeVisible()
+  await expect(chat.getByText(/^Đang làm · /)).toHaveCount(0)
+  await expect(solve).toHaveCount(0)
+
+  status = 'DONE'
+  solved = true
+  bank.sources = [{ ...bankSource('src-1', 'Đề mẫu 2021', 'DONE', 2), unansweredCount: 0 }]
+  await expect.poll(() => afterEndLine(sheet), { timeout: 15_000 }).toEqual([
+    'BẢNG ĐÁP ÁN', 'Câu12Đáp ánAB', 'Câu cần thầy cô kiểm tra lại trước khi dùng: 2.', 'HƯỚNG DẪN GIẢI',
+    'Câu 1. Chọn A.', expect.stringContaining('Chuyển vế được'), 'Câu 2. Chọn B.', 'Cộng lại được 3.',
+  ])
+  await sheet.getByText('HƯỚNG DẪN GIẢI').scrollIntoViewIfNeeded()
+  await page.screenshot({ path: testInfo.outputPath('loaded-paper-solved.png') })
+  await expect(header.getByRole('button', { name: 'Nạp đáp án', exact: true })).toBeVisible()
+  await expect(solve).toHaveCount(0)
+  expect(quiz.unmatched).toEqual([])
+})
+
 // A teacher only teaches: the assistant, its papers and the exams it writes belong to staff.
 test('a teacher has no assistant: no menu entry, and its address leads back to the teaching overview', async ({ page }) => {
   const { state } = await installAiFixture(page, 'TEACHER')
@@ -5617,7 +5681,8 @@ test.describe('ruler indents', () => {
       await expect(marker(page, name)).toHaveAttribute('aria-disabled', 'true')
       await expect(marker(page, name)).not.toHaveAttribute('tabindex')
     }
-    const line = sheet.locator(':scope > p', { hasText: /^Câu 1\./ })
+    // The answers follow the paper, with a line of their own for question 1.
+    const line = questionLines(sheet)
     await line.click()
     const from = await centreOf(marker(page, 'Thụt lề trái'))
     await page.mouse.move(from.x, from.y)

@@ -1151,6 +1151,12 @@ export default function AiAssistantScreen({
             ? () => sourceActions.askLabelling(viewingPaper)
             : undefined
         }
+        onSolve={
+          canImport && viewingPaper.status === 'DONE' && (viewingPaper.unansweredCount ?? 0) > 0
+            ? () => sourceActions.askSolving(viewingPaper)
+            : undefined
+        }
+        onKeyApplied={canImport && viewingPaper.status === 'DONE' ? refreshPapers : undefined}
         labellingBlocker={labelling && !labelling.ready ? labelling.reason : null}
       >
         {sourceActions.dialogs}
