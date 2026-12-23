@@ -213,6 +213,14 @@ test('staff schedules without capacity, views admissions and refunds a live sess
   await expect(page.getByRole('columnheader', { name: 'Đã vào lớp', exact: true })).toBeVisible()
   await expect(page.getByRole('cell', { name: '1', exact: true })).toBeVisible()
 
+  // A class not yet over has a pencil that edits its title; a cancelled one has none.
+  await expect(page.getByRole('button', { name: 'Sửa tiêu đề Buổi đã hủy', exact: true })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Sửa tiêu đề Buổi sắp tới', exact: true }).click()
+  const titleDialog = page.getByRole('dialog', { name: 'Nội dung buổi học', exact: true })
+  await expect(titleDialog.locator('[name="title"]')).toBeVisible()
+  await titleDialog.getByRole('button', { name: 'Đóng', exact: true }).click()
+  await expect(titleDialog).toBeHidden()
+
   // SCHEDULED & CANCELLED hide "Hoàn Star".
   await page.getByRole('button', { name: 'Xem chi tiết Buổi sắp tới', exact: true }).click()
   const sheet = page.getByRole('dialog', { name: 'Chi tiết buổi học', exact: true })
@@ -427,7 +435,7 @@ test('teacher schedule shows admissions without attendance controls and edits se
   await expect(page.getByRole('button', { name: 'Điểm danh', exact: true })).toHaveCount(0)
 
   // Open detail dialog: shows admissions and no attendance button.
-  await page.getByRole('button', { name: /Toán tối 2-4 · Buổi 1/ }).click()
+  await page.getByRole('button', { name: 'Xem chi tiết Toán tối 2-4 · Buổi 1', exact: true }).click()
   const detail = page.getByRole('dialog', { name: 'Toán tối 2-4 · Buổi 1', exact: true })
   await expect(detail.getByText('Nguyễn Minh Anh', { exact: true })).toBeVisible()
   await expect(detail.getByText('Đã trừ Star', { exact: true })).toBeVisible()
