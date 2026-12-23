@@ -2,7 +2,7 @@ import Card from '../../ui/Card'
 import Progress from '../../ui/Progress'
 import type { CourseExamSummary } from '../../../services/courseService'
 import type { RoadmapPhase } from '../../../services/roadmapService'
-import RoadmapMockScore from './RoadmapMockScore'
+import RoadmapGoalProgress from './RoadmapGoalProgress'
 
 export default function RoadmapProgressPanel({ phases, exams }: {
   phases: RoadmapPhase[]
@@ -15,8 +15,8 @@ export default function RoadmapProgressPanel({ phases, exams }: {
   const percent = total ? Math.round((completed + mastered) / total * 100) : 0
   return <Card as="section" padding="lg" radius="xl" className="space-y-4">
     <h2 className="text-lg font-bold text-text-heading">Tiến độ học</h2>
-    <RoadmapMockScore exams={exams} />
-    <div className="flex items-center justify-between gap-2">
+    <RoadmapGoalProgress exams={exams} />
+    <div className="flex items-center justify-between gap-2 border-t border-line pt-4">
       <h3 className="text-sm font-semibold text-text-secondary">Bài học</h3>
       <strong className="text-xl text-primary-text">{percent}%</strong>
     </div>
