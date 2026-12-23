@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Trash2 } from '../../console/icons'
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, CheckCircle2, Trash2 } from '../../console/icons'
 import Button from '../../console/button'
 import { textareaControlClass } from '../../console/form-field'
 import { Checkbox } from '../../tailgrids/core/checkbox'
@@ -64,21 +64,34 @@ export default function ExamQuestionEditor({
   )
 
   if (!editable) return (
-    <article aria-label={`Câu ${number}`} className="mx-auto flex w-full max-w-3xl flex-col gap-3 p-4 text-sm leading-6 text-text-primary sm:px-6">
+    <article aria-label={`Câu ${number}`} className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-4 text-sm leading-6 text-text-primary sm:px-6">
       {skill}
-      <p className="m-0 whitespace-pre-wrap break-words"><MathText>{question.questionText || 'Chưa có nội dung câu hỏi.'}</MathText></p>
-      {question.imageUrl && <img src={question.imageUrl} alt={`Hình minh họa câu ${number}`} className="max-h-80 max-w-full self-start object-contain" />}
+      <p className="m-0 text-[15px] font-medium whitespace-pre-wrap break-words text-text-primary"><MathText>{question.questionText || 'Chưa có nội dung câu hỏi.'}</MathText></p>
+      {question.imageUrl && <img src={question.imageUrl} alt={`Hình minh họa câu ${number}`} className="max-h-80 max-w-full self-start rounded-lg object-contain" />}
       {isChoice && (
-        <div className="grid gap-x-6 gap-y-1 sm:grid-cols-2">
+        <ul aria-label="Các lựa chọn" className="m-0 flex list-none flex-col gap-2 p-0">
           {question.options.map((option, index) => (
-            <p key={index} className={cn('m-0 flex min-w-0 items-baseline gap-2 rounded-md px-2 py-1', option.correct && 'bg-badge-success-bg text-badge-success-text')}>
-              <strong className="shrink-0">{String.fromCharCode(65 + index)}.</strong>
-              <span className="min-w-0 whitespace-pre-wrap break-words"><MathText>{option.text || '…'}</MathText>{option.correct && <span className="sr-only"> (Đáp án đúng)</span>}</span>
-            </p>
+            <li key={index} className={cn('flex min-w-0 items-start gap-3 rounded-lg border px-3 py-2',
+              option.correct ? 'border-badge-success-text/30 bg-badge-success-bg' : 'border-card-border')}>
+              <span aria-hidden="true" className={cn('grid size-6 shrink-0 place-items-center rounded-full text-xs font-semibold',
+                option.correct ? 'bg-badge-success-text text-white' : 'bg-background-gray-secondary text-text-secondary')}>
+                {String.fromCharCode(65 + index)}
+              </span>
+              <span className="min-w-0 flex-1 whitespace-pre-wrap break-words">
+                <span className="sr-only">{String.fromCharCode(65 + index)}. </span>
+                <MathText>{option.text || '…'}</MathText>{option.correct && <span className="sr-only"> (Đáp án đúng)</span>}
+              </span>
+              {option.correct && <CheckCircle2 size={18} aria-hidden="true" className="mt-0.5 shrink-0 text-badge-success-text" />}
+            </li>
           ))}
-        </div>
+        </ul>
       )}
-      {question.explanation && <details className="text-text-secondary"><summary className="cursor-pointer font-medium">{isChoice ? 'Giải thích' : 'Đáp án / hướng dẫn chấm'}</summary><p className="mt-2 mb-0 whitespace-pre-wrap break-words"><MathText>{question.explanation}</MathText></p></details>}
+      {question.explanation && (
+        <details className="group rounded-lg bg-background-gray-secondary px-3 py-2 text-text-secondary">
+          <summary className="cursor-pointer font-medium text-text-primary">{isChoice ? 'Giải thích' : 'Đáp án / hướng dẫn chấm'}</summary>
+          <p className="mt-2 mb-0 whitespace-pre-wrap break-words"><MathText>{question.explanation}</MathText></p>
+        </details>
+      )}
       {placement && question.categoryId && <p className="m-0 text-xs text-text-tertiary">Môn/nhóm đánh giá: {categoryOptions.find(option => option.id === question.categoryId)?.label ?? 'Môn đã gắn'}</p>}
       {question.needsReview && <p className="m-0 rounded-md bg-badge-warning-bg px-2 py-1 text-xs text-badge-warning-text">Cần rà soát{question.reviewNote ? `: ${question.reviewNote}` : ''}</p>}
       {navigation}

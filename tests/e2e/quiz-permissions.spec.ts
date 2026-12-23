@@ -1124,6 +1124,57 @@ test('a teacher reads an assigned course\'s content without skill suggestions, w
   expect(state.unmatched).toEqual([]); expect(state.pageErrors).toEqual([])
 })
 
+test('the panel beside a locked quiz shows the skill card, the options in one column and the wrong-option labels', async ({ page }, testInfo) => {
+  const state = await installQuizFixture(page, 'STAFF')
+  Object.assign(state.quizzes[0], { locked: true, attemptCount: 1 })
+  const texts = ['ý kiến, quan điểm chính người viết đưa ra', 'tên bài viết', 'câu hỏi mở đầu', 'ví dụ minh họa']
+  Object.assign(state.questions[0], {
+    questionText: 'Luận điểm trong văn nghị luận là:', explanation: 'Luận điểm là ý kiến, quan điểm chính của người viết.',
+    correctLabels: 'A',
+    options: texts.map((text, index) => ({ id: `option-${'ABCD'[index]}`, label: 'ABCD'[index], sequence: index + 1, text, correct: index === 0 })),
+  })
+  const url = `**/api/v1/teacher/quizzes/${QUIZ_IDS.quiz}/labels`
+  await page.route(url, route => route.fulfill({ json: { success: true, data: {
+    labels: [{ questionId: QUIZ_IDS.question, patternCode: 'TV.Q05', primarySkillCode: 'TV.S03', microSkillCode: 'TV.M022',
+      state: 'LABELLED', source: 'JEV', confidence: 0.9, counts: true }],
+    patterns: [{ code: 'TV.Q05', name: 'Đọc hiểu nghị luận', subject: 'Tiếng Việt' }],
+    status: 'DONE', progress: '1/1',
+  } } }))
+  await page.route(`${url}/options`, route => route.fulfill({ json: { success: true, data: texts.map((_, index) => ({
+    questionId: QUIZ_IDS.question, optionId: `option-${'ABCD'[index]}`, sequence: index + 1, correct: index === 0,
+    errorCode: index === 0 ? null : 'MAIN_IDEA', errorCodeName: index === 0 ? null : 'Nhầm ý chính với chi tiết',
+    errorCodeConfidence: 0.8, microSkillCode: index === 0 ? null : 'TV.M022', microSkillName: index === 0 ? null : 'Xác định luận điểm',
+    microSkillConfidence: 0.8, source: index === 0 ? null : 'JEV',
+  })) } }))
+  await page.route(`${url}/${QUIZ_IDS.question}/option-choices`, route => route.fulfill({ json: { success: true, data: {
+    versionId: null, patternCode: 'TV.Q05', patternName: 'Đọc hiểu nghị luận',
+    errorCodes: [{ code: 'MAIN_IDEA', nameVi: 'Nhầm ý chính với chi tiết', description: null }],
+    microSkills: [{ code: 'TV.M022', nameVi: 'Xác định luận điểm', description: null }],
+  } } }))
+
+  await page.goto(`/console/staff/quizzes/${QUIZ_IDS.quiz}/edit`)
+  await page.locator('[data-exam-item]', { hasText: /^Câu 1\. / }).click()
+  const panel = page.getByRole('article', { name: 'Câu 1', exact: true })
+  await expect(panel.getByRole('region', { name: 'Nhãn kỹ năng', exact: true })).toContainText('TV.M022')
+  const options = panel.getByRole('list', { name: 'Các lựa chọn', exact: true }).getByRole('listitem')
+  await expect(options).toHaveCount(4)
+  await expect(options.first()).toContainText('(Đáp án đúng)')
+  // One column, whatever the width of the panel: B sits under A, not beside it.
+  const [first, second] = [await options.nth(0).boundingBox(), await options.nth(1).boundingBox()]
+  expect(second!.x).toBe(first!.x)
+  expect(second!.y).toBeGreaterThan(first!.y)
+  await panel.screenshot({ path: testInfo.outputPath('question-panel.png') })
+
+  const wrongOptions = panel.getByRole('button', { name: 'Micro skill đáp án sai', exact: true })
+  await wrongOptions.click()
+  await expect(wrongOptions).toHaveAttribute('aria-expanded', 'true')
+  await expect(panel.getByText('Nhầm ý chính với chi tiết')).toHaveCount(3)
+  await page.mouse.move(0, 0)
+  await panel.screenshot({ path: testInfo.outputPath('question-panel-options.png') })
+  await expect(wrongOptions).toHaveAttribute('aria-expanded', 'true')
+  expect(state.pageErrors).toEqual([])
+})
+
 test('staff can review and replace a skill chip on a locked quiz', async ({ page }) => {
   const state = await installQuizFixture(page, 'STAFF')
   Object.assign(state.quizzes[0], { locked: true, attemptCount: 1 })

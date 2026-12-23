@@ -30,6 +30,7 @@ export const ERROR_MESSAGES_BY_CODE: Record<string, string> = {
   MAX_ATTEMPTS_REACHED: 'Bạn đã hết lượt làm bài.',
   ATTEMPT_TIME_UP: 'Đã hết thời gian làm bài. Bài làm đã được nộp tự động.',
   ATTEMPT_ALREADY_SUBMITTED: 'Bài làm này đã được nộp.',
+  COURSE_IN_USE: 'Khóa đã có chương, bài kiểm tra, học viên hoặc đơn hàng nên không xóa được.',
 }
 
 /** What these helpers read from a thrown value: an ApiError, an Error, or anything shaped like them. */
