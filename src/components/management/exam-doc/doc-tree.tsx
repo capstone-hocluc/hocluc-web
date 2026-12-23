@@ -21,8 +21,6 @@ interface TreeRowProps {
   expanded?: boolean
   onToggle?: () => void
   onClick?: () => void
-  /** The second click of a double click, run in place of `onClick` (the first click already ran it). */
-  onDoubleClick?: () => void
   /** Shown at the end of the row (a status, a menu). */
   trailing?: ReactNode
   /** A line of an exam's outline: smaller, and lit by its text rather than a pill. */
@@ -38,7 +36,6 @@ export function TreeRow({
   expanded,
   onToggle,
   onClick,
-  onDoubleClick,
   trailing,
   minor,
 }: TreeRowProps) {
@@ -66,8 +63,10 @@ export function TreeRow({
       )}
       <button
         type="button"
-        // The click count, not a dblclick event: the first click may open another exam and draw the row anew.
-        onClick={(event) => (event.detail === 2 && onDoubleClick ? onDoubleClick() : onClick?.())}
+        // A double click counts as one click: its second would fold again what the first unfolded.
+        onClick={(event) => {
+          if (event.detail < 2) onClick?.()
+        }}
         aria-label={ariaLabel}
         aria-current={current ? 'location' : undefined}
         title={label}
@@ -99,7 +98,7 @@ function useFolded() {
 }
 
 /** The rows at `depth`, along a guide line under the chevron of the row they hang from. */
-function GuidedList({ depth, label, children }: { depth: number; label?: string; children: ReactNode }) {
+export function GuidedList({ depth, label, children }: { depth: number; label?: string; children: ReactNode }) {
   return (
     <ul
       aria-label={label}
@@ -111,7 +110,7 @@ function GuidedList({ depth, label, children }: { depth: number; label?: string;
   )
 }
 
-function EmptyOutline({ depth, children }: { depth: number; children: ReactNode }) {
+export function EmptyOutline({ depth, children }: { depth: number; children: ReactNode }) {
   return (
     <p className="py-1.5 text-xs text-text-tertiary" style={{ paddingLeft: depth * INDENT_PX + 30 }}>
       {children}

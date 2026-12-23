@@ -114,6 +114,9 @@ function storedPicture(src: unknown): string | null {
   return typeof src === 'string' && /^https?:\/\//u.test(src) && src.length <= 2000 ? src : null
 }
 
+/** A picture link without the signature the ones to our own files carry: it is another one each time the quiz is read. */
+const unsigned = (link: string | null | undefined) => link?.replace(/\?.*\bX-Amz-.*$/u, '')
+
 const CHOICE = new Set<TeacherQuestionType>(['SINGLE_CHOICE', 'MULTIPLE_CHOICE', 'TRUE_FALSE'])
 
 function typeOf(options: ReadQuestion['options'], saved: TeacherQuizQuestion | null): TeacherQuestionType {
@@ -153,7 +156,7 @@ const asShown = (text: string) => pipeTablePieces(text.trim())
 function unchanged(saved: TeacherQuizQuestion, next: SaveTeacherQuestionRequest) {
   const sameWords = saved.questionText.trim() === next.questionText || asShown(saved.questionText) === asShown(next.questionText)
   if (!sameWords || saved.questionType !== next.questionType) return false
-  if ((next.imageUrl ?? null) !== (saved.imageUrl ?? null) && next.imageUrl !== undefined) return false
+  if (next.imageUrl !== undefined) return false
   if (!next.options) return true
   const options = [...saved.options].sort((a, b) => a.sequence - b.sequence)
   return options.length === next.options.length &&
@@ -373,7 +376,8 @@ export function readQuizSheet(doc: ProseMirrorNode, saved: TeacherQuizEditor): R
         questionText: question.stem,
         questionType,
         ...(CHOICE.has(questionType) ? { options: question.options.map(({ text, correct }) => ({ text, correct })) } : {}),
-        ...(question.imageUrl ? { imageUrl: question.imageUrl } : {}),
+        // Only another picture is sent: the one the quiz has stays, and its link here runs out within the hour.
+        ...(question.imageUrl && unsigned(question.imageUrl) !== unsigned(before?.imageUrl) ? { imageUrl: question.imageUrl } : {}),
       }
       entry = before ? (unchanged(before, next) ? { id: ref } : { id: ref, question: next }) : { key: ref, question: next }
     }

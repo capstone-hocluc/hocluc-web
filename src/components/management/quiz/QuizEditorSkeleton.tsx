@@ -1,5 +1,6 @@
 import { cn } from '../../../lib/cn'
 import { Skeleton } from '../../tailgrids/core/skeleton'
+import { ExamListPanel } from '../ai-assistant/WorkspaceTree'
 import EditorFrame from './EditorFrame'
 import { useEditorLayout } from './editor-layout'
 
@@ -40,11 +41,13 @@ export default function QuizEditorSkeleton() {
       label="Đang tải bài kiểm tra"
       busy
       toolbar={<Skeleton className="h-8 w-full" />}
-      rail={(
-        <div className="flex flex-col gap-2 p-4">
-          <Skeleton className="h-5 w-32" />
-          {[0, 1, 2, 3, 4, 5].map(row => <Skeleton key={row} className="h-9 w-full rounded-lg" />)}
-        </div>
+      rail={(chrome) => (
+        <ExamListPanel {...chrome}>
+          <div className="flex flex-col gap-2 px-3">
+            <Skeleton className="mb-2 h-5 w-32" />
+            {[0, 1, 2, 3, 4, 5].map(row => <Skeleton key={row} className="h-7 w-full rounded-full" />)}
+          </div>
+        </ExamListPanel>
       )}
     >
       <div className="min-w-0 flex-1 overflow-hidden bg-background-gray-secondary p-4">

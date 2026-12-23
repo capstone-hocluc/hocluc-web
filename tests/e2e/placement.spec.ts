@@ -123,12 +123,14 @@ for (const [role, area] of [['STAFF','staff'], ['MANAGER','manager'], ['ADMINIST
     expect(state.questions.map(item => item.categoryId)).toEqual([null])
     const row = examRow(page, 'Đầu vào QA')
     // Read on the list, the paper names the area the label view gives: the AI could not place its question.
-    await row.getByRole('button', { name: 'Xem nội dung' }).click()
+    await row.getByRole('button', { name: 'Mở đề', exact: true }).click()
     await expect(page.getByRole('list', { name: 'Lĩnh vực của từng câu' })
       .getByRole('button', { name: 'Lĩnh vực của câu 1: Chưa rõ lĩnh vực' })).toBeVisible()
+    // A placement test never shows its answers, so its page has no setting for them.
+    await expect(page.getByRole('button', { name: 'Tạo bản nháp sửa', exact: true })).toBeVisible()
+    await expect(page.getByRole('checkbox', { name: 'Cho phép xem đáp án sau khi nộp' })).toHaveCount(0)
     await page.getByRole('button', { name: 'Quay lại danh sách' }).click()
     await expect(row.getByText('Đánh giá đầu vào', { exact: true })).toBeVisible()
-    await expect(row.getByRole('button').first()).toHaveAccessibleName('Xem nội dung')
     await row.getByRole('button', { name: 'Sao chép thành bản nháp' }).click()
     const copy = examRow(page, 'Đầu vào QA bản sao')
     await copy.getByRole('button', { name: 'Xóa đề', exact: true }).click()

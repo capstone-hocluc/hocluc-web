@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import ts from 'typescript'
 import { expect, test, type Page } from '@playwright/test'
 import { closeEditorSettings, editorSettings, installQuizFixture, openEditorSettings, publishEditor, QUIZ_IDS, quizSheet, quizToken, retypeSheetStem,
   saveEditor, sheetQuestionLines, sheetSaves, waitForEditor, writeSheetQuestion } from './quiz-permissions-fixture'
@@ -170,9 +172,11 @@ for (const [role, area] of [['STAFF', 'staff'], ['MANAGER', 'manager'], ['ADMINI
     const state = await installQuizFixture(page, role)
     await page.goto(`/console/${area}/quizzes`)
     const row = page.getByRole('row').filter({ has: page.getByRole('heading', { name: 'Quiz được giao', exact: true }) })
-    await expect(row.getByRole('button').first()).toHaveAccessibleName('Xem nội dung')
-    await expect(row.getByRole('button').nth(1)).toHaveAccessibleName('Chỉnh sửa')
-    await expect(row.getByRole('button').last()).toHaveAccessibleName('Xóa quiz')
+    for (const action of ['Xem nội dung', 'Gắn kỹ năng và micro skill', 'Chỉnh sửa', 'Xuất bản', 'Sao chép thành bản nháp', 'Xóa quiz']) {
+      await expect(row.getByRole('button', { name: action, exact: true })).toBeVisible()
+    }
+    // Only the exam list opens a paper from its title.
+    await expect(row.getByRole('button', { name: 'Quiz được giao', exact: true })).toHaveCount(0)
     await row.getByRole('button', { name: 'Chỉnh sửa', exact: true }).click()
     await openEditorSettings(page)
     await page.getByLabel('Tên bài kiểm tra', { exact: true }).fill(`Quiz ${role}`)
@@ -290,8 +294,16 @@ for (const [screen, type] of [['quizzes', 'QUICK'], ['mock-exams', 'EXAM']] as c
       await expect(settings.getByRole('checkbox', { name: 'Cho phép xem đáp án sau khi nộp' })).toBeChecked()
       await settings.getByRole('button', { name: 'Lưu' }).click()
     } else {
-      await row.getByRole('button', { name: 'Cấu hình xem đáp án' }).click()
-      await page.getByRole('dialog').getByRole('button', { name: 'Bật xem đáp án' }).click()
+      // An exam's switch is on its content page, beside the questions and their answers.
+      await expect(row.getByRole('button', { name: 'Cấu hình xem đáp án' })).toHaveCount(0)
+      await row.getByRole('button', { name: 'Mở đề', exact: true }).click()
+      const answers = page.getByRole('checkbox', { name: 'Cho phép xem đáp án sau khi nộp' })
+      await expect(answers).not.toBeChecked()
+      await page.getByText('Cho phép xem đáp án sau khi nộp', { exact: true }).click()
+      await expect(page.getByRole('status').filter({ hasText: 'Đã lưu cấu hình xem đáp án.' })).toBeVisible()
+      await expect(answers).toBeChecked()
+      await page.reload()
+      await expect(answers).toBeChecked()
     }
     await expect(page.getByRole('dialog')).toHaveCount(0)
     expect(writes(state)).toMatchObject([{ method: 'PUT', path: `/api/v1/teacher/quizzes/${quiz.id}`, body: { showAnswers: true } }])
@@ -299,6 +311,128 @@ for (const [screen, type] of [['quizzes', 'QUICK'], ['mock-exams', 'EXAM']] as c
     expect(quiz.status).toBe('PUBLISHED')
   })
 }
+
+const examUrl = `/console/staff/mock-exams/${QUIZ_IDS.exam}`
+const copyId = '50000000-0000-0000-0000-000000000005'
+const examTitle = (page: Page) => page.getByRole('row').getByRole('button', { name: 'Đề thi được giao', exact: true })
+const openExam = (page: Page) => page.getByRole('row').filter({ hasText: 'Đề thi được giao' }).getByRole('button', { name: 'Mở đề', exact: true })
+const answerSwitch = (page: Page) => page.getByRole('checkbox', { name: 'Cho phép xem đáp án sau khi nộp' })
+
+for (const from of ['title', 'action'] as const) {
+  test(`opening a draft exam from its ${from} goes straight to the editor, which has the answer setting`, async ({ page }) => {
+    const state = await installQuizFixture(page, 'STAFF')
+    await page.goto('/console/staff/mock-exams')
+    for (const old of ['Xem nội dung', 'Chỉnh sửa', 'Tạo bản nháp sửa', 'Cấu hình xem đáp án']) {
+      await expect(page.getByRole('button', { name: old, exact: true })).toHaveCount(0)
+    }
+    await (from === 'title' ? examTitle(page) : openExam(page)).click()
+    await expect(page).toHaveURL(`${examUrl}/edit`)
+    await waitForEditor(page)
+    await openEditorSettings(page)
+    await expect(answerSwitch(page)).toBeEnabled()
+    expect(writes(state).some(r => r.path.endsWith('/duplicate'))).toBe(false)
+    expect(state.unmatched).toEqual([]); expect(state.pageErrors).toEqual([])
+  })
+}
+
+for (const [kind, change] of [
+  ['published', { status: 'PUBLISHED' }], ['archived', { status: 'ARCHIVED' }], ['already sat', { attemptCount: 1 }],
+] as const) {
+  test(`opening an exam that is ${kind} only reads it; the copy is made on request`, async ({ page }) => {
+    const state = await installQuizFixture(page, 'STAFF')
+    const exam = state.quizzes[1]
+    Object.assign(exam, change)
+    const status = exam.status
+    await page.goto('/console/staff/mock-exams')
+    await examTitle(page).click()
+    await expect(page).toHaveURL(examUrl)
+    const copy = page.getByRole('button', { name: 'Tạo bản nháp sửa', exact: true })
+    await expect(copy).toBeVisible()
+    await expect(answerSwitch(page)).toHaveCount(status === 'ARCHIVED' ? 0 : 1)
+    // It is an address: a reload stays on it and Back returns to the list.
+    await page.reload()
+    await expect(copy).toBeVisible()
+    await page.goBack()
+    await expect(examTitle(page)).toBeVisible()
+    await openExam(page).click()
+    await expect(copy).toBeVisible()
+    expect(writes(state)).toEqual([])
+    await copy.click()
+    await expect(page).toHaveURL(`/console/staff/mock-exams/${copyId}/edit`)
+    await waitForEditor(page)
+    expect(writes(state).filter(r => r.path.endsWith('/duplicate'))).toHaveLength(1)
+    expect(writes(state).filter(r => r.path.includes(exam.id) && !r.path.endsWith('/duplicate'))).toEqual([])
+    expect(exam.status).toBe(status)
+    await saveEditor(page)
+    await expect(page).toHaveURL('/console/staff/mock-exams')
+    expect(state.unmatched).toEqual([]); expect(state.pageErrors).toEqual([])
+  })
+}
+
+test('an exam hidden from the list is still changed through a copy after it was read', async ({ page }) => {
+  const state = await installQuizFixture(page, 'STAFF')
+  state.quizzes[1].status = 'PUBLISHED'
+  await page.goto('/console/staff/mock-exams')
+  await page.getByRole('button', { name: 'Ẩn đề', exact: true }).click()
+  await expect(page.getByRole('row').getByText('Bản nháp', { exact: true })).toBeVisible()
+  for (let visit = 0; visit < 2; visit++) {
+    await openExam(page).click()
+    await expect(page.getByRole('button', { name: 'Tạo bản nháp sửa', exact: true })).toBeVisible()
+    await page.getByRole('button', { name: 'Quay lại danh sách', exact: true }).click()
+  }
+  expect(writes(state).map(r => r.path.split('/').at(-1))).toEqual(['unpublish'])
+})
+
+test('a refused write on the exam content page is reported and changes nothing', async ({ page }) => {
+  const state = await installQuizFixture(page, 'STAFF')
+  state.quizzes[1].status = 'PUBLISHED'
+  await page.goto(examUrl)
+  const refused = page.getByRole('alert').filter({ hasText: 'Không có quyền ghi quiz.' })
+  state.denyNextWrite = true
+  await page.getByText('Cho phép xem đáp án sau khi nộp', { exact: true }).click()
+  await expect(refused).toBeVisible()
+  await expect(answerSwitch(page)).not.toBeChecked()
+  await page.reload()
+  await expect(answerSwitch(page)).toBeVisible()
+  state.denyNextWrite = true
+  await page.getByRole('button', { name: 'Tạo bản nháp sửa', exact: true }).click()
+  await expect(refused).toBeVisible()
+  await expect(page).toHaveURL(examUrl)
+  expect(state.quizzes).toHaveLength(3)
+})
+
+test('a role that only reads quizzes opens an exam without any write control', async ({ page }) => {
+  const state = await installQuizFixture(page, 'STAFF')
+  // No role reads the exam list without writing today, so the write permission is taken from the module that grants it.
+  const source = readFileSync('src/lib/permissions.ts', 'utf8')
+  expect(source).toContain("'QUIZ_WRITE',")
+  const { outputText } = ts.transpileModule(source.replaceAll("'QUIZ_WRITE',", ''),
+    { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ESNext } })
+  await page.route('**/src/lib/permissions.ts*', route => route.fulfill({ contentType: 'text/javascript', body: outputText }))
+  await page.goto('/console/staff/mock-exams')
+  await expect(page.getByRole('button', { name: 'Tạo đề', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('row').filter({ hasText: 'Đề thi được giao' }).getByRole('button'))
+    .toHaveText(['Đề thi được giao', ''])
+  // Even a draft is only read.
+  await openExam(page).click()
+  await expect(page).toHaveURL(examUrl)
+  await expect(page.getByText('Chế độ xem', { exact: true })).toBeVisible()
+  await expect(page.locator('.exam-doc-sheet')).toBeVisible()
+  await expect(page.getByRole('button', { name: /Tạo bản nháp sửa|Chỉnh sửa/ })).toHaveCount(0)
+  await expect(answerSwitch(page)).toHaveCount(0)
+  expect(writes(state)).toEqual([])
+})
+
+test('a lesson quiz read on its own page gets no exam controls', async ({ page }) => {
+  const state = await installQuizFixture(page, 'STAFF')
+  for (const screen of ['quizzes', 'mock-exams']) {
+    await page.goto(`/console/staff/${screen}/${QUIZ_IDS.quiz}`)
+    await expect(page.locator('.exam-doc-sheet')).toBeVisible()
+    await expect(page.getByRole('button', { name: /Tạo bản nháp sửa|Chỉnh sửa/ })).toHaveCount(0)
+    await expect(answerSwitch(page)).toHaveCount(0)
+  }
+  expect(writes(state)).toEqual([])
+})
 
 test('Quiz type and hierarchy changes preserve content and clear invalid child targets', async ({ page }) => {
   test.setTimeout(60_000)
@@ -935,7 +1069,7 @@ test('mobile question controls add a question on the sheet without overflow', as
   await page.goto(`/console/staff/quizzes/${QUIZ_IDS.quiz}/edit`, { waitUntil: 'domcontentloaded' })
   await waitForEditor(page)
   // The list opens as a drawer; adding a question closes it on the new "Câu 2." of the sheet.
-  await page.getByRole('button', { name: 'Danh sách câu', exact: true }).click()
+  await page.getByRole('button', { name: 'Hiện danh sách đề', exact: true }).click()
   await questionRail(page).getByRole('button', { name: 'Thêm câu hỏi', exact: true }).click()
   await expect(questionRail(page)).toHaveCount(0)
   await writeSheetQuestion(page, 'Câu hỏi vừa thêm', ['Một', 'Hai', 'Ba', 'Bốn'], 0)

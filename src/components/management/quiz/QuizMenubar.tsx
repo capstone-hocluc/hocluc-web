@@ -43,12 +43,14 @@ export interface SheetInsertCommands {
  * the view, and the editor's own tools. Rendered under the sheet's document context, which the zoom, the files and the
  * word count read.
  */
-export default function QuizMenubar({ save, publish, settings, labelling, importFile, back, chat, sheet }: {
+export default function QuizMenubar({ save, publish, settings, labelling, labels, importFile, back, chat, sheet }: {
   save: EditorCommand
   publish: EditorCommand | null
   settings: EditorCommand
   /** Labels the questions with skills, or stops the run. */
   labelling: EditorCommand
+  /** Opens the questions' skills and micro skills to be set by hand. */
+  labels: EditorCommand
   /** Null for a viewer who cannot write. */
   importFile: EditorCommand | null
   back: EditorCommand
@@ -164,6 +166,7 @@ export default function QuizMenubar({ save, publish, settings, labelling, import
             )}
             <MenuSeparator />
             <MenuItem label={labelling.label} disabled={labelling.disabled} onSelect={labelling.run} />
+            <MenuItem label={`${labels.label}…`} disabled={labels.disabled} onSelect={opening(labels.run)} />
             {importFile && (
               <MenuItem label={`${importFile.label}…`} disabled={importFile.disabled} title={importFile.hint}
                 onSelect={opening(importFile.run)} />
