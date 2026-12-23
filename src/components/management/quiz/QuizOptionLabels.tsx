@@ -11,6 +11,7 @@ import { fieldControlClass } from '../../console/form-field'
 import Button from '../../console/button'
 import StatusBadge from '../../console/status'
 import MathText from '../../ui/MathText'
+import { ChevronDown, ChevronRight } from '../../console/icons'
 
 const LETTERS = 'ABCDEFGHIJ'
 
@@ -48,19 +49,16 @@ function OptionRow({ quizId, letter, text, label, choices, onChanged }: {
   }
 
   return (
-    <li className="flex flex-col gap-1.5 py-2">
-      <div className="flex flex-wrap items-center gap-2 text-sm">
-        <strong className="w-6">{letter}</strong>
-        {text && <span className="max-w-60 truncate text-text-primary"><MathText>{text}</MathText></span>}
+    <li className="flex flex-col gap-1.5 py-2.5">
+      <div className="flex items-start gap-2 text-sm">
+        <strong className="w-5 shrink-0">{letter}</strong>
+        <span className="min-w-0 flex-1 break-words text-text-primary">{text ? <MathText>{text}</MathText> : null}</span>
         <StatusBadge tone={label.source === 'MANUAL' ? 'info' : label.errorCode || label.microSkillCode ? 'success' : 'neutral'}>
           {sourceText(label)}
         </StatusBadge>
-        <span className="min-w-0 flex-1 text-text-secondary">
-          <span className="text-text-primary">Lỗi:</span> {label.errorCodeName ?? label.errorCode ?? '—'}
-          <span className="ml-3 text-text-primary">Micro skill:</span> {label.microSkillName ?? label.microSkillCode ?? '—'}
-        </span>
         {!editing && (
-          <Button type="button" size="sm" appearance="ghost" disabled={choices.errorCodes.length === 0 && choices.microSkills.length === 0}
+          <Button type="button" size="sm" appearance="ghost" aria-label={`Sửa nhãn đáp án ${letter}`}
+            disabled={choices.errorCodes.length === 0 && choices.microSkills.length === 0}
             onClick={() => {
               setErrorCode(label.errorCode ?? '')
               setMicroSkill(label.microSkillCode ?? '')
@@ -69,26 +67,34 @@ function OptionRow({ quizId, letter, text, label, choices, onChanged }: {
             }}>Sửa</Button>
         )}
       </div>
+      <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5 pl-7 text-xs">
+        <dt className="text-text-tertiary">Lỗi</dt>
+        <dd className="m-0 min-w-0 break-words text-text-primary">{label.errorCodeName ?? label.errorCode ?? '—'}</dd>
+        <dt className="text-text-tertiary">Micro skill</dt>
+        <dd className="m-0 min-w-0 break-words text-text-primary">{label.microSkillName ?? label.microSkillCode ?? '—'}</dd>
+      </dl>
       {editing && (
-        <div className="flex flex-wrap items-center gap-2 pl-8">
-          <select aria-label={`Lỗi sai của đáp án ${letter}`} className={`${fieldControlClass} !w-64`} value={errorCode} disabled={busy}
+        <div className="flex flex-col gap-2 pl-7">
+          <select aria-label={`Lỗi sai của đáp án ${letter}`} className={fieldControlClass} value={errorCode} disabled={busy}
             onChange={event => setErrorCode(event.target.value)}>
             <option value="">Không có lỗi</option>
             {choices.errorCodes.map(item => <option key={item.code} value={item.code} title={item.description ?? undefined}>{item.nameVi}</option>)}
           </select>
-          <select aria-label={`Micro skill của đáp án ${letter}`} className={`${fieldControlClass} !w-64`} value={microSkill} disabled={busy}
+          <select aria-label={`Micro skill của đáp án ${letter}`} className={fieldControlClass} value={microSkill} disabled={busy}
             onChange={event => setMicroSkill(event.target.value)}>
             <option value="">Không có micro skill</option>
             {choices.microSkills.map(item => <option key={item.code} value={item.code}>{item.code} · {item.nameVi}</option>)}
           </select>
-          <Button type="button" size="sm" disabled={busy || (!errorCode && !microSkill)}
-            onClick={() => void save({ errorCode: errorCode || null, microSkillCode: microSkill || null })}>Lưu</Button>
-          <Button type="button" size="sm" appearance="outline" disabled={busy}
-            onClick={() => void save({ errorCode: null, microSkillCode: null })}>Để AI gắn lại</Button>
-          <Button type="button" size="sm" appearance="ghost" disabled={busy} onClick={() => setEditing(false)}>Hủy</Button>
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button type="button" size="sm" appearance="ghost" disabled={busy} onClick={() => setEditing(false)}>Hủy</Button>
+            <Button type="button" size="sm" appearance="outline" disabled={busy}
+              onClick={() => void save({ errorCode: null, microSkillCode: null })}>Để AI gắn lại</Button>
+            <Button type="button" size="sm" disabled={busy || (!errorCode && !microSkill)}
+              onClick={() => void save({ errorCode: errorCode || null, microSkillCode: microSkill || null })}>Lưu</Button>
+          </div>
         </div>
       )}
-      {error && <span className="pl-8 text-xs text-badge-error-text" role="alert">{error}</span>}
+      {error && <span className="pl-7 text-xs text-badge-error-text" role="alert">{error}</span>}
     </li>
   )
 }
@@ -120,25 +126,22 @@ export default function QuizOptionLabels({ quizId, questionId, optionTexts }: {
     }
   }
 
-  if (!open) {
-    return (
-      <Button type="button" size="sm" appearance="ghost" onClick={() => { setOpen(true); void load() }}>
-        Micro skill đáp án sai
-      </Button>
-    )
-  }
+  const toggle = (
+    <button type="button" aria-expanded={open} onClick={() => { if (open) setOpen(false); else { setOpen(true); void load() } }}
+      className="flex w-full items-center justify-between gap-2 text-left text-sm font-medium text-primary-text hover:underline focus-visible:underline">
+      Micro skill đáp án sai
+      {open ? <ChevronDown size={16} aria-hidden="true" /> : <ChevronRight size={16} aria-hidden="true" />}
+    </button>
+  )
+  if (!open) return <div className="w-full border-t border-card-border pt-2">{toggle}</div>
 
   const options = [...(data?.labels ?? [])].sort((a, b) => a.sequence - b.sequence)
   return (
-    <div className="mb-2 w-full rounded-lg border border-card-border px-3 py-2">
+    <div className="w-full border-t border-card-border pt-2">
+      {toggle}
       <div className="flex items-center justify-between gap-2">
-        <span className="text-sm font-medium text-text-primary">
-          Micro skill đáp án sai{data?.choices.patternName ? ` · ${data.choices.patternName}` : ''}
-        </span>
-        <span className="flex gap-1">
-          <Button type="button" size="sm" appearance="ghost" disabled={loading} onClick={() => void load()}>Tải lại</Button>
-          <Button type="button" size="sm" appearance="ghost" onClick={() => setOpen(false)}>Đóng</Button>
-        </span>
+        <span className="min-w-0 text-xs text-text-tertiary">{data?.choices.patternName}</span>
+        <Button type="button" size="sm" appearance="ghost" disabled={loading} onClick={() => void load()}>Tải lại</Button>
       </div>
       {loading && !data && <p className="py-2 text-xs text-text-tertiary">Đang tải...</p>}
       {error && <p className="py-2 text-xs text-badge-error-text" role="alert">{error}</p>}
