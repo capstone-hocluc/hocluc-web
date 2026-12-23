@@ -87,27 +87,46 @@ test('student navigates via menu entry and sees populated personal roadmap with 
   expect(quiz.pageErrors).toEqual([])
 })
 
-test('the roadmap progress panel weighs the mock exam score against the target score', async ({ page }) => {
+test('the roadmap progress panel puts the target score and the current score on one bar', async ({ page }, testInfo) => {
   const quiz = await installQuizFixture(page, 'STUDENT')
   const roadmap = await installPersonalRoadmapRoutes(page)
-  // The course's one mock exam was sat at best 75%, which is 900 on the 1200 scale.
-  Object.assign(quiz.quizzes[1], { bestPercentage: 75, attemptsUsed: 1 })
-  roadmap.goalGap.targetScore = 1000
+  // Before any mock exam the bar starts from the placement estimate.
+  Object.assign(roadmap.goalGap, { targetScore: 1000, estimatedScore: 600, estimateSource: 'PLACEMENT', daysLeft: 120 })
 
   await page.goto('/student/roadmap', { waitUntil: 'domcontentloaded' })
-  const mock = page.getByRole('region', { name: 'Điểm thi thử', exact: true })
-  await expect(mock).toContainText('900/1200')
-  await expect(mock.getByRole('img', { name: '900 trên 1200 điểm, mục tiêu 1000', exact: true })).toBeVisible()
-  await expect(mock).toContainText('Còn thiếu 100 điểm')
+  const goal = page.getByRole('region', { name: 'Mục tiêu điểm', exact: true })
+  await expect(goal.getByRole('img', { name: 'Đầu vào (ước tính) 600, mục tiêu 1.000 trên 1.200 điểm', exact: true })).toBeVisible()
+  await expect(goal).toContainText('Còn thiếu 400 điểm')
+  await expect(goal).toContainText('Còn 120 ngày thi')
+  await expect(goal).toContainText('Thi thử trong khóaChưa làm đề')
+  await expect(goal).toContainText('Bài đầu vào600 điểm')
 
-  roadmap.goalGap.targetScore = 850
+  // The course's one mock exam was sat at best 75%, which is 900 on the 1200 scale, and takes over the bar.
+  Object.assign(quiz.quizzes[1], { bestPercentage: 75, attemptsUsed: 1 })
   await page.reload({ waitUntil: 'domcontentloaded' })
-  await expect(mock).toContainText('Đã đạt mục tiêu')
+  await expect(goal.getByRole('img', { name: 'Thi thử 900, mục tiêu 1.000 trên 1.200 điểm', exact: true })).toBeVisible()
+  await expect(goal).toContainText('Còn thiếu 100 điểm')
+  await expect(goal).toContainText('Thi thử trong khóa900 điểm')
+  await page.getByRole('heading', { name: 'Tiến độ học', exact: true }).locator('xpath=..').screenshot({ path: testInfo.outputPath('goal-bar.png') })
+
+  expect(quiz.unmatched).toEqual([])
+  expect(quiz.pageErrors).toEqual([])
+})
+
+test('the roadmap target bar says when the target is reached, and asks for a target when there is none', async ({ page }) => {
+  const quiz = await installQuizFixture(page, 'STUDENT')
+  const roadmap = await installPersonalRoadmapRoutes(page)
+  Object.assign(quiz.quizzes[1], { bestPercentage: 75, attemptsUsed: 1 })
+  roadmap.goalGap.targetScore = 850
+
+  await page.goto('/student/roadmap', { waitUntil: 'domcontentloaded' })
+  const goal = page.getByRole('region', { name: 'Mục tiêu điểm', exact: true })
+  await expect(goal).toContainText('Đã đạt mục tiêu')
 
   // Without a target the panel asks for one.
   roadmap.goalGap.targetScore = null
   await page.reload({ waitUntil: 'domcontentloaded' })
-  await expect(mock.getByRole('button', { name: 'Đặt điểm mục tiêu', exact: true })).toBeVisible()
+  await expect(goal.getByRole('button', { name: 'Đặt điểm mục tiêu', exact: true })).toBeVisible()
 
   expect(quiz.unmatched).toEqual([])
   expect(quiz.pageErrors).toEqual([])
