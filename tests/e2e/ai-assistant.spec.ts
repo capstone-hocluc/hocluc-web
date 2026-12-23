@@ -279,6 +279,8 @@ interface AiFixtureOptions {
   askAnswer?: string
   /** A compose run already going when the page opens: the draft reports it, with the last event before it began. */
   runningAfter?: string
+  /** The only conversation that run is in; every one without it. */
+  runningIn?: string
   /** Papers loaded into the bank, listed with the exams. */
   bankSources?: Record<string, unknown>[]
   /** What a paper's reading answers, and its stream (null: the stream cannot be opened). */
@@ -375,6 +377,8 @@ async function installAiFixture(page: Page, role: UserRole = 'MANAGER', options:
     restored: false,
     /** A compose run is still going (only an endless one: the others end with their stream). */
     composeGoing: false,
+    /** Set to end the run already going as the page opened (runningAfter): its last event. */
+    openRunEnd: null as [string, unknown] | null,
     /** Sends are refused as another exam being composed; a test turns it off to let a retry through. */
     busy: options.busyElsewhere === true,
     /** The bank question each draft question saved to the bank became. */
@@ -667,8 +671,10 @@ async function installAiFixture(page: Page, role: UserRole = 'MANAGER', options:
       // Until the message is posted there is nothing to replay; the client reconnects
       // after two seconds, by which time the scripted run is ready.
       const body =
-        options.runningAfter && !state.posted
-          ? state.cancelled
+        options.runningAfter && !state.posted && (!options.runningIn || options.runningIn === conversationId)
+          ? state.openRunEnd
+            ? sse(state.openRunEnd)
+          : state.cancelled
             ? sse(['end', { status: 'CANCELLED', written: 0 }])
             : (request.headers()['last-event-id'] ?? '') !== options.runningAfter
               ? // Reconnected after the replay: nothing new has happened since the last event it saw.
@@ -723,7 +729,7 @@ async function installAiFixture(page: Page, role: UserRole = 'MANAGER', options:
       const draft = state.drafts.get(conversationId) ?? emptyDraft(conversation)
       const segments = action.split('/')
       if (segments.length === 1) {
-        return reply(options.runningAfter && !state.cancelled
+        return reply(options.runningAfter && !state.cancelled && !state.openRunEnd && (!options.runningIn || options.runningIn === conversationId)
           ? { ...draft, run: { mode: 'compose', status: 'RUNNING', progress: 'Đã soạn 1/2 câu', afterEventId: options.runningAfter } }
           : { ...draft, ...(options.composeAgent ? { composeAgent: true } : {}) })
       }
@@ -985,10 +991,12 @@ test('a paper being read shows on the sheet word by word, with the stages of the
   await expect(turn.getByText('Phần 1 · câu 1–3')).toBeVisible()
   // A reading is no reply: nothing to copy or generate again.
   await expect(turn.getByRole('button', { name: /Tạo lại|Sao chép/ })).toHaveCount(0)
-  // the paper is lit in the list, among the loaded papers, with no outline of its questions under it
+  // the paper is lit in the list, among the loaded papers, with its questions under it; another click folds them
   const papers = page.getByRole('list', { name: 'Đề nạp vào kho', exact: true })
   await expect(papers.getByRole('button', { name: 'Đề mẫu 2021', exact: true })).toHaveAttribute('aria-current', 'location')
-  await expect(page.getByRole('list', { name: 'Đề của tôi', exact: true }).getByText('Câu 1.')).toHaveCount(0)
+  await expect(papers.getByRole('button', { name: /^Tới Câu 1\./ })).toBeVisible()
+  await papers.getByRole('button', { name: 'Đề mẫu 2021', exact: true }).click()
+  await expect(papers.getByText('Câu 1.')).toHaveCount(0)
 })
 
 // A teacher only teaches: the assistant, its papers and the exams it writes belong to staff.
@@ -1831,7 +1839,7 @@ test('the exam list groups drafts, published exams and loaded papers, and keeps 
   await expect(published.getByRole('listitem')).toHaveText([/^Đề kiểm tra đã gửi.*Word$/, /^Đề giữa kỳ đã giao.*Quiz$/])
   // A paper read to the end carries no tag: its group says what it is.
   await expect(papers.getByRole('listitem')).toHaveText(['Đề mẫu 2021'])
-  // The back arrow and actions share a row above the two full-width tabs.
+  // The back arrow and actions share a row above the two full-width tabs. The templates are not offered for now.
   await expect(panel.getByRole('tab', { name: 'Đề', exact: true })).toHaveAttribute('aria-selected', 'true')
   await expect(panel.getByRole('heading')).toHaveCount(0)
   await expect(panel.getByRole('button', { name: 'Thêm đề', exact: true })).toBeVisible()
@@ -1839,12 +1847,13 @@ test('the exam list groups drafts, published exams and loaded papers, and keeps 
   const add = await panel.getByRole('button', { name: 'Thêm đề', exact: true }).boundingBox()
   const settings = await panel.getByRole('button', { name: 'Tùy chỉnh danh sách' }).boundingBox()
   const examTab = await panel.getByRole('tab', { name: 'Đề', exact: true }).boundingBox()
-  const templateTab = await panel.getByRole('tab', { name: 'Mẫu đề thi' }).boundingBox()
+  const consoleTab = await panel.getByRole('tab', { name: 'Đề thi', exact: true }).boundingBox()
+  await expect(panel.getByRole('tab')).toHaveText(['Đề', 'Đề thi'])
   expect(add?.y).toBe(back?.y)
   expect(settings?.y).toBe(back?.y)
   expect(add?.x).toBeGreaterThan(back?.x ?? 0)
   expect(examTab?.y).toBeGreaterThan(back?.y ?? 0)
-  expect(examTab?.width).toBeCloseTo(templateTab?.width ?? 0, 0)
+  expect(examTab?.width).toBeCloseTo(consoleTab?.width ?? 0, 0)
   await expect(panel.getByRole('button', { name: /Nạp đề/ })).toHaveCount(0)
   await expect(page.getByRole('banner').getByRole('button', { name: /Đề mới|Danh sách đề|Thêm đề/ })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Hiện danh sách đề', exact: true })).toBeHidden()
@@ -1876,7 +1885,48 @@ test('the exam list groups drafts, published exams and loaded papers, and keeps 
   await expect(panel.getByRole('button', { name: 'Mở Bản nháp', exact: true })).toBeVisible()
 })
 
-test('an exam\'s menu copies its link, renames it and unfolds its outline under it, as a double click does', async ({ page }) => {
+test('the "Đề thi" tab unfolds the questions of a console exam and opens it at the one picked', async ({ page }) => {
+  await installAiFixture(page, 'MANAGER', { conversations: [savedExam], documents: { 'conv-9': examDocument() } })
+  const examId = '50000000-0000-0000-0000-0000000000a1'
+  const quiz = {
+    id: examId, type: 'EXAM', status: 'PUBLISHED', title: 'Đề thi thử số 1', description: null, courseId: null, courseTitle: null,
+    chapterId: null, chapterTitle: null, lessonId: null, lessonTitle: null, durationMinutes: 90, maxAttempts: 1, passingPercentage: null,
+    showAnswers: false, availableFrom: null, availableUntil: null, practiceAllowed: false, totalMarks: null, marksSum: null,
+    questionCount: 30, missingAnswerCount: 0, needsReviewCount: 0, attemptCount: 0, locked: false, publishProblems: [], createdById: null,
+    createdAt: stamp, updatedAt: stamp,
+  }
+  const questions = Array.from({ length: 30 }, (_, index) => ({
+    id: `exam-question-${index + 1}`, sequence: index + 1, sectionId: null, groupId: null, questionText: `Đầu bài số ${index + 1}`,
+    questionType: 'SINGLE_CHOICE', categoryId: null, categoryName: null, explanation: null, imageUrl: null, sourcePage: null, marks: 1,
+    marksFixed: false, needsReview: false, reviewNote: null, correctLabels: 'A',
+    options: ['A', 'B'].map((label, option) => ({ id: `${index}-${label}`, label, sequence: option + 1, text: `Ý ${label}`, correct: option === 0 })),
+  }))
+  await page.route('**/api/v1/teacher/quizzes**', (route) =>
+    route.fulfill({ json: { success: true, status: 200, data: [quiz, { ...quiz, id: 'lesson-quiz', type: 'LESSON', title: 'Quiz của bài học' }] } })
+  )
+  await page.route(`**/api/v1/teacher/quizzes/${examId}/labels`, (route) =>
+    route.fulfill({ json: { success: true, status: 200, data: { labels: [], patterns: [], progress: null, status: null, areas: null } } })
+  )
+  await page.route(`**/api/v1/teacher/quizzes/${examId}`, (route) =>
+    route.fulfill({ json: { success: true, status: 200, data: { quiz, sections: [], groups: [], questions, pages: [] } } })
+  )
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/console/manager/ai-assistant?c=conv-9')
+  await expect(docEditor(page)).toContainText(EXAM_STEMS[0], { timeout: 15_000 })
+
+  const panel = page.getByRole('complementary', { name: 'Danh sách đề', exact: true })
+  await panel.getByRole('tab', { name: 'Đề thi', exact: true }).click()
+  await expect(panel.getByRole('button', { name: 'Quiz của bài học', exact: true })).toHaveCount(0)
+  await expect(panel.getByRole('button', { name: 'Mở trình soạn Đề thi thử số 1', exact: true })).toBeVisible()
+  await panel.getByRole('button', { name: 'Đề thi thử số 1', exact: true }).click()
+  await expect(panel.getByRole('button', { name: /^Câu \d+$/ })).toHaveCount(30)
+  await expect(page).toHaveURL(/ai-assistant/)
+  await panel.getByRole('button', { name: 'Câu 25', exact: true }).click()
+  await expect(page).toHaveURL(new RegExp(`/mock-exams/${examId}/edit$`))
+  await expect(page.locator('[data-exam-item="exam-question-25"]')).toBeInViewport()
+})
+
+test('an exam\'s menu copies its link, renames it and unfolds its outline under it, as a click on the open exam does', async ({ page }) => {
   // The copied link is read back from a stand-in clipboard: the headless browser's own may refuse to be read.
   await page.addInitScript(() => {
     Object.defineProperty(navigator, 'clipboard', {
@@ -1920,7 +1970,11 @@ test('an exam\'s menu copies its link, renames it and unfolds its outline under 
   await page.getByRole('menuitem', { name: 'Ẩn bố cục', exact: true }).click()
   await expect(outline).toHaveCount(0)
 
-  // A double click on the row unfolds it too, and folds it again.
+  // A click on the open exam's row unfolds it too, and folds it again; a double click does what one click does.
+  await row.click()
+  await expect(outline).toBeVisible()
+  await row.click()
+  await expect(outline).toHaveCount(0)
   await row.dblclick()
   await expect(outline).toBeVisible()
   await row.dblclick()
@@ -1952,6 +2006,52 @@ test('an exam\'s menu copies its link, renames it and unfolds its outline under 
   await panel.getByRole('button', { name: 'Tùy chọn Đề Toán 10 đã sửa', exact: true }).click()
   await page.getByRole('menuitem', { name: 'Xoá', exact: true }).click()
   await expect(page.getByRole('dialog', { name: 'Xoá cuộc trò chuyện' })).toBeVisible()
+})
+
+test('a click on another exam of the list opens it with its questions, and keeps the drawer only for the open one', async ({ page }) => {
+  const other: Conversation = { ...savedExam, id: 'conv-8', title: 'Đề ôn tập khác' }
+  await installAiFixture(page, 'MANAGER', {
+    conversations: [savedExam, other],
+    documents: {
+      'conv-9': examDocument(),
+      'conv-8': { mode: 'FREE', content: tiptapDoc(heading(1, 'ĐỀ ÔN TẬP'), paragraph(run('Câu 1. Đầu bài của đề khác.'))), version: 1, updatedAt: stamp },
+    },
+    bankSources: [bankSource('src-1', 'Đề mẫu 2021', 'DONE', 1)],
+  })
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/console/manager/ai-assistant?c=conv-9')
+  await expect(docEditor(page)).toContainText(EXAM_STEMS[0], { timeout: 15_000 })
+  const panel = page.getByRole('complementary', { name: 'Danh sách đề', exact: true })
+  const outline = panel.getByRole('list', { name: 'Bố cục đề', exact: true })
+  await expect(outline).toHaveCount(0)
+
+  await panel.getByRole('button', { name: other.title, exact: true }).click()
+  await expect(docEditor(page)).toContainText('Đầu bài của đề khác.')
+  await expect(outline.getByRole('button', { name: /^Tới Câu/ })).toHaveText(['Câu 1. Đầu bài của đề khác.'])
+  // A double click opens an exam unfolded as one click does.
+  await panel.getByRole('button', { name: savedExam.title, exact: true }).dblclick()
+  await expect(outline.getByRole('button', { name: /^Tới Câu/ })).toHaveCount(EXAM_STEMS.length)
+  // A loaded paper unfolds too.
+  await panel.getByRole('button', { name: 'Đề mẫu 2021', exact: true }).click()
+  await expect(panel.getByRole('button', { name: 'Đề mẫu 2021', exact: true })).toHaveAttribute('aria-current', 'location')
+  await expect(panel.getByRole('button', { name: 'Thu gọn Đề mẫu 2021', exact: true })).toBeVisible()
+
+  // The new exam not saved yet folds and unfolds as the others do.
+  await panel.getByRole('button', { name: 'Thêm đề', exact: true }).click()
+  await panel.getByRole('button', { name: 'Đề thi mới', exact: true }).click()
+  await expect(panel.getByRole('button', { name: 'Thu gọn Đề thi mới', exact: true })).toBeVisible()
+
+  // In the drawer another exam closes it; the open one only unfolds.
+  await page.setViewportSize({ width: 800, height: 900 })
+  await page.goto('/console/manager/ai-assistant?c=conv-9')
+  await expect(docEditor(page)).toContainText(EXAM_STEMS[0], { timeout: 15_000 })
+  await page.getByRole('button', { name: 'Hiện danh sách đề', exact: true }).click()
+  const drawer = page.getByRole('dialog', { name: 'Đề của tôi', exact: true })
+  await drawer.getByRole('button', { name: savedExam.title, exact: true }).click()
+  await expect(drawer.getByRole('list', { name: 'Bố cục đề', exact: true })).toBeVisible()
+  await drawer.getByRole('button', { name: other.title, exact: true }).click()
+  await expect(drawer).toHaveCount(0)
+  await expect(docEditor(page)).toContainText('Đầu bài của đề khác.')
 })
 
 test('a compose run in the free document writes each question under its own part', async ({ page }) => {
@@ -3694,9 +3794,7 @@ test('the first edit of a new exam creates its conversation, which keeps the tex
   }).toPass()
   await page.keyboard.press('Enter')
   await page.keyboard.type(line)
-  const panel = page.getByRole('complementary', { name: 'Danh sách đề', exact: true })
-  await panel.getByRole('tab', { name: 'Mẫu đề thi', exact: true }).click()
-  await panel.getByRole('button', { name: 'Chèn mẫu Hướng dẫn làm bài', exact: true }).click()
+  await dropTemplate(sheet.locator(':scope > p', { hasText: line }), 'instructions')
   await expect(saveStatus(page)).toHaveText('Đã lưu')
 
   // One conversation, named after the heading; its document is saved from version 0 without being read back,
@@ -4732,16 +4830,25 @@ test('a link to an unsafe address is refused and a web address is linked', async
   await expect(link).toHaveText(NOTE)
 })
 
+/** Drops a template on the sheet just under (or above) the line `block`, as a drag from the library does (its tab is hidden for now). */
+async function dropTemplate(block: Locator, template: string, above = false) {
+  await block.scrollIntoViewIfNeeded()
+  const box = await rectOf(block)
+  const dataTransfer = await block.page().evaluateHandle((id) => {
+    const transfer = new DataTransfer()
+    transfer.setData('application/x-hocluc-snippet', id)
+    return transfer
+  }, template)
+  await block.dispatchEvent('drop', { dataTransfer, clientX: above ? box.x + 1 : box.x + box.width - 1, clientY: box.y + box.height / 2 })
+}
+
 test('a four-option template is numbered after the last question of the document', async ({ page }) => {
   await installAiFixture(page, 'MANAGER', { conversations: [savedExam], documents: { 'conv-9': examDocument() } })
   await openSavedExam(page)
   const sheet = docEditor(page)
 
-  // The caret after the options of the last question, then the template from "Mẫu đề thi".
-  await sheet.locator('[data-choice-grid]').last().locator('.exam-choice-body').last().click()
-  const panel = page.getByRole('complementary', { name: 'Danh sách đề', exact: true })
-  await panel.getByRole('tab', { name: 'Mẫu đề thi', exact: true }).click()
-  await panel.getByRole('button', { name: 'Chèn mẫu Bốn phương án, tự xếp hàng', exact: true }).click()
+  // Dropped under the options of the last question, above the end line.
+  await dropTemplate(sheet.locator(':scope > p', { hasText: '--- HẾT ---' }), 'choice-auto', true)
 
   const lines = questionLines(sheet)
   await expect(lines).toHaveCount(EXAM_STEMS.length + 1)
@@ -4754,21 +4861,13 @@ test('a four-option template is numbered after the last question of the document
   const blocks = await sheetBlocks(sheet)
   expect(blocks.at(-3)).toBe('Câu 5. Viết câu dẫn.')
   expect(blocks.at(-1)).toBe('--- HẾT ---')
-  // The first tab lists the exams again.
-  await panel.getByRole('tab', { name: 'Đề', exact: true }).click()
-  await expect(
-    panel.getByRole('list', { name: 'Bản nháp', exact: true }).getByRole('button', { name: savedExam.title, exact: true })
-  ).toHaveAttribute('aria-current', 'location')
 })
 
 test('the ĐGNL template lays out the whole paper: its parts, their question ranges, the end line and a 120-answer key', async ({ page }) => {
   await installAiFixture(page, 'MANAGER', { conversations: [savedExam], documents: { 'conv-9': noteDocument() } })
   await openSavedDocument(page, NOTE)
   const sheet = docEditor(page)
-  await caretAtEndOf(page, NOTE)
-  const panel = page.getByRole('complementary', { name: 'Danh sách đề', exact: true })
-  await panel.getByRole('tab', { name: 'Mẫu đề thi', exact: true }).click()
-  await panel.getByRole('button', { name: 'Chèn mẫu ĐGNL', exact: true }).click()
+  await dropTemplate(sheet.locator(':scope > p', { hasText: NOTE }), 'dgnl')
 
   await expect(sheet.locator(':scope > h2, :scope > h3')).toHaveText([
     'PHẦN 1. SỬ DỤNG NGÔN NGỮ',
@@ -5912,4 +6011,319 @@ test('with the assistant on, "Duyệt" hands it the comment to weigh instead of 
       mode: 'compose',
       content: 'Câu 1 cần duyệt: Hệ thống thêm nhãn không xác định được dạng câu. Xử lý giúp mình theo nhận xét này.',
     })
+})
+
+const REVIEW_STEMS = ['Tính giá trị của biểu thức x cộng 1.', 'Rút gọn biểu thức hai x trừ x.', 'Tính đạo hàm của x mũ 3.']
+
+/** A saved exam of three questions the check left for review, opened while the assistant is still writing on it. */
+const reviewWhileWriting = (mode: DocumentMode = 'FREE'): AiFixtureOptions => {
+  const items = REVIEW_STEMS.map((stem, index) => ({
+    ...item(savedExam.id, `item-r${index + 1}`, index + 1, stem, { passed: false, needsReview: true, reasons: [`Nhận xét số ${index + 1}`], warnings: [] }),
+    kept: true,
+  }))
+  const ids = items.map((entry) => entry.id)
+  return {
+    conversations: [savedExam],
+    runningAfter: '41',
+    runningIn: savedExam.id,
+    // The run wrote the last question, which comes again as the run is followed from its start.
+    liveItems: items.slice(-1),
+    messages: {
+      [savedExam.id]: [{ id: 'user-1', conversationId: savedExam.id, role: 'USER', mode: 'compose', content: 'Soạn đề Toán', createdAt: stamp }],
+    },
+    drafts: {
+      [savedExam.id]: {
+        draft: { id: `draft-${savedExam.id}`, conversationId: savedExam.id, name: savedExam.title, examFormat: 'VACT_2025', status: 'DRAFT' },
+        items,
+      },
+    },
+    documents: {
+      [savedExam.id]:
+        mode === 'STRUCTURED'
+          ? structuredDocument(savedExam.title, ids)
+          : {
+              mode: 'FREE',
+              version: 2,
+              updatedAt: stamp,
+              content: {
+                type: 'doc',
+                attrs: { deliveredItems: ids },
+                content: [
+                  heading(1, 'ĐỀ ÔN TẬP'),
+                  ...REVIEW_STEMS.flatMap((stem, index) => [
+                    { type: 'paragraph', attrs: { examItem: ids[index] }, content: [run(`Câu ${index + 1}. `, 'bold'), run(stem)] },
+                    choiceGrid('2', '3', '4', '5'),
+                  ]),
+                  paragraph(run('--- HẾT ---', 'bold')),
+                ],
+              },
+            },
+    },
+  }
+}
+
+const RUN_DONE: [string, unknown] = ['end', { status: 'DONE', written: 3, reused: 0, needsReview: 3 }]
+/** Ends the run the page opened during, its reply kept as the server keeps it. */
+function endOpenRun(state: AiFixtureState, end: [string, unknown] = RUN_DONE) {
+  if (end[0] === 'end') {
+    state.messages.get(savedExam.id)?.push({
+      id: 'assistant-2', conversationId: savedExam.id, role: 'ASSISTANT', mode: 'compose', content: 'Mình đã soạn xong.', createdAt: stamp,
+    })
+  }
+  state.openRunEnd = end
+}
+
+/** Opens the comment of question `number` from its mark on the sheet. */
+async function openReviewMark(page: Page, number: number) {
+  await docEditor(page).locator(`[data-review-item="item-r${number}"][data-review-side="right"]`).click()
+  const comment = page.getByRole('dialog', { name: `Nhận xét câu ${number}`, exact: true })
+  await expect(comment).toBeVisible()
+  return comment
+}
+
+async function approveMark(page: Page, number: number, note = '') {
+  const comment = await openReviewMark(page, number)
+  if (note) await comment.getByRole('textbox', { name: 'Yêu cầu sửa' }).fill(note)
+  await comment.getByRole('button', { name: 'Duyệt', exact: true }).click()
+  await expect(comment.getByRole('heading', { name: `Câu ${number} · Chờ AI sửa`, exact: true })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(comment).toHaveCount(0)
+}
+
+const waitingFixes = (page: Page) => page.getByRole('status', { name: 'Câu chờ AI sửa', exact: true })
+const stopButton = (page: Page) => page.getByRole('button', { name: 'Dừng tạo câu trả lời' })
+const fixesSent = (state: AiFixtureState) =>
+  messagePosts(state).map((entry) => (entry.body as { config: { instruction: string } }).config.instruction)
+
+async function openWhileWriting(page: Page) {
+  await openSavedDocument(page, REVIEW_STEMS[0])
+  await expect(stopButton(page)).toBeVisible()
+}
+
+test('fixes approved while the assistant writes wait, then go one by one in order, and a note being typed stays', async ({ page }) => {
+  test.setTimeout(60_000)
+  const { state } = await installAiFixture(page, 'MANAGER', reviewWhileWriting())
+  await openWhileWriting(page)
+
+  await approveMark(page, 2, 'đổi số liệu')
+  await approveMark(page, 1)
+  await expect(waitingFixes(page)).toContainText('Chờ AI sửa câu 2, 1.')
+  // Approved again with other words: the same fix, in its place, with the new note.
+  const second = await openReviewMark(page, 2)
+  await expect(second.getByText('Ghi chú: đổi số liệu', { exact: true })).toBeVisible()
+  await second.getByRole('button', { name: 'Sửa lại', exact: true }).click()
+  await expect(second.getByRole('textbox', { name: 'Yêu cầu sửa' })).toHaveValue('đổi số liệu')
+  await second.getByRole('textbox', { name: 'Yêu cầu sửa' }).fill('đổi cả đáp án')
+  await second.getByRole('button', { name: 'Duyệt', exact: true }).click()
+  await expect(second.getByText('Ghi chú: đổi cả đáp án', { exact: true })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(waitingFixes(page)).toContainText('Chờ AI sửa câu 2, 1.')
+  expect(messagePosts(state)).toHaveLength(0)
+
+  const third = await openReviewMark(page, 3)
+  const note = third.getByRole('textbox', { name: 'Yêu cầu sửa' })
+  await note.pressSequentially('đang gõ')
+  endOpenRun(state)
+  const expected = ['Sửa câu 2: đổi cả đáp án (nhận xét của AI: Nhận xét số 2)', 'Sửa câu 1 theo nhận xét: Nhận xét số 1']
+  await expect.poll(() => fixesSent(state), { timeout: 20_000 }).toEqual(expected)
+  await expect(stopButton(page)).toHaveCount(0, { timeout: 15_000 })
+  await expect(waitingFixes(page)).toHaveCount(0)
+  // The caret never left the box: the words typed next go on in it, not into the sheet.
+  await expect(note).toBeFocused()
+  await page.keyboard.type(' dở')
+  await expect(note).toHaveValue('đang gõ dở')
+  // Closed without approving, the words are there when the comment is opened again.
+  await page.keyboard.press('Escape')
+  await expect((await openReviewMark(page, 3)).getByRole('textbox', { name: 'Yêu cầu sửa' })).toHaveValue('đang gõ dở')
+  expect(fixesSent(state)).toEqual(expected)
+})
+
+test('a question is approved as soon as it is written, and its fix goes once the exam has its answer key', async ({ page }) => {
+  test.setTimeout(60_000)
+  const { state } = await installAiFixture(page, 'MANAGER', { endless: true, writtenSoFar: 1 })
+  await openAssistant(page)
+  await page.getByRole('textbox', { name: 'Tin nhắn cho trợ lý AI' }).fill('Soạn 2 câu đại số cơ bản')
+  await page.getByRole('button', { name: 'Gửi tin nhắn' }).click()
+
+  await docEditor(page).getByRole('button', { name: 'Cần duyệt: xem nhận xét', exact: true }).last().click({ timeout: 15_000 })
+  const comment = page.getByRole('dialog', { name: 'Nhận xét câu 1', exact: true })
+  await comment.getByRole('textbox', { name: 'Yêu cầu sửa' }).fill('dễ hơn')
+  await comment.getByRole('button', { name: 'Duyệt', exact: true }).click()
+  await expect(comment.getByText('Ghi chú: dễ hơn', { exact: true })).toBeVisible()
+  await expect(stopButton(page)).toBeVisible()
+  expect(messagePosts(state)).toHaveLength(1)
+
+  // Whether the answer key is on the sheet as the fix is sent.
+  const keyed = page.waitForRequest((request) => request.method() === 'POST' && request.url().endsWith('/messages'))
+    .then(() => docEditor(page).getByRole('heading', { name: 'HƯỚNG DẪN GIẢI', exact: true }).count())
+  state.endless = false
+  await expect.poll(() => messagePosts(state).length, { timeout: 20_000 }).toBe(2)
+  expect(messagePosts(state)[1].body).toMatchObject({ mode: 'revise', config: { items: [{ itemId: 'item-1', number: 1 }] } })
+  expect(await keyed).toBe(1)
+  await expect(docEditor(page)).toContainText('Tính giá trị của biểu thức hai x cộng một khi x bằng ba.', { timeout: 15_000 })
+})
+
+test('after a run that fails the approved fixes stay until sent, and one the server refuses keeps its note', async ({ page }) => {
+  test.setTimeout(60_000)
+  const { state } = await installAiFixture(page, 'MANAGER', reviewWhileWriting())
+  await openWhileWriting(page)
+  await approveMark(page, 1, 'đổi số liệu')
+  endOpenRun(state, ['error', { message: 'Máy chủ AI đang bận.' }])
+
+  await expect(waitingFixes(page)).toContainText('Chưa gửi AI sửa câu 1.', { timeout: 15_000 })
+  await page.waitForTimeout(2_000)
+  expect(messagePosts(state)).toHaveLength(0)
+
+  state.busy = true
+  await waitingFixes(page).getByRole('button', { name: 'Gửi', exact: true }).click()
+  await expect(replyError(page).last()).toContainText('Bạn đang có một đề khác đang soạn', { timeout: 15_000 })
+  await page.waitForTimeout(2_000)
+  expect(messagePosts(state)).toHaveLength(1)
+  const comment = await openReviewMark(page, 1)
+  await expect(comment.getByText('Ghi chú: đổi số liệu', { exact: true })).toBeVisible()
+
+  state.busy = false
+  await comment.getByRole('button', { name: 'Gửi', exact: true }).click()
+  await expect.poll(() => messagePosts(state).length, { timeout: 15_000 }).toBe(2)
+  expect(fixesSent(state)[1]).toBe('Sửa câu 1: đổi số liệu (nhận xét của AI: Nhận xét số 1)')
+  await expect(waitingFixes(page)).toHaveCount(0)
+})
+
+test('stopping the run sends no approved fix, and one can be taken back', async ({ page }) => {
+  const { state } = await installAiFixture(page, 'MANAGER', reviewWhileWriting())
+  await openWhileWriting(page)
+  await approveMark(page, 1)
+  await approveMark(page, 2)
+  await stopButton(page).click()
+  await expect(waitingFixes(page)).toContainText('Chưa gửi AI sửa câu 1, 2.', { timeout: 15_000 })
+  const comment = await openReviewMark(page, 1)
+  await comment.getByRole('button', { name: 'Bỏ', exact: true }).click()
+  await expect(comment.getByRole('heading', { name: 'Câu 1 · Cần duyệt', exact: true })).toBeVisible()
+  await expect(waitingFixes(page)).toContainText('Chưa gửi AI sửa câu 2.')
+  await page.waitForTimeout(2_000)
+  expect(messagePosts(state)).toHaveLength(0)
+})
+
+test('a question deleted before its turn is dropped with a word, and the next goes by the number it has then', async ({ page }) => {
+  test.setTimeout(60_000)
+  const { state } = await installAiFixture(page, 'MANAGER', reviewWhileWriting('STRUCTURED'))
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/console/manager/ai-assistant')
+  await expect(questionPaper(page)).toContainText(REVIEW_STEMS[0], { timeout: 15_000 })
+  await expect(stopButton(page)).toBeVisible()
+
+  // The dialog that pages through the exam opens during the run too.
+  await page.getByRole('button', { name: 'Lưu', exact: true }).click()
+  await page.getByRole('dialog', { name: 'Lưu đề' }).getByRole('button', { name: 'Xem từng câu', exact: true }).click()
+  for (const number of [1, 2]) {
+    const review = page.getByRole('dialog', { name: `Câu ${number}`, exact: true })
+    await expect(review.getByRole('textbox', { name: 'Yêu cầu sửa' })).toHaveValue('')
+    await review.getByRole('textbox', { name: 'Yêu cầu sửa' }).fill(`ghi chú ${number}`)
+    await review.getByRole('button', { name: 'Duyệt', exact: true }).click()
+    await expect(review.getByText(`Ghi chú: ghi chú ${number}`, { exact: true })).toBeVisible()
+    if (number === 1) await review.getByRole('button', { name: 'Câu sau', exact: true }).click()
+  }
+  await page.keyboard.press('Escape')
+  await expect(waitingFixes(page)).toContainText('Chờ AI sửa câu 1, 2.')
+
+  await page.locator('#exam-question-item-r1').getByRole('button', { name: /^Xo[áà]/ }).first().click()
+  await expect(page.locator('#exam-question-item-r1')).toHaveCount(0)
+  endOpenRun(state)
+  await expect(page.getByText('Câu 1 đã bị xoá hoặc thay nội dung nên không gửi AI sửa nữa.')).toBeVisible({ timeout: 15_000 })
+  await expect.poll(() => messagePosts(state).length, { timeout: 15_000 }).toBe(1)
+  expect(messagePosts(state)[0].body).toMatchObject({
+    config: { items: [{ itemId: 'item-r2', number: 1 }], instruction: 'Sửa câu 1: ghi chú 2 (nhận xét của AI: Nhận xét số 2)' },
+  })
+})
+
+test('a fix waiting on one exam is not sent on another, and goes when its own run ends', async ({ page }) => {
+  test.setTimeout(60_000)
+  const other: Conversation = { ...savedExam, id: 'conv-8', title: 'Đề hình học' }
+  const options = reviewWhileWriting()
+  const { state } = await installAiFixture(page, 'MANAGER', { ...options, conversations: [savedExam, other] })
+  await openWhileWriting(page)
+  await approveMark(page, 2)
+  await page.getByText('Đề hình học', { exact: true }).first().click()
+  await expect(docEditor(page)).not.toContainText(REVIEW_STEMS[0])
+  await expect(waitingFixes(page)).toHaveCount(0)
+  await page.waitForTimeout(2_000)
+  expect(messagePosts(state)).toHaveLength(0)
+
+  await page.getByText(savedExam.title, { exact: true }).first().click()
+  await expect(docEditor(page)).toContainText(REVIEW_STEMS[0], { timeout: 15_000 })
+  await expect(waitingFixes(page)).toContainText('câu 2.')
+  endOpenRun(state)
+  await expect.poll(() => messagePosts(state).map((entry) => entry.path), { timeout: 20_000 }).toEqual([`${BASE}/conversations/${savedExam.id}/messages`])
+})
+
+/** Reloads the page and waits for the exam of `reviewWhileWriting` to be back on the sheet. */
+async function reloadExam(page: Page) {
+  await page.reload()
+  await expect(docEditor(page)).toContainText(REVIEW_STEMS[1], { timeout: 15_000 })
+}
+
+const storedFixes = (page: Page) => page.evaluate(() => localStorage.getItem('hocluc.aiAssistant.reviewFixes'))
+
+test('a reload during the run keeps the approved fixes, which go once it ends', async ({ page }) => {
+  test.setTimeout(60_000)
+  const { state } = await installAiFixture(page, 'MANAGER', reviewWhileWriting())
+  await openWhileWriting(page)
+  await approveMark(page, 2, 'đổi số liệu')
+  await reloadExam(page)
+  await expect(stopButton(page)).toBeVisible()
+  await expect(waitingFixes(page)).toContainText('Chờ AI sửa câu 2.')
+  const comment = await openReviewMark(page, 2)
+  await comment.getByRole('button', { name: 'Sửa lại', exact: true }).click()
+  await expect(comment.getByRole('textbox', { name: 'Yêu cầu sửa' })).toHaveValue('đổi số liệu')
+  await page.keyboard.press('Escape')
+  expect(messagePosts(state)).toHaveLength(0)
+
+  endOpenRun(state)
+  await expect.poll(() => fixesSent(state), { timeout: 20_000 }).toEqual(['Sửa câu 2: đổi số liệu (nhận xét của AI: Nhận xét số 2)'])
+  await expect(waitingFixes(page)).toHaveCount(0)
+  await expect.poll(() => storedFixes(page)).toBeNull()
+})
+
+test('fixes left when the run ended with the page away wait for "Gửi", which drops a question rewritten since', async ({ page }) => {
+  test.setTimeout(60_000)
+  const { state } = await installAiFixture(page, 'MANAGER', reviewWhileWriting())
+  await openWhileWriting(page)
+  await approveMark(page, 1)
+  await approveMark(page, 2, 'đổi số liệu')
+  // Off the page as the run ends, having written question 1 anew.
+  await page.goto('about:blank')
+  endOpenRun(state)
+  // An answer is the last word of the chat: a finished turn like any other, still no reason to send.
+  state.messages.get(savedExam.id)?.push(
+    { id: 'user-3', conversationId: savedExam.id, role: 'USER', mode: 'ask', content: 'Đề có mấy câu?', createdAt: stamp },
+    { id: 'assistant-4', conversationId: savedExam.id, role: 'ASSISTANT', mode: 'ask', content: 'Đề có 3 câu.', suggestions: [], createdAt: stamp }
+  )
+  const first = state.drafts.get(savedExam.id)?.items[0]
+  if (first) first.question = question('Tính giá trị của biểu thức x cộng 9.')
+  await page.goto('/console/manager/ai-assistant')
+  await expect(docEditor(page)).toContainText(REVIEW_STEMS[1], { timeout: 15_000 })
+
+  await expect(waitingFixes(page)).toContainText('Chưa gửi AI sửa câu 1, 2.')
+  await page.waitForTimeout(2_000)
+  expect(messagePosts(state)).toHaveLength(0)
+  await waitingFixes(page).getByRole('button', { name: 'Gửi', exact: true }).click()
+  await expect(page.getByText('Câu 1 đã bị xoá hoặc thay nội dung nên không gửi AI sửa nữa.')).toBeVisible()
+  await expect.poll(() => messagePosts(state).length, { timeout: 15_000 }).toBe(1)
+  expect(messagePosts(state)[0].body).toMatchObject({ config: { items: [{ itemId: 'item-r2', number: 2 }] } })
+  await expect.poll(() => storedFixes(page)).toBeNull()
+})
+
+test('fixes another account left in the browser are not shown, and go', async ({ page }) => {
+  const { state } = await installAiFixture(page, 'MANAGER', reviewWhileWriting())
+  await openWhileWriting(page)
+  await approveMark(page, 1)
+  await page.evaluate(() => {
+    const key = 'hocluc.aiAssistant.reviewFixes'
+    localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key) ?? '{}'), owner: 'someone-else' }))
+  })
+  await reloadExam(page)
+  await expect(stopButton(page)).toBeVisible()
+  await expect(waitingFixes(page)).toHaveCount(0)
+  expect(await storedFixes(page)).toBeNull()
+  expect(messagePosts(state)).toHaveLength(0)
 })

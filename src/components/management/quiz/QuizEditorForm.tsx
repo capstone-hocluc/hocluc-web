@@ -1,4 +1,5 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useEditorState } from '@tiptap/react'
 import { getCategories, type Category } from '../../../services/categoryService'
 import type { TeacherQuizEditor } from '../../../services/teacherQuizService'
 import { useMinWidth } from '../../../hooks/use-min-width'
@@ -10,6 +11,8 @@ import Notice from '../../console/notice'
 import ConsoleSheet from '../../console/sheet'
 import { SheetContent, SheetOverlay, SheetTitle } from '../../tailgrids/core/sheet'
 import ScrollArea from '../../ui/ScrollArea'
+import ExamListTab from '../ai-assistant/exam-list-tab'
+import { ExamListPanel } from '../ai-assistant/WorkspaceTree'
 import EditorFrame from './EditorFrame'
 import ExamQuestionEditor from './ExamQuestionEditor'
 import ExamQuestionRail from './ExamQuestionRail'
@@ -28,6 +31,9 @@ import { CHOICE_TYPES, type DraftQuestion, type DraftSection } from './exam-draf
 import type { EditorCommand } from './quiz-editor-commands'
 import { validateExam } from './exam-settings'
 import { useEditorLayout } from './editor-layout'
+import { findTagged } from '../exam-doc/exam-tags'
+import { taggedAtCaret } from './exam-rail-status'
+import { arriveAt, clearRequestedQuestion, OpenQuizContext, requestedQuestion, requestQuestion } from './exam-rail-open'
 import QuizSheet from './paper/QuizSheet'
 import QuizDocSheet, { type QuizSheetHandle } from './sheet/QuizDocSheet'
 import { addPartOnSheet, addPassageOnSheet, addQuestionOnSheet, showOnSheet } from './sheet/sheet-commands'
@@ -59,11 +65,14 @@ export default function QuizEditorForm({
   const [layout] = useEditorLayout()
   const access = useQuizAccess()
   const [railOpen, setRailOpen] = useState(false)
-  // The list beside the sheet can be put away, as the AI workspace's can; below a laptop's width it is a drawer.
+  // The list beside the sheet can be put away, as the AI workspace's can; on a narrower screen it is a drawer.
   const [railHidden, setRailHidden] = useState(false)
-  const railBeside = useMinWidth(1024)
+  const railBeside = useMinWidth(1280)
+  const openQuiz = useContext(OpenQuizContext)
   const [importOpen, setImportOpen] = useState(false)
-  const [leaveConfirmOpen, setLeaveConfirmOpen] = useState(false)
+  // Where the author asked to go with changes unsaved, once they confirm.
+  const [leaveTo, setLeaveTo] = useState<{ go: () => void } | null>(null)
+  const lastLeave = useRef<(() => void) | null>(null)
   // Where the sheet puts the exam document's toolbar and status bar, around it as in the AI exam workspace.
   const [docToolbar, setDocToolbar] = useState<HTMLDivElement | null>(null)
   const [docStatus, setDocStatus] = useState<HTMLDivElement | null>(null)
@@ -87,6 +96,8 @@ export default function QuizEditorForm({
     attachSheet(handle ? handle.flush : null)
   }, [attachSheet])
   const sheetEditor = sheetHandle?.editor ?? null
+  // The question the caret is in is lit in the list, as in the AI workspace's outline.
+  const caretId = useEditorState({ editor: sheetEditor, selector: () => (sheetEditor && !sheetEditor.isDestroyed ? taggedAtCaret(sheetEditor) : null) })
   // The sheet's scrolling area, and the place in it where the assistant's "Theo dõi AI đang viết" button stays in view.
   const sheetScroller = useRef<HTMLDivElement>(null)
   const [writingSlot, setWritingSlot] = useState<HTMLDivElement | null>(null)
@@ -134,20 +145,24 @@ export default function QuizEditorForm({
     label: courseQuiz ? 'Quay lại danh sách quiz' : 'Quay lại danh sách đề thi',
     disabled: busy,
     // Saving is in the Tệp menu, so leaving with changes asks first; the sheet saves what it holds before it goes.
-    run: () => {
-      if (hasUnsavedChanges && !published) {
-        setLeaveConfirmOpen(true)
-        return
-      }
-      if (!freeSheet || !sheetHandle) {
-        onCancel()
-        return
-      }
-      void sheetHandle.flush().then((saved) => {
-        if (saved) onCancel()
-        else setLeaveConfirmOpen(true)
-      })
-    },
+    run: () => leave(onCancel),
+  }
+  function leave(go: () => void) {
+    if (hasUnsavedChanges && !published) {
+      setLeaveTo({ go })
+      return
+    }
+    if (!freeSheet || !sheetHandle) {
+      go()
+      return
+    }
+    // Asked to go elsewhere while the sheet is being saved: only the last place counts.
+    lastLeave.current = go
+    void sheetHandle.flush().then((saved) => {
+      if (lastLeave.current !== go) return
+      if (saved) go()
+      else setLeaveTo({ go })
+    })
   }
   /** The labels belong to the saved questions, so the sheet is saved before they are shown. */
   async function openLabels() {
@@ -165,6 +180,7 @@ export default function QuizEditorForm({
     disabled: busy || settingsLocked || published || ambiguousQuestionSave,
     run: requestPublish,
   }
+  const labels: EditorCommand = { label: 'Gắn micro skill', disabled: busy || ambiguousQuestionSave, run: () => void openLabels() }
   const labelling: EditorCommand = { label: labelRun.label, disabled: labelRun.disabled, run: labelRun.run }
   const importFile: EditorCommand | null = access.canWrite ? {
     label: 'Nhập câu hỏi từ file',
@@ -189,6 +205,25 @@ export default function QuizEditorForm({
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [])
   const editableSections = sections.filter((section) => !section.unassigned)
+
+  // Opened at one of its questions from a list of exams: the sheet goes there once it holds the question.
+  const [askedFor] = useState(() => requestedQuestion(initial.quiz.id))
+  const [answered, setAnswered] = useState(false)
+  useEffect(clearRequestedQuestion, [])
+  if (askedFor && !answered && !freeSheet) {
+    setAnswered(true)
+    if (numbered.some(({ question }) => question.clientId === askedFor)) selectPaperItem(askedFor)
+  }
+  const shownOnSheet = useRef(false)
+  useEffect(() => {
+    if (!askedFor || !sheetEditor || shownOnSheet.current || findTagged(sheetEditor.state.doc, 'examItem', askedFor) === null) return
+    shownOnSheet.current = true
+    showOnSheet(sheetEditor, askedFor)
+  }, [askedFor, sheetEditor])
+  const sheetReady = !freeSheet || Boolean(sheetEditor)
+  useEffect(() => {
+    if (askedFor && sheetReady && sheetScroller.current) return arriveAt(sheetScroller.current, askedFor)
+  }, [askedFor, sheetReady])
 
   /** Words typed over a question on the sheet go into the draft, as the question's panel would put them. */
   function editOnSheet(id: string, change: SheetEdit) {
@@ -245,9 +280,8 @@ export default function QuizEditorForm({
 
   // In the drawer every choice also closes it, so the question it leads to is in view. Over a sheet written freely the
   // list is its outline: a choice shows the question on the sheet, and new questions and parts are written there.
-  const rail = (afterChoice?: () => void) => freeSheet ? (
-    <ExamQuestionRail sections={sections} selectedId={null} canEditStructure={Boolean(sheetEditor)} busy={busy} areas={areas}
-      onCollapse={afterChoice ? undefined : () => setRailHidden(true)}
+  const questionList = (afterChoice?: () => void) => freeSheet ? (
+    <ExamQuestionRail sections={sections} selectedId={caretId} canEditStructure={Boolean(sheetEditor)} busy={busy} areas={areas}
       onSelect={(clientId) => { if (sheetEditor) showOnSheet(sheetEditor, clientId); afterChoice?.() }}
       onAddQuestion={(sectionId) => {
         if (sheetEditor) addQuestionOnSheet(sheetEditor, sections.find((section) => section.clientId === sectionId)?.unassigned ? null : sectionId)
@@ -256,12 +290,26 @@ export default function QuizEditorForm({
       onAddSection={() => { if (sheetEditor) addPartOnSheet(sheetEditor); afterChoice?.() }} />
   ) : (
     <ExamQuestionRail sections={sections} selectedId={railSelectedId} canEditStructure={canEditQuestions} busy={busy} areas={areas}
-      onCollapse={afterChoice ? undefined : () => setRailHidden(true)}
       onSelect={(clientId) => { selectPaperItem(clientId); afterChoice?.() }}
       onAddQuestion={(sectionId) => { addQuestion(sectionId); afterChoice?.() }}
       onReorderQuestion={courseQuiz ? reorderQuestion : undefined}
       onShiftQuestion={courseQuiz ? shiftQuestion : undefined}
       onAddSection={() => { addSection(); afterChoice?.() }} />
+  )
+  /** The left panel: every quiz (or exam) of the console, the open one with its questions. */
+  const rail = (chrome: { onCollapse?: () => void; onClose?: () => void; className: string; style?: CSSProperties }) => (
+    <ExamListPanel title={courseQuiz ? 'Bài kiểm tra' : 'Đề thi'} {...chrome}>
+      <ExamListTab course={courseQuiz} disabled={busy || !openQuiz}
+        current={{ id: serverQuizId, title: quiz.title, status: quiz.status, questions: questionList(chrome.onClose) }}
+        onOpen={(id, questionId) => {
+          // A drawer closes first: what leaving asks shows over the sheet.
+          chrome.onClose?.()
+          leave(() => {
+            requestQuestion(id, questionId)
+            openQuiz?.(id)
+          })
+        }} />
+    </ExamListPanel>
   )
 
   const sectionIsEditable = activeSection && canEditQuestions && !activeSection.unassigned
@@ -304,18 +352,10 @@ export default function QuizEditorForm({
           </Notice>
         )}
       </>}
-      rail={railHidden ? null : rail()}
-      railLabel="Mục lục đề"
+      rail={railBeside && !railHidden ? (chrome) => rail({ onCollapse: () => setRailHidden(true), ...chrome }) : undefined}
+      onShowRail={() => { if (railBeside) setRailHidden(false); else setRailOpen(true) }}
       // Over the sheet, as in the AI exam workspace: the document's toolbar.
-      toolbar={(
-        <div className="flex min-h-9 items-center gap-2">
-          {(!railBeside || railHidden) && (
-            <Button appearance="outline" size="sm" onClick={() => { if (railBeside) setRailHidden(false); else setRailOpen(true) }}>Danh sách câu</Button>
-          )}
-          <div ref={setDocToolbar} className="min-w-40 flex-1" />
-          <Button appearance="outline" size="sm" disabled={busy || ambiguousQuestionSave} onClick={() => void openLabels()}>Gắn micro skill</Button>
-        </div>
-      )}
+      toolbar={<div ref={setDocToolbar} className="min-h-8" />}
       footer={<div ref={setDocStatus} className="shrink-0" />}
       aside={<>
         {courseQuiz ? (
@@ -347,7 +387,7 @@ export default function QuizEditorForm({
           <QuizDocSheet quizId={serverQuizId} saved={initial} label={courseQuiz ? 'Trang giấy bài kiểm tra' : 'Trang giấy đề thi'}
             chrome={sheetChrome} status={<QuizLabelStatus run={labelRun} />} onSaved={adoptSavedSheet} onReady={onSheetReady}
             onStateChange={setSheetState}
-            menubar={<QuizMenubar save={saveCommand} publish={publishCommand} settings={settingsCommand} labelling={labelling}
+            menubar={<QuizMenubar save={saveCommand} publish={publishCommand} settings={settingsCommand} labelling={labelling} labels={labels}
               importFile={importFile} back={back} chat={chat}
               sheet={{
                 question: () => { if (sheetEditor) addQuestionOnSheet(sheetEditor, null) },
@@ -357,16 +397,17 @@ export default function QuizEditorForm({
         ) : (
           <QuizSheet paper={paper} label={courseQuiz ? 'Trang giấy bài kiểm tra' : 'Trang giấy đề thi'} selectedId={activeEntry?.question.clientId}
             onSelectQuestion={selectPaperItem} chrome={sheetChrome} status={<QuizLabelStatus run={labelRun} />} editing={sheetEditing}
-            menubar={<QuizMenubar save={saveCommand} publish={publishCommand} settings={settingsCommand} labelling={labelling}
+            menubar={<QuizMenubar save={saveCommand} publish={publishCommand} settings={settingsCommand} labelling={labelling} labels={labels}
               importFile={importFile} back={back} chat={chat} />} />
         )}
         <div ref={setWritingSlot} className="pointer-events-none sticky bottom-0 z-20 pb-5 empty:hidden" />
       </ScrollArea>
 
       <SheetOverlay isOpen={railOpen} onOpenChange={setRailOpen}>
-        <SheetContent side="left" showCloseButton={false} className="w-80! max-w-80! border-r border-card-border bg-card-background p-0">
-          <SheetTitle className="sr-only">Danh sách câu hỏi</SheetTitle>
-          {rail(() => setRailOpen(false))}
+        <SheetContent side="left" showCloseButton={false}
+          className="w-[min(280px,85vw)]! min-w-0! max-w-[85vw]! gap-0 border-r border-card-border bg-card-background p-0 sm:max-w-[85vw]!">
+          <SheetTitle className="sr-only">{courseQuiz ? 'Bài kiểm tra' : 'Đề thi'}</SheetTitle>
+          {rail({ onClose: () => setRailOpen(false), className: 'flex h-full w-full' })}
         </SheetContent>
       </SheetOverlay>
 
@@ -380,15 +421,15 @@ export default function QuizEditorForm({
         }} />
       )}
 
-      {leaveConfirmOpen && (
+      {leaveTo && (
         <ConfirmDialog
           title="Rời trang khi chưa lưu?"
           description="Các thay đổi chưa lưu sẽ mất."
           cancelLabel="Ở lại"
           confirmLabel="Rời trang"
           mobileTouchTargets
-          onCancel={() => setLeaveConfirmOpen(false)}
-          onConfirm={onCancel}
+          onCancel={() => setLeaveTo(null)}
+          onConfirm={leaveTo.go}
         />
       )}
 

@@ -25,6 +25,8 @@ import SaveExamDialog from './save/SaveExamDialog'
 import ExamQuestionReviewDialog, { type ExamQuestionReview } from './review/ExamQuestionReviewDialog'
 import { FALLBACK_REVIEW_REASON } from './review/ReviewComment'
 import ReviewFlagPopover from './review/ReviewFlagPopover'
+import ReviewQueueNotice from './review/ReviewQueueNotice'
+import { useReviewQueue } from './review/use-review-queue'
 import { savedQuizStatus } from './save/saved-quiz-status'
 import Status from '../../console/status'
 import { useDraftBank } from './use-draft-bank'
@@ -32,7 +34,7 @@ import DocHeader from '../exam-doc/DocHeader'
 import DocSheet from '../exam-doc/DocSheet'
 import DocRuler from '../exam-doc/DocRuler'
 import DocToolbar from '../exam-doc/DocToolbar'
-import TemplateLibrary from '../exam-doc/templates/TemplateLibrary'
+import { requestQuestion } from '../quiz/exam-rail-open'
 import ExamListTab from './exam-list-tab'
 import WorkspaceTree, { ShowExamListButton } from './WorkspaceTree'
 import { parentHeadingText, partHeadings, questionsToBlocks } from '../exam-doc/draft-to-doc'
@@ -67,7 +69,7 @@ import type { BankSource } from '../../../services/questionBankService'
 import { useSourceActions } from '../question-bank/use-source-actions'
 import PaperReadingWorkspace from './PaperReadingWorkspace'
 import SheetWriting from './SheetWriting'
-import { useSheetReviewMarks } from './use-sheet-review-marks'
+import { useSheetReviewMarks, type ReviewMarkAnchor } from './use-sheet-review-marks'
 import { useBankPapers } from './use-bank-papers'
 import { clearRequestedPaper, requestedPaper, showPaperInAddress } from './open-paper'
 
@@ -163,7 +165,7 @@ export default function AiAssistantScreen({
   const [editingId, setEditingId] = useState<string | null>(null)
   const [focusedId, setFocusedId] = useState<string | null>(null)
   const [pendingDelete, setPendingDelete] = useState<AiConversation | null>(null)
-  // Exams whose outline the viewer unfolded in the list ("Hiện bố cục", a double click), kept here so a paper opened
+  // Exams whose outline the viewer unfolded in the list (a click on its row, "Hiện bố cục"), kept here so a paper opened
   // from the list (its own workspace) keeps it too.
   const [outlined, setOutlined] = useState<ReadonlySet<string>>(() => new Set())
   const showOutline = useCallback(
@@ -292,6 +294,15 @@ export default function AiAssistantScreen({
   }, [ai.paper, ai.draftLoading, examDoc.loading, editor, sheetCleared, draftPlaces])
 
   const sheetScroller = useRef<HTMLElement>(null)
+  // The comment a review mark on the sheet opened, by the mark; and the questions paged through one at a time.
+  const [reviewFlag, setReviewFlag] = useState<{ id: string; anchor: ReviewMarkAnchor } | null>(null)
+  const [review, setReview] = useState<ExamQuestionReview | null>(null)
+  // While a comment is open the sheet stays by its question instead of following what the AI writes.
+  const noScroller = useRef<HTMLElement>(null)
+  // Showing what a run changed takes the caret to the sheet: not from under a teacher writing on a question.
+  const showChanged = useEffectEvent((pos: number) => {
+    if (editor && !reviewFlag && !review) scrollToPos(editor, pos)
+  })
   // Ctrl + wheel or a pinch over the sheet zooms the paper, not the page.
   useWheelZoom(sheetScroller, zoom, setZoom)
 
@@ -341,7 +352,7 @@ export default function AiAssistantScreen({
     }
     const parts = keyParts(editor.state.doc)
     if ((parts.table || parts.guide) && replaceAnswerKey(editor, ai.paper, solutionStyle, parts)) addRunStep('Cập nhật đáp án')
-    if (shown !== null) scrollToPos(editor, shown)
+    if (shown !== null) showChanged(shown)
   }, [ai.paper, addRunStep, examDoc.loading, examDoc.mode, editor, solutionStyle])
 
   // A question only the sheet holds (the teacher typed it), rewritten by the AI: written over that question, keeping its
@@ -367,7 +378,7 @@ export default function AiAssistantScreen({
       replaceSheetRange(editor, at.from, at.to, rewrite.number, questionsToBlocks(paper, paper.questions, { complete: true }))
       shown ??= at.from
     }
-    if (shown !== null) scrollToPos(editor, shown)
+    if (shown !== null) showChanged(shown)
   }, [ai.rewrites, examDoc.loading, examDoc.mode, editor])
 
   // The assistant took questions off the exam or moved them: the sheet changes the same way (once each), and an exam
@@ -496,10 +507,6 @@ export default function AiAssistantScreen({
   const quizAccess = useQuizAccess()
   const bankAllowed = quizAccess.role === 'STAFF' || quizAccess.role === 'MANAGER' || quizAccess.role === 'ADMINISTRATOR'
   const writtenQuestions = useMemo(() => ai.paper.questions.filter((question) => !question.failure), [ai.paper])
-  // The comment a review mark on the sheet opened, by the mark; and the questions paged through one at a time.
-  const [reviewFlag, setReviewFlag] = useState<{ id: string; anchor: HTMLElement } | null>(null)
-  const [review, setReview] = useState<ExamQuestionReview | null>(null)
-  useSheetReviewMarks(editor, writtenQuestions, (id, anchor) => setReviewFlag({ id, anchor }))
   const bankKey = ai.running ? 'running' : ai.paper.questions.map((question) => question.id).join(',')
   // Looked up once the draft is in, so opening an exam asks once (not for the empty draft, then again for its questions).
   const bank = useDraftBank(ai.draftLoading ? null : (ai.activeId ?? null), bankKey, bankAllowed)
@@ -532,6 +539,29 @@ export default function AiAssistantScreen({
   useEffect(() => {
     if (startNow && !ai.running) startExam(startNow)
   }, [startNow, ai.running])
+  const reviewQueue = useReviewQueue({
+    conversationId: ai.activeId ?? null,
+    questions: writtenQuestions,
+    messages: ai.messages,
+    running: ai.running,
+    cancelling: ai.cancelling,
+    composeAgent: ai.composeAgent,
+    ready: !ai.draftLoading && !examDoc.loading && !examDoc.conflict,
+    // The answer key is written, no exam or sheet work is about to be sent, and no question waits for an answer.
+    settled: () =>
+      ai.runStore.get() === null &&
+      !ai.confirmRequest &&
+      !pendingReplace &&
+      (examDoc.mode !== 'FREE' ||
+        (keyWrittenFor.current === ai.examRunsEnded &&
+          keyRewrittenFor.current === ai.agentRunsEnded &&
+          (!ai.answerKeyRequest || keyAskedFor.current === ai.answerKeyRequest.seq))),
+    numberFor: (id) => quizItems().numberOf.get(id) ?? null,
+    send: requestFix,
+  })
+  const waitingIds = reviewQueue.waiting.map((fix) => fix.itemId)
+  useSheetReviewMarks(editor, writtenQuestions, waitingIds, (id, anchor) => setReviewFlag({ id, anchor }))
+  const waitingShown = waitingIds.find((id) => writtenQuestions.some((question) => question.id === id))
   // The chat on assistant-ui: its thread and composer read the conversation the hook keeps, and its sends come here.
   // The runtime is made by AssistantChatProvider (it follows the run on its own); the page reaches its composer here.
   const chatRuntime = useRef<AssistantRuntime | null>(null)
@@ -578,14 +608,23 @@ export default function AiAssistantScreen({
     setReview({ ids, numberOf: save.numberOf, startId: startId && ids.includes(startId) ? startId : ids[0] })
   }
 
-  /**
-   * "Duyệt" on a check's comment: the comment, accepted, goes to the assistant as a request to rewrite the question by
-   * it, led by the teacher's own words when they typed any.
-   */
+  /** "Duyệt" on a check's comment: the fix goes at once, or waits for the run going on (the comment then says so). */
   function approveFix(question: ExamPaperQuestion, number: number, note: string) {
-    const reasons = (question.reasons.length > 0 ? question.reasons : [FALLBACK_REVIEW_REASON]).join('; ')
+    const sending = reviewQueue.approve(question, number, note)
+    if (!sending) return
     setReviewFlag(null)
     setReview(null)
+    void sending.then((sent) => {
+      if (sent) openChat()
+    })
+  }
+
+  /**
+   * A check's comment, accepted, sent to the assistant as a request to rewrite the question by it, led by the teacher's
+   * own words when they typed any.
+   */
+  function requestFix(question: ExamPaperQuestion, number: number, note: string): Promise<boolean> {
+    const reasons = (question.reasons.length > 0 ? question.reasons : [FALLBACK_REVIEW_REASON]).join('; ')
     // The assistant weighs the comment itself (a question held back only by its pattern gets a pattern to pick, not a
     // rewrite). Without it the words must name the question to rewrite.
     const request = ai.composeAgent
@@ -595,9 +634,7 @@ export default function AiAssistantScreen({
       : note
         ? `Sửa câu ${number}: ${note} (nhận xét của AI: ${reasons})`
         : `Sửa câu ${number} theo nhận xét: ${reasons}`
-    void sendMessage(request).then((sent) => {
-      if (sent) openChat()
-    })
+    return sendMessage(request)
   }
 
   /**
@@ -802,7 +839,7 @@ export default function AiAssistantScreen({
       if (at === null && node.attrs.examKey && node.type.name === 'heading') at = pos
     })
     if (at === null) showErrorToast('Đề chưa có câu nào của trợ lý AI để làm đáp án')
-    else scrollToPos(editor, at)
+    else if (!reviewFlag && !review) scrollToPos(editor, at)
   }
 
   function jumpToQuestion(id: string) {
@@ -937,7 +974,6 @@ export default function AiAssistantScreen({
   const renderTree = (chrome: {
     onCollapse?: () => void
     onClose?: () => void
-    templates?: ReactNode
     outline?: ReactNode
     className: string
     style?: CSSProperties
@@ -965,11 +1001,17 @@ export default function AiAssistantScreen({
       onDelete={(id) => setPendingDelete(ai.conversations.find((item) => item.id === id) ?? null)}
       outlined={outlined}
       onOutlineChange={showOutline}
-      exams={onOpenExam && <ExamListTab onOpen={onOpenExam} />}
+      exams={onOpenExam && (
+        <ExamListTab
+          onOpen={(id, questionId) => {
+            requestQuestion(id, questionId)
+            onOpenExam(id)
+          }}
+        />
+      )}
       {...chrome}
     />
   )
-  const composeTemplates = examDoc.mode === 'FREE' ? <TemplateLibrary /> : undefined
   const composeOutline =
     examDoc.mode === 'FREE' ? (
       <EditorOutlineTree
@@ -1142,7 +1184,6 @@ export default function AiAssistantScreen({
                 <>
                   {renderTree({
                     onCollapse: () => setOutlineOpen(false),
-                    templates: composeTemplates,
                     outline: composeOutline,
                     style: { width: widths.outline },
                     className: 'hidden shrink-0 border-r border-card-border bg-card-background xl:flex',
@@ -1173,6 +1214,14 @@ export default function AiAssistantScreen({
                   ref={sheetScroller}
                   className="app-scroll relative min-h-0 min-w-0 flex-1 overflow-auto bg-background-gray-secondary [scrollbar-gutter:stable]"
                 >
+                  {waitingIds.length > 0 && !ai.draftLoading && !examDoc.loading && !examDoc.conflict && (
+                    <ReviewQueueNotice
+                      numbers={reviewQueue.waiting.map((fix) => quizItems().numberOf.get(fix.itemId) ?? fix.number)}
+                      held={reviewQueue.held}
+                      onShow={waitingShown === undefined ? undefined : () => openReview(waitingShown)}
+                      onSend={reviewQueue.sendWaiting}
+                    />
+                  )}
                   {examDoc.mode === 'FREE' ? (
                     examDoc.loadError && examDoc.loading ? (
                       <div className="mx-auto max-w-[560px] px-4 py-10">
@@ -1236,7 +1285,7 @@ export default function AiAssistantScreen({
                   <SheetWriting
                     editor={editor}
                     run={ai.runStore}
-                    scroller={sheetScroller}
+                    scroller={reviewFlag ? noScroller : sheetScroller}
                     following={ai.running && examDoc.mode === 'FREE'}
                     raised={chatBar}
                   />
@@ -1306,7 +1355,7 @@ export default function AiAssistantScreen({
           <ExamQuestionReviewDialog
             review={review}
             questions={writtenQuestions}
-            running={ai.running}
+            fixOf={reviewQueue.fixOf}
             onClose={() => setReview(null)}
             onApprove={approveFix}
             onSave={canSave ? () => {
@@ -1325,7 +1374,7 @@ export default function AiAssistantScreen({
               anchor={reviewFlag.anchor}
               number={number}
               reasons={question.reasons}
-              running={ai.running}
+              fix={reviewQueue.fixOf(question.id)}
               onClose={() => setReviewFlag(null)}
               onApprove={(note) => approveFix(question, number, note)}
             />
@@ -1343,7 +1392,6 @@ export default function AiAssistantScreen({
             <SheetTitle className="sr-only">Đề của tôi</SheetTitle>
             {renderTree({
               onClose: () => setOutlineSheet(false),
-              templates: composeTemplates,
               outline: composeOutline,
               className: 'flex h-full w-full',
             })}
@@ -1444,6 +1492,7 @@ export default function AiAssistantScreen({
             onConfirm={() => {
               const id = pendingDelete.id
               setPendingDelete(null)
+              reviewQueue.forget(id)
               void ai.deleteConversation(id)
             }}
           />

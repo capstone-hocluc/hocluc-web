@@ -32,7 +32,7 @@ function deadlineLabel(value: string | null) {
 }
 
 /** Shared presentation only; each screen retains its existing permission/state handlers. */
-export default function QuizCatalog({ items, status, errorMessage, onRetry, readOnly, exam = false, renderActions }: {
+export default function QuizCatalog({ items, status, errorMessage, onRetry, readOnly, exam = false, onOpen, renderActions }: {
   items: TeacherQuizRecord[]
   status: ResourceStatus
   errorMessage: string
@@ -40,6 +40,8 @@ export default function QuizCatalog({ items, status, errorMessage, onRetry, read
   readOnly: boolean
   /** Mock exams and placement tests, listed together. */
   exam?: boolean
+  /** Makes each title a button that opens its quiz. */
+  onOpen?: (quiz: TeacherQuizRecord) => void
   renderActions: (quiz: TeacherQuizRecord) => ReactNode
 }) {
   const { identity } = useQuizAccess()
@@ -62,7 +64,12 @@ export default function QuizCatalog({ items, status, errorMessage, onRetry, read
     {
       accessorKey: 'title', header: exam ? 'Đề thi' : 'Bài kiểm tra',
       cell: ({ row: { original: quiz } }) => <div className="min-w-48 max-w-80 space-y-1">
-        <h2 className="text-sm font-medium break-words text-text-primary">{quiz.title}</h2>
+        <h2 className="text-sm font-medium break-words text-text-primary">
+          {onOpen
+            ? <button type="button" onClick={() => onOpen(quiz)}
+                className="cursor-pointer text-left hover:underline focus-visible:outline-2 focus-visible:outline-brand-500">{quiz.title}</button>
+            : quiz.title}
+        </h2>
         {quiz.status === 'DRAFT' && Boolean(quiz.publishProblems?.length) &&
           <p className="text-xs leading-5 text-text-tertiary">Cần hoàn thiện: {describePublishProblems(quiz.publishProblems)}</p>}
       </div>,
