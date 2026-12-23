@@ -87,6 +87,32 @@ test('student navigates via menu entry and sees populated personal roadmap with 
   expect(quiz.pageErrors).toEqual([])
 })
 
+test('the roadmap progress panel weighs the mock exam score against the target score', async ({ page }) => {
+  const quiz = await installQuizFixture(page, 'STUDENT')
+  const roadmap = await installPersonalRoadmapRoutes(page)
+  // The course's one mock exam was sat at best 75%, which is 900 on the 1200 scale.
+  Object.assign(quiz.quizzes[1], { bestPercentage: 75, attemptsUsed: 1 })
+  roadmap.goalGap.targetScore = 1000
+
+  await page.goto('/student/roadmap', { waitUntil: 'domcontentloaded' })
+  const mock = page.getByRole('region', { name: 'Điểm thi thử', exact: true })
+  await expect(mock).toContainText('900/1200')
+  await expect(mock.getByRole('img', { name: '900 trên 1200 điểm, mục tiêu 1000', exact: true })).toBeVisible()
+  await expect(mock).toContainText('Còn thiếu 100 điểm')
+
+  roadmap.goalGap.targetScore = 850
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  await expect(mock).toContainText('Đã đạt mục tiêu')
+
+  // Without a target the panel asks for one.
+  roadmap.goalGap.targetScore = null
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  await expect(mock.getByRole('button', { name: 'Đặt điểm mục tiêu', exact: true })).toBeVisible()
+
+  expect(quiz.unmatched).toEqual([])
+  expect(quiz.pageErrors).toEqual([])
+})
+
 test('student roadmap shows layout-matched loading skeleton while request is pending', async ({
   page,
 }) => {
