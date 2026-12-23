@@ -9,7 +9,6 @@ import VideoUsageList from './video-usage-list'
 interface Options {
   readOnly: boolean
   busy: boolean
-  onAttach: (video: VideoLibraryItem) => void
   onDelete: (video: VideoLibraryItem) => void
 }
 
@@ -17,7 +16,6 @@ interface Options {
 export function videoLibraryColumns({
   readOnly,
   busy,
-  onAttach,
   onDelete,
 }: Options): ColumnDef<VideoLibraryItem>[] {
   return [
@@ -76,16 +74,6 @@ export function videoLibraryColumns({
         return (
           // the row opens the preview; its buttons do their own thing only
           <div className="flex justify-end gap-2" onClick={(event) => event.stopPropagation()}>
-            {!readOnly && (
-              <Button
-                size="sm"
-                appearance="outline"
-                disabled={busy}
-                onClick={() => onAttach(video)}
-              >
-                Thêm vào bài
-              </Button>
-            )}
             {!readOnly && (
               <Button
                 size="sm"

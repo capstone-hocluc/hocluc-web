@@ -22,7 +22,6 @@ import { videoLibraryColumns } from './video-library-columns'
 import { useVideoUploads } from './use-video-uploads'
 import VideoUploadList from './video-upload-list'
 import VideoPreviewDialog from './video-preview-dialog'
-import VideoAttachDialog from './video-attach-dialog'
 
 const USAGE_OPTIONS: { id: VideoUsageFilter; label: string }[] = [
   { id: 'ALL', label: 'Tất cả video' },
@@ -50,7 +49,6 @@ export default function VideoLibraryScreen({
   )
   const uploads = useVideoUploads(resource.reload)
   const [preview, setPreview] = useState<VideoLibraryItem | null>(null)
-  const [attaching, setAttaching] = useState<VideoLibraryItem | null>(null)
   const [deleting, setDeleting] = useState<VideoLibraryItem | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -158,10 +156,6 @@ export default function VideoLibraryScreen({
             columns={videoLibraryColumns({
               readOnly,
               busy,
-              onAttach: (item) => {
-                setNotice('')
-                setAttaching(item)
-              },
               onDelete: (item) => {
                 setError('')
                 setDeleting(item)
@@ -186,17 +180,6 @@ export default function VideoLibraryScreen({
       </Card>
 
       {preview && <VideoPreviewDialog video={preview} onClose={() => setPreview(null)} />}
-      {attaching && (
-        <VideoAttachDialog
-          video={attaching}
-          onClose={() => setAttaching(null)}
-          onAttached={(lessonTitle) => {
-            setAttaching(null)
-            setNotice(`Đã thêm video vào bài "${lessonTitle}".`)
-            resource.reload()
-          }}
-        />
-      )}
       {deleting && (
         <ConfirmDialog
           title="Xóa video?"
