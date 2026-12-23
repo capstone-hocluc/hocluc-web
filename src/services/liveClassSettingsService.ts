@@ -20,6 +20,7 @@ export const LIVE_CLASS_RULE_KEYS = [
   'kpiMaxLateMinutes',
   'kpiMinTaughtPercent',
   'feedbackDays',
+  'outsiderMultiplier',
 ] as const satisfies readonly (keyof LiveClassRules)[]
 
 export interface LiveClassSettings {
