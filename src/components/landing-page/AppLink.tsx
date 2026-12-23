@@ -2,11 +2,13 @@ import type { AnchorHTMLAttributes, MouseEvent } from 'react'
 
 interface AppLinkProps extends AnchorHTMLAttributes<HTMLAnchorElement> {
   href: string
+  /** History state for the page it opens, such as where its back button returns. */
+  state?: Record<string, unknown>
 }
 
 // Keeps a real href for open-in-new-tab, but a plain click asks App to switch routes in place
 // (App listens for 'hl-navigate') instead of reloading the whole page.
-function AppLink({ href, onClick, ...rest }: AppLinkProps) {
+function AppLink({ href, state, onClick, ...rest }: AppLinkProps) {
   const handleClick = (event: MouseEvent<HTMLAnchorElement>) => {
     onClick?.(event)
     if (event.defaultPrevented) return
@@ -14,7 +16,7 @@ function AppLink({ href, onClick, ...rest }: AppLinkProps) {
       return
     }
     event.preventDefault()
-    window.dispatchEvent(new CustomEvent('hl-navigate', { detail: { path: href } }))
+    window.dispatchEvent(new CustomEvent('hl-navigate', { detail: { path: href, state } }))
   }
   return <a href={href} {...rest} onClick={handleClick} />
 }

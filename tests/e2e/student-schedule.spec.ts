@@ -89,6 +89,10 @@ async function installStudentSchedule(page: Page, options: ScheduleOptions) {
         })
       )
     }
+    if (!action && request.method() === 'GET') {
+      const found = options.classes.find((item) => item.id === id)
+      return route.fulfill(found ? answer(found) : answer(null, 404))
+    }
     if (action === 'recordings' && request.method() === 'GET') {
       const url = options.recordings?.[id]
       return route.fulfill(answer(url ? [{ id: `${id}-recording`, status: 'READY', recordingUrl: url }] : []))
@@ -146,7 +150,7 @@ test('student schedule shows each class state, the Star back for a class the tea
   expect(state.pageErrors).toEqual([])
 })
 
-test('an ended class with a recording plays from its cover, with no separate replay button', async ({ page }) => {
+test('an ended class with a recording plays from its cover in the page, like a lesson video', async ({ page }, testInfo) => {
   const now = Date.now()
   const past = { startTime: new Date(now - 48 * HOUR).toISOString(), endTime: new Date(now - 46 * HOUR).toISOString(), status: 'COMPLETED' as const }
   const { state } = await installStudentSchedule(page, {
@@ -161,10 +165,22 @@ test('an ended class with a recording plays from its cover, with no separate rep
   const agenda = page.getByRole('region', { name: 'Lịch học của bạn' })
   await agenda.getByRole('group', { name: 'Thời gian' }).getByRole('button', { name: 'Đã kết thúc', exact: true }).click()
   const card = (title: string) => agenda.getByRole('article').filter({ has: page.getByRole('heading', { name: title, exact: true }) })
-  await expect(card('Buổi past-replay').getByRole('link', { name: 'Xem lại Buổi past-replay', exact: true }))
-    .toHaveAttribute('href', 'https://files.example.invalid/replay.mp4')
+  const cover = card('Buổi past-replay').getByRole('link', { name: 'Xem lại Buổi past-replay', exact: true })
+  await expect(cover).toHaveAttribute('href', '/student/live-classes/past-replay/replay')
+  await expect(cover).not.toHaveAttribute('target', '_blank')
   await expect(card('Buổi past-replay').getByRole('link', { name: 'Xem lại', exact: true })).toHaveCount(0)
   await expect(card('Buổi past-plain').getByRole('link', { name: /^Xem lại/ })).toHaveCount(0)
+
+  // The recording plays in the page with the lesson player, and Back returns to the schedule.
+  await cover.click()
+  await expect(page).toHaveURL('/student/live-classes/past-replay/replay')
+  await expect(page.getByRole('heading', { level: 1, name: 'Buổi past-replay', exact: true })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Video bản ghi', exact: true }).locator('.lesson-video-player')).toBeVisible()
+  await expect.poll(() => page.locator('video').evaluate((video: HTMLVideoElement) => video.currentSrc || video.src))
+    .toBe('https://files.example.invalid/replay.mp4')
+  await page.screenshot({ path: testInfo.outputPath('live-replay.png') })
+  await page.getByRole('button', { name: 'Quay lại', exact: true }).click()
+  await expect(page).toHaveURL('/student/schedule')
   expect(state.unmatched).toEqual([])
   expect(state.pageErrors).toEqual([])
 })

@@ -416,7 +416,7 @@ function App() {
     }
     const onNavigate = (event) => {
       const path = event.detail?.path
-      if (path) navigateTo(path)
+      if (path) navigateTo(path, event.detail?.state)
     }
     const onLogoutRequested = () => {
       handleLogout()
