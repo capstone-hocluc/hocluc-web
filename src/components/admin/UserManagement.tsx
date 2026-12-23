@@ -26,6 +26,7 @@ import {
   type UserSummary,
 } from '../../services/userService'
 import { useCurrentUser } from '../../hooks/useCurrentUser'
+import { mayManageAccount } from '../../lib/role-home'
 import Button from '../console/button'
 import DataTable from '../console/data-table'
 import PageHeading from '../console/page-heading'
@@ -72,6 +73,7 @@ interface UserManagementProps {
 function UserManagement({ audience, title, navigation, readOnly = false, canCreateUsers = false }: UserManagementProps) {
   const { profile } = useCurrentUser()
   const ownId = profile?.id
+  const viewerRole = profile?.role
   const students = audience === 'students'
   const noun = students ? 'học viên' : 'tài khoản'
   const [page, setPage] = useState(0)
@@ -229,6 +231,12 @@ function UserManagement({ audience, title, navigation, readOnly = false, canCrea
     }
   }, [deletingUser])
 
+  // The backend refuses both a status change and a delete on the signed-in account itself.
+  const canChangeAccount = useCallback(
+    (user: UserSummary) => !readOnly && user.id !== ownId && mayManageAccount(viewerRole, user.role),
+    [ownId, readOnly, viewerRole]
+  )
+
   const columns = useMemo<ColumnDef<UserSummary>[]>(
     () =>
       ([
@@ -298,8 +306,7 @@ function UserManagement({ audience, title, navigation, readOnly = false, canCrea
                   <Eye size={16} />
                   Xem chi tiết
                 </DropdownMenuItem>
-                {/* The backend refuses both on the signed-in account itself. */}
-                {!readOnly && row.original.id !== ownId &&
+                {canChangeAccount(row.original) &&
                   USER_STATUSES.filter((status) => status !== row.original.status).map((status) => (
                     <DropdownMenuItem
                       key={status}
@@ -310,7 +317,7 @@ function UserManagement({ audience, title, navigation, readOnly = false, canCrea
                       Chuyển sang {STATUS_LABELS[status].toLocaleLowerCase('vi-VN')}
                     </DropdownMenuItem>
                   ))}
-                {!readOnly && row.original.id !== ownId && (
+                {canChangeAccount(row.original) && (
                   <DropdownMenuItem
                     isDisabled={deleteUserLoading}
                     className="text-badge-danger-text"
@@ -326,7 +333,7 @@ function UserManagement({ audience, title, navigation, readOnly = false, canCrea
         ),
       },
     ] as (ColumnDef<UserSummary> | false)[]).filter((column): column is ColumnDef<UserSummary> => Boolean(column)),
-    [deleteUserLoading, openUserDetail, ownId, readOnly, runUserUpdate, students, updatingUserId]
+    [canChangeAccount, deleteUserLoading, openUserDetail, runUserUpdate, students, updatingUserId]
   )
 
   return (

@@ -7,7 +7,7 @@ import { crudError } from '../../crud/crud-errors'
 import MilestoneRows from './MilestoneRows'
 import { RULE_FIELDS, draftOf, rulesOf } from './streak-rules-draft'
 
-/** The streak rules. Only an administrator changes them; managers and staff read the same form, locked. */
+/** The streak rules. Managers and administrators change them; staff reads the same form, locked. */
 export default function StreakRulesPanel({
   rules,
   canEdit,

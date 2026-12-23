@@ -6,6 +6,7 @@ import type { UpdateUserRequest, UserProfile, UserRole } from '../../services/us
 import { getAdminEnrollments } from '../../services/enrollmentAdminService'
 import { can } from '../../lib/permissions'
 import { useCurrentUser } from '../../hooks/useCurrentUser'
+import { mayManageAccount } from '../../lib/role-home'
 import { useScheduleResource } from '../../hooks/useScheduleResource'
 import Status from '../console/status'
 import RoleBadge from '../console/role-badge'
@@ -86,7 +87,6 @@ function UserDetail({
   const isStudent = user?.role === 'STUDENT'
   // Subject permissions are granted by administrators and managers, to staff-side accounts only.
   const showSubjectTab = !!user && !isStudent && (viewer?.role === 'ADMINISTRATOR' || viewer?.role === 'MANAGER')
-  // The back office reads a mentor's profile; only administrators change it.
   // A teacher's live classes are hosted on the Zoom user the center gives them; only administrators change it.
   const showZoomTab =
     user?.role === 'TEACHER' && (viewer?.role === 'ADMINISTRATOR' || viewer?.role === 'MANAGER' || viewer?.role === 'STAFF')
@@ -103,7 +103,8 @@ function UserDetail({
   const [editing, setEditing] = useState(false)
   const [editingRole, setEditingRole] = useState(false)
   // Changing the role sits beside the profile summary, not in a tab of its own.
-  const canChangeRole = !teacherView && canGrantRoles && !!onSaveRole && !!user && !isStudent && !editing
+  const manageable = !!user && mayManageAccount(viewer?.role, user.role)
+  const canChangeRole = !teacherView && canGrantRoles && manageable && !!onSaveRole && !!user && !isStudent && !editing
   const [draft, setDraft] = useState({ firstName: '', lastName: '', email: '', phone: '' })
   const [error, setError] = useState('')
 
@@ -208,7 +209,7 @@ function UserDetail({
               <RoleEditor key={`${user.id}:${user.role}`} user={user} saving={grantingRoles} onSave={onSaveRole}
                 onClose={() => setEditingRole(false)} />
             )}
-            {!teacherView && canEditProfile && onSaveProfile && !editing && (
+            {!teacherView && canEditProfile && manageable && onSaveProfile && !editing && (
               <Button appearance="outline" onClick={startEditing} disabled={busy} className="w-full">
                 Sửa thông tin
               </Button>
@@ -370,7 +371,7 @@ function UserDetail({
 
                   {showMentorTab && (
                     <ConsoleTabsContent value="mentor">
-                      <MentorProfilePanel userId={user.id} canEdit={viewer?.role === 'ADMINISTRATOR'} />
+                      <MentorProfilePanel userId={user.id} canEdit={viewer?.role === 'ADMINISTRATOR' || viewer?.role === 'MANAGER'} />
                     </ConsoleTabsContent>
                   )}
 

@@ -31,8 +31,7 @@ import { EMPTY, formatDateTime, formatVnd } from './crud-format'
 
 /**
  * Stars: the packs on sale, the reward campaigns, the learning streak and each learner's balance. Managers and
- * administrators edit packs, campaigns and balances; only an administrator changes the streak rules or runs the
- * one-time grant, the same split as the backend.
+ * administrators change all of it; staff reads it, the same split as the backend.
  */
 export default function CreditManagement({
   title,
