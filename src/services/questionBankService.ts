@@ -251,6 +251,8 @@ export interface BankSource {
   unlabelledCount: number
   /** Questions with options and none marked correct: what the AI can still solve. Absent from an older server. */
   unansweredCount?: number
+  /** Questions with an answer and no worked solution: the AI can write one. Absent from an older server. */
+  unexplainedCount?: number
   /** When the paper was loaded; a paper still being read has no `finishedAt` yet. */
   createdAt: string
   /** When its reading last began (a paper read again starts over); absent from an older server. */
@@ -345,7 +347,7 @@ export async function labelBankSource(sourceId: string): Promise<BankSource> {
   )
 }
 
-/** Has the AI solve the paper's questions without an answer, each with a short solution, for a teacher to confirm. */
+/** Has the AI answer the paper's questions without an answer and write the solutions missing, for a teacher to confirm. */
 export async function solveBankSource(sourceId: string): Promise<BankSource> {
   return requireData(
     await request<BankSource>(`${BASE}/sources/${encodeURIComponent(sourceId)}/solve`, { auth: true, method: 'POST' })

@@ -67,6 +67,7 @@ import { downloadDocument, downloadPdf } from '../exam-doc/export'
 import { useDocEditor } from '../exam-doc/use-doc-editor'
 import { useExamDocument } from '../exam-doc/use-exam-document'
 import type { BankSource } from '../../../services/questionBankService'
+import { canSolve } from '../question-bank/question-bank-labels'
 import { useSourceActions } from '../question-bank/use-source-actions'
 import PaperReadingWorkspace from './PaperReadingWorkspace'
 import SheetWriting from './SheetWriting'
@@ -1151,11 +1152,7 @@ export default function AiAssistantScreen({
             ? () => sourceActions.askLabelling(viewingPaper)
             : undefined
         }
-        onSolve={
-          canImport && viewingPaper.status === 'DONE' && (viewingPaper.unansweredCount ?? 0) > 0
-            ? () => sourceActions.askSolving(viewingPaper)
-            : undefined
-        }
+        onSolve={canImport && canSolve(viewingPaper) ? () => sourceActions.askSolving(viewingPaper) : undefined}
         onKeyApplied={canImport && viewingPaper.status === 'DONE' ? refreshPapers : undefined}
         labellingBlocker={labelling && !labelling.ready ? labelling.reason : null}
       >

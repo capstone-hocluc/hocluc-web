@@ -10,6 +10,7 @@ import {
 } from '../../../services/questionBankService'
 import ConfirmDialog from '../../console/confirm-dialog'
 import BankImportDialog from './BankImportDialog'
+import { solvingText } from './question-bank-labels'
 
 /**
  * What can be done to a loaded paper besides opening it: have Jev label it, or load it again (from its kept files, or
@@ -78,7 +79,7 @@ export function useSourceActions(
     }
   }
 
-  /** The AI solves the questions still without an answer, after a confirmation. */
+  /** The AI solves the questions still without an answer or a solution, after a confirmation. */
   const askSolving = useCallback((source: BankSource) => {
     setActionError('')
     setSolving(source)
@@ -129,7 +130,7 @@ export function useSourceActions(
       {solving && (
         <ConfirmDialog
           title={`AI giải đề ${solving.title}?`}
-          description={`AI chọn đáp án và viết lời giải ngắn cho ${solving.unansweredCount ?? 0} câu chưa có đáp án. Đáp án do AI giải chờ giáo viên xác nhận khi duyệt.`}
+          description={solvingText(solving)}
           cancelLabel="Hủy"
           confirmLabel="AI giải đề"
           busy={solveBusy}
