@@ -252,6 +252,13 @@ export async function getMyLiveClasses(): Promise<ConsoleLiveClass[]> {
   return response.data ?? []
 }
 
+/** One class as the signed-in user may see it. */
+export async function getLiveClass(liveClassId: string): Promise<ConsoleLiveClass> {
+  const response = await request<ConsoleLiveClass>(`/api/v1/live-classes/${encodeURIComponent(liveClassId)}`, { auth: true })
+  if (!response.data) throw new Error('Không tải được buổi học.')
+  return response.data
+}
+
 export async function updateLiveClass(
   liveClassId: string,
   body: { startTime?: string; endTime?: string; teacherId?: string; title?: string }

@@ -19,6 +19,7 @@ import QuizDetailPage from '../assessments/QuizDetailPage'
 import QuizAttemptPage from '../assessments/QuizAttemptPage'
 import QuizReviewPage from '../assessments/QuizReviewPage'
 import LiveRoomPage from '../LiveRoomPage'
+import LiveReplayPage from './LiveReplayPage'
 
 const StudentSchedulePage = lazy(() => import('./StudentSchedulePage'))
 
@@ -97,6 +98,12 @@ function StudentRoutes({
         return <ChatFeatureGate><StudentChatPage conversationId={route.conversationId} onSelectConversation={(id) => navigate(studentRoutes.chat(id))} /></ChatFeatureGate>
       case 'schedule':
         return <StudentSchedulePage />
+      case 'live-replay': {
+        // Back returns to the page the replay was opened from, or to the schedule.
+        const from: unknown = window.history.state?.replayReturnTo
+        const back = typeof from === 'string' && from.startsWith('/student/') ? from : studentRoutes.schedule()
+        return <LiveReplayPage key={route.liveClassId} liveClassId={route.liveClassId} onBack={() => navigate(back)} />
+      }
       case 'tutor':
         return <StudentAiSolvePage onOpenWallet={() => navigate(studentRoutes.wallet())}
           onBack={() => navigate(tutorReturnTo, { lessonStudyCourseId })} />

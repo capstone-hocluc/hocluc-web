@@ -13,6 +13,7 @@ const enc = encodeURIComponent
 export const studentRoutes = {
   schedule: () => '/student/schedule',
   liveRoom: (liveClassId: string) => `/student/live-classes/${enc(liveClassId)}/room`,
+  liveReplay: (liveClassId: string) => `/student/live-classes/${enc(liveClassId)}/replay`,
   chat: (id?: string) => id ? `/student/chat/${enc(id)}` : '/student/chat',
   learningProfile: () => '/student/learning-profile',
   roadmap: () => '/student/roadmap',
@@ -54,6 +55,7 @@ export const studentRoutes = {
 export type StudentRoute =
   | { name: 'schedule' }
   | { name: 'live-room'; liveClassId: string }
+  | { name: 'live-replay'; liveClassId: string }
   | { name: 'chat'; conversationId?: string }
   | { name: 'learning-profile' }
   | { name: 'roadmap' }
@@ -113,7 +115,8 @@ export function parseStudentRoute(path: string): StudentRoute | null {
     case 'schedule':
       return rest.length === 0 ? { name: 'schedule' } : null
     case 'live-classes':
-      return rest.length === 2 && b === 'room' ? { name: 'live-room', liveClassId: a } : null
+      if (rest.length !== 2) return null
+      return b === 'room' ? { name: 'live-room', liveClassId: a } : b === 'replay' ? { name: 'live-replay', liveClassId: a } : null
     case 'learning-profile':
       return rest.length === 0 ? { name: 'learning-profile' } : null
     case 'roadmap':
